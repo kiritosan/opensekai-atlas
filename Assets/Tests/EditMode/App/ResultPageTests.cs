@@ -88,6 +88,35 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void MistakePracticeUsesTheChosenSectionAndReturnsToItsComparison()
+        {
+            PracticePlan plan = null;
+            var page = ResultPage.Create(_canvas.transform, null, "返回",
+                (result, section) => plan = LibraryModes.MistakePractice(result, section));
+            var marks = new[] { new MistakeSample(9, Sekai.Live.NoteResult.Miss, 100, null, null) };
+            PlayResult played = SettlementSamples.Create(SettlementExample.FirstClear)
+                .WithMistakes(MistakeTimeline.Create(marks, 0, 18, 8f), "chart");
+
+            page.Show(played, null, _accent);
+            page.ShowPage(2, false);
+            page.GetComponentsInChildren<Button>().Single(button => button.name == "Practice").onClick.Invoke();
+
+            Assert.That(plan, Is.Not.Null);
+            Assert.That(plan.RecordResult, Is.False);
+            Assert.That(plan.Kind, Is.EqualTo(PracticePlanKind.Clip));
+            Assert.That(plan.Template.Steps.Select(step => step.Speed), Is.EqualTo(new[] { 0.8f, 0.9f, 1f }));
+            Assert.That(plan.Review.Original, Is.SameAs(played));
+            Assert.That(plan.Review.Section.Start, Is.EqualTo(8));
+            Assert.That(plan.Review.Section.End, Is.EqualTo(16));
+
+            plan.Review.Complete(MistakeTimeline.Summarize(marks, plan.Review.Section, 8f));
+            page.Show(played.WithMistakePractice(plan.Review), null, _accent);
+
+            Assert.That(page.Page, Is.EqualTo(2));
+            Assert.That(Text(page, "Comparison"), Does.Contain("MISS 1 → 1"));
+        }
+
+        [Test]
         public void ASettledTierUpShowsTheGainAndTheNewBadge()
         {
             ResultPage page = Create();

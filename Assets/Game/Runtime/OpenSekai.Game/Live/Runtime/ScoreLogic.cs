@@ -1,3 +1,4 @@
+using System;
 using OpenSekai.Shared.Settings;
 using Sekai.Live;
 using OpenSekai.Shared.Scoring;
@@ -46,6 +47,9 @@ namespace Sekai.Core.Live
 
 		private LiveScore _score;
 		private readonly HitTimingLog _timings = new();
+		private MistakeSample[] _mistakes;
+		private int _mistakeCount;
+		private bool _mistakeOverflow;
 		private readonly HashSet<NoteBase> _flicks = new();
 		private readonly HashSet<NoteBase> _holdPoints = new();
 
@@ -145,6 +149,16 @@ namespace Sekai.Core.Live
 			RemainingNoteCount = totalCombo;
 			_timings.Reset(totalCombo);
 			_dan = (bootData as FreeLiveBootData)?.DanSong;
+			_mistakeCount = 0;
+			_mistakeOverflow = false;
+			if (bootData is FreeLiveBootData free && !free.IsAuto && _dan == null
+				&& (free.Practice == null || free.Practice.Review != null)
+				&& free.ReturnScene == SceneManager.Scene.Library)
+			{
+				if (_mistakes == null || _mistakes.Length < totalCombo)
+					_mistakes = new MistakeSample[totalCombo];
+			}
+			else _mistakes = null;
 			_score.life = _dan?.StartingLife ?? musicScore?.InitialLife
 				?? (_liveBundleBuildData != null && _liveBundleBuildData.Life > 0 ? _liveBundleBuildData.Life : 1000);
 			_score.rank = ScoreRank.D;
@@ -212,7 +226,10 @@ namespace Sekai.Core.Live
 					break;
 			}
 
-			RecordTiming(note);
+			float? offset = TimingOffset(note);
+			if (offset is float milliseconds && AccuracyBarView.GradeBand(note.Result) is int grade)
+				_timings.Add(milliseconds, grade);
+			RecordMistakeSample(note, offset);
 			if (note != null && note.Description == NoteResultDescription.Fast)
 			{
 				_score.fastCount++;
@@ -227,13 +244,32 @@ namespace Sekai.Core.Live
 			}
 		}
 
-		/// <summary>Keeps the hit's offset for the result page, by the same rule the accuracy bar draws it.</summary>
-		private void RecordTiming(NoteBase note)
+		/// <summary>Keeps the hit's offset by the same rule the accuracy bar draws it.</summary>
+		private static float? TimingOffset(NoteBase note) =>
+			note?.TimingSample is float sample && !note.IsSkip && AccuracyBarView.RecordsInputTime(note.Category)
+			&& AccuracyBarView.GradeBand(note.Result).HasValue
+				? (sample - note.MusicScoreInfo.time) * 1000f : null;
+
+		private void RecordMistakeSample(NoteBase note, float? offset)
 		{
-			if (note?.TimingSample is not float sample || note.IsSkip || !AccuracyBarView.RecordsInputTime(note.Category)
-				|| AccuracyBarView.GradeBand(note.Result) is not int grade) return;
-			_timings.Add((sample - note.MusicScoreInfo.time) * 1000f, grade);
+			if (_mistakes == null || note == null || note.Result is NoteResult.None or NoteResult.Pass or NoteResult.Auto) return;
+			if (_mistakeCount == _mistakes.Length)
+			{
+				_mistakeOverflow = true;
+				return;
+			}
+
+			int? hold = note is HoldPointNote && note.Result == NoteResult.Miss ? note.ParentNote?.Id : null;
+			_mistakes[_mistakeCount++] = new MistakeSample(note.MusicScoreInfo.time, note.Result, 100 - ScoreFor(note.Result, 100), offset, hold);
 		}
+
+		internal MistakeTimeline SummarizeMistakes(double start, double end) =>
+			_mistakeOverflow || _mistakes == null ? null : MistakeTimeline.Create(
+				_mistakes.AsSpan(0, _mistakeCount), start, end, LiveConfig.OnTimeWindowHalfSeconds * 1000f);
+
+		internal MistakeStats? SummarizeSection(MistakeSection section) =>
+			_mistakeOverflow || _mistakes == null ? null : MistakeTimeline.Summarize(
+				_mistakes.AsSpan(0, _mistakeCount), section, LiveConfig.OnTimeWindowHalfSeconds * 1000f);
 
 		public virtual int CalculateAddScore(NoteBase note, float factor = 1f)
 		{
@@ -244,7 +280,15 @@ namespace Sekai.Core.Live
 			}
 
 			int noteBaseScore = TakeNextNoteBaseScore();
-			int addScore = note.Result switch
+			int addScore = ScoreFor(note.Result, noteBaseScore);
+			int actualAddScore = UnityEngine.Mathf.RoundToInt(addScore * factor);
+			_score.totalScore += actualAddScore;
+			UpdateScoreRank();
+			return actualAddScore;
+		}
+
+		private static int ScoreFor(NoteResult result, int noteBaseScore) =>
+			result switch
 			{
 				NoteResult.Perfect => noteBaseScore,
 				NoteResult.Great => UnityEngine.Mathf.RoundToInt(noteBaseScore * 0.85f),
@@ -254,11 +298,6 @@ namespace Sekai.Core.Live
 				NoteResult.Pass => 0,
 				_ => 0
 			};
-			int actualAddScore = UnityEngine.Mathf.RoundToInt(addScore * factor);
-			_score.totalScore += actualAddScore;
-			UpdateScoreRank();
-			return actualAddScore;
-		}
 
 		/// <summary>
 		/// 取当前音符应得的基分：把 1,000,000 累积摊分，第 i 个音符 = round(1e6*(i+1)/n) - round(1e6*i/n)。

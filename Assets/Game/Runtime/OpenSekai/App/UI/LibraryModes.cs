@@ -112,6 +112,16 @@ namespace OpenSekai.App.UI
             new PracticePlan(from, to, PracticeForm.WithoutRests(sequence), ClipPassOverlay.Create, SpeedFollows, JudgmentFollows, false,
                 PracticePlanKind.Clip);
 
+        internal static PracticePlan MistakePractice(PlayResult result, OpenSekai.Shared.Scoring.MistakeSection section)
+        {
+            const double LEAD_SECONDS = 0.6d;
+            double from = Math.Max(result.Mistakes.Start, section.Start - LEAD_SECONDS);
+            double to = Math.Min(result.Mistakes.End, section.End + LEAD_SECONDS);
+            var template = PracticeForm.ReadSequence("练难段", "0.8x, 0.9x, 1x");
+            return new PracticePlan(from, to, template, ClipPassOverlay.Create, SpeedFollows, JudgmentFollows, false,
+                PracticePlanKind.Clip) { Review = new MistakePracticeReview(result, section) };
+        }
+
         /// <summary>
         /// The whole chart held still, for choosing a clip's range on it. <paramref name="save"/>
         /// receives the range the player keeps; its end is null when it runs to the chart's end.

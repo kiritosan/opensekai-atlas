@@ -59,14 +59,17 @@ namespace OpenSekai.App.UI
             internal readonly bool IsAuto;
             internal readonly TemporarySongPackage Temporary;
             internal readonly RankingSettlement RetryFrom;
+            internal readonly PracticePlan Practice;
 
-            internal PlayRequest(string directory, string title, bool isAuto, TemporarySongPackage temporary, RankingSettlement retryFrom = null)
+            internal PlayRequest(string directory, string title, bool isAuto, TemporarySongPackage temporary,
+                RankingSettlement retryFrom = null, PracticePlan practice = null)
             {
                 PackageDirectory = directory;
                 Title = title;
                 IsAuto = isAuto;
                 Temporary = temporary;
                 RetryFrom = retryFrom;
+                Practice = practice;
             }
         }
 
@@ -459,7 +462,10 @@ namespace OpenSekai.App.UI
             if (_result == null)
             {
                 _result = ResultPage.Create(ModalLayer,
-                    retry => RaisePlayRequested(new PlayRequest(retry.PackageDirectory, retry.Title, retry.IsAuto, _temporaryPlay, retry.Settlement)), "返回服务器");
+                    retry => RaisePlayRequested(new PlayRequest(retry.PackageDirectory, retry.Title, retry.IsAuto, _temporaryPlay, retry.Settlement)),
+                    "返回服务器",
+                    (original, section) => RaisePlayRequested(new PlayRequest(original.PackageDirectory, original.Title, false, _temporaryPlay,
+                        practice: LibraryModes.MistakePractice(original, section))));
                 _result.OnClose = () => _temporaryPlay = null;
             }
 

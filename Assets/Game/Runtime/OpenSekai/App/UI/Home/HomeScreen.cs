@@ -1095,10 +1095,11 @@ namespace OpenSekai.App.UI
         private void OnServerPlayRequested(ServerScreen.PlayRequest request)
         {
             if (_navigating || _server == null || (request.Temporary == null && string.IsNullOrEmpty(request.PackageDirectory))) return;
-            StartServerLive(request.PackageDirectory, request.Title, request.IsAuto, request.Temporary, request.RetryFrom).Forget();
+            StartServerLive(request.PackageDirectory, request.Title, request.IsAuto, request.Temporary, request.RetryFrom, request.Practice).Forget();
         }
 
-        private async UniTaskVoid StartServerLive(string packageDirectory, string title, bool isAuto, TemporarySongPackage temporary, RankingSettlement retryFrom)
+        private async UniTaskVoid StartServerLive(string packageDirectory, string title, bool isAuto, TemporarySongPackage temporary,
+            RankingSettlement retryFrom, PracticePlan practice)
         {
             _navigating = true;
             var cancellation = new CancellationTokenSource();
@@ -1119,7 +1120,11 @@ namespace OpenSekai.App.UI
                 _serverReturningFromLive = server;
 
                 PlayStartResult result = await _context.Playback.StartAsync(
-                    new PlayRequest(packageDirectory, isAuto, Sekai.SceneManager.Scene.Library, temporary) { RetryFrom = retryFrom },
+                    new PlayRequest(packageDirectory, isAuto, Sekai.SceneManager.Scene.Library, temporary)
+                    {
+                        RetryFrom = retryFrom,
+                        Practice = practice
+                    },
                     cancellation.Token, _serverLoading.SetMessage);
                 started = result.Started;
                 if (started)

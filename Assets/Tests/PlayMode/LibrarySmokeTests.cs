@@ -825,6 +825,44 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator MistakePracticeReturnsToTheOriginalResultWithAComparison()
+        {
+            yield return LibrarySceneBootsAndShowsThePage();
+            string id = "mistake-practice-" + System.Guid.NewGuid().ToString("N");
+            string directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), id)).FullName;
+            try
+            {
+                WriteShortNextRushMistakePackage(directory, id);
+                var request = new PlayRequest(directory, false, Sekai.SceneManager.Scene.Library);
+                var start = PlayService.Instance.StartAsync(request, CancellationToken.None).AsTask();
+                yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "starting a manual run");
+                Assert.That(start.Result.Started, Is.True, start.Result.Message);
+                yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current?.HasScore == true,
+                    25f, "returning to the result after both taps time out");
+
+                var page = Object.FindFirstObjectByType<ResultPage>();
+                PlayResult original = page.Current;
+                Assert.That(original.Kind, Is.EqualTo(PlayResultKind.Completed));
+                Assert.That(original.Miss, Is.EqualTo(2));
+                Assert.That(original.Mistakes?.Sections.Single().Stats.Misses, Is.EqualTo(2));
+                page.ShowPage(2, false);
+                page.GetComponentsInChildren<Button>().Single(button => button.name == "Practice").onClick.Invoke();
+                yield return WaitFor(() => Object.FindFirstObjectByType<ClipPassOverlay>() != null,
+                    BOOT_TIMEOUT_SECONDS, "starting practice from the heatmap");
+                yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current?.LastMistakePractice != null,
+                    50f, "returning to the original result after three passes");
+
+                page = Object.FindFirstObjectByType<ResultPage>();
+                Assert.That(page.Current, Is.SameAs(original));
+                Assert.That(page.Page, Is.EqualTo(2));
+                Assert.That(page.Current.LastMistakePractice.Practice?.Misses, Is.EqualTo(2));
+                Assert.That(page.GetComponentsInChildren<TextMeshProUGUI>()
+                    .Single(label => label.name == "Comparison").text, Does.Contain("MISS 2 → 2"));
+            }
+            finally { Directory.Delete(directory, recursive: true); }
+        }
+
+        [UnityTest]
         public IEnumerator FullSongPracticeShowsAnUnsavedResultAfterPausingAndSeeking()
         {
             yield return LibrarySceneBootsAndShowsThePage();
@@ -2381,6 +2419,25 @@ namespace OpenSekai.Tests.PlayMode
             chart.NoteList.Add(new ChartNote(2, 1440, 5, 7, NoteCategory.Normal));
             OpenSekai.Infrastructure.Charts.ChartFileReader.Write(package, chart);
             WriteTimingWave(package.AudioPath);
+        }
+
+        private static void WriteShortNextRushMistakePackage(string directory, string id)
+        {
+            File.WriteAllText(Path.Combine(directory, "manifest.json"),
+                "{\"formatVersion\":1,\"id\":\"" + id + "\",\"chartFormat\":\"next-rush\",\"playLevel\":1,\"title\":\"Short mistake test\",\"scoreFileName\":\"level-data.json\",\"audioFileName\":\"audio.wav\"}");
+            // A two-note legacy chart can never settle as Completed when both notes time out: every
+            // miss drains 500 life (the per-note cap), so the gauge empties exactly as the second tap
+            // misses. NextRush lets the fixture declare enough starting life for the run to finish.
+            File.WriteAllText(Path.Combine(directory, "level-data.json"), @"{
+                ""bgmOffset"": 0.51,
+                ""entities"": [
+                    { ""archetype"": ""Initialization"", ""data"": [{ ""name"": ""initialLife"", ""value"": 100000 }] },
+                    { ""archetype"": ""#BPM_CHANGE"", ""data"": [{ ""name"": ""#BEAT"", ""value"": 0 }, { ""name"": ""#BPM"", ""value"": 120 }] },
+                    { ""archetype"": ""NormalTapNote"", ""data"": [{ ""name"": ""#BEAT"", ""value"": 1 }, { ""name"": ""lane"", ""value"": 0 }, { ""name"": ""size"", ""value"": 1 }] },
+                    { ""archetype"": ""NormalTapNote"", ""data"": [{ ""name"": ""#BEAT"", ""value"": 3 }, { ""name"": ""lane"", ""value"": 0 }, { ""name"": ""size"", ""value"": 1 }] }
+                ]
+            }");
+            WriteTimingWave(Path.Combine(directory, "audio.wav"));
         }
 
         private static void WriteNextRushTimingPackage(string directory)

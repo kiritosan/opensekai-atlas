@@ -355,7 +355,7 @@ namespace OpenSekai.App.UI
 
             if (_resultPage == null)
             {
-                _resultPage = ResultPage.Create(_page.transform, _presenter.OnResultRetry, "返回曲库");
+                _resultPage = ResultPage.Create(_page.transform, _presenter.OnResultRetry, "返回曲库", _presenter.OnMistakePractice);
                 _resultPage.OnClose = ResumePreview;
             }
             _resultPage.Show(result, null, Accent);

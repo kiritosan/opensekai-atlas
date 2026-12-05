@@ -4,6 +4,7 @@ using System.IO;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Scoring;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,6 +51,7 @@ namespace OpenSekai.App.UI
         private static readonly HashSet<string> _announced = new HashSet<string>(StringComparer.Ordinal);
 
         private Action<PlayResult> _onRetry;
+        private Action<PlayResult, MistakeSection> _onPractice;
         private PlayResult _current;
         private RankingSettlement _ranking;
         private Color32 _accent = LibraryTheme.Colors.DefaultAccent;
@@ -82,12 +84,14 @@ namespace OpenSekai.App.UI
         /// <param name="parent">The owner's full-screen layer; the page stretches over it.</param>
         /// <param name="onRetry">重试: start the same chart in the same mode.</param>
         /// <param name="backLabel">Names where the back button leads.</param>
-        internal static ResultPage Create(Transform parent, Action<PlayResult> onRetry, string backLabel)
+        internal static ResultPage Create(Transform parent, Action<PlayResult> onRetry, string backLabel,
+            Action<PlayResult, MistakeSection> onPractice = null)
         {
             RectTransform root = LibraryUi.CreateRect("ResultPage", parent);
             LibraryUi.Stretch(root);
             ResultPage page = root.gameObject.AddComponent<ResultPage>();
             page._onRetry = onRetry;
+            page._onPractice = onPractice;
             page.Build(backLabel);
             root.gameObject.SetActive(false);
             return page;

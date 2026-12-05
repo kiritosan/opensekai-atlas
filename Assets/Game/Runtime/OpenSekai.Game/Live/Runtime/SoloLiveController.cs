@@ -273,6 +273,11 @@ namespace Sekai.Core.Live
 			}
 			if (_practice?.Completed == true && PracticePlan.Kind == PracticePlanKind.Clip && state == LiveControllerState.Playing)
 			{
+				if (PracticePlan.Review != null)
+				{
+					_practice.Quit();
+					return;
+				}
 				// A clip that has played its last pass retries by itself and starts over from its first pass.
 				Retry();
 				return;
@@ -316,6 +321,8 @@ namespace Sekai.Core.Live
 			if (_practice != null && _practice.AtSegmentEnd)
 			{
 				FinishPracticeFrame();
+				if (PracticePlan.Review is { } review && _practice.Rate == 1d)
+					review.Complete(_liveLogic.scoreLogic.SummarizeSection(review.Section));
 				_practice.Tick(Time.unscaledDeltaTime);
 				return;
 			}
@@ -811,10 +818,18 @@ namespace Sekai.Core.Live
 				if (LatencyCapture.Active)
 					LatencyCapture.Record("finish_history", value: (Time.realtimeSinceStartupAsDouble - historyStart) * 1000d);
 				if (BootData is FreeLiveBootData free && free.ReturnScene == SceneManager.Scene.Library)
+				{
+					var mistakes = kind == PlayResultKind.Completed && PracticePlan == null && !_forcedFinish
+						? _liveLogic?.scoreLogic?.SummarizeMistakes(
+							free.MusicData.AudioToChartTime(TimelineStartMs / 1000d),
+							free.MusicData.AudioToChartTime(ResultEffectMs / 1000d))
+						: null;
 					PlayResultHandoff.Publish(PlayResult.FromBootData(free, kind, score, _settlement)
 						.WithRate(double.IsInfinity(_rateLow) ? 1d : _rateLow, double.IsInfinity(_rateHigh) ? 1d : _rateHigh,
 							PracticePlan?.JudgmentFollows ?? false)
-						.WithTiming(_liveLogic?.scoreLogic?.SummarizeTimings()));
+						.WithTiming(_liveLogic?.scoreLogic?.SummarizeTimings())
+						.WithMistakes(mistakes, _context.ChartHash));
+				}
 			}
 
 			// The chart is done but the music runs on: the result effect waits for it unless the player
@@ -854,13 +869,19 @@ namespace Sekai.Core.Live
 			LiveViewExt.Finish3D(_liveViews);
 			LiveViewExt.OnUnload(_liveViews);
 			SceneManager.Scene returnScene = (BootData as FreeLiveBootData)?.ReturnScene ?? SceneManager.Scene.Library;
+			MistakePracticeReview review = PracticePlan?.Review;
 			base.OnExit();
 			if (DanSong != null)
 			{
 				DanSong.BindRetire(null);
 				DanSong.Exit(_restartDan);
 			}
-			else SceneManager.Instance.RequestScene(returnScene);
+			else
+			{
+				if (review != null)
+					PlayResultHandoff.Publish(review.Original.WithMistakePractice(review));
+				SceneManager.Instance.RequestScene(returnScene);
+			}
 		}
 
 		private void SetFinish(float delay, float waitTime, float finishWaitSeconds, long? resultEffectAtMs)

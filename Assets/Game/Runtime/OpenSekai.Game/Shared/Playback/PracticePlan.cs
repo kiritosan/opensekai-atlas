@@ -48,6 +48,7 @@ namespace OpenSekai.Shared.Playback
         public double? EndSeconds { get; }
         public PracticeTemplate Template { get; }
         public Action<Transform, IPracticeControls> CreateControls { get; }
+        public MistakePracticeReview Review { get; init; }
     }
 
     public interface IPracticeControls

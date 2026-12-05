@@ -5,7 +5,7 @@ using UnityEngine.EventSystems;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// The result page's two pages, 总评 and 延迟统计, in the area right of the jacket. A sideways
+    /// The result tabs in the area right of the jacket. A sideways
     /// swipe anywhere on the page, or the tabs beside 重试, turns between them; the jacket column and
     /// the actions stay put. The pages do not slide a full width: the one leaving drifts a little and
     /// fades as the one arriving drifts in, so the award glow is never cut off at the column's edge.
@@ -14,12 +14,13 @@ namespace OpenSekai.App.UI
     {
         internal const int SUMMARY_PAGE = 0;
         internal const int TIMING_PAGE = 1;
-        private const int PAGE_COUNT = 2;
+        private const int MISTAKES_PAGE = 2;
         private const int NO_POINTER = int.MinValue;
         private const float PAGE_DRIFT = 120f;
         private const float RUBBER = 0.25f;
 
         private static readonly string[] _pageNames = { "总评", "延迟统计" };
+        private static readonly string[] _practicePageNames = { "总评", "延迟统计", "失误热图" };
 
         private RectTransform _summaryPage;
         private CanvasGroup _summaryGroup;
@@ -28,8 +29,13 @@ namespace OpenSekai.App.UI
         private Vector2 _timingHome;
         private ResultTimingView _timing;
         private HomePageTabs _pageTabs;
+        private HomePageTabs _practiceTabs;
+        private ResultMistakeView _mistakes;
+        private CanvasGroup _mistakesGroup;
+        private Vector2 _mistakesHome;
         private HomePageMotion _pageMotion;
         private bool _paged;
+        private int _lastPage;
         private int _page;
         private float _pageProgress = -1f;
         private int _swipePointer = NO_POINTER;
@@ -51,7 +57,7 @@ namespace OpenSekai.App.UI
         /// <summary>Turns to <paramref name="page"/>; without animation the page is there at once, its bars grown.</summary>
         internal void ShowPage(int page, bool animate)
         {
-            page = _paged ? Mathf.Clamp(page, 0, PAGE_COUNT - 1) : SUMMARY_PAGE;
+            page = Mathf.Clamp(page, SUMMARY_PAGE, _lastPage);
             if (page != SUMMARY_PAGE) Skip();
             if (!animate)
             {
@@ -81,18 +87,33 @@ namespace OpenSekai.App.UI
             _pageTabs = new HomePageTabs(actions, _pageNames, page => ShowPage(page, true), 150f, 56f, 22f);
             Vector2 left = new Vector2(0f, 0.5f);
             LibraryWidgets.Place(_pageTabs.Root, left, left, Vector2.zero, _pageTabs.Root.sizeDelta);
+            if (_onPractice == null) return;
+
+            RectTransform mistakes = LibraryUi.CreateRect("Mistakes", results);
+            LibraryWidgets.Inset(mistakes, 0f, BUTTON_HEIGHT + GAP, 0f, 0f);
+            _mistakesGroup = mistakes.gameObject.AddComponent<CanvasGroup>();
+            _mistakesHome = mistakes.anchoredPosition;
+            _mistakes = new ResultMistakeView(mistakes, section => _onPractice(_current, section));
+            _practiceTabs = new HomePageTabs(actions, _practicePageNames, page => ShowPage(page, true), 150f, 56f, 22f);
+            LibraryWidgets.Place(_practiceTabs.Root, left, left, Vector2.zero, _practiceTabs.Root.sizeDelta);
+            mistakes.SetAsFirstSibling();
         }
 
         /// <summary>A new run starts on 总评, with the timing page bound and its bars down.</summary>
         private void BindPages(PlayResult result)
         {
-            _paged = result.HasScore && !result.IsAuto;
-            _pageTabs.Root.gameObject.SetActive(_paged);
+            bool hasMistakes = _mistakes != null && result.Mistakes != null && !string.IsNullOrEmpty(result.MistakeChartHash);
+            _lastPage = hasMistakes ? MISTAKES_PAGE : result.HasScore && !result.IsAuto ? TIMING_PAGE : SUMMARY_PAGE;
+            _paged = _lastPage > SUMMARY_PAGE;
+            _pageTabs.Root.gameObject.SetActive(_lastPage == TIMING_PAGE);
+            _practiceTabs?.Root.gameObject.SetActive(hasMistakes);
             _timing.Bind(result);
+            if (hasMistakes) _mistakes.Bind(result);
             EndSwipe();
             _pageMotion.Stop();
-            _page = SUMMARY_PAGE;
-            ApplyPage(SUMMARY_PAGE);
+            _page = hasMistakes && result.LastMistakePractice != null ? MISTAKES_PAGE : SUMMARY_PAGE;
+            _pageProgress = -1f;
+            ApplyPage(_page);
         }
 
         /// <param name="progress">0 on 总评, 1 on 延迟统计, in between mid-turn.</param>
@@ -100,18 +121,22 @@ namespace OpenSekai.App.UI
         {
             if (progress == _pageProgress) return;
             _pageProgress = progress;
-            float shown = Mathf.Clamp01(progress);
-            _summaryPage.anchoredPosition = _summaryHome + new Vector2(-PAGE_DRIFT * progress, 0f);
-            _summaryGroup.alpha = Mathf.Clamp01(1f - shown * 1.6f);
-            _summaryGroup.blocksRaycasts = shown < 0.5f;
-            _summaryPage.gameObject.SetActive(shown < 1f);
-
-            RectTransform timing = _timing.Root;
-            timing.gameObject.SetActive(shown > 0f);
-            timing.anchoredPosition = _timingHome + new Vector2(PAGE_DRIFT * (1f - progress), 0f);
-            _timingGroup.alpha = Mathf.Clamp01((shown - 0.375f) * 1.6f);
+            float shown = Mathf.Clamp(progress, SUMMARY_PAGE, _lastPage);
+            PlacePage(_summaryGroup, _summaryHome, SUMMARY_PAGE, progress, shown);
+            PlacePage(_timingGroup, _timingHome, TIMING_PAGE, progress, shown);
+            if (_mistakesGroup != null) PlacePage(_mistakesGroup, _mistakesHome, MISTAKES_PAGE, progress, shown);
             _pageTabs.Apply(progress);
-            if (shown > 0.4f) _timing.Reveal();
+            if (_lastPage == MISTAKES_PAGE) _practiceTabs.Apply(progress);
+            if (Mathf.Abs(shown - TIMING_PAGE) < 0.6f) _timing.Reveal();
+        }
+
+        private static void PlacePage(CanvasGroup group, Vector2 home, int page, float progress, float shown)
+        {
+            float distance = Mathf.Abs(shown - page);
+            group.gameObject.SetActive(distance < 1f);
+            ((RectTransform)group.transform).anchoredPosition = home + new Vector2(PAGE_DRIFT * (page - progress), 0f);
+            group.alpha = Mathf.Clamp01(1f - distance * 1.6f);
+            group.blocksRaycasts = distance < 0.5f;
         }
 
         // ---------------------------------------------------------------- swiping
@@ -165,11 +190,11 @@ namespace OpenSekai.App.UI
 
             // A finger that stopped before lifting is not a flick.
             float velocity = Time.unscaledTime - _swipeLastTime > 0.1f ? 0f : _swipeVelocity;
-            int from = Mathf.Clamp(Mathf.RoundToInt(_swipeOrigin), 0, PAGE_COUNT - 1);
+            int from = Mathf.Clamp(Mathf.RoundToInt(_swipeOrigin), SUMMARY_PAGE, _lastPage);
             float moved = _pageProgress - from;
             bool far = Mathf.Abs(moved) > HomeTheme.Motion.PAGE_TURN_DISTANCE;
             bool flicked = Mathf.Abs(velocity) > HomeTheme.Motion.PAGE_FLICK_SPEED && Mathf.Sign(-velocity) == Mathf.Sign(moved);
-            int target = far || flicked ? Mathf.Clamp(from + (moved > 0f ? 1 : -1), 0, PAGE_COUNT - 1) : from;
+            int target = far || flicked ? Mathf.Clamp(from + (moved > 0f ? 1 : -1), SUMMARY_PAGE, _lastPage) : from;
             ShowPage(target, true);
         }
 
@@ -179,11 +204,10 @@ namespace OpenSekai.App.UI
             _swiping = false;
         }
 
-        private static float Rubber(float progress)
+        private float Rubber(float progress)
         {
-            float last = PAGE_COUNT - 1;
             if (progress < 0f) return progress * RUBBER;
-            if (progress > last) return last + (progress - last) * RUBBER;
+            if (progress > _lastPage) return _lastPage + (progress - _lastPage) * RUBBER;
             return progress;
         }
 

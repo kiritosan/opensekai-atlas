@@ -113,6 +113,23 @@ namespace OpenSekai.Shared.Playback
             return this;
         }
 
+        public MistakeTimeline Mistakes { get; private set; }
+        public string MistakeChartHash { get; private set; }
+        public MistakePracticeReview LastMistakePractice { get; private set; }
+
+        internal PlayResult WithMistakes(MistakeTimeline mistakes, string chartHash)
+        {
+            Mistakes = mistakes;
+            MistakeChartHash = chartHash;
+            return this;
+        }
+
+        internal PlayResult WithMistakePractice(MistakePracticeReview review)
+        {
+            LastMistakePractice = review;
+            return this;
+        }
+
         /// <summary>User-facing failure text; only set for <see cref="PlayResultKind.LoadError"/>.</summary>
         public string Message { get; }
 
