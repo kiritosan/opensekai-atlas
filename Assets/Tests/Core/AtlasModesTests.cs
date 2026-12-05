@@ -1,0 +1,47 @@
+using System;
+using NUnit.Framework;
+using OpenSekai.Shared.Scoring;
+
+namespace OpenSekai.Tests.Core
+{
+    public sealed class AtlasModesTests
+    {
+        [Test]
+        public void GhostSamplesShareTheSongClockAndRevealTheOvertake()
+        {
+            string key = new string('a', 64);
+            var recorder = new GhostRecorder(2000);
+            recorder.Record(0, 0, 0);
+            recorder.Record(500, 100, 1);
+            recorder.Record(1500, 500, 4);
+            GhostReplay player = recorder.Finish(1990, 650, 5, key, 6);
+            var rival = new GhostReplay(key, 6, new[] { 0, 200, 400, 600 }, new[] { 0, 2, 3, 4 });
+
+            Assert.That(player.At(1000), Is.EqualTo((100, 1)));
+            Assert.That(player.At(2500), Is.EqualTo((650, 5)));
+            Assert.That(player.Compare(rival), Is.EqualTo((50, (long?)1500, 50, -300)));
+            Assert.That(player.Matches(key, 7), Is.False);
+        }
+
+        [Test]
+        public void ReplaysRejectImpossibleScoreCurves()
+        {
+            string key = new string('b', 64);
+            Assert.Throws<ArgumentException>(() => new GhostReplay(key, 6, new[] { 100, 90 }, new[] { 0, 1 }));
+            Assert.Throws<ArgumentException>(() => new GhostReplay(key, 6, new[] { 0, 1000001 }, new[] { 0, 1 }));
+        }
+
+        [Test]
+        public void PatternAnalysisFindsSimultaneousPressesAndADenseLateSegment()
+        {
+            var result = ChartPatterns.Analyze(new[] { 2.0, 2.002, 2.004, 5.0, 5.010 },
+                new[] { 2.0, 15.0, 15.2, 17.0, 19.0, 20.0 }, 3);
+            Assert.That(result.ThreeFingerChords, Is.EqualTo(1));
+            Assert.That(result.HoldFlicks, Is.EqualTo(3));
+            Assert.That(result.LateShare, Is.EqualTo(5d / 6));
+            Assert.That(result.HighlightStart, Is.EqualTo(14.75));
+            Assert.That(result.HighlightEnd, Is.EqualTo(22.75));
+            Assert.That(result.HighlightNotes, Is.EqualTo(5));
+        }
+    }
+}

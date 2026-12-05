@@ -56,6 +56,7 @@ namespace OpenSekai.App.UI
         private Chip _kindChip;
         private Chip _modeChip;
         private Chip _rateChip;
+        private TextMeshProUGUI _ghostComparison;
         private Chip[] _playModeChips;
 
         private GameObject _scoreHero;
@@ -188,6 +189,9 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < _playModes.Length; i++)
                 _playModeChips[i] = new Chip(column, "Mode-" + _playModes[i], infoTop + 156f, CHIP_HEIGHT);
             _rateChip = new Chip(column, "Rate", infoTop + 156f, CHIP_HEIGHT);
+            _ghostComparison = LibraryWidgets.Label("GhostComparison", column, string.Empty, 23f,
+                LibraryTheme.Colors.TextSecondary);
+            TopLeft(_ghostComparison.rectTransform, 0f, infoTop + 207f, COVER_SIZE, 70f);
         }
 
         private void BuildHero(RectTransform results)
@@ -391,6 +395,8 @@ namespace OpenSekai.App.UI
         {
             _shownScore = -1;
             _title.text = result.Title;
+            _ghostComparison.text = OpenSekai.App.Playback.GhostReplayStore.DescribeChallenge(result, "\n");
+            _ghostComparison.gameObject.SetActive(_ghostComparison.text.Length > 0);
             string difficulty = result.Difficulty.ToUpperInvariant();
             _difficulty.text = difficulty;
             _difficulty.color = LibraryTheme.Colors.Difficulty(result.Difficulty);

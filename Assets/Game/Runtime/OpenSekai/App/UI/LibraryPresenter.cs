@@ -35,6 +35,7 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _searchCts;
         private readonly LibraryModel _model = new LibraryModel();
         private IReadOnlyList<SongPackageItem> _items = Array.Empty<SongPackageItem>();
+        internal IReadOnlyList<SongPackageItem> AtlasItems => _items;
         // The page's own copy, so a recorded run can update one package without touching the loader's.
         private Dictionary<string, CustomMusicScorePlayHistorySummary> _history =
             new Dictionary<string, CustomMusicScorePlayHistorySummary>(StringComparer.Ordinal);
@@ -381,7 +382,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            StartPlayback(result.PackageDirectory, result.Title, result.IsAuto, result.Settlement);
+            StartPlayback(result.PackageDirectory, result.Title, result.IsAuto, result.Settlement, ghost: result.GhostOpponent);
         }
 
         internal void OnMistakePractice(PlayResult result, MistakeSection section)
@@ -556,12 +557,12 @@ namespace OpenSekai.App.UI
 
         /// <summary>Starts a session for a package directory; used by rows and by 重试.</summary>
         private void StartPlayback(string packageDirectory, string title, bool isAuto, RankingSettlement retryFrom = null,
-            PracticePlan practice = null)
+            PracticePlan practice = null, GhostReplay ghost = null)
         {
             _playbackCts?.Cancel();
             _playbackCts?.Dispose();
             _playbackCts = new CancellationTokenSource();
-            PlayAsync(packageDirectory, title, isAuto, _playbackCts.Token, retryFrom, practice).Forget();
+            PlayAsync(packageDirectory, title, isAuto, _playbackCts.Token, retryFrom, practice, ghost).Forget();
         }
 
         internal void OnCancelPlayback()
@@ -571,7 +572,7 @@ namespace OpenSekai.App.UI
 
         private async UniTaskVoid PlayAsync(
             string packageDirectory, string title, bool isAuto, CancellationToken cancellationToken, RankingSettlement retryFrom,
-            PracticePlan practice)
+            PracticePlan practice, GhostReplay ghost)
         {
             _isStartingPlayback = true;
             // Decoding a song to measure it would compete with the live's own loading.
@@ -584,11 +585,12 @@ namespace OpenSekai.App.UI
                 PlayStartResult result = await _startPlay(
                     new PlayRequest(packageDirectory, isAuto, SceneManager.Scene.Library) {
                         RetryFrom = retryFrom,
-                        ConstantScroll = practice?.Review?.Original.ConstantScroll ?? LibraryModes.Enabled(LibraryMode.ConstantScroll),
-                        Death = practice == null && LibraryModes.Enabled(LibraryMode.Death),
-                        Perfect = practice == null && LibraryModes.Enabled(LibraryMode.Perfect),
-                        Practice = practice ?? (LibraryModes.Enabled(LibraryMode.Practice)
-                            ? LibraryModes.FullSong() : null)
+                        ConstantScroll = ghost == null && (practice?.Review?.Original.ConstantScroll ?? LibraryModes.Enabled(LibraryMode.ConstantScroll)),
+                        Death = ghost == null && practice == null && LibraryModes.Enabled(LibraryMode.Death),
+                        Perfect = ghost == null && practice == null && LibraryModes.Enabled(LibraryMode.Perfect),
+                        Practice = practice ?? (ghost == null && LibraryModes.Enabled(LibraryMode.Practice)
+                            ? LibraryModes.FullSong() : null),
+                        Ghost = ghost
                     },
                     cancellationToken,
                     message =>

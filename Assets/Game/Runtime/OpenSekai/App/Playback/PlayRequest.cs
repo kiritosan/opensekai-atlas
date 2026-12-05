@@ -23,6 +23,7 @@ namespace OpenSekai.App.Playback
         internal OpenSekai.Shared.Playback.RankingSettlement RetryFrom { get; init; }
 
         public OpenSekai.Shared.Playback.PracticePlan Practice { get; init; }
+        internal OpenSekai.Shared.Scoring.GhostReplay Ghost { get; init; }
         internal bool ConstantScroll { get; init; }
         internal bool Death { get; init; }
         internal bool Perfect { get; init; }

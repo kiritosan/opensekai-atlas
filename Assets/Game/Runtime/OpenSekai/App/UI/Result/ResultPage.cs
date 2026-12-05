@@ -108,6 +108,7 @@ namespace OpenSekai.App.UI
             }
 
             _current = result;
+            OpenSekai.App.Playback.GhostReplayStore.Record(result);
             _accent = accent;
             _ranking = RankingFor(result);
             _celebrateTier = ShouldCelebrate(_ranking);

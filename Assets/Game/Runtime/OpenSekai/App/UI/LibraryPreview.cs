@@ -46,10 +46,12 @@ namespace OpenSekai.App.UI
         private bool CanStart() =>
             Time.unscaledTime - _selectedAt >= LibraryTheme.Motion.SLOW && (_isStill == null || _isStill());
 
-        internal void Select(SongPackageItem item)
+        internal void Select(SongPackageItem item) => SelectSegment(item, null, null);
+
+        internal void SelectSegment(SongPackageItem item, double? from, double? to)
         {
             var selection = LibraryModel.IsPlayable(item) && item?.Entry != null
-                ? new SongPackageItemKey(item.Entry.AudioPath, item.LastWriteTime)
+                ? new SongPackageItemKey(item.Entry.AudioPath, item.LastWriteTime, from, to)
                 : default;
             if (_selection.Equals(selection))
             {
@@ -68,7 +70,7 @@ namespace OpenSekai.App.UI
             _loading = true;
             HoldMenuMusic();
             _load = new CancellationTokenSource();
-            PlayAsync(item.Entry, item.LoudnessLufs, _load.Token).Forget();
+            PlayAsync(item.Entry, item.LoudnessLufs, from, to, _load.Token).Forget();
         }
 
         /// <summary>Silences every voice at once; used when the page leaves the library.</summary>
@@ -134,7 +136,7 @@ namespace OpenSekai.App.UI
             _load = null;
         }
 
-        private async UniTaskVoid PlayAsync(SongPackage package, float? lufs, CancellationToken token)
+        private async UniTaskVoid PlayAsync(SongPackage package, float? lufs, double? from, double? to, CancellationToken token)
         {
             AudioClip clip = null;
             try
@@ -149,7 +151,11 @@ namespace OpenSekai.App.UI
                 _lengthMs = (long)(clip.length * 1000);
                 using (FrameSpans.Measure("preview.length")) _detail.SetAudioLength(_lengthMs);
 
-                float start = PreviewStart(package.Manifest.previewStartTimeSec, clip.length);
+                float start = from.HasValue
+                    ? Mathf.Clamp((float)from.Value, 0f, Mathf.Max(0f, clip.length - 0.2f))
+                    : PreviewStart(package.Manifest.previewStartTimeSec, clip.length);
+                float end = to.HasValue ? Mathf.Clamp((float)to.Value, Mathf.Min(start + 0.2f, clip.length), clip.length)
+                    : Mathf.Min(start + PREVIEW_LENGTH, clip.length);
                 // Starting the stream holds the frame, so it waits for a frame where nothing on screen moves.
                 if (Application.isPlaying) await UniTask.WaitUntil(CanStart, cancellationToken: token);
                 AudioSource source = TakeSource();
@@ -157,7 +163,7 @@ namespace OpenSekai.App.UI
                 source.volume = 0f;
                 using (FrameSpans.Measure("preview.seek")) source.timeSamples = Mathf.Min(clip.samples - 1, Mathf.FloorToInt(start * clip.frequency));
                 using (FrameSpans.Measure("preview.play")) source.Play();
-                _current = new Voice(source, clip, start, Mathf.Min(start + PREVIEW_LENGTH, clip.length), lufs);
+                _current = new Voice(source, clip, start, end, lufs);
                 clip = null;
                 _detail.SetPreviewProgress(0f);
             }
@@ -336,15 +342,20 @@ namespace OpenSekai.App.UI
         {
             internal readonly string Path;
             private readonly DateTime _version;
+            private readonly double? _from;
+            private readonly double? _to;
 
-            internal SongPackageItemKey(string path, DateTime version)
+            internal SongPackageItemKey(string path, DateTime version, double? from, double? to)
             {
                 Path = path;
                 _version = version;
+                _from = from;
+                _to = to;
             }
 
             internal bool Equals(SongPackageItemKey other) =>
-                string.Equals(Path, other.Path, StringComparison.Ordinal) && _version == other._version;
+                string.Equals(Path, other.Path, StringComparison.Ordinal) && _version == other._version
+                && _from == other._from && _to == other._to;
         }
     }
 }

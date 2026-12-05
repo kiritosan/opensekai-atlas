@@ -52,6 +52,13 @@ namespace OpenSekai.App.Playback
                 && SonolusLevelInstaller.Shared.FindPlayableInstalled(server, level)?.RootDirectory == item.Entry.RootDirectory)
                 return source.SonolusLevelUrl;
 
+            return InstalledReferenceFor(item, source);
+        }
+
+        internal static string InstalledReferenceFor(SongPackageItem item) => InstalledReferenceFor(item, item.Source);
+
+        private static string InstalledReferenceFor(SongPackageItem item, SongPackageSource source)
+        {
             string audioHash = AudioHashOf(item.Entry.AudioPath);
             if (!IsHash(audioHash)) return null;
             var manifest = item.Entry.Manifest;

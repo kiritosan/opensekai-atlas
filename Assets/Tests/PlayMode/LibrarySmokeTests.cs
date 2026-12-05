@@ -837,7 +837,8 @@ namespace OpenSekai.Tests.PlayMode
                 var start = PlayService.Instance.StartAsync(request, CancellationToken.None).AsTask();
                 yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "starting a manual run");
                 Assert.That(start.Result.Started, Is.True, start.Result.Message);
-                yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current?.HasScore == true,
+                yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current is { HasScore: true } result
+                    && result.PackageDirectory == directory,
                     25f, "returning to the result after both taps time out");
 
                 var page = Object.FindFirstObjectByType<ResultPage>();
@@ -861,6 +862,147 @@ namespace OpenSekai.Tests.PlayMode
             }
             finally { Directory.Delete(directory, recursive: true); }
         }
+
+        [UnityTest]
+        public IEnumerator AtlasModesOpenFromTheLibraryAndGhostCanChallengeARecordedRun()
+        {
+            yield return LibrarySceneBootsAndShowsThePage();
+            var library = Object.FindFirstObjectByType<LibraryScreen>();
+            library.GetComponentsInChildren<Button>(true).Single(button => button.name == "OpenAtlasModes").onClick.Invoke();
+            var modes = library.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == "AtlasModes");
+            Assert.That(modes.gameObject.activeInHierarchy, Is.True);
+            Assert.That(library.TryHandleBack(), Is.True);
+
+            string id = "ghost-play-" + System.Guid.NewGuid().ToString("N");
+            string directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), id)).FullName;
+            string previous = GhostReplayStore.DirectoryOverride;
+            GhostReplayStore.DirectoryOverride = Path.Combine(directory, "ghosts");
+            try
+            {
+                WriteShortNextRushMistakePackage(directory, id);
+                var start = PlayService.Instance.StartAsync(new PlayRequest(directory, false, Sekai.SceneManager.Scene.Library),
+                    CancellationToken.None).AsTask();
+                yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "starting a ghost recording");
+                Assert.That(start.Result.Started, Is.True, start.Result.Message);
+                yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current is { GhostReplay: not null } recordedRun
+                    && recordedRun.PackageDirectory == directory,
+                    25f, "recording a normal manual run");
+                var replay = Object.FindFirstObjectByType<ResultPage>().Current.GhostReplay;
+                string saved = Path.Combine(GhostReplayStore.DirectoryOverride, replay.ChartKey + ".txt");
+                yield return WaitFor(() => File.Exists(saved), BOOT_TIMEOUT_SECONDS, "saving the personal best ghost");
+                var read = GhostReplayStore.ReadBest(replay.ChartKey);
+                yield return WaitFor(() => read.IsCompleted, BOOT_TIMEOUT_SECONDS, "reading the saved ghost");
+                Assert.That(read.Result?.Scores, Is.EqualTo(replay.Scores));
+
+                // Import the same portable representation that the library pastes for friend challenges.
+                var opponent = GhostReplayStore.Import(GhostReplayStore.Export(read.Result));
+                var challenge = new PlayRequest(directory, false, Sekai.SceneManager.Scene.Library) { Ghost = opponent };
+                start = PlayService.Instance.StartAsync(challenge, CancellationToken.None).AsTask();
+                yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "starting a ghost challenge");
+                Assert.That(start.Result.Started, Is.True, start.Result.Message);
+                yield return WaitFor(() => Object.FindFirstObjectByType<GhostHud>() != null, BOOT_TIMEOUT_SECONDS, "displaying the ghost HUD");
+                yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current?.GhostOpponent != null,
+                    25f, "displaying the ghost differential");
+                var result = Object.FindFirstObjectByType<ResultPage>().Current;
+                Assert.That(result.GhostReplay.Compare(opponent).FinalDelta, Is.Zero);
+            }
+            finally
+            {
+                GhostReplayStore.DirectoryOverride = previous;
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AtlasExpeditionCarriesLifeThroughThreeBranchesAndRestoresTheRoutePage()
+        {
+            string id = "expedition-" + System.Guid.NewGuid().ToString("N");
+            var packages = SongPackageManager.Shared;
+            string[] directories = Enumerable.Range(0, 5).Select(index => Path.Combine(packages.RootDirectory, id + "-" + index)).ToArray();
+            string clipboard = GUIUtility.systemCopyBuffer;
+            try
+            {
+                for (int index = 0; index < directories.Length; index++)
+                {
+                    Directory.CreateDirectory(directories[index]);
+                    WriteShortLegacyPackage(directories[index], id + "-" + index, index);
+                }
+                var items = packages.RescanItems().Where(item => directories.Contains(item.Entry.RootDirectory)).ToArray();
+                var route = ExpeditionRoute.Generate(items, new System.DateTime(2026, 12, 5));
+                Assert.That(route.Week, Is.EqualTo("2026-11-30"));
+                Assert.That(ExpeditionRoute.Generate(items.Reverse(), new System.DateTime(2026, 12, 6)).Share(), Is.EqualTo(route.Share()));
+
+                yield return LibrarySceneBootsAndShowsThePage();
+                var library = Object.FindFirstObjectByType<LibraryScreen>();
+                library.Refresh();
+                library.GetComponentsInChildren<Button>(true).Single(button => button.name == "OpenAtlasModes").onClick.Invoke();
+                var modes = ActiveAtlasModes();
+                GUIUtility.systemCopyBuffer = route.Share();
+                AtlasButtons(modes, "粘贴路线").Single().onClick.Invoke();
+                var run = ExpeditionRun.Current;
+                var expectedLife = new[] { 932, 1000, 932 };
+                for (int stage = 0; stage < ExpeditionRoute.STAGES; stage++)
+                {
+                    int nextStage = stage + 1;
+                    AtlasButtons(modes, "开打").ElementAt(stage == 1 ? 1 : 0).onClick.Invoke();
+                    yield return WaitFor(() => Object.FindFirstObjectByType<SoloLiveController>() != null,
+                        BOOT_TIMEOUT_SECONDS, "starting an expedition stage");
+                    yield return WaitFor(() => run.Stage == nextStage && ActiveAtlasModes() != null,
+                        30f, "returning to the expedition route after a completed stage");
+                    Assert.That(run.Life, Is.EqualTo(expectedLife[stage]));
+                    modes = ActiveAtlasModes();
+                }
+                Assert.That(run.Cleared, Is.True);
+                AtlasButtons(modes, "复制战报").Single().onClick.Invoke();
+                Assert.That(ExpeditionRoute.Parse(GUIUtility.systemCopyBuffer).Share(), Is.EqualTo(route.Share()));
+            }
+            finally
+            {
+                GUIUtility.systemCopyBuffer = clipboard;
+                foreach (string directory in directories)
+                    if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+                packages.RescanItems();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AtlasPatternsFilterCompiledChartsAndPreviewTheSelectedPhrase()
+        {
+            yield return LibrarySceneBootsAndShowsThePage();
+            string id = "atlas-patterns-" + System.Guid.NewGuid().ToString("N");
+            string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), id)).FullName;
+            var host = new GameObject("AtlasPatternTest", typeof(RectTransform));
+            try
+            {
+                string directory = Directory.CreateDirectory(Path.Combine(root, id)).FullName;
+                WriteShortLegacyPackage(directory, id, chord: true);
+                var items = new SongPackageManager(root).LoadItems();
+                (SongPackageItem Item, double Start, double End)? preview = null;
+                using var panel = new AtlasModesPanel(host.transform, (item, start, end) => preview = (item, start, end), null, null);
+                panel.Open(items, false);
+                host.GetComponentsInChildren<Button>().Single(button => button.name == "Tab2").onClick.Invoke();
+                var modes = host.GetComponentInChildren<RectTransform>().Find("AtlasModes");
+                AtlasButtons(modes, "三键以上同押").Single().onClick.Invoke();
+                yield return WaitFor(() => AtlasButtons(modes, "试听").Any(), BOOT_TIMEOUT_SECONDS,
+                    "showing a chart with a three-key chord");
+                AtlasButtons(modes, "试听").Single().onClick.Invoke();
+                Assert.That(preview?.Item, Is.SameAs(items.Single()));
+                Assert.That(preview.Value.End - preview.Value.Start, Is.EqualTo(8d).Within(0.001));
+                AtlasButtons(modes, "长条接划").Single().onClick.Invoke();
+                Assert.That(AtlasButtons(modes, "试听"), Is.Empty);
+            }
+            finally
+            {
+                Object.Destroy(host);
+                Directory.Delete(root, recursive: true);
+            }
+        }
+
+        private static RectTransform ActiveAtlasModes() => Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None)
+            .FirstOrDefault(rect => rect.name == "AtlasModes");
+
+        private static System.Collections.Generic.IEnumerable<Button> AtlasButtons(Transform modes, string label) =>
+            modes.GetComponentsInChildren<Button>().Where(button => button.GetComponentInChildren<TextMeshProUGUI>()?.text == label);
 
         [UnityTest]
         public IEnumerator FullSongPracticeShowsAnUnsavedResultAfterPausingAndSeeking()
@@ -2400,7 +2542,7 @@ namespace OpenSekai.Tests.PlayMode
             retry.onClick.Invoke();
         }
 
-        private static void WriteShortLegacyPackage(string directory, string id)
+        private static void WriteShortLegacyPackage(string directory, string id, int tickOffset = 0, bool chord = false)
         {
             var manifest = new SongPackageManifest
             {
@@ -2415,8 +2557,13 @@ namespace OpenSekai.Tests.PlayMode
             File.WriteAllText(package.ManifestPath, Newtonsoft.Json.JsonConvert.SerializeObject(manifest));
             var chart = new ChartDocument { MusicScoreTicksMax = 2880 };
             chart.MusicScoreEventDataList.Add(new ChartEvent { id = 1, eventType = ChartEventType.BPM, changeValue = 120 });
-            chart.NoteList.Add(new ChartNote(1, 480, 4, 6, NoteCategory.Normal));
+            chart.NoteList.Add(new ChartNote(1, 480 + tickOffset, 4, 6, NoteCategory.Normal));
             chart.NoteList.Add(new ChartNote(2, 1440, 5, 7, NoteCategory.Normal));
+            if (chord)
+            {
+                chart.NoteList.Add(new ChartNote(3, 480, 0, 2, NoteCategory.Normal));
+                chart.NoteList.Add(new ChartNote(4, 480, 8, 10, NoteCategory.Normal));
+            }
             OpenSekai.Infrastructure.Charts.ChartFileReader.Write(package, chart);
             WriteTimingWave(package.AudioPath);
         }

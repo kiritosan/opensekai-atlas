@@ -116,6 +116,15 @@ namespace OpenSekai.Shared.Playback
         public MistakeTimeline Mistakes { get; private set; }
         public string MistakeChartHash { get; private set; }
         public MistakePracticeReview LastMistakePractice { get; private set; }
+        public GhostReplay GhostReplay { get; private set; }
+        public GhostReplay GhostOpponent { get; private set; }
+
+        internal PlayResult WithGhost(GhostReplay replay, GhostReplay opponent)
+        {
+            GhostReplay = replay;
+            GhostOpponent = opponent;
+            return this;
+        }
 
         internal PlayResult WithMistakes(MistakeTimeline mistakes, string chartHash)
         {

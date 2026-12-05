@@ -80,6 +80,12 @@ namespace OpenSekai.App.UI
 
         private void Start()
         {
+            if (ExpeditionRun.TakeReturn())
+            {
+                FinishBuild();
+                _view.ShowAtlasModes(true);
+                return;
+            }
             var result = PlayResultHandoff.Take();
             if (result == null) return;
             using (FrameSpans.Measure("library.finishBuild")) FinishBuild();

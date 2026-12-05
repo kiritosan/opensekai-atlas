@@ -127,6 +127,7 @@ namespace Sekai.Core.Live
 			_liveLogic?.RefreshInput();
 			BeginLatencyCapture();
 			_forcedFinish = false;
+			BeginGhost();
 			if (PracticePlan != null)
 			{
 				StartPractice();
@@ -343,6 +344,7 @@ namespace Sekai.Core.Live
 			{
 				_liveLogic?.OnInput();
 			}
+			RecordGhost();
 			if (state == LiveControllerState.Playing && _practice == null && _liveLogic?.Session.PerfectBroken == true)
 			{
 				// 完美 mode: the first judgement below PERFECT starts the song over. It is a retry, not
@@ -828,7 +830,8 @@ namespace Sekai.Core.Live
 						.WithRate(double.IsInfinity(_rateLow) ? 1d : _rateLow, double.IsInfinity(_rateHigh) ? 1d : _rateHigh,
 							PracticePlan?.JudgmentFollows ?? false)
 						.WithTiming(_liveLogic?.scoreLogic?.SummarizeTimings())
-						.WithMistakes(mistakes, _context.ChartHash));
+						.WithMistakes(mistakes, _context.ChartHash)
+						.WithGhost(FinishGhost(free, kind, score), free.Ghost));
 				}
 			}
 

@@ -152,6 +152,10 @@ namespace OpenSekai.App.Playback
                 if (request.Practice?.Review is { } review &&
                     !string.Equals(review.Original.MistakeChartHash, chartHash, StringComparison.Ordinal))
                     return Result(PlayStartStatus.Failed, "谱面已更新，请重新打歌后再练习难段。");
+                if (request.Ghost != null && (stageLevel != null || request.IsAuto || request.Practice != null
+                    || request.DanSong != null || request.ConstantScroll || request.Death || request.Perfect
+                    || !request.Ghost.Matches(chartHash, PlaySessionContext.RULES_VERSION)))
+                    return Result(PlayStartStatus.Failed, "幽灵仅适用于同一版本谱面的普通手动演奏。");
                 bool ranked = !request.ConstantScroll && !request.IsAuto && request.Practice == null && (request.DanRanked ?? temporary?.Ranked ??
                     ((await ChartRankLookup.ReadInstalledAsync(SongPackageSource.Read(entry), entry))?.Matches(chartHash, entry.Manifest.playLevel) == true));
                 if (stageLevel != null)
@@ -231,6 +235,8 @@ namespace OpenSekai.App.Playback
                 if (boot.Practice != null && !boot.ResolvePracticeRange(audioDuration))
                     return Result(PlayStartStatus.Failed, "练习片段超出谱面与歌曲的范围，请调整起止时间。");
                 boot.CustomMusicScoreKey = chartHash;
+                boot.Ghost = request.Ghost;
+                if (request.Ghost != null) boot.CreateGhostHud = OpenSekai.App.UI.GhostHud.Create;
                 boot.Death = request.Death;
                 boot.ConstantScroll = request.ConstantScroll;
                 boot.Perfect = request.Perfect;

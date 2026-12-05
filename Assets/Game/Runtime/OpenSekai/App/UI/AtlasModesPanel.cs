@@ -1,0 +1,477 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
+using Newtonsoft.Json;
+using OpenSekai.App.Playback;
+using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Scoring;
+using Sekai;
+using Sekai.Live;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace OpenSekai.App.UI
+{
+    internal sealed class AtlasModesPanel : IDisposable
+    {
+        private const int EXPEDITION = 0;
+        private const int GHOST = 1;
+        private const int PATTERNS = 2;
+        private const int PAGE_ROWS = 4;
+        private static readonly string[] _patternNames = { "最密片段", "三键以上同押", "长条接划", "后段爆发" };
+
+        private readonly RectTransform _root;
+        private readonly HomePageTabs _tabs;
+        private readonly TMP_InputField _search;
+        private readonly TextMeshProUGUI _info;
+        private readonly TextMeshProUGUI _message;
+        private readonly Button _previous;
+        private readonly Button _next;
+        private readonly AtlasAction[] _commands = new AtlasAction[4];
+        private readonly AtlasRow[] _rows = new AtlasRow[PAGE_ROWS];
+        private readonly Action<SongPackageItem, double, double> _preview;
+        private readonly Action _stopPreview;
+        private readonly Action _resumePreview;
+        private AtlasChart[] _charts = Array.Empty<AtlasChart>();
+        private IReadOnlyList<SongPackageItem> _items = Array.Empty<SongPackageItem>();
+        private CancellationTokenSource _scan;
+        private CancellationTokenSource _operation;
+        private ChartPattern _pattern;
+        private int _tab;
+        private int _page;
+        private string _searchText = string.Empty;
+
+        internal bool IsOpen => _root != null && _root.gameObject.activeSelf;
+
+        internal AtlasModesPanel(Transform parent, Action<SongPackageItem, double, double> preview,
+            Action stopPreview, Action resumePreview)
+        {
+            _preview = preview;
+            _stopPreview = stopPreview;
+            _resumePreview = resumePreview;
+            _root = LibraryUi.CreateRect("AtlasModes", parent);
+            LibraryUi.Stretch(_root);
+            Image shade = LibraryUi.CreateImage("Shade", _root, new Color(0f, 0f, 0f, 0.72f));
+            LibraryUi.Stretch(shade.rectTransform);
+            shade.raycastTarget = true;
+            Image card = LibraryWidgets.Panel("AtlasCard", _root, LibraryTheme.Radius.PANEL, LibraryTheme.Colors.Ground);
+            LibraryWidgets.Inset(card.rectTransform, 100f, 55f, 100f, 55f);
+            LibraryWidgets.Outline(card, LibraryTheme.Radius.PANEL);
+            RectTransform body = card.rectTransform;
+            var title = LibraryWidgets.Label("Title", body, "玩法与找谱", 38f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            LibraryWidgets.TopStrip(title.rectTransform, 36f, 250f, 18f, 60f);
+            Button close = LibraryWidgets.PillButton("Close", body, "返回曲库", Close, 170, 53,
+                LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary, sound: UiCue.Back);
+            PlaceTopRight((RectTransform)close.transform, 30, 24, 170, 53);
+            _tabs = new HomePageTabs(body, new[] { "谱面远征", "异步幽灵", "按手法找谱" }, SetTab, 174f, 52f, 22f);
+            LibraryWidgets.Place(_tabs.Root, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(36f, -89f), _tabs.Root.sizeDelta);
+            _search = LibraryWidgets.TextField("Filter", body, 54f, "搜索曲名或作者", LibraryIcon.Search);
+            PlaceTopRight((RectTransform)_search.transform, 32, 88, 310, 54);
+            _search.onValueChanged.AddListener(value => { _searchText = value.Trim(); _page = 0; Refresh(); });
+            _info = LibraryWidgets.Label("Info", body, string.Empty, 23f, LibraryTheme.Colors.TextSecondary);
+            LibraryWidgets.TopStrip(_info.rectTransform, 36, 36, 153, 51);
+            for (int i = 0; i < _commands.Length; i++)
+            {
+                _commands[i] = new AtlasAction(body);
+                LibraryWidgets.Place(_commands[i].Rect, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(36f + i * 204f, -211f), new Vector2(188, 52));
+            }
+            for (int i = 0; i < _rows.Length; i++) _rows[i] = new AtlasRow(body, 277f + i * 79f);
+            _message = LibraryWidgets.Label("Message", body, string.Empty, 22f, LibraryTheme.Colors.TextSecondary);
+            LibraryWidgets.BottomStrip(_message.rectTransform, 36, 325, 14, 57);
+            _previous = LibraryWidgets.PillButton("Previous", body, "上一页", () => { _page--; Refresh(); }, 136, 48,
+                LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
+            _next = LibraryWidgets.PillButton("Next", body, "下一页", () => { _page++; Refresh(); }, 136, 48,
+                LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
+            Vector2 bottomRight = new Vector2(1f, 0f);
+            LibraryWidgets.Place((RectTransform)_previous.transform, bottomRight, bottomRight, new Vector2(-176, 16), new Vector2(136, 48));
+            LibraryWidgets.Place((RectTransform)_next.transform, bottomRight, bottomRight, new Vector2(-30, 16), new Vector2(136, 48));
+            _root.gameObject.SetActive(false);
+        }
+
+        internal void Open(IReadOnlyList<SongPackageItem> items, bool returning)
+        {
+            _items = items.ToArray();
+            _root.gameObject.SetActive(true);
+            _root.SetAsLastSibling();
+            _page = 0;
+            _message.text = string.Empty;
+            if (returning) _tab = EXPEDITION;
+            _tabs.Apply(_tab);
+            _charts = Array.Empty<AtlasChart>();
+            Refresh();
+            Scan().Forget();
+        }
+
+        private async UniTaskVoid Scan()
+        {
+            _scan?.Cancel();
+            var source = new CancellationTokenSource();
+            _scan = source;
+            try
+            {
+                var config = new ChartConversionSettings(ResourceCatalog.LiveBundleConfig.Load());
+                var items = _items;
+                var charts = await Task.Run(() => AtlasChartIndex.Scan(items, config, source.Token), source.Token);
+                if (!source.IsCancellationRequested && IsOpen && _scan == source)
+                {
+                    _charts = charts;
+                    Refresh();
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception error)
+            {
+                if (IsOpen) ShowError(error);
+            }
+            finally
+            {
+                if (_scan == source) _scan = null;
+                source.Dispose();
+                if (IsOpen) Refresh();
+            }
+        }
+
+        private void SetTab(int tab)
+        {
+            if (_operation != null) return;
+            _tab = tab;
+            _page = 0;
+            _message.text = string.Empty;
+            _tabs.Apply(tab);
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            if (!IsOpen) return;
+            foreach (var command in _commands) command.Bind(null, null);
+            foreach (var row in _rows) row.Hide();
+            _previous.gameObject.SetActive(false);
+            _next.gameObject.SetActive(false);
+            _search.gameObject.SetActive(_tab != EXPEDITION);
+            switch (_tab)
+            {
+                case EXPEDITION: BindExpedition(); break;
+                case GHOST: BindGhosts(); break;
+                case PATTERNS: BindPatterns(); break;
+            }
+        }
+
+        private void BindExpedition()
+        {
+            var run = ExpeditionRun.Current;
+            _commands[0].Bind("生成本周路线", () => BeginExpedition(false));
+            _commands[1].Bind("粘贴路线", () => BeginExpedition(true));
+            _commands[2].Bind("复制路线", run == null ? null : () => Copy(run.Route.Share(), "远征路线已复制。"));
+            _commands[3].Bind("复制战报", run is { Finished: true } ? () => Copy(ExpeditionSummary(run) + "\n"
+                + run.RouteTaken + "\n" + run.Route.Share(), "远征战报已复制。") : null);
+            if (run == null)
+            {
+                _info.text = _scan != null ? "正在检查曲库…" : "三站连打。后两站各有一条回血路线。";
+                return;
+            }
+            _info.text = ExpeditionSummary(run);
+            if (!run.Finished)
+            {
+                for (int choice = 0; choice < (run.Stage == 0 ? 1 : 2); choice++)
+                {
+                    int option = choice;
+                    var song = run.Route.GetSong(run.Stage, choice);
+                    string summary = choice == 0 ? "继承当前生命" : $"通关回复 {ExpeditionRun.RECOVERY} 生命";
+                    var item = _items.FirstOrDefault(value => value.ScoreKey == song.ScoreKey);
+                    if (item?.Entry != null) summary = $"Lv.{item.Entry.Manifest.playLevel}  ·  " + summary;
+                    _rows[choice].Bind(song.Title, summary, "开打", () => Launch((token, status) => run.PlayAsync(option, token, status)), null, null);
+                }
+            }
+            if (!string.IsNullOrEmpty(run.LastResult))
+                _rows[3].Bind("上一站", run.LastResult, null, null, null, null);
+            if (run.Finished) _rows[0].Bind("走过的路线", run.RouteTaken, null, null, null, null);
+        }
+
+        private static string ExpeditionSummary(ExpeditionRun run) =>
+            $"{run.Route.Week} 周路线  ·  {(run.Finished ? run.Cleared ? "远征通关" : "远征结束" : $"第 {run.Stage + 1} / {ExpeditionRoute.STAGES} 站")}"
+            + $"  ·  生命 {run.Life}  ·  总分 {run.TotalScore:N0}";
+
+        private async void BeginExpedition(bool import)
+        {
+            if (_operation != null) return;
+            var source = new CancellationTokenSource();
+            _operation = source;
+            try
+            {
+                if (import) ExpeditionRun.Begin(ExpeditionRoute.Parse(GUIUtility.systemCopyBuffer));
+                else
+                {
+                    if (_scan != null) { _message.text = "曲库仍在检查，请稍候。"; return; }
+                    var items = _charts.Select(chart => chart.Item).ToArray();
+                    _message.text = "正在固定路线所用的谱面版本…";
+                    var route = await Task.Run(() => ExpeditionRoute.Generate(items, DateTime.UtcNow), source.Token);
+                    if (!IsOpen || source.IsCancellationRequested) return;
+                    ExpeditionRun.Begin(route);
+                }
+                _message.text = string.Empty;
+                Refresh();
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception error) { if (IsOpen) ShowError(error); }
+            finally
+            {
+                _operation = null;
+                source.Dispose();
+            }
+        }
+
+        private void BindGhosts()
+        {
+            var last = GhostReplayStore.LastChallenge;
+            _info.text = last?.GhostReplay == null ? "普通手动完整演奏会保存个人最佳幽灵。"
+                : last.Title + "  ·  " + GhostReplayStore.DescribeChallenge(last, "  ·  ");
+            _commands[0].Bind("粘贴好友幽灵", ImportGhost);
+            if (last?.GhostReplay != null)
+                _commands[1].Bind("复制对战记录", () => Copy(GhostReplayStore.Export(last.GhostReplay), "本局幽灵已复制。"));
+            var items = _items.Where(DanLibrarySong.IsCandidate).Where(Matches).ToArray();
+            BindPages(items.Length);
+            for (int row = 0; row < _rows.Length && _page * PAGE_ROWS + row < items.Length; row++)
+            {
+                var item = items[_page * PAGE_ROWS + row];
+                _rows[row].Bind(LibraryModel.BuildTitle(item), $"Lv.{item.Entry.Manifest.playLevel}",
+                    "挑战自己", () => UseBestGhost(item, false), "复制最佳", () => UseBestGhost(item, true));
+            }
+        }
+
+        private async void UseBestGhost(SongPackageItem item, bool copy)
+        {
+            if (_operation != null) return;
+            try
+            {
+                var replay = await GhostReplayStore.ReadBest(item.ScoreKey);
+                if (!IsOpen || _tab != GHOST) return;
+                if (replay?.Matches(item.ScoreKey, PlaySessionContext.RULES_VERSION) != true)
+                {
+                    if (copy) _message.text = "请先完整手动打完这张谱面，生成可分享的幽灵。";
+                    else Launch((token, status) => StartChart(item, token, status));
+                    return;
+                }
+                if (copy) Copy(GhostReplayStore.Export(replay), "个人最佳幽灵已复制。");
+                else PlayGhost(item, replay);
+            }
+            catch (Exception error) { if (IsOpen) ShowError(error); }
+        }
+
+        private void ImportGhost()
+        {
+            if (_operation != null) return;
+            try
+            {
+                var replay = GhostReplayStore.Import(GUIUtility.systemCopyBuffer);
+                if (replay.RulesVersion != PlaySessionContext.RULES_VERSION) throw new FormatException("幽灵使用了不同的计分规则。");
+                var item = _items.FirstOrDefault(value => DanLibrarySong.IsCandidate(value) && replay.Matches(value.ScoreKey, PlaySessionContext.RULES_VERSION));
+                if (item == null) throw new FormatException("请先导入这份幽灵对应的谱面版本。");
+                PlayGhost(item, replay);
+            }
+            catch (Exception error) { ShowError(error); }
+        }
+
+        private void PlayGhost(SongPackageItem item, GhostReplay ghost) =>
+            Launch((token, status) => StartChart(item, token, status, ghost: ghost));
+
+        private void BindPatterns()
+        {
+            _info.text = _scan == null ? "按谱面结构排序，点「试听」跳到最密的八秒。" : "正在分析已安装谱面…";
+            for (int i = 0; i < _patternNames.Length; i++)
+            {
+                ChartPattern filter = (ChartPattern)i;
+                _commands[i].Bind(_patternNames[i], () =>
+                {
+                    _pattern = filter;
+                    _page = 0;
+                    Refresh();
+                }, _pattern == filter);
+            }
+            var charts = _charts.Where(chart => Matches(chart.Item) && chart.Patterns.Rank(_pattern) > 0)
+                .OrderByDescending(chart => chart.Patterns.Rank(_pattern))
+                .ThenBy(chart => LibraryModel.BuildTitle(chart.Item), StringComparer.CurrentCultureIgnoreCase).ToArray();
+            BindPages(charts.Length);
+            for (int row = 0; row < _rows.Length && _page * PAGE_ROWS + row < charts.Length; row++)
+            {
+                AtlasChart chart = charts[_page * PAGE_ROWS + row];
+                ChartPatterns stats = chart.Patterns;
+                string summary = $"Lv.{chart.Item.Entry.Manifest.playLevel}  ·  三键同押 {stats.ThreeFingerChords}"
+                    + $"  ·  长条接划 {stats.HoldFlicks}  ·  后段键数 {stats.LateShare:P0}";
+                _rows[row].Bind(LibraryModel.BuildTitle(chart.Item), summary, "试听", () => _preview(chart.Item,
+                    stats.HighlightStart + chart.AudioOffset, stats.HighlightEnd + chart.AudioOffset), "练这段",
+                    () => PracticeSegment(chart), "存剪辑", () => SaveSegment(chart));
+            }
+            if (_scan == null && charts.Length == 0) _info.text = "当前曲库没有符合筛选的可分析谱面。";
+        }
+
+        private static PracticeTemplate SegmentTemplate() => PracticeForm.ReadSequence("密集片段", "0.8x, 1x");
+
+        private void PracticeSegment(AtlasChart chart)
+        {
+            var stats = chart.Patterns;
+            var plan = LibraryModes.Clip(stats.HighlightStart, stats.HighlightEnd, SegmentTemplate());
+            Launch((token, status) => StartChart(chart.Item, token, status, plan));
+        }
+
+        private void SaveSegment(AtlasChart chart)
+        {
+            try
+            {
+                PracticeClipStore.Shared.Save(new PracticeClip
+                {
+                    Id = Guid.NewGuid().ToString("N"),
+                    ChartKey = ClipsScreen.ChartKeyOf(chart.Item),
+                    Song = LibraryModel.BuildTitle(chart.Item),
+                    From = chart.Patterns.HighlightStart,
+                    To = chart.Patterns.HighlightEnd,
+                    Template = SegmentTemplate()
+                });
+                _message.text = "片段已保存到「剪辑」。";
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                ShowError(error);
+            }
+        }
+
+        private static UniTask<PlayStartResult> StartChart(SongPackageItem item, CancellationToken token, Action<string> status,
+            PracticePlan practice = null, GhostReplay ghost = null) =>
+            PlayService.Instance.StartAsync(new PlayRequest(item.Entry.RootDirectory, false, SceneManager.Scene.Library)
+            {
+                Practice = practice,
+                Ghost = ghost
+            }, token, status);
+
+        private async void Launch(Func<CancellationToken, Action<string>, UniTask<PlayStartResult>> play)
+        {
+            if (_operation != null) return;
+            var source = new CancellationTokenSource();
+            _operation = source;
+            _stopPreview?.Invoke();
+            try
+            {
+                var result = await play(source.Token, message => { if (IsOpen) _message.text = message; });
+                if (!result.Started && IsOpen) _message.text = result.Message;
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception error) { if (IsOpen) ShowError(error); }
+            finally
+            {
+                _operation = null;
+                source.Dispose();
+            }
+        }
+
+        private bool Matches(SongPackageItem item) => _searchText.Length == 0
+            || LibraryModel.BuildTitle(item).IndexOf(_searchText, StringComparison.OrdinalIgnoreCase) >= 0
+            || (item.Entry.Manifest.userName ?? string.Empty).IndexOf(_searchText, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        private void BindPages(int count)
+        {
+            _page = Math.Clamp(_page, 0, Math.Max(0, (count - 1) / PAGE_ROWS));
+            _previous.gameObject.SetActive(_page > 0);
+            _next.gameObject.SetActive((_page + 1) * PAGE_ROWS < count);
+        }
+
+        private void ShowError(Exception error) =>
+            _message.text = error is JsonException or ArgumentException or OverflowException
+                ? "剪贴板中的记录格式无效。" : error.Message;
+
+        private void Copy(string text, string notice)
+        {
+            ClipboardImport.Copy(text);
+            _message.text = notice;
+        }
+
+        internal void Close()
+        {
+            if (!IsOpen) return;
+            _scan?.Cancel();
+            _operation?.Cancel();
+            _root.gameObject.SetActive(false);
+            _resumePreview?.Invoke();
+        }
+
+        public void Dispose()
+        {
+            _scan?.Cancel();
+            _operation?.Cancel();
+        }
+
+        private static void PlaceTopRight(RectTransform rect, float right, float top, float width, float height) =>
+            LibraryWidgets.Place(rect, Vector2.one, Vector2.one, new Vector2(-right, -top), new Vector2(width, height));
+
+        private sealed class AtlasAction
+        {
+            private readonly Button _button;
+            private readonly TextMeshProUGUI _text;
+            private Action _click;
+
+            internal AtlasAction(Transform parent)
+            {
+                _button = LibraryWidgets.PillButton("Action", parent, string.Empty, () => _click?.Invoke(), 130, 48,
+                    LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
+                _text = _button.GetComponentInChildren<TextMeshProUGUI>();
+            }
+
+            internal RectTransform Rect => (RectTransform)_button.transform;
+
+            internal void Bind(string label, Action click, bool selected = false)
+            {
+                _click = click;
+                _text.text = label ?? string.Empty;
+                _button.interactable = !selected;
+                _button.gameObject.SetActive(click != null);
+            }
+        }
+
+        private sealed class AtlasRow
+        {
+            private readonly Image _body;
+            private readonly TextMeshProUGUI _title;
+            private readonly TextMeshProUGUI _detail;
+            private readonly AtlasAction _first;
+            private readonly AtlasAction _second;
+            private readonly AtlasAction _third;
+
+            internal AtlasRow(Transform parent, float top)
+            {
+                _body = LibraryWidgets.Panel("ChartOption", parent, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Control);
+                LibraryWidgets.TopStrip(_body.rectTransform, 36, 36, top, 76);
+                _title = LibraryWidgets.Label("Title", _body.transform, string.Empty, 25,
+                    LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+                _detail = LibraryWidgets.Label("Details", _body.transform, string.Empty, 20, LibraryTheme.Colors.TextSecondary);
+                LibraryWidgets.TopStrip(_title.rectTransform, 20, 475, 6, 33);
+                LibraryWidgets.TopStrip(_detail.rectTransform, 20, 475, 40, 29);
+                _first = new AtlasAction(_body.transform);
+                _second = new AtlasAction(_body.transform);
+                _third = new AtlasAction(_body.transform);
+                PlaceTopRight(_first.Rect, 314, 14, 142, 48);
+                PlaceTopRight(_second.Rect, 164, 14, 142, 48);
+                PlaceTopRight(_third.Rect, 14, 14, 142, 48);
+            }
+
+            internal void Hide() => _body.gameObject.SetActive(false);
+
+            internal void Bind(string title, string details, string first, Action onFirst, string second, Action onSecond,
+                string third = null, Action onThird = null)
+            {
+                _body.gameObject.SetActive(true);
+                _title.text = title;
+                _detail.text = details;
+                _first.Bind(first, onFirst);
+                _second.Bind(second, onSecond);
+                _third.Bind(third, onThird);
+            }
+        }
+    }
+}

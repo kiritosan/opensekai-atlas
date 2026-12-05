@@ -88,6 +88,7 @@ namespace OpenSekai.App.UI
         private LibraryLoadingOverlay _loadingOverlay;
         private LibraryActionsPanel _actionsPanel;
         private LibraryChartInfoPanel _chartInfo;
+        private AtlasModesPanel _atlasModes;
         private readonly HashSet<SongPackageItem> _checking = new HashSet<SongPackageItem>();
 
         /// <param name="presented">Whether the page starts on screen; see <see cref="SetPresented"/>.</param>
@@ -617,6 +618,7 @@ namespace OpenSekai.App.UI
                 return true;
             }
 
+            if (_atlasModes?.IsOpen == true) { _atlasModes.Close(); return true; }
             if (_groupDropdown != null && _groupDropdown.IsOpen)
             {
                 _groupDropdown.Close();
@@ -806,6 +808,7 @@ namespace OpenSekai.App.UI
 
         public void Dispose()
         {
+            _atlasModes?.Dispose();
             _preview?.StopPreview();
             CancelDetailLoad();
             CancelPanelArtworkLoad();
@@ -909,6 +912,12 @@ namespace OpenSekai.App.UI
             }
 
             right += IMPORT_WIDTH + 16f;
+            const float ATLAS_WIDTH = 168f;
+            Button atlas = LibraryWidgets.PillButton("OpenAtlasModes", bar, "玩法与找谱", () => ShowAtlasModes(false),
+                ATLAS_WIDTH, height, LibraryTheme.Colors.Overlay(26), LibraryTheme.Colors.TextPrimary);
+            LibraryWidgets.Place((RectTransform)atlas.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(-right, 0f), new Vector2(ATLAS_WIDTH, height));
+            right += ATLAS_WIDTH + 16f;
             TMP_InputField search = CreateSearchField(bar, height);
             RectTransform searchRect = (RectTransform)search.transform;
             searchRect.anchorMin = new Vector2(DETAIL_COLUMN, 0.5f);
@@ -916,6 +925,14 @@ namespace OpenSekai.App.UI
             searchRect.offsetMin = new Vector2(0f, -height * 0.5f);
             searchRect.offsetMax = new Vector2(-right, height * 0.5f);
             search.onValueChanged.AddListener(_presenter.SetSearch);
+        }
+
+        internal void ShowAtlasModes(bool returning)
+        {
+            _preview.StopPreview();
+            _atlasModes ??= new AtlasModesPanel(_page.transform, (item, from, to) => _preview.SelectSegment(item, from, to),
+                _preview.StopPreview, ResumePreview);
+            _atlasModes.Open(_presenter.AtlasItems, returning);
         }
 
         internal static float AddSettingsButton(RectTransform bar, UnityEngine.Events.UnityAction openSettings) =>
