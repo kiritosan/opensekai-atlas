@@ -24,8 +24,7 @@ namespace Sekai.Core.Live
                 _ghostHud = free.CreateGhostHud(transform, () =>
                 {
                     LiveScore player = _liveLogic?.Score ?? default;
-                    var opponent = free.Ghost.At(currentMusicTimeMs);
-                    return (player.totalScore - opponent.Score, opponent.Combo);
+                    return player.totalScore - free.Ghost.At(currentMusicTimeMs).Score;
                 });
         }
 

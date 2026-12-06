@@ -108,9 +108,9 @@ namespace OpenSekai.App.UI
         internal static PracticePlan FullSong() => Plan(double.MinValue, null, PracticeForm.ReadSequence("全曲练习", "1x"), true);
 
         /// <summary>A saved clip played as written: the ordinary pause menu, a count-in before every pass, then over again.</summary>
-        internal static PracticePlan Clip(double from, double? to, PracticeTemplate sequence) =>
+        internal static PracticePlan Clip(double from, double? to, PracticeTemplate sequence, bool useLeadIn = false) =>
             new PracticePlan(from, to, PracticeForm.WithoutRests(sequence), ClipPassOverlay.Create, SpeedFollows, JudgmentFollows, false,
-                PracticePlanKind.Clip);
+                PracticePlanKind.Clip) { UseClipLeadIn = useLeadIn };
 
         internal static PracticePlan MistakePractice(PlayResult result, OpenSekai.Shared.Scoring.MistakeSection section)
         {

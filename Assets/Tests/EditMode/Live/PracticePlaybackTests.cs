@@ -297,6 +297,36 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(_audioPlaying, Is.True);
         }
 
+        [Test]
+        public void DenseClipPlaysARealSecondOfLeadInAfterEachCountAtTheCurrentRate()
+        {
+            const double firstNote = 10d;
+            double judgedStart = 0;
+            var template = new PracticeTemplate("dense", new[] { PracticeStep.Play(0.8f), PracticeStep.Play(1f) });
+            var plan = new PracticePlan(firstNote, 18d, template, (_, _) => { }, kind: PracticePlanKind.Clip)
+                { UseClipLeadIn = true };
+            var player = new PracticePlayback(plan, -2d, 40d, () => _position,
+                (_, _) => Assert.Fail("Expected separate clock and judgment starts"),
+                rate => _rate = rate, _ => { }, () => _audioPlaying = false, () => _audioPlaying = true, () => { }, 3d,
+                jumpWithLeadIn: (clock, start, playing) => { _position = clock; judgedStart = start; _audioPlaying = playing; });
+            player.Restart();
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                Run(player, PracticePlayback.SWITCH_SECONDS + 0.2d);
+                Assert.That(player.CountingIn, Is.True);
+                Assert.That(_audioPlaying, Is.False);
+                Assert.That(judgedStart, Is.EqualTo(firstNote));
+                Assert.That((firstNote - _position) / _rate, Is.EqualTo(1d).Within(1e-9));
+                player.Tick(3d);
+                Assert.That(_audioPlaying, Is.True);
+                Assert.That(_position, Is.LessThan(judgedStart));
+                _position = 18d;
+                Assert.That(player.Tick(0.01d), Is.True);
+            }
+            Assert.That(player.Completed, Is.True);
+        }
+
         private static void Run(PracticePlayback player, double seconds)
         {
             for (double left = seconds; left > 1e-9; left -= 0.05d) player.Tick(Math.Min(0.05d, left));

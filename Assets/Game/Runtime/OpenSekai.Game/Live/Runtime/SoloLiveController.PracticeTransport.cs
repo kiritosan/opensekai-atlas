@@ -84,16 +84,18 @@ namespace Sekai.Core.Live
 			if (_practiceEndMs != long.MaxValue && end <= musicLength) _practiceDspEnd = stop;
 		}
 
-		private void PracticeJump(double chartSeconds, bool playing)
+		private void PracticeJump(double chartSeconds, bool playing) => PracticeJump(chartSeconds, chartSeconds, playing);
+
+		private void PracticeJump(double clockStart, double rangeStart, bool playing)
 		{
-			SetTimelinePosition(PracticeTimelineMs(chartSeconds));
+			SetTimelinePosition(PracticeTimelineMs(clockStart));
 			_practiceOvershoot = 0;
 			ResetPracticeHistory();
 			RefreshPracticeViewLead();
 			_practiceHeld = !playing;
 			foreach (LiveViewBase view in _liveViews)
 				if (view is LiveFrontView front) front.ClearPracticeFrame();
-			_liveLogic.SeekPractice((float)chartSeconds, _practiceEndChart);
+			_liveLogic.SeekPractice((float)rangeStart, _practiceEndChart);
 			// Drawing a paused scrub must never hit the key at the cursor, even in autoplay.
 			float viewChartTime = CurrentViewChartTime;
 			_liveLogic.PreviewPractice(CurrentLogicChartTime, currentGameTime, viewChartTime);

@@ -6,7 +6,7 @@ namespace Sekai
 
 		public OpenSekai.Shared.Playback.PracticePlan Practice { get; set; }
 		public OpenSekai.Shared.Scoring.GhostReplay Ghost { get; set; }
-		public System.Func<UnityEngine.Transform, System.Func<(int Delta, int Combo)>, UnityEngine.GameObject> CreateGhostHud { get; set; }
+		public System.Func<UnityEngine.Transform, System.Func<int>, UnityEngine.GameObject> CreateGhostHud { get; set; }
 
 		internal double PracticeMinimum { get; private set; }
 		internal double PracticeMaximum { get; private set; }

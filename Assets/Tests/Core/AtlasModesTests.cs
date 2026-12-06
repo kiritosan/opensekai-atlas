@@ -39,9 +39,21 @@ namespace OpenSekai.Tests.Core
             Assert.That(result.ThreeFingerChords, Is.EqualTo(1));
             Assert.That(result.HoldFlicks, Is.EqualTo(3));
             Assert.That(result.LateShare, Is.EqualTo(5d / 6));
-            Assert.That(result.HighlightStart, Is.EqualTo(14.75));
-            Assert.That(result.HighlightEnd, Is.EqualTo(22.75));
+            Assert.That(result.HighlightStart, Is.EqualTo(15d));
+            Assert.That(result.HighlightEnd, Is.EqualTo(23d));
             Assert.That(result.HighlightNotes, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void DenseSegmentIncludesEarlierHeadsWhenOverlappingHoldsCrossItsStart()
+        {
+            var result = ChartPatterns.Analyze(Array.Empty<double>(),
+                new[] { 3.2018, 10.1004, 16d, 17d, 18d, 20d, 22d, 23d }, 0,
+                new[] { (3.2018, 10.101), (1d, 2d), (10.1004, 16d) });
+
+            Assert.That(result.HighlightStart, Is.EqualTo(3.201));
+            Assert.That(result.HighlightEnd, Is.EqualTo(24d));
+            Assert.That(result.HighlightNotes, Is.EqualTo(6));
         }
     }
 }

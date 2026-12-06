@@ -41,6 +41,7 @@ namespace OpenSekai.Shared.Playback
         }
 
         public PracticePlanKind Kind { get; }
+        public bool UseClipLeadIn { get; init; }
         public bool RecordResult { get; }
         public bool SpeedFollows { get; }
         public bool JudgmentFollows { get; }

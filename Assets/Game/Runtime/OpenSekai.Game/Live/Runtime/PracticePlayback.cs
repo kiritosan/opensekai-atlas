@@ -9,6 +9,8 @@ namespace Sekai.Core.Live
         private readonly PracticePlan _plan;
         private readonly Func<double> _position;
         private readonly Action<double, bool> _jump;
+        private readonly Action<double, double, bool> _jumpWithLeadIn;
+        private const double CLIP_LEAD_IN_SECONDS = 1d;
         private readonly Action<double> _setRate;
         private readonly Action<double> _setBoundary;
         private readonly Action _hold;
@@ -41,13 +43,15 @@ namespace Sekai.Core.Live
 
         public PracticePlayback(PracticePlan plan, double minimum, double maximum, Func<double> position,
             Action<double, bool> jump, Action<double> setRate, Action<double> setBoundary,
-            Action hold, Action resume, Action quit, double countInSeconds = 0d, Action countIn = null)
+            Action hold, Action resume, Action quit, double countInSeconds = 0d, Action countIn = null,
+            Action<double, double, bool> jumpWithLeadIn = null)
         {
             _plan = plan;
             MinimumSeconds = minimum;
             MaximumSeconds = maximum;
             _position = position;
             _jump = jump;
+            _jumpWithLeadIn = plan.UseClipLeadIn ? jumpWithLeadIn : null;
             _setRate = setRate;
             _setBoundary = setBoundary;
             _hold = hold;
@@ -120,7 +124,7 @@ namespace Sekai.Core.Live
             if (!_countInPasses)
             {
                 SetRate(_sequence.Speed);
-                _jump(_passStart, true);
+                JumpToPass(true);
                 return;
             }
 
@@ -137,7 +141,20 @@ namespace Sekai.Core.Live
             _cut = true;
             _rate = _nextRate;
             _setRate(_rate);
-            _jump(_passStart, false);
+            JumpToPass(false);
+        }
+
+        private void JumpToPass(bool playing)
+        {
+            if (_jumpWithLeadIn == null)
+            {
+                _jump(_passStart, playing);
+                return;
+            }
+
+            // The clock plays the approach while the selected range still decides which notes are judged.
+            double clockStart = Math.Max(MinimumSeconds, _passStart - CLIP_LEAD_IN_SECONDS * _rate);
+            _jumpWithLeadIn(clockStart, _passStart, playing);
         }
 
         private static float Ease(double t)

@@ -492,7 +492,8 @@ namespace OpenSekai.App.UI
                 ChartKey = chartKey,
                 From = from,
                 To = to,
-                Template = template
+                Template = template,
+                UseClipLeadIn = Selected?.UseClipLeadIn == true && Selected.ChartKey == chartKey
             };
 
             try
@@ -597,7 +598,8 @@ namespace OpenSekai.App.UI
                         draft.To = end.HasValue ? PracticeForm.Time(end.Value) : string.Empty;
                         draft.SaveOnReturn = true;
                     })
-                    : LibraryModes.Clip(from, to, template);
+                    : LibraryModes.Clip(from, to, template,
+                        useLeadIn: Selected?.UseClipLeadIn == true && Selected.ChartKey == draft.ChartKey);
                 var request = new PlayRequest(Song.Entry.RootDirectory, false, Sekai.SceneManager.Scene.Library) { Practice = plan };
                 PlayStartResult result = await _playback.StartAsync(request, cancel.Token, ShowToast);
                 if (!result.Started)

@@ -25,7 +25,7 @@ namespace Sekai.Core.Live
             _practice = new PracticePlayback(PracticePlan, boot.PracticeMinimum, boot.PracticeMaximum,
                 () => music.AudioToChartTime(currentMusicTimeMs / 1000d),
                 PracticeJump, PracticeRate, PracticeBoundary, PracticeHold, PracticeContinue, QuitPractice,
-                RESUME_COUNTDOWN_SECONDS, () => LiveViewExt.Countdown(_liveViews));
+                RESUME_COUNTDOWN_SECONDS, () => LiveViewExt.Countdown(_liveViews), PracticeJump);
             _rateLow = double.PositiveInfinity;
             _rateHigh = double.NegativeInfinity;
             _practice.Restart();

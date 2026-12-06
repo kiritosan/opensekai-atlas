@@ -10,7 +10,6 @@ namespace OpenSekai.Shared.Scoring
     {
         private const double CHORD_TOLERANCE = 0.005;
         private const double HIGHLIGHT_SECONDS = 8;
-        private const double LEAD_SECONDS = 0.25;
 
         public int ThreeFingerChords { get; }
         public int HoldFlicks { get; }
@@ -31,7 +30,8 @@ namespace OpenSekai.Shared.Scoring
             _ => HighlightNotes
         };
 
-        public static ChartPatterns Analyze(IEnumerable<double> presses, IEnumerable<double> judgedTimes, int holdFlicks)
+        public static ChartPatterns Analyze(IEnumerable<double> presses, IEnumerable<double> judgedTimes, int holdFlicks,
+            IEnumerable<(double Start, double End)> holds = null)
         {
             double[] actions = presses.Where(double.IsFinite).OrderBy(time => time).ToArray();
             double[] times = judgedTimes.Where(double.IsFinite).OrderBy(time => time).ToArray();
@@ -52,14 +52,23 @@ namespace OpenSekai.Shared.Scoring
             int bestCount = 0;
             for (int left = 0, right = 0; left < times.Length; left++)
             {
-                while (right < times.Length && times[right] - times[left] < HIGHLIGHT_SECONDS - LEAD_SECONDS) right++;
+                while (right < times.Length && times[right] - times[left] < HIGHLIGHT_SECONDS) right++;
                 if (right - left <= bestCount) continue;
                 best = left;
                 bestCount = right - left;
             }
 
-            double from = times[best] - LEAD_SECONDS;
-            return new ChartPatterns(chords, holdFlicks, lateShare, from, from + HIGHLIGHT_SECONDS, bestCount);
+            double highlightFirst = times[best];
+            // The clips editor stores millisecond boundaries. Round toward the head so it stays in the clip.
+            double from = Math.Floor(highlightFirst * 1000d) / 1000d;
+            if (holds != null)
+            {
+                // Walking heads backwards also catches earlier bars that cross a newly included head.
+                foreach (var hold in holds.OrderByDescending(hold => hold.Start))
+                    if (hold.Start < from && hold.End >= from)
+                        from = Math.Floor(hold.Start * 1000d) / 1000d;
+            }
+            return new ChartPatterns(chords, holdFlicks, lateShare, from, highlightFirst + HIGHLIGHT_SECONDS, bestCount);
         }
     }
 }

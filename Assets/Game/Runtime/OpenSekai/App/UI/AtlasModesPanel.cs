@@ -285,7 +285,7 @@ namespace OpenSekai.App.UI
 
         private void BindPatterns()
         {
-            _info.text = _scan == null ? "按谱面结构排序，点「试听」跳到最密的八秒。" : "正在分析已安装谱面…";
+            _info.text = _scan == null ? "按谱面结构排序。每遍练习在倒计时后留出约 1 秒准备时间。" : "正在分析已安装谱面…";
             for (int i = 0; i < _patternNames.Length; i++)
             {
                 ChartPattern filter = (ChartPattern)i;
@@ -318,7 +318,7 @@ namespace OpenSekai.App.UI
         private void PracticeSegment(AtlasChart chart)
         {
             var stats = chart.Patterns;
-            var plan = LibraryModes.Clip(stats.HighlightStart, stats.HighlightEnd, SegmentTemplate());
+            var plan = LibraryModes.Clip(stats.HighlightStart, stats.HighlightEnd, SegmentTemplate(), useLeadIn: true);
             Launch((token, status) => StartChart(chart.Item, token, status, plan));
         }
 
@@ -333,7 +333,8 @@ namespace OpenSekai.App.UI
                     Song = LibraryModel.BuildTitle(chart.Item),
                     From = chart.Patterns.HighlightStart,
                     To = chart.Patterns.HighlightEnd,
-                    Template = SegmentTemplate()
+                    Template = SegmentTemplate(),
+                    UseClipLeadIn = true
                 });
                 _message.text = "片段已保存到「剪辑」。";
             }

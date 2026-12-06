@@ -7,11 +7,11 @@ namespace OpenSekai.App.UI
 {
     internal sealed class GhostHud : MonoBehaviour
     {
-        private Func<(int Delta, int Combo)> _read;
+        private Func<int> _read;
         private TextMeshProUGUI _label;
         private float _nextUpdate;
 
-        internal static GameObject Create(Transform parent, Func<(int Delta, int Combo)> read)
+        internal static GameObject Create(Transform parent, Func<int> read)
         {
             var root = LibraryUi.CreateRect("GhostHud", parent);
             var canvas = root.gameObject.AddComponent<Canvas>();
@@ -19,13 +19,15 @@ namespace OpenSekai.App.UI
             var scaler = root.gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
-            var card = LibraryWidgets.Panel("GhostScore", root, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Surface);
-            LibraryWidgets.Place(card.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f),
-                new Vector2(28, -148), new Vector2(215, 80));
-            card.raycastTarget = false;
+            scaler.matchWidthOrHeight = 1f;
+            Color32 background = LibraryTheme.Colors.Surface;
+            background.a = 215;
+            var card = LibraryWidgets.Panel("GhostScore", root, LibraryTheme.Radius.ROW, background);
+            LibraryWidgets.Place(card.rectTransform, new Vector2(0.5f, 0.68f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(180, 52));
             var hud = root.gameObject.AddComponent<GhostHud>();
             hud._read = read;
-            hud._label = LibraryWidgets.Label("Difference", card.transform, string.Empty, 24f,
+            hud._label = LibraryWidgets.Label("Difference", card.transform, string.Empty, 32f,
                 LibraryTheme.Colors.TextPrimary, FontStyles.Bold, TextAlignmentOptions.Center);
             LibraryUi.Stretch(hud._label.rectTransform);
             return root.gameObject;
@@ -35,9 +37,10 @@ namespace OpenSekai.App.UI
         {
             if (_read == null || Time.unscaledTime < _nextUpdate) return;
             _nextUpdate = Time.unscaledTime + 0.5f;
-            var stats = _read();
-            _label.SetText(stats.Delta > 0 ? "幽灵 +{0:0}\n{1:0} COMBO" : "幽灵 {0:0}\n{1:0} COMBO",
-                (float)stats.Delta, (float)stats.Combo);
+            int delta = _read();
+            _label.color = delta > 0 ? LibraryTheme.Colors.Success
+                : delta < 0 ? LibraryTheme.Colors.Danger : LibraryTheme.Colors.TextPrimary;
+            _label.SetText(delta > 0 ? "+{0:0}" : "{0:0}", (float)delta);
         }
     }
 }

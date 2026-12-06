@@ -901,6 +901,12 @@ namespace OpenSekai.Tests.PlayMode
                 yield return WaitFor(() => start.IsCompleted, BOOT_TIMEOUT_SECONDS, "starting a ghost challenge");
                 Assert.That(start.Result.Started, Is.True, start.Result.Message);
                 yield return WaitFor(() => Object.FindFirstObjectByType<GhostHud>() != null, BOOT_TIMEOUT_SECONDS, "displaying the ghost HUD");
+                var ghostScore = (RectTransform)Object.FindFirstObjectByType<GhostHud>().transform.Find("GhostScore");
+                Assert.That(ghostScore.anchorMin.x, Is.EqualTo(0.5f));
+                Assert.That(ghostScore.anchorMax.x, Is.EqualTo(0.5f));
+                Assert.That(ghostScore.anchorMin.y, Is.GreaterThan(0.5f));
+                var delta = ghostScore.GetComponentInChildren<TextMeshProUGUI>();
+                yield return WaitFor(() => delta.text == "0", 2f, "showing a tied score on the chart");
                 yield return WaitFor(() => Object.FindFirstObjectByType<ResultPage>()?.Current?.GhostOpponent != null,
                     25f, "displaying the ghost differential");
                 var result = Object.FindFirstObjectByType<ResultPage>().Current;

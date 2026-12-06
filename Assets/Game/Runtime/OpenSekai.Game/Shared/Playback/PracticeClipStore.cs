@@ -15,6 +15,8 @@ namespace OpenSekai.Shared.Playback
         public double From;
         public double? To;
         public PracticeTemplate Template;
+        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public bool UseClipLeadIn;
     }
 
     public sealed class PracticeClipStore
