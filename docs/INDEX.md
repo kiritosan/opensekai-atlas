@@ -81,6 +81,7 @@
 - [装饰条判定向 NextRUSH+ 对齐计划](plans/decoration-bar-judgement-alignment.md)
 - [游戏内背景重做计划](plans/live-backgrounds.md)
 - [打歌材质包后端实施方案（ZIP v1）](plans/material-pack-backend.md)
+- [「玩法与找谱」统一规划](plans/atlas-modes-roadmap.md)
 - [多人模式计划](plans/multiplayer-modes.md)
 - [NextRUSH+ 完整谱面支持计划](plans/next-rush-support-plan.md)
 - [Next SEKAI 动态舞台引擎计划](plans/next-sekai-stage-engine.md)

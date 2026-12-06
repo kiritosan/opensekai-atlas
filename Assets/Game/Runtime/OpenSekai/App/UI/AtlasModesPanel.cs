@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
+using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Playback;
@@ -23,6 +24,7 @@ namespace OpenSekai.App.UI
         private const int EXPEDITION = 0;
         private const int GHOST = 1;
         private const int PATTERNS = 2;
+        private const int FOOTPRINT = 3;
         private const int PAGE_ROWS = 4;
         private static readonly string[] _patternNames = { "最密片段", "三键以上同押", "长条接划", "后段爆发" };
 
@@ -35,6 +37,8 @@ namespace OpenSekai.App.UI
         private readonly Button _next;
         private readonly AtlasAction[] _commands = new AtlasAction[4];
         private readonly AtlasRow[] _rows = new AtlasRow[PAGE_ROWS];
+        private readonly AtlasRow[] _revisitRows = new AtlasRow[2];
+        private readonly AtlasFootprintView _footprints;
         private readonly Action<SongPackageItem, double, double> _preview;
         private readonly Action _stopPreview;
         private readonly Action _resumePreview;
@@ -43,6 +47,8 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _scan;
         private CancellationTokenSource _operation;
         private ChartPattern _pattern;
+        private PlayCalendar _calendar;
+        private IReadOnlyList<RevisitPick> _revisit = Array.Empty<RevisitPick>();
         private int _tab;
         private int _page;
         private string _searchText = string.Empty;
@@ -69,7 +75,7 @@ namespace OpenSekai.App.UI
             Button close = LibraryWidgets.PillButton("Close", body, "返回曲库", Close, 170, 53,
                 LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary, sound: UiCue.Back);
             PlaceTopRight((RectTransform)close.transform, 30, 24, 170, 53);
-            _tabs = new HomePageTabs(body, new[] { "谱面远征", "异步幽灵", "按手法找谱" }, SetTab, 174f, 52f, 22f);
+            _tabs = new HomePageTabs(body, new[] { "谱面远征", "异步幽灵", "按手法找谱", "打歌足迹" }, SetTab, 174f, 52f, 22f);
             LibraryWidgets.Place(_tabs.Root, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(36f, -89f), _tabs.Root.sizeDelta);
             _search = LibraryWidgets.TextField("Filter", body, 54f, "搜索曲名或作者", LibraryIcon.Search);
@@ -84,6 +90,9 @@ namespace OpenSekai.App.UI
                     new Vector2(36f + i * 204f, -211f), new Vector2(188, 52));
             }
             for (int i = 0; i < _rows.Length; i++) _rows[i] = new AtlasRow(body, 277f + i * 79f);
+            _footprints = new AtlasFootprintView(body);
+            for (int i = 0; i < _revisitRows.Length; i++)
+                _revisitRows[i] = new AtlasRow(body, AtlasFootprintView.RevisitTop + i * 84f);
             _message = LibraryWidgets.Label("Message", body, string.Empty, 22f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.BottomStrip(_message.rectTransform, 36, 325, 14, 57);
             _previous = LibraryWidgets.PillButton("Previous", body, "上一页", () => { _page--; Refresh(); }, 136, 48,
@@ -106,6 +115,7 @@ namespace OpenSekai.App.UI
             if (returning) _tab = EXPEDITION;
             _tabs.Apply(_tab);
             _charts = Array.Empty<AtlasChart>();
+            _calendar = null;
             Refresh();
             Scan().Forget();
         }
@@ -154,14 +164,17 @@ namespace OpenSekai.App.UI
             if (!IsOpen) return;
             foreach (var command in _commands) command.Bind(null, null);
             foreach (var row in _rows) row.Hide();
+            foreach (var row in _revisitRows) row.Hide();
+            if (_tab != FOOTPRINT) _footprints.Hide();
             _previous.gameObject.SetActive(false);
             _next.gameObject.SetActive(false);
-            _search.gameObject.SetActive(_tab != EXPEDITION);
+            _search.gameObject.SetActive(_tab is GHOST or PATTERNS);
             switch (_tab)
             {
                 case EXPEDITION: BindExpedition(); break;
                 case GHOST: BindGhosts(); break;
                 case PATTERNS: BindPatterns(); break;
+                case FOOTPRINT: BindFootprint(); break;
             }
         }
 
@@ -253,7 +266,7 @@ namespace OpenSekai.App.UI
             try
             {
                 var replay = await GhostReplayStore.ReadBest(item.ScoreKey);
-                if (!IsOpen || _tab != GHOST) return;
+                if (!IsOpen || _tab is not (GHOST or FOOTPRINT)) return;
                 if (replay?.Matches(item.ScoreKey, PlaySessionContext.RULES_VERSION) != true)
                 {
                     if (copy) _message.text = "请先完整手动打完这张谱面，生成可分享的幽灵。";
@@ -311,6 +324,51 @@ namespace OpenSekai.App.UI
                     () => PracticeSegment(chart), "存剪辑", () => SaveSegment(chart));
             }
             if (_scan == null && charts.Length == 0) _info.text = "当前曲库没有符合筛选的可分析谱面。";
+        }
+
+        private void BindFootprint()
+        {
+            try
+            {
+                if (_calendar == null) LoadFootprints();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+            {
+                _footprints.Hide();
+                ShowError(error);
+                return;
+            }
+            PlayCalendar calendar = _calendar;
+            _footprints.Show(calendar);
+            bool playedToday = calendar.CountAt(calendar.TodayIndex) > 0;
+            _info.text = calendar.CurrentStreak == 0 ? "打一局就点亮今天的格子。"
+                : $"已连续打歌 {calendar.CurrentStreak} 天" + (playedToday ? "，今天也来过了。" : "，今天再打一局就能延续。");
+            _commands[0].Bind("复制足迹", () => Copy(calendar.Share(), "打歌足迹已复制。"));
+            for (int row = 0; row < _revisitRows.Length && row < _revisit.Count; row++)
+            {
+                RevisitPick pick = _revisit[row];
+                var item = _items.FirstOrDefault(value => value.ScoreKey == pick.ScoreKey);
+                if (item?.Entry == null) continue;
+                string level = $"Lv.{item.Entry.Manifest.playLevel}  ·  ";
+                if (pick.DaysAway is int days)
+                    _revisitRows[row].Bind(LibraryModel.BuildTitle(item), level + $"{days} 天没打  ·  最佳 {pick.BestScore:N0}",
+                        "开打", () => Launch((token, status) => StartChart(item, token, status)),
+                        "挑战旧我", () => UseBestGhost(item, false));
+                else
+                    _revisitRows[row].Bind(LibraryModel.BuildTitle(item), level + "还没打过",
+                        "开打", () => Launch((token, status) => StartChart(item, token, status)), null, null);
+            }
+            if (_revisit.Count == 0)
+                _message.text = _items.Any(DanLibrarySong.IsCandidate) ? "曲库里的谱面最近都打过了。" : "曲库里还没有可游玩的谱面。";
+        }
+
+        private void LoadFootprints()
+        {
+            var plays = AtlasFootprintView.ReadPlays(PlayerProfileStore.Local.ReadHistory(0, int.MaxValue)).ToArray();
+            DateTime today = AtlasFootprintView.GameToday;
+            _calendar = PlayCalendar.Build(plays.Select(play => play.Day), today);
+            _revisit = PlayCalendar.Revisit(plays, _items.Where(DanLibrarySong.IsCandidate).Select(item => item.ScoreKey),
+                today, _revisitRows.Length);
         }
 
         private static PracticeTemplate SegmentTemplate() => PracticeForm.ReadSequence("密集片段", "0.8x, 1x");
@@ -398,6 +456,7 @@ namespace OpenSekai.App.UI
             if (!IsOpen) return;
             _scan?.Cancel();
             _operation?.Cancel();
+            _footprints.Hide();
             _root.gameObject.SetActive(false);
             _resumePreview?.Invoke();
         }
@@ -406,6 +465,7 @@ namespace OpenSekai.App.UI
         {
             _scan?.Cancel();
             _operation?.Cancel();
+            _footprints.Dispose();
         }
 
         private static void PlaceTopRight(RectTransform rect, float right, float top, float width, float height) =>

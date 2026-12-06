@@ -17,6 +17,7 @@ using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Live.Simulation;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Scoring;
 using Sekai;
 using Sekai.Core.Live;
 using Sekai.Live;
@@ -999,6 +1000,44 @@ namespace OpenSekai.Tests.PlayMode
             }
             finally
             {
+                Object.Destroy(host);
+                Directory.Delete(root, recursive: true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AtlasFootprintsDrawHalfAYearAndOfferAnUnplayedChart()
+        {
+            yield return LibrarySceneBootsAndShowsThePage();
+            string id = "atlas-footprints-" + System.Guid.NewGuid().ToString("N");
+            string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), id)).FullName;
+            var host = new GameObject("AtlasFootprintTest", typeof(RectTransform));
+            string clipboard = GUIUtility.systemCopyBuffer;
+            try
+            {
+                WriteShortLegacyPackage(Directory.CreateDirectory(Path.Combine(root, id)).FullName, id);
+                var items = new SongPackageManager(root).LoadItems();
+                using var panel = new AtlasModesPanel(host.transform, (_, _, _) => { }, null, null);
+                panel.Open(items, false);
+                host.GetComponentsInChildren<Button>().Single(button => button.name == "Tab3").onClick.Invoke();
+                var modes = host.GetComponentInChildren<RectTransform>().Find("AtlasModes");
+                var footprints = modes.GetComponentsInChildren<RectTransform>().Single(rect => rect.name == "Footprints");
+                Assert.That(footprints.GetComponentsInChildren<Image>().Count(cell => cell.name.StartsWith("Day")),
+                    Is.EqualTo(PlayCalendar.DAYS));
+                Assert.That(footprints.GetComponentsInChildren<TextMeshProUGUI>().Single(label => label.name == "Day").text,
+                    Does.StartWith("今天"));
+                Assert.That(modes.GetComponentsInChildren<TextMeshProUGUI>().Any(label => label.text.EndsWith("还没打过")), Is.True);
+                Assert.That(AtlasButtons(modes, "开打").Count(), Is.EqualTo(1));
+                AtlasButtons(modes, "复制足迹").Single().onClick.Invoke();
+                Assert.That(GUIUtility.systemCopyBuffer, Does.StartWith("Open Sekai Atlas 打歌足迹"));
+
+                host.GetComponentsInChildren<Button>().Single(button => button.name == "Tab0").onClick.Invoke();
+                Assert.That(footprints.gameObject.activeSelf, Is.False);
+                yield return null;
+            }
+            finally
+            {
+                GUIUtility.systemCopyBuffer = clipboard;
                 Object.Destroy(host);
                 Directory.Delete(root, recursive: true);
             }
