@@ -150,7 +150,7 @@ namespace OpenSekai.App.Playback
                 if (!IsRequestSceneReady(request))
                     return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
                 if (request.Practice?.Review is { } review &&
-                    !string.Equals(review.Original.MistakeChartHash, chartHash, StringComparison.Ordinal))
+                    !string.Equals(review.PracticeChartHash, chartHash, StringComparison.Ordinal))
                     return Result(PlayStartStatus.Failed, "谱面已更新，请重新打歌后再练习难段。");
                 if (request.Ghost != null && (stageLevel != null || request.IsAuto || request.Practice != null
                     || request.DanSong != null || request.ConstantScroll || request.Death || request.Perfect

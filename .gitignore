@@ -143,6 +143,10 @@ Assets/_Recovery.meta
 
 # 本地私用素材包：旧版皮肤等不能进仓库，只留在这台机器上
 /[Ll]ocal[Pp]acks/
+/Assets/Live2D/
+/Assets/Live2D.meta
+/Assets/LocalLive2D/
+/Assets/LocalLive2D.meta
 
 
 # Editor-only settings that Unity rewrites on almost every open/import:

@@ -298,20 +298,21 @@ namespace OpenSekai.Tests.EditMode.Live
         }
 
         [Test]
-        public void DenseClipPlaysARealSecondOfLeadInAfterEachCountAtTheCurrentRate()
+        public void GeneratedClipUsesTheProtectedStartAndARealSecondOfLeadInAtEachRate()
         {
             const double firstNote = 10d;
             double judgedStart = 0;
-            var template = new PracticeTemplate("dense", new[] { PracticeStep.Play(0.8f), PracticeStep.Play(1f) });
-            var plan = new PracticePlan(firstNote, 18d, template, (_, _) => { }, kind: PracticePlanKind.Clip)
+            var template = new PracticeTemplate("dense", new[] { PracticeStep.Play(0.8f), PracticeStep.Play(0.9f), PracticeStep.Play(1f) });
+            var plan = new PracticePlan(12d, 18d, template, (_, _) => { }, kind: PracticePlanKind.Clip)
                 { UseClipLeadIn = true };
             var player = new PracticePlayback(plan, -2d, 40d, () => _position,
                 (_, _) => Assert.Fail("Expected separate clock and judgment starts"),
                 rate => _rate = rate, _ => { }, () => _audioPlaying = false, () => _audioPlaying = true, () => { }, 3d,
-                jumpWithLeadIn: (clock, start, playing) => { _position = clock; judgedStart = start; _audioPlaying = playing; });
+                jumpWithLeadIn: (clock, start, playing) => { _position = clock; judgedStart = start; _audioPlaying = playing; },
+                rangeStart: firstNote);
             player.Restart();
 
-            for (int pass = 0; pass < 2; pass++)
+            for (int pass = 0; pass < template.Steps.Count; pass++)
             {
                 Run(player, PracticePlayback.SWITCH_SECONDS + 0.2d);
                 Assert.That(player.CountingIn, Is.True);

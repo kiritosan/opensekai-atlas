@@ -323,7 +323,7 @@ namespace Sekai.Core.Live
 			{
 				FinishPracticeFrame();
 				if (PracticePlan.Review is { } review && _practice.Rate == 1d)
-					review.Complete(_liveLogic.scoreLogic.SummarizeSection(review.Section));
+					review.Complete(_liveLogic.scoreLogic.SummarizeSection(review.PracticeSection));
 				_practice.Tick(Time.unscaledDeltaTime);
 				return;
 			}

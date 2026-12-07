@@ -23,6 +23,22 @@ namespace OpenSekai.App.Playback
 
     internal static class AtlasChartIndex
     {
+        internal static (AtlasChart Chart, double From, double To)? FindPracticeMatch(IEnumerable<AtlasChart> charts,
+            PlayResult original, ChartPattern pattern)
+        {
+            var match = charts.Where(chart => !string.Equals(chart.Item.ScoreKey, original.MistakeChartHash, StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(chart.Item.Entry.RootDirectory, original.PackageDirectory, StringComparison.OrdinalIgnoreCase))
+                .Select(chart => (Chart: chart, Range: chart.Patterns.PracticeClip(pattern)))
+                .Where(value => value.Range.HasValue)
+                .OrderBy(value => Math.Abs((long)value.Chart.Item.Entry.Manifest.playLevel - original.PlayLevel))
+                .ThenBy(value => value.Chart.Item.Entry.Manifest.playLevel)
+                .ThenByDescending(value => value.Chart.Patterns.Rank(pattern))
+                .ThenBy(value => value.Chart.Item.ScoreKey, StringComparer.Ordinal)
+                .FirstOrDefault();
+            if (match.Range is not { } range) return null;
+            return (match.Chart, range.Start, range.End);
+        }
+
         internal static AtlasChart[] Scan(IEnumerable<SongPackageItem> items, ChartConversionSettings settings,
             CancellationToken token)
         {

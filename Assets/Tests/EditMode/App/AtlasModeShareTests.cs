@@ -3,6 +3,8 @@ using System.Linq;
 using Newtonsoft.Json;
 using NUnit.Framework;
 using OpenSekai.App.Playback;
+using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
 
@@ -29,6 +31,29 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(run.Finished, Is.True);
             Assert.That(run.Cleared, Is.False);
             Assert.That(run.RouteTaken, Is.EqualTo("Song 0 → Song 2 → Song 3"));
+        }
+
+        [Test]
+        public void RelatedPracticeMatchesTheTechniqueAndExcludesOriginalAndDuplicateCharts()
+        {
+            string chartHash = new string('a', 64);
+            var original = PlayResult.FromLoadError("Original", false, "original", "fixture").WithMistakes(null, chartHash);
+            var chord = ChartPatterns.Analyze(new[] { 2d, 2.001d, 2.002d }, new[] { 2d }, 0);
+            var plain = ChartPatterns.Analyze(new[] { 2d }, new[] { 2d }, 0);
+            AtlasChart Candidate(string path, char key, int level, ChartPatterns patterns) => new(
+                new SongPackageItem(new SongPackage(path, new SongPackageManifest { playLevel = level }), DateTime.MinValue,
+                    true, true, true, false, DateTimeOffset.MinValue, new string(key, 64)), patterns, 0d);
+
+            var nearer = Candidate("near", 'b', 1, chord);
+            var alternatives = new[]
+            {
+                Candidate("different-copy", 'a', 0, chord), Candidate("original", 'c', 0, chord),
+                Candidate("same-level-tap", 'd', 0, plain), Candidate("far", 'e', 4, chord), nearer
+            };
+            var match = AtlasChartIndex.FindPracticeMatch(alternatives, original, ChartPattern.Chords);
+            Assert.That(match?.Chart, Is.SameAs(nearer));
+            Assert.That(match?.From, Is.EqualTo(2d));
+            Assert.That(AtlasChartIndex.FindPracticeMatch(alternatives, original, ChartPattern.HoldFlicks), Is.Null);
         }
 
         [Test]

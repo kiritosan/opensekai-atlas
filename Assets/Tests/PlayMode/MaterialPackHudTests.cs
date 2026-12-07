@@ -16,6 +16,7 @@ using Sekai;
 using Sekai.Core.Live;
 using Sekai.Live;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
@@ -82,6 +83,7 @@ namespace OpenSekai.Tests.PlayMode
                 var diagnostics = new List<string>();
                 await prep.PrepareAsync(diagnostics, CancellationToken.None);
                 Assert.That(diagnostics, Is.Empty);
+                Assert.That(boot.HudSkin.CompanionModel, Is.EqualTo("missing-local-model"));
 
                 const BindingFlags instanceField = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public;
                 var field = typeof(LiveFrontView).GetField("_companion", instanceField);
@@ -122,6 +124,103 @@ namespace OpenSekai.Tests.PlayMode
                 Directory.Delete(root, true);
             }
         });
+
+        [UnityTest]
+        public IEnumerator LocalCakeModelRendersAndReactsThroughTheLiveHud() => UniTask.ToCoroutine(async () =>
+        {
+            string zip = Environment.GetEnvironmentVariable("ATLAS_CAKE_LIVE2D_ZIP");
+            if (string.IsNullOrEmpty(zip) || !File.Exists(zip)) Assert.Ignore("The Cake model and pack are local fixtures.");
+
+            string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            var store = new MaterialPackStore(root);
+            var boot = new FreeLiveBootData(1, "master", 0);
+            var view = Object.Instantiate(Resources.Load<GameObject>("live/view/FrontUIView")).GetComponent<LiveFrontView>();
+            var target = new RenderTexture(640, 360, 24, RenderTextureFormat.ARGB32);
+            try
+            {
+                var pack = await store.ImportAsync(zip);
+                store.ApplyPreset(pack.PackId, pack.Digest, store.List().Revision);
+                var prep = new MaterialAudioPreparation(new MaterialPackStore(root));
+                boot.HudSkin = prep.Hud;
+                boot.MaterialAudio = prep.Audio;
+                var diagnostics = new List<string>();
+                await prep.PrepareAsync(diagnostics, CancellationToken.None);
+                Assert.That(diagnostics, Is.Empty);
+                Assert.That(boot.HudSkin.CompanionModel, Is.EqualTo("cake-sweet"));
+
+                const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+                view.enabled = false;
+                view.SetupHud(boot.HudSkin, null);
+                var companion = (LiveCompanionView)typeof(LiveFrontView).GetField("_companion", fields).GetValue(view);
+                var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", fields).GetValue(view);
+                camera.targetTexture = target;
+                companion.Place(camera, new Rect(0, 0, target.width, target.height), null);
+                var model = view.GetComponentInChildren<LiveCompanionModel>();
+                Assert.That(model, Is.Not.Null);
+                Assert.That(model.transform.parent.GetComponent<SpriteRenderer>().enabled, Is.False);
+                Assert.That(model.gameObject.layer, Is.EqualTo(view.transform.Find("LiveUI").gameObject.layer));
+
+                companion.SetAlpha(0f);
+                companion.Draw(0f);
+                await UniTask.DelayFrame(2);
+                var transparent = CaptureCompanion(camera, target);
+                companion.SetAlpha(1f);
+                view.SetupScore(new LiveScore { combo = 49, life = 1000 });
+                view.UpdateCombo(new LiveScore { combo = 50 });
+                companion.Draw(0f);
+                companion.Draw(.8f);
+                await UniTask.DelayFrame(2);
+                Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Celebrate));
+                var celebrate = CaptureCompanion(camera, target,
+                    Environment.GetEnvironmentVariable("ATLAS_CAKE_LIVE2D_CAPTURE"));
+                Assert.That(ChangedPixels(transparent, celebrate), Is.GreaterThan(100));
+
+                view.UpdateCombo(new LiveScore { combo = 0 });
+                companion.Draw(0f);
+                companion.Draw(.5f);
+                await UniTask.DelayFrame(2);
+                Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Break));
+                Assert.That(ChangedPixels(celebrate, CaptureCompanion(camera, target)), Is.GreaterThan(50));
+
+                view.ClearPracticeFrame();
+                companion.Draw(0f);
+                Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Idle));
+                camera.targetTexture = null;
+            }
+            finally
+            {
+                Object.Destroy(target);
+                Object.Destroy(view.gameObject);
+                boot.ReleaseMaterialAudio();
+                Directory.Delete(root, true);
+            }
+        });
+
+        private static Color32[] CaptureCompanion(Camera camera, RenderTexture texture, string output = null)
+        {
+            var request = new RenderPipeline.StandardRequest { destination = texture };
+            Assert.That(RenderPipeline.SupportsRenderRequest(camera, request), Is.True);
+            RenderPipeline.SubmitRenderRequest(camera, request);
+            var before = RenderTexture.active;
+            var image = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);
+            try
+            {
+                RenderTexture.active = texture;
+                image.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+                image.Apply();
+                if (!string.IsNullOrEmpty(output)) File.WriteAllBytes(output, image.EncodeToPNG());
+                return image.GetPixels32().Where((_, index) => index % texture.width > texture.width * .78f).ToArray();
+            }
+            finally
+            {
+                RenderTexture.active = before;
+                Object.Destroy(image);
+            }
+        }
+
+        private static int ChangedPixels(Color32[] before, Color32[] after) => before.Zip(after,
+            (a, b) => Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b)).Count(change => change > 36);
 
         private static IEnumerator Exercise(bool upstream) => UniTask.ToCoroutine(async () =>
         {
@@ -237,7 +336,8 @@ namespace OpenSekai.Tests.PlayMode
                         [MaterialHudSlots.COMPANION_IDLE] = pose,
                         [MaterialHudSlots.COMPANION_CELEBRATE] = pose,
                         [MaterialHudSlots.COMPANION_CLEAR] = pose
-                    }
+                    },
+                    ["opensekai.companionModel"] = new { id = "missing-local-model" }
                 };
             }
             var manifest = new { schemaVersion = 1, packId = "test.hud", version = "1", groups = new[] { group } };

@@ -47,6 +47,9 @@ namespace OpenSekai.MaterialPacks
         public float? Opacity { get; set; }
         public float? Advance { get; set; }
 
+        /// <summary>Optional app-local model for the companion's idle slot.</summary>
+        public string CompanionModel { get; set; }
+
         public int? TemplateSet { get; set; }
         public MaterialEffectLayer[] Layers { get; set; }
 

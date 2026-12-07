@@ -187,6 +187,13 @@ namespace OpenSekai.MaterialPacks
                         result.Sprites.Add(pose.Name, ParseSprite("hud", pose, images));
                     }
                 }
+                if (result.Category == "hud" && group["extensions"]?["opensekai.companionModel"] is JToken model)
+                {
+                    if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))
+                        throw Error(model, "陪玩模型需要待机图和模型对象");
+                    Fields(spec, "id");
+                    idle.CompanionModel = Id(spec, "id");
+                }
                 pack.Groups.Add(result);
             }
             ParseExtensions(root, pack, images);
@@ -345,6 +352,18 @@ namespace OpenSekai.MaterialPacks
                 Position = Pair(obj, "position"), Pivot = Pair(obj, "pivot"), Fit = obj["fit"] == null ? null : Required(obj, "fit"),
                 Depth = obj["depth"] == null ? 0 : Number(obj["depth"]), Rotation = Numbers(obj, "rotation", 3),
                 FlipX = Flag(obj, "flipX"), FlipY = Flag(obj, "flipY"), Color = Numbers(obj, "color", 4), Cutoff = obj["cutoff"] == null ? .5f : Number(obj["cutoff"]) };
+            if (!mask && obj["extensions"]?["opensekai.motion"] is JToken motion)
+            {
+                if (motion is not JObject settings) throw Error(motion, "背景动效需要对象");
+                Fields(settings, "period", "phase", "orbit", "roll");
+                layer.Motion = new MaterialBackgroundMotion
+                {
+                    Period = Number(settings["period"]),
+                    Phase = settings["phase"] == null ? 0f : Number(settings["phase"]),
+                    Orbit = Pair(settings, "orbit"),
+                    Roll = settings["roll"] == null ? 0f : Number(settings["roll"])
+                };
+            }
             if (type == "image")
             {
                 string path = Required(obj, "file");

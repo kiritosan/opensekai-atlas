@@ -99,6 +99,87 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PackMotionUsesTheLiveSettingAndPauses() => UniTask.ToCoroutine(async () =>
+        {
+            string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            var host = new GameObject("Pack motion test");
+            host.SetActive(false);
+            var controller = host.AddComponent<BaseLiveController>();
+            var boot = new FreeLiveBootData(1, "master", 0);
+            var settings = new LiveSettingData { LiveBackgroundMotion = true };
+            typeof(BaseLiveController).GetProperty(nameof(controller.BootData)).SetValue(controller, boot);
+            typeof(BaseLiveController).GetProperty(nameof(controller.Settings)).SetValue(controller, settings);
+            var view = Object.Instantiate(Resources.Load<GameObject>("live/view/Background2DView")).GetComponent<Background2DView>();
+            try
+            {
+                string zip = Path.Combine(root, "motion.zip");
+                using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+                {
+                    using (var writer = new StreamWriter(archive.CreateEntry("pack.json").Open()))
+                        writer.Write(@"{
+                            ""schemaVersion"":1,""packId"":""test.motion"",""version"":""1"",
+                            ""groups"":[{""id"":""petals"",""category"":""background"",""layers"":[
+                                {""type"":""image"",""file"":""picture.png"",""size"":[170,170],
+                                ""extensions"":{""opensekai.motion"":{""period"":3,""orbit"":[70,120],""roll"":12}}}
+                            ]}]
+                        }");
+                    using var image = archive.CreateEntry("picture.png").Open();
+                    byte[] png = MakePng(Color.green);
+                    image.Write(png, 0, png.Length);
+                }
+                var store = new MaterialPackStore(root);
+                var pack = await store.ImportAsync(zip);
+                store.SaveBackgroundSelection(new MaterialGroupSelection { Groups = { pack.GroupReference("petals") } }, store.List().Revision);
+                var prep = new MaterialAudioPreparation(new MaterialPackStore(root));
+                boot.MaterialAudio = prep.Audio;
+                boot.BackgroundSkin = prep.Background;
+                await prep.PrepareAsync(new List<string>(), CancellationToken.None);
+                view.Setup(controller);
+                view.OnLoad();
+                var petal = view.transform.Find("Background layers/background.layers.0/background.layers.0");
+                Assert.That(petal, Is.Not.Null);
+                Vector3 initial = petal.localPosition;
+                await UniTask.Delay(TimeSpan.FromSeconds(.15), ignoreTimeScale: true);
+                Assert.That(Vector3.Distance(initial, petal.localPosition), Is.GreaterThan(.005f));
+
+                view.Pause();
+                Vector3 paused = petal.localPosition;
+                await UniTask.Delay(TimeSpan.FromSeconds(.15), ignoreTimeScale: true);
+                Assert.That(petal.localPosition, Is.EqualTo(paused));
+                view.Resume(0);
+                await UniTask.Delay(TimeSpan.FromSeconds(.15), ignoreTimeScale: true);
+                Assert.That(Vector3.Distance(paused, petal.localPosition), Is.GreaterThan(.005f));
+
+                settings.LiveBackgroundMotion = false;
+                view.Setup(controller);
+                view.OnLoad();
+                petal = view.transform.Find("Background layers").GetComponentsInChildren<SpriteRenderer>(true)
+                    .SingleOrDefault(r => r.gameObject.activeSelf)?.transform;
+                await UniTask.NextFrame();
+                // Setup destroys the previous composition at frame end.
+                petal = view.transform.Find("Background layers/background.layers.0/background.layers.0");
+                Assert.That(petal, Is.Not.Null);
+                Assert.That(petal.localPosition, Is.EqualTo(Vector3.zero));
+                await UniTask.Delay(TimeSpan.FromSeconds(.15), ignoreTimeScale: true);
+                Assert.That(petal.localPosition, Is.EqualTo(Vector3.zero));
+            }
+            finally
+            {
+                boot.ReleaseMaterialAudio();
+                Object.Destroy(view.gameObject);
+                if (controller.BackgroundTexture != null)
+                {
+                    foreach (var camera in view.GetComponentsInChildren<Camera>(true)) camera.targetTexture = null;
+                    controller.BackgroundTexture.Release();
+                    Object.Destroy(controller.BackgroundTexture);
+                }
+                Object.Destroy(host);
+                Directory.Delete(root, true);
+            }
+        });
+
+        [UnityTest]
         public IEnumerator ShopStageReplacesOnlyThePacksBottomLayer() => UniTask.ToCoroutine(async () =>
         {
             string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));

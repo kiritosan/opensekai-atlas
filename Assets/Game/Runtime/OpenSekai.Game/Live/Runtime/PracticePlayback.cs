@@ -7,6 +7,7 @@ namespace Sekai.Core.Live
     internal sealed class PracticePlayback : IPracticeControls
     {
         private readonly PracticePlan _plan;
+        private readonly double _rangeStart;
         private readonly Func<double> _position;
         private readonly Action<double, bool> _jump;
         private readonly Action<double, double, bool> _jumpWithLeadIn;
@@ -44,9 +45,10 @@ namespace Sekai.Core.Live
         public PracticePlayback(PracticePlan plan, double minimum, double maximum, Func<double> position,
             Action<double, bool> jump, Action<double> setRate, Action<double> setBoundary,
             Action hold, Action resume, Action quit, double countInSeconds = 0d, Action countIn = null,
-            Action<double, double, bool> jumpWithLeadIn = null)
+            Action<double, double, bool> jumpWithLeadIn = null, double? rangeStart = null)
         {
             _plan = plan;
+            _rangeStart = rangeStart ?? plan.StartSeconds;
             MinimumSeconds = minimum;
             MaximumSeconds = maximum;
             _position = position;
@@ -95,7 +97,7 @@ namespace Sekai.Core.Live
             _firstPass = true;
             _free = false;
             _nextPassStart = null;
-            double start = Math.Max(_plan.StartSeconds, MinimumSeconds);
+            double start = Math.Max(_rangeStart, MinimumSeconds);
             double end = Math.Min(_plan.EndSeconds ?? MaximumSeconds, MaximumSeconds);
             Completed = end <= start;
             if (Completed)

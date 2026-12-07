@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Sekai.Live
 {
-    internal enum LiveCompanionPose
+    public enum LiveCompanionPose
     {
         Idle, Celebrate, Break, LowLife, Clear, FullCombo, AllPerfect, Failure
     }
@@ -14,6 +14,8 @@ namespace Sekai.Live
     internal sealed class LiveCompanionState
     {
         private const int COMBO_STEP = 50;
+        private readonly float _breakDuration;
+        private readonly float _celebrateDuration;
         private int _combo;
         private bool _lowLife;
         private float _until;
@@ -23,6 +25,12 @@ namespace Sekai.Live
         internal bool Paused { get; set; }
         internal float Time { get; private set; }
         internal LiveCompanionPose Pose => _result ?? _reaction ?? (_lowLife ? LiveCompanionPose.LowLife : LiveCompanionPose.Idle);
+
+        internal LiveCompanionState(float breakDuration = .75f, float celebrateDuration = .85f)
+        {
+            _breakDuration = breakDuration;
+            _celebrateDuration = celebrateDuration;
+        }
 
         internal void Reset(int combo = 0)
         {
@@ -48,11 +56,11 @@ namespace Sekai.Live
             _combo = value;
             if (value < previous)
             {
-                if (_reaction != LiveCompanionPose.Break) React(LiveCompanionPose.Break, .75f);
+                if (_reaction != LiveCompanionPose.Break) React(LiveCompanionPose.Break, _breakDuration);
             }
             else if (value / COMBO_STEP > previous / COMBO_STEP && !_reaction.HasValue)
             {
-                React(LiveCompanionPose.Celebrate, .85f);
+                React(LiveCompanionPose.Celebrate, _celebrateDuration);
             }
         }
 
@@ -86,17 +94,20 @@ namespace Sekai.Live
     internal sealed class LiveCompanionView : IDisposable
     {
         private readonly SpriteRenderer _renderer;
+        private readonly LiveCompanionModel _model;
         private readonly MaterialGlyph[] _poses;
         private readonly float _maxWidth;
         private readonly float _maxHeight;
         private Vector3 _anchor;
         private float _scale;
         private float _poseAt;
+        private float _alpha = 1f;
+        private bool _showModel;
         private LiveCompanionPose? _shown;
 
-        internal LiveCompanionState State { get; } = new();
+        internal LiveCompanionState State { get; }
 
-        private LiveCompanionView(Transform root, MaterialGlyph[] poses)
+        private LiveCompanionView(Transform root, MaterialGlyph[] poses, string modelId)
         {
             _poses = poses;
             foreach (var pose in poses)
@@ -110,6 +121,14 @@ namespace Sekai.Live
             _renderer = host.AddComponent<SpriteRenderer>();
             _renderer.drawMode = SpriteDrawMode.Sliced;
             _renderer.enabled = false;
+            _model = LiveCompanionModel.Create(host.transform, modelId);
+            if (_model != null)
+            {
+                State = new LiveCompanionState(_model.ReactionDuration(LiveCompanionPose.Break),
+                    _model.ReactionDuration(LiveCompanionPose.Celebrate));
+                _model.gameObject.SetActive(false);
+            }
+            else State = new LiveCompanionState();
             Draw(0f);
         }
 
@@ -126,7 +145,7 @@ namespace Sekai.Live
                 skin.Resolve(MaterialHudSlots.COMPANION_FULL_COMBO, null),
                 skin.Resolve(MaterialHudSlots.COMPANION_ALL_PERFECT, null),
                 skin.Resolve(MaterialHudSlots.COMPANION_FAILURE, null)
-            });
+            }, skin.CompanionModel);
         }
 
         internal void Place(Camera camera, Rect safeArea, Bounds? judgeLine)
@@ -150,7 +169,12 @@ namespace Sekai.Live
             Vector3 top = camera.ScreenToWorldPoint(new Vector3(right, screenY + safeArea.height * .29f, z));
             float widest = _maxWidth + _maxHeight * Mathf.Sin(8f * Mathf.Deg2Rad);
             _scale = Mathf.Min(1f, (b - a).magnitude / widest * .86f, (top - b).magnitude / _maxHeight * .86f);
-            _renderer.enabled = width >= safeArea.height * .072f && _scale >= .33f;
+            bool visible = width >= safeArea.height * .072f && _scale >= .33f;
+            bool hadModel = _showModel;
+            _showModel = visible && _model != null && _model.AttachCamera(camera);
+            if (hadModel && !_showModel) _renderer.sprite = null;
+            if (_model != null) _model.gameObject.SetActive(_showModel);
+            _renderer.enabled = visible && !_showModel;
             _anchor = b - (b - a).normalized * (_scale * widest * .58f);
             Draw(0f);
         }
@@ -159,7 +183,21 @@ namespace Sekai.Live
         {
             State.Advance(seconds);
             var pose = State.Pose;
-            if (_shown != pose || _poseAt > State.Time)
+            bool entered = _shown != pose || _poseAt > State.Time;
+            if (entered)
+            {
+                _poseAt = State.Time;
+                _shown = pose;
+            }
+            float elapsed = State.Time - _poseAt;
+            if (_showModel)
+            {
+                _renderer.transform.position = _anchor;
+                _renderer.transform.localScale = Vector3.one * _scale;
+                if (_model.gameObject.activeInHierarchy) _model.Sample(pose, elapsed, _alpha, entered);
+                return;
+            }
+            if (entered || _renderer.sprite == null)
             {
                 var art = _poses[(int)pose];
                 if (art == null && pose is LiveCompanionPose.FullCombo or LiveCompanionPose.AllPerfect)
@@ -167,10 +205,7 @@ namespace Sekai.Live
                 art ??= _poses[0];
                 _renderer.sprite = art.Sprite;
                 _renderer.size = art.Size;
-                _poseAt = State.Time;
-                _shown = pose;
             }
-            float elapsed = State.Time - _poseAt;
             bool upbeat = pose is LiveCompanionPose.Celebrate or LiveCompanionPose.Clear or LiveCompanionPose.FullCombo or LiveCompanionPose.AllPerfect;
             float pulse = Mathf.Sin(Mathf.Clamp01(elapsed / .42f) * Mathf.PI);
             float bob = Mathf.Sin(State.Time * 3f) * .035f + (upbeat ? .20f * pulse : 0f);
@@ -180,9 +215,12 @@ namespace Sekai.Live
             _renderer.transform.localScale = Vector3.one * (_scale * (1f + (upbeat ? .15f * pulse : 0f)));
         }
 
+        internal void SetAlpha(float alpha) => _alpha = alpha;
+
         public void Dispose()
         {
             _renderer.enabled = false;
+            if (_model != null) _model.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(_renderer.gameObject);
         }
     }

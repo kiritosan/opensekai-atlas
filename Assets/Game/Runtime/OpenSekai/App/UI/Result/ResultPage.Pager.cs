@@ -93,7 +93,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(mistakes, 0f, BUTTON_HEIGHT + GAP, 0f, 0f);
             _mistakesGroup = mistakes.gameObject.AddComponent<CanvasGroup>();
             _mistakesHome = mistakes.anchoredPosition;
-            _mistakes = new ResultMistakeView(mistakes, section => _onPractice(_current, section));
+            _mistakes = new ResultMistakeView(mistakes, section => _onPractice(_current, section),
+                _onRelatedPractice == null ? null : section => _onRelatedPractice(_current, section));
             _practiceTabs = new HomePageTabs(actions, _practicePageNames, page => ShowPage(page, true), 150f, 56f, 22f);
             LibraryWidgets.Place(_practiceTabs.Root, left, left, Vector2.zero, _practiceTabs.Root.sizeDelta);
             mistakes.SetAsFirstSibling();

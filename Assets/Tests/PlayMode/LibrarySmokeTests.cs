@@ -934,6 +934,69 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator AtlasGhostListPagesOnlyPlayableSavedReplays()
+        {
+            yield return LibrarySceneBootsAndShowsThePage();
+            string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "atlas-ghost-list-" + System.Guid.NewGuid().ToString("N"))).FullName;
+            string previous = GhostReplayStore.DirectoryOverride;
+            string clipboard = GUIUtility.systemCopyBuffer;
+            var host = new GameObject("AtlasGhostListTest", typeof(RectTransform));
+            try
+            {
+                string packages = Directory.CreateDirectory(Path.Combine(root, "packages")).FullName;
+                for (int index = 0; index < 9; index++)
+                {
+                    string id = "ghost-list-" + index;
+                    string directory = Directory.CreateDirectory(Path.Combine(packages, id)).FullName;
+                    WriteShortLegacyPackage(directory, id, tickOffset: index);
+                }
+                var items = new SongPackageManager(packages).LoadItems().OrderBy(item => item.Entry.Manifest.id).ToArray();
+                Assert.That(items.Length, Is.EqualTo(9));
+                string ghosts = Directory.CreateDirectory(Path.Combine(root, "ghosts")).FullName;
+                GhostReplayStore.DirectoryOverride = ghosts;
+                using var panel = new AtlasModesPanel(host.transform, null, null, null);
+                panel.Open(items, false);
+                var modes = host.transform.Find("AtlasModes");
+                modes.GetComponentsInChildren<Button>().Single(button => button.name == "Tab1").onClick.Invoke();
+                var info = modes.GetComponentsInChildren<TextMeshProUGUI>().Single(label => label.name == "Info");
+                bool CanGoNext() => modes.GetComponentsInChildren<Button>().Any(button => button.name == "Next");
+                yield return WaitFor(() => info.text.StartsWith("还没有可用幽灵"), BOOT_TIMEOUT_SECONDS, "showing an empty ghost list");
+                Assert.That(AtlasButtons(modes, "复制最佳"), Is.Empty);
+                Assert.That(AtlasButtons(modes, "粘贴好友幽灵").Count(), Is.EqualTo(1));
+                Assert.That(CanGoNext(), Is.False);
+                panel.Close();
+
+                const int rules = PlaySessionContext.RULES_VERSION;
+                void WriteReplay(int fileIndex, int replayIndex, int version)
+                {
+                    var replay = new GhostReplay(items[replayIndex].ScoreKey, version, new[] { 0, 200 }, new[] { 0, 1 });
+                    File.WriteAllText(Path.Combine(ghosts, items[fileIndex].ScoreKey + ".txt"), GhostReplayStore.Export(replay));
+                }
+                for (int index = 0; index < 5; index++) WriteReplay(index, index, rules);
+                WriteReplay(5, 5, rules + 1);
+                WriteReplay(6, 0, rules);
+                File.WriteAllText(Path.Combine(ghosts, items[7].ScoreKey + ".txt"), "invalid replay");
+                panel.Open(items, false);
+                yield return WaitFor(CanGoNext, BOOT_TIMEOUT_SECONDS, "loading only the compatible replays");
+                Assert.That(AtlasButtons(modes, "复制最佳").Count(), Is.EqualTo(4));
+                modes.GetComponentsInChildren<Button>().Single(button => button.name == "Next").onClick.Invoke();
+                AtlasButtons(modes, "复制最佳").Single().onClick.Invoke();
+                Assert.That(GhostReplayStore.Import(GUIUtility.systemCopyBuffer).ChartKey, Is.EqualTo(items[4].ScoreKey));
+                Assert.That(CanGoNext(), Is.False);
+                modes.GetComponentInChildren<TMP_InputField>().text = "no matching chart title";
+                Assert.That(AtlasButtons(modes, "挑战自己"), Is.Empty);
+                Assert.That(info.text, Is.EqualTo("没有符合搜索条件的幽灵。"));
+            }
+            finally
+            {
+                GUIUtility.systemCopyBuffer = clipboard;
+                GhostReplayStore.DirectoryOverride = previous;
+                Object.Destroy(host);
+                Directory.Delete(root, recursive: true);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AtlasExpeditionCarriesLifeThroughThreeBranchesAndRestoresTheRoutePage()
         {
             string id = "expedition-" + System.Guid.NewGuid().ToString("N");

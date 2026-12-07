@@ -45,6 +45,21 @@ namespace OpenSekai.Tests.Core
         }
 
         [Test]
+        public void SpecialtyClipsContainTheChosenChordAndBothEndsOfHoldFlicks()
+        {
+            double[] presses = { 40d, 40.002, 40.004, 41d, 41.002, 41.004 };
+            var result = ChartPatterns.Analyze(presses,
+                new[] { 1d, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 40d, 41d, 50d, 61d }, 1,
+                new[] { (48d, 51d), (50d, 61d) }, new[] { (50d, 61d) });
+            Assert.That(result.PracticeClip(ChartPattern.All)?.Start, Is.EqualTo(1d));
+            Assert.That(result.PracticeClip(ChartPattern.Chords)?.Start, Is.EqualTo(40d));
+            Assert.That(result.PracticeClip(ChartPattern.Chords)?.End, Is.GreaterThan(41.004d));
+            Assert.That(result.PracticeClip(ChartPattern.HoldFlicks)?.Start, Is.EqualTo(48d));
+            Assert.That(result.PracticeClip(ChartPattern.HoldFlicks)?.End, Is.GreaterThan(61d));
+            Assert.That(result.PracticeClip(ChartPattern.LateBurst), Is.Null);
+        }
+
+        [Test]
         public void DenseSegmentIncludesEarlierHeadsWhenOverlappingHoldsCrossItsStart()
         {
             var result = ChartPatterns.Analyze(Array.Empty<double>(),

@@ -859,6 +859,7 @@ namespace Sekai.Live
 		private void UpdateSpriteAlpha(float alpha)
 		{
 			_spriteAlpha = alpha;
+			_companion?.SetAlpha(alpha);
 			if (_spriteRendererAlphaDict.Count == 0)
 			{
 				return;

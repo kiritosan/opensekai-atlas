@@ -5,6 +5,7 @@ using NUnit.Framework;
 using OpenSekai.Charts.Serialization;
 using OpenSekai.Live.Conversion;
 using OpenSekai.Shared.Live.Simulation;
+using OpenSekai.Shared.Playback;
 using Sekai.Core.Live;
 using Sekai.Live;
 using UnityEngine;
@@ -126,6 +127,32 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(scored, Is.Zero);
             h.Logic.SeekPractice(start);
             Assert.That(hold.Head.IsSettled, Is.False);
+        }
+
+        [Test]
+        public void ProtectedClipRetainsTheHoldHeadAndSkipsAnEarlierKeyDuringLeadIn()
+        {
+            string path = Path.Combine(Application.dataPath, "..", "Tools", "fixtures", "head-settlement", "score.json");
+            var score = RuntimeChartConverter.Convert(ChartJson.Read(File.ReadAllText(path)),
+                Resources.Load<LiveBundleBuildData>("live/config/LiveBundleBuildData"));
+            var hold = score.NoteArray.OfType<LongNote>().First();
+            float head = hold.MusicScoreInfo.time;
+            double requestedStart = (head + hold.TailNote.MusicScoreInfo.time) / 2d;
+            float rangeStart = (float)ChartPatternAnalysis.StartBeforeHolds(score, requestedStart);
+            Assert.That(rangeStart, Is.EqualTo(head).Within(.001f));
+
+            var before = Tap(head - .5f, 999);
+            using var h = new LiveHarness();
+            h.Arrange(score, score.NoteArray.Append(before).OrderBy(note => note.MusicScoreInfo.time).ToArray(), auto: true);
+            h.Logic.SeekPractice(rangeStart);
+            h.Logic.PreviewPractice(rangeStart - 1f, 50);
+            h.OnUpdate(before.MusicScoreInfo.time, 50.5);
+            Assert.That(before.State, Is.EqualTo(NoteState.Done));
+            Assert.That(before.Result, Is.EqualTo(NoteResult.None));
+            Assert.That(hold.Head.IsSettled, Is.False);
+
+            h.OnUpdate(head, 51);
+            Assert.That(hold.Head.IsSettled, Is.True);
         }
 
         [Test]

@@ -6,13 +6,23 @@ namespace OpenSekai.Shared.Playback
     public sealed class MistakePracticeReview
     {
         public MistakePracticeReview(PlayResult original, MistakeSection section)
+            : this(original, section, original.MistakeChartHash, null, section) { }
+
+        public MistakePracticeReview(PlayResult original, MistakeSection section,
+            string practiceChartHash, string practiceTitle, MistakeSection practiceSection)
         {
             Original = original;
             Section = section;
+            PracticeChartHash = practiceChartHash;
+            PracticeTitle = practiceTitle;
+            PracticeSection = practiceSection;
         }
 
         public PlayResult Original { get; }
         public MistakeSection Section { get; }
+        public string PracticeChartHash { get; }
+        public string PracticeTitle { get; }
+        public MistakeSection PracticeSection { get; }
         public MistakeStats? Practice { get; private set; }
 
         internal void Complete(MistakeStats? stats) => Practice = stats;

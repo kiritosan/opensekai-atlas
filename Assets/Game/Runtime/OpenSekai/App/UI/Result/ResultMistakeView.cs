@@ -22,7 +22,7 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _comparison;
         private MistakeTimeline _timeline;
 
-        internal ResultMistakeView(RectTransform root, Action<MistakeSection> practice)
+        internal ResultMistakeView(RectTransform root, Action<MistakeSection> practice, Action<MistakeSection> relatedPractice)
         {
             Image card = LibraryWidgets.Panel("HeatmapCard", root, LibraryTheme.Radius.PANEL, LibraryTheme.Colors.Surface);
             LibraryUi.Stretch(card.rectTransform);
@@ -52,21 +52,28 @@ namespace OpenSekai.App.UI
 
             _empty = LibraryWidgets.Label("Empty", card.transform, "这一局没有掉分区间", 24f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(_empty.rectTransform, PADDING, PADDING, 156f, 42f);
+            float actionSpace = relatedPractice == null ? 176f : 322f;
             for (int i = 0; i < _buttons.Length; i++)
             {
                 int index = i;
                 Image row = LibraryWidgets.Panel("Section" + i, card.transform, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Control);
                 LibraryWidgets.TopStrip(row.rectTransform, PADDING, PADDING, 152f + i * (ROW_HEIGHT + ROW_GAP), ROW_HEIGHT);
                 _ranges[i] = LibraryWidgets.Label("Range", row.transform, string.Empty, 24f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-                LibraryWidgets.TopStrip(_ranges[i].rectTransform, 20f, 176f, 8f, 31f);
+                LibraryWidgets.TopStrip(_ranges[i].rectTransform, 20f, actionSpace, 8f, 31f);
                 _stats[i] = LibraryWidgets.Label("Judgments", row.transform, string.Empty, 18f, LibraryTheme.Colors.TextSecondary);
-                LibraryWidgets.TopStrip(_stats[i].rectTransform, 20f, 176f, 40f, 24f);
+                LibraryWidgets.TopStrip(_stats[i].rectTransform, 20f, actionSpace, 40f, 24f);
                 Button button = LibraryWidgets.PillButton("Practice", row.transform, "练难段",
                     () => practice(_timeline.Sections[index]), 145f, 54f, LibraryTheme.Colors.ControlActive,
                     LibraryTheme.Colors.TextPrimary, 22f, FontStyles.Bold, UiCue.Forward);
                 LibraryWidgets.Place((RectTransform)button.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                     new Vector2(-12f, 0f), new Vector2(145f, 54f));
                 _buttons[i] = button;
+                if (relatedPractice == null) continue;
+                Button related = LibraryWidgets.PillButton("RelatedPractice", row.transform, "找同手法",
+                    () => relatedPractice(_timeline.Sections[index]), 145f, 54f, LibraryTheme.Colors.Surface,
+                    LibraryTheme.Colors.TextPrimary, 22f, FontStyles.Bold, UiCue.Forward);
+                LibraryWidgets.Place((RectTransform)related.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                    new Vector2(-165f, 0f), new Vector2(145f, 54f));
             }
 
             _comparison = LibraryWidgets.Label("Comparison", card.transform, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
@@ -112,6 +119,9 @@ namespace OpenSekai.App.UI
         {
             if (review?.Practice is not MistakeStats after)
                 return _timeline.Sections.Count == 0 ? string.Empty : "每个难段依次练习 0.8×、0.9×、1.0×。";
+
+            if (review.PracticeTitle != null)
+                return $"跨曲练习 · {review.PracticeTitle} · 1.0×\nMISS {after.Misses}    GREAT {after.Greats}    判定数 {after.Judgments}";
 
             MistakeStats before = review.Section.Stats;
             if (before.Judgments != after.Judgments)

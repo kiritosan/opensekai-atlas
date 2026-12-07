@@ -7,6 +7,7 @@ using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Scoring;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -270,7 +271,8 @@ namespace OpenSekai.App.UI
 
             if (_resultPage == null)
             {
-                _resultPage = ResultPage.Create(_page.transform, _presenter.OnResultRetry, "返回曲库", _presenter.OnMistakePractice);
+                _resultPage = ResultPage.Create(_page.transform, _presenter.OnResultRetry, "返回曲库",
+                    _presenter.OnMistakePractice, ShowRelatedPractice);
                 _resultPage.OnClose = ResumePreview;
             }
             _resultPage.Show(result, null, Accent);
@@ -820,12 +822,16 @@ namespace OpenSekai.App.UI
             search.onValueChanged.AddListener(_presenter.SetSearch);
         }
 
-        internal void ShowAtlasModes(bool returning)
+        internal void ShowAtlasModes(bool returning) => GetAtlasModes().Open(_presenter.AtlasItems, returning);
+
+        private void ShowRelatedPractice(PlayResult result, MistakeSection section) =>
+            GetAtlasModes().Open(_presenter.AtlasItems, false, (result, section));
+
+        private AtlasModesPanel GetAtlasModes()
         {
             _preview.StopPreview();
-            _atlasModes ??= new AtlasModesPanel(_page.transform, (item, from, to) => _preview.SelectSegment(item, from, to),
+            return _atlasModes ??= new AtlasModesPanel(_page.transform, (item, from, to) => _preview.SelectSegment(item, from, to),
                 _preview.StopPreview, ResumePreview);
-            _atlasModes.Open(_presenter.AtlasItems, returning);
         }
 
         internal static float AddSettingsButton(RectTransform bar, UnityEngine.Events.UnityAction openSettings) =>

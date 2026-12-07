@@ -114,12 +114,22 @@ namespace OpenSekai.App.UI
 
         internal static PracticePlan MistakePractice(PlayResult result, OpenSekai.Shared.Scoring.MistakeSection section)
         {
-            const double LEAD_SECONDS = 0.6d;
-            double from = Math.Max(result.Mistakes.Start, section.Start - LEAD_SECONDS);
-            double to = Math.Min(result.Mistakes.End, section.End + LEAD_SECONDS);
+            const double TAIL_SECONDS = 0.6d;
+            double from = Math.Max(result.Mistakes.Start, section.Start);
+            double to = Math.Min(result.Mistakes.End, section.End + TAIL_SECONDS);
+            return ReviewedClip(from, to, new MistakePracticeReview(result, section));
+        }
+
+        internal static PracticePlan RelatedPractice(PlayResult result, OpenSekai.Shared.Scoring.MistakeSection section,
+            string chartHash, string title, double from, double to) =>
+            ReviewedClip(from, to, new MistakePracticeReview(result, section, chartHash, title,
+                new OpenSekai.Shared.Scoring.MistakeSection(from, to, default)));
+
+        private static PracticePlan ReviewedClip(double from, double to, MistakePracticeReview review)
+        {
             var template = PracticeForm.ReadSequence("练难段", "0.8x, 0.9x, 1x");
             return new PracticePlan(from, to, template, ClipPassOverlay.Create, SpeedFollows, JudgmentFollows, false,
-                PracticePlanKind.Clip) { Review = new MistakePracticeReview(result, section) };
+                PracticePlanKind.Clip) { Review = review, UseClipLeadIn = true };
         }
 
         /// <summary>

@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -16,6 +18,7 @@ namespace OpenSekai.App.Playback
         private const string PREFIX = "AtlasGhost/1:";
         private const int MAX_CODE = 250000;
         private static readonly object _gate = new object();
+        private static Task _saveQueue = Task.CompletedTask;
         internal static string DirectoryOverride { get; set; }
         internal static PlayResult LastChallenge { get; private set; }
 
@@ -52,7 +55,39 @@ namespace OpenSekai.App.Playback
         internal static Task<GhostReplay> ReadBest(string chartKey)
         {
             string path = PathFor(chartKey);
-            return Task.Run(() => Read(path));
+            return ReadAfterSaving(() => Read(path));
+        }
+
+        internal static Task<Dictionary<string, GhostReplay>> ReadLibraryBests(IEnumerable<string> chartKeys,
+            CancellationToken token)
+        {
+            string directory = GhostDirectory;
+            var keys = new HashSet<string>(chartKeys, StringComparer.OrdinalIgnoreCase);
+            return ReadAfterSaving(() =>
+            {
+                var bests = new Dictionary<string, GhostReplay>(StringComparer.OrdinalIgnoreCase);
+                if (keys.Count == 0 || !Directory.Exists(directory)) return bests;
+                foreach (string path in Directory.EnumerateFiles(directory, "*.txt"))
+                {
+                    token.ThrowIfCancellationRequested();
+                    string key = Path.GetFileNameWithoutExtension(path);
+                    if (!keys.Contains(key)) continue;
+                    var replay = Read(path);
+                    if (replay?.Matches(key, PlaySessionContext.RULES_VERSION) == true
+                        && (!bests.TryGetValue(key, out var current) || replay.FinalScore > current.FinalScore))
+                        bests[key] = replay;
+                }
+                return bests;
+            }, token);
+        }
+
+        private static async Task<T> ReadAfterSaving<T>(Func<T> read, CancellationToken token = default)
+        {
+            // Opening the page next to a just-finished result should see that result's saved replay.
+            Task pending;
+            lock (_gate) pending = _saveQueue;
+            await pending.ConfigureAwait(false);
+            return await Task.Run(read, token).ConfigureAwait(false);
         }
 
         internal static string DescribeChallenge(PlayResult result, string separator)
@@ -70,31 +105,31 @@ namespace OpenSekai.App.Playback
             if (result.GhostOpponent != null) LastChallenge = result;
             if (result.GhostReplay is not GhostReplay replay) return;
             string path = PathFor(replay.ChartKey);
-            Task.Run(() =>
-            {
-                try
-                {
-                    lock (_gate)
-                    {
-                        var old = Read(path);
-                        if (old != null && old.Matches(replay.ChartKey, replay.RulesVersion) && old.FinalScore >= replay.FinalScore) return;
-                        Directory.CreateDirectory(Path.GetDirectoryName(path));
-                        AtomicFile.WriteAllText(path, Export(replay));
-                    }
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                {
-                    Debug.LogWarning("[Ghost] 无法保存幽灵记录：" + error.Message);
-                }
-            });
+            lock (_gate) _saveQueue = _saveQueue.ContinueWith(_ => Save(path, replay), TaskScheduler.Default);
         }
+
+        private static void Save(string path, GhostReplay replay)
+        {
+            try
+            {
+                var old = Read(path);
+                if (old?.Matches(replay.ChartKey, replay.RulesVersion) == true && old.FinalScore >= replay.FinalScore) return;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                AtomicFile.WriteAllText(path, Export(replay));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Debug.LogWarning("[Ghost] 无法保存幽灵记录：" + error.Message);
+            }
+        }
+
+        private static string GhostDirectory => DirectoryOverride ?? Path.Combine(Application.persistentDataPath, "AtlasGhosts");
 
         private static string PathFor(string chartKey)
         {
-            if (chartKey?.Length != 64 || !chartKey.All(Uri.IsHexDigit))
+            if (!GhostReplay.IsChartKeyValid(chartKey))
                 throw new ArgumentException("Invalid chart key.", nameof(chartKey));
-            return Path.Combine(DirectoryOverride ?? Path.Combine(Application.persistentDataPath, "AtlasGhosts"),
-                chartKey.ToLowerInvariant() + ".txt");
+            return Path.Combine(GhostDirectory, chartKey.ToLowerInvariant() + ".txt");
         }
 
         private static GhostReplay Read(string path)

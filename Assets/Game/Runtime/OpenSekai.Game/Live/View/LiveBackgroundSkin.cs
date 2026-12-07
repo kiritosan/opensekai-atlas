@@ -69,6 +69,10 @@ namespace Sekai
         private bool _needsMaskWarmup;
         private bool _floorReplacesLayer;
         private Vector2Int _laidOutFor;
+        private float _canvasUnits;
+        private readonly List<(Transform plane, MaterialBackgroundLayer layout)> _movingPlanes = new();
+
+        internal bool HasMotion => _movingPlanes.Count > 0;
         internal bool HasVisibleLayers => _planes.Count > 0 || _floorReplacesLayer;
 
         internal LiveBackgroundComposition(Camera reference, Transform parent, Material material)
@@ -143,10 +147,11 @@ namespace Sekai
             var plane = new GameObject(name) { layer = _layer };
             plane.transform.SetParent(parent, false);
             _planes.Add((plane.transform, layout, sprite));
+            if (layout.Motion != null) _movingPlanes.Add((plane.transform, layout));
             return plane;
         }
 
-        internal void Render(RenderTexture target)
+        internal void Render(RenderTexture target, float? motionTime = null)
         {
             _camera.targetTexture = target;
             var size = new Vector2Int(target.width, target.height);
@@ -154,6 +159,17 @@ namespace Sekai
             {
                 LayOut(target);
                 _laidOutFor = size;
+            }
+            if (motionTime.HasValue)
+            {
+                foreach (var (plane, layout) in _movingPlanes)
+                {
+                    var motion = layout.Motion;
+                    float angle = 2f * Mathf.PI * (motionTime.Value % motion.Period / motion.Period + motion.Phase);
+                    SetPlacement(plane, layout, motion.Orbit == null ? Vector2.zero
+                        : Vector2.Scale(Vector(motion.Orbit), new Vector2(Mathf.Cos(angle), Mathf.Sin(angle))),
+                        motion.Roll * Mathf.Sin(angle));
+                }
             }
             if (_needsMaskWarmup)
             {
@@ -172,10 +188,10 @@ namespace Sekai
             _camera.ResetProjectionMatrix();
             float distance = -_camera.transform.localPosition.z;
             float height = 2f * distance * Mathf.Tan(.5f * _camera.fieldOfView * Mathf.Deg2Rad);
-            float units = height / 1080f;
+            _canvasUnits = height / 1080f;
             foreach (var (plane, layout, sprite) in _planes)
             {
-                var box = layout.Size == null ? new Vector2(height * _camera.aspect, height) : Vector(layout.Size) * units;
+                var box = layout.Size == null ? new Vector2(height * _camera.aspect, height) : Vector(layout.Size) * _canvasUnits;
                 if (layout.Fit != null || layout.Size == null)
                 {
                     Vector2 ratio = box / sprite.rect.size;
@@ -184,11 +200,18 @@ namespace Sekai
                 if (layout.Scale != null) box *= Vector(layout.Scale);
                 Vector2 scale = box * sprite.pixelsPerUnit / sprite.rect.size;
                 plane.localScale = new Vector3(scale.x, scale.y, 1);
-                Vector2 pos = layout.Position == null ? Vector2.zero : Vector(layout.Position);
-                plane.localPosition = new Vector3(pos.x, pos.y, layout.Depth) * units;
-                if (layout.Rotation != null) plane.localRotation = Quaternion.Euler(layout.Rotation[0], layout.Rotation[1], layout.Rotation[2]);
+                SetPlacement(plane, layout, Vector2.zero, 0f);
             }
             SortingGroup.UpdateAllSortingGroups();
+        }
+
+        private void SetPlacement(Transform plane, MaterialBackgroundLayer layout, Vector2 offset, float roll)
+        {
+            Vector2 pos = (layout.Position == null ? Vector2.zero : Vector(layout.Position)) + offset;
+            plane.localPosition = new Vector3(pos.x, pos.y, layout.Depth) * _canvasUnits;
+            var rotation = layout.Rotation;
+            plane.localRotation = rotation == null ? Quaternion.Euler(0f, 0f, roll)
+                : Quaternion.Euler(rotation[0], rotation[1], rotation[2] + roll);
         }
 
         private static Vector2 Vector(float[] pair) => new(pair[0], pair[1]);

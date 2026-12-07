@@ -91,8 +91,11 @@ namespace OpenSekai.Tests.EditMode
         public void MistakePracticeUsesTheChosenSectionAndReturnsToItsComparison()
         {
             PracticePlan plan = null;
+            PlayResult relatedResult = null;
+            MistakeSection relatedSection = default;
             var page = ResultPage.Create(_canvas.transform, null, "返回",
-                (result, section) => plan = LibraryModes.MistakePractice(result, section));
+                (result, section) => plan = LibraryModes.MistakePractice(result, section),
+                (result, section) => (relatedResult, relatedSection) = (result, section));
             var marks = new[] { new MistakeSample(9, Sekai.Live.NoteResult.Miss, 100, null, null) };
             PlayResult played = SettlementSamples.Create(SettlementExample.FirstClear)
                 .WithMistakes(MistakeTimeline.Create(marks, 0, 18, 8f), "chart");
@@ -104,16 +107,32 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(plan, Is.Not.Null);
             Assert.That(plan.RecordResult, Is.False);
             Assert.That(plan.Kind, Is.EqualTo(PracticePlanKind.Clip));
+            Assert.That(plan.UseClipLeadIn, Is.True);
+            Assert.That(plan.StartSeconds, Is.EqualTo(8d));
             Assert.That(plan.Template.Steps.Select(step => step.Speed), Is.EqualTo(new[] { 0.8f, 0.9f, 1f }));
             Assert.That(plan.Review.Original, Is.SameAs(played));
             Assert.That(plan.Review.Section.Start, Is.EqualTo(8));
             Assert.That(plan.Review.Section.End, Is.EqualTo(16));
+            page.GetComponentsInChildren<Button>().Single(button => button.name == "RelatedPractice").onClick.Invoke();
+            Assert.That(relatedResult, Is.SameAs(played));
+            Assert.That(relatedSection.Start, Is.EqualTo(plan.Review.Section.Start));
 
             plan.Review.Complete(MistakeTimeline.Summarize(marks, plan.Review.Section, 8f));
             page.Show(played.WithMistakePractice(plan.Review), null, _accent);
 
             Assert.That(page.Page, Is.EqualTo(2));
             Assert.That(Text(page, "Comparison"), Does.Contain("MISS 1 → 1"));
+
+            var related = LibraryModes.RelatedPractice(relatedResult, relatedSection, "different-chart", "Related Song", 23, 30);
+            Assert.That(related.UseClipLeadIn, Is.True);
+            Assert.That(related.Review.Original, Is.SameAs(played));
+            Assert.That(related.Review.PracticeChartHash, Is.EqualTo("different-chart"));
+            Assert.That(related.Review.PracticeSection.Start, Is.EqualTo(23));
+            related.Review.Complete(MistakeTimeline.Summarize(new[] { new MistakeSample(24, Sekai.Live.NoteResult.Miss, 100, null, null) },
+                related.Review.PracticeSection, 8f));
+            page.Show(played.WithMistakePractice(related.Review), null, _accent);
+            Assert.That(page.Page, Is.EqualTo(2));
+            Assert.That(Text(page, "Comparison"), Does.Contain("Related Song").And.Contain("MISS 1"));
         }
 
         [Test]

@@ -22,15 +22,19 @@ namespace Sekai.Core.Live
             ClearPracticeViews();
             var music = BootData.MusicData;
             var boot = (FreeLiveBootData)BootData;
-            _practice = new PracticePlayback(PracticePlan, boot.PracticeMinimum, boot.PracticeMaximum,
+            var plan = PracticePlan;
+            double start = plan.UseClipLeadIn
+                ? ChartPatternAnalysis.StartBeforeHolds(music.MusicScore, plan.StartSeconds)
+                : plan.StartSeconds;
+            _practice = new PracticePlayback(plan, boot.PracticeMinimum, boot.PracticeMaximum,
                 () => music.AudioToChartTime(currentMusicTimeMs / 1000d),
                 PracticeJump, PracticeRate, PracticeBoundary, PracticeHold, PracticeContinue, QuitPractice,
-                RESUME_COUNTDOWN_SECONDS, () => LiveViewExt.Countdown(_liveViews), PracticeJump);
+                RESUME_COUNTDOWN_SECONDS, () => LiveViewExt.Countdown(_liveViews), PracticeJump, start);
             _rateLow = double.PositiveInfinity;
             _rateHigh = double.NegativeInfinity;
             _practice.Restart();
             int before = transform.childCount;
-            PracticePlan.CreateControls(transform, _practice);
+            plan.CreateControls(transform, _practice);
             for (int i = before; i < transform.childCount; i++) _practiceViews.Add(transform.GetChild(i).gameObject);
             _liveLogic.Input.PracticeInputArea = GetComponentInChildren<IPracticeInputArea>();
         }

@@ -70,9 +70,10 @@ namespace Sekai.Live
 		private string _moviePlaybackPath;
 		private Material _defaultBackgroundMaterial;
 		private Material _stageMaterial;
-		private bool _stageMoving;
-		private bool _stagePaused;
-		private float _stageClock;
+		private bool _backgroundMoving;
+		private bool _backgroundPaused;
+		private float _backgroundClock;
+		private int _lastPackMotionFrame;
 
 		private void Awake()
 		{
@@ -116,7 +117,7 @@ namespace Sekai.Live
 				return;
 			}
 
-			SetupStaticBackground();
+			SetupPackOrJacket();
 		}
 
 		/// <summary>
@@ -137,10 +138,10 @@ namespace Sekai.Live
 			_defaultBackgroundMaterial = backgroundRenderer.sharedMaterial;
 			_stageMaterial = new Material(shader) { name = "OpenSekai Stage " + stage.Id };
 			_stageMaterial.SetFloat(_stageModeId, stage.Mode);
-			_stageClock = LiveStages.STILL_TIME;
-			_stagePaused = false;
-			_stageMaterial.SetFloat(_stageTimeId, _stageClock);
-			_stageMoving = _baseController?.Settings?.LiveBackgroundMotion ?? true;
+			_backgroundClock = LiveStages.STILL_TIME;
+			_backgroundPaused = false;
+			_stageMaterial?.SetFloat(_stageTimeId, _backgroundClock);
+			_backgroundMoving = _baseController?.Settings?.LiveBackgroundMotion ?? true;
 			LiveStageFloor floor = LoadStageFloor();
 			if (floor == null || !TrySetupComposition(floor))
 			{
@@ -148,7 +149,7 @@ namespace Sekai.Live
 				backgroundRenderer.sharedMaterial = _stageMaterial;
 			}
 			RenderStage();
-			gameObject.SetActive(_stageMoving);
+			gameObject.SetActive(_backgroundMoving);
 			return true;
 		}
 
@@ -167,7 +168,7 @@ namespace Sekai.Live
 
 		private void ClearStage()
 		{
-			_stageMoving = false;
+			_backgroundMoving = false;
 			if (_stageMaterial == null)
 			{
 				return;
@@ -182,12 +183,16 @@ namespace Sekai.Live
 			_defaultBackgroundMaterial = null;
 		}
 
-		private void SetupStaticBackground()
+		private void SetupPackOrJacket()
 		{
 			if (TrySetupComposition(null))
 			{
+				_backgroundClock = 0f;
+				_backgroundPaused = false;
+				_lastPackMotionFrame = 0;
+				_backgroundMoving = _composition.HasMotion && (_baseController?.Settings?.LiveBackgroundMotion ?? true);
 				RenderComposition();
-				gameObject.SetActive(false);
+				gameObject.SetActive(_backgroundMoving);
 				return;
 			}
 			SetupJacket();
@@ -225,7 +230,7 @@ namespace Sekai.Live
 			bool wasActive = gameObject.activeSelf;
 			gameObject.SetActive(true);
 			_baseController.EnsureBackgroundTextureSizeForCurrentScreen();
-			_composition.Render(_baseController.BackgroundTexture);
+			_composition.Render(_baseController.BackgroundTexture, _backgroundMoving ? _backgroundClock : null);
 			_lastRenderedScreenWidth = Screen.width;
 			_lastRenderedScreenHeight = Screen.height;
 			gameObject.SetActive(wasActive);
@@ -297,7 +302,7 @@ namespace Sekai.Live
 				return;
 			}
 
-			if (_stageMoving)
+			if (_backgroundMoving)
 			{
 				return;
 			}
@@ -312,16 +317,23 @@ namespace Sekai.Live
 
 		private void Update()
 		{
-			if (!_stageMoving || _stagePaused || _stageMaterial == null)
+			if (!_backgroundMoving || _backgroundPaused)
 			{
 				return;
 			}
 
 			// Unscaled and capped: a hitch while the chart loads must not throw the stage forward.
-			_stageClock += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-			_stageMaterial.SetFloat(_stageTimeId, _stageClock);
-			// Only the camera draws each frame. The jacket root and the movie switch-off were set when
-			// the stage was set up and do not change while it moves (R-B-g4).
+			_backgroundClock += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+			_stageMaterial?.SetFloat(_stageTimeId, _backgroundClock);
+			// Slow resource-pack motion only needs a 30 Hz backdrop. Keep the shop shader's redraw cadence.
+			if (_stageMaterial == null)
+			{
+				int frame = Mathf.FloorToInt(_backgroundClock * 30f);
+				if (frame == _lastPackMotionFrame) return;
+				_lastPackMotionFrame = frame;
+			}
+			// The jacket root and movie visibility were set when
+			// the scene was set up and do not change while it moves.
 			if (_composition != null) RenderComposition();
 			else RenderJacketBackground(prepared: true);
 		}
@@ -370,7 +382,7 @@ namespace Sekai.Live
 
 		public override void Pause()
 		{
-			_stagePaused = true;
+			_backgroundPaused = true;
 			if (_movieModeActive && _videoPlayer != null && _videoPlayer.isPlaying)
 			{
 				_videoPlayer.Pause();
@@ -379,7 +391,7 @@ namespace Sekai.Live
 
 		public override void Resume(float musicTime)
 		{
-			_stagePaused = false;
+			_backgroundPaused = false;
 			// A pause before the music started (the run-in) must not start the movie early.
 			if (!_movieModeActive || !_movieStarted)
 			{
@@ -393,7 +405,7 @@ namespace Sekai.Live
 
 		public override void Retry()
 		{
-			_stagePaused = false;
+			_backgroundPaused = false;
 			if (!_movieModeActive)
 			{
 				return;

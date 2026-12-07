@@ -10,6 +10,9 @@ namespace Sekai
         public void BindLayout(string key, MaterialSpriteSlot layout) => _layouts[key] = layout;
         internal MaterialSpriteSlot Layout(string key) => _layouts.TryGetValue(key, out var spec) ? spec : null;
 
+        internal string CompanionModel => TryGetBinding(MaterialHudSlots.COMPANION_IDLE, out var binding)
+            ? binding.slot.CompanionModel : null;
+
         internal Texture2D Ring(string key, out MaterialSpriteSlot spec)
         {
             TryGetBinding(key, out var binding);
