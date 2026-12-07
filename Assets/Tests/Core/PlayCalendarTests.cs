@@ -54,6 +54,30 @@ namespace OpenSekai.Tests.Core
         }
 
         [Test]
+        public void DailyChartRotatesThroughUniqueKeysIndependentlyOfLibraryOrder()
+        {
+            var keys = new[] { "c", "a", "b", "a", null, string.Empty };
+            var plays = Array.Empty<(string, DateTime, int)>();
+
+            var rotation = Enumerable.Range(0, 3)
+                .Select(day => PlayCalendar.DailyChart(plays, keys, _today.AddDays(day)).ScoreKey).ToArray();
+
+            Assert.That(rotation, Is.EquivalentTo(new[] { "a", "b", "c" }));
+            Assert.That(PlayCalendar.DailyChart(plays, keys.Reverse(), _today.AddHours(14)), Is.EqualTo((rotation[0], false)));
+            Assert.That(PlayCalendar.DailyChart(plays, Array.Empty<string>(), _today), Is.EqualTo(((string)null, false)));
+        }
+
+        [Test]
+        public void DailyCompletionUsesThePickedChartAndTheCurrentGameDay()
+        {
+            var keys = new[] { "daily" };
+            var otherPlays = new[] { ("daily", _today.AddDays(-1), 1), ("other", _today, 1) };
+
+            Assert.That(PlayCalendar.DailyChart(otherPlays, keys, _today).PlayedToday, Is.False);
+            Assert.That(PlayCalendar.DailyChart(otherPlays.Append(("daily", _today, 1)), keys, _today).PlayedToday, Is.True);
+        }
+
+        [Test]
         public void RevisitPutsTheLongestRestedChartFirstThenUnplayedOnes()
         {
             var plays = new[]

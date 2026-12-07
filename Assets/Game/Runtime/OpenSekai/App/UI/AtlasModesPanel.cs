@@ -39,6 +39,7 @@ namespace OpenSekai.App.UI
         private readonly AtlasRow[] _rows = new AtlasRow[PAGE_ROWS];
         private readonly AtlasRow[] _revisitRows = new AtlasRow[2];
         private readonly AtlasFootprintView _footprints;
+        private readonly AtlasRow _dailyRow;
         private readonly Action<SongPackageItem, double, double> _preview;
         private readonly Action _stopPreview;
         private readonly Action _resumePreview;
@@ -48,6 +49,8 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _operation;
         private ChartPattern _pattern;
         private PlayCalendar _calendar;
+        private SongPackageItem _dailyChart;
+        private bool _dailyCompleted;
         private IReadOnlyList<RevisitPick> _revisit = Array.Empty<RevisitPick>();
         private int _tab;
         private int _page;
@@ -91,6 +94,7 @@ namespace OpenSekai.App.UI
             }
             for (int i = 0; i < _rows.Length; i++) _rows[i] = new AtlasRow(body, 277f + i * 79f);
             _footprints = new AtlasFootprintView(body);
+            _dailyRow = new AtlasRow(body, 204f, left: 244f);
             for (int i = 0; i < _revisitRows.Length; i++)
                 _revisitRows[i] = new AtlasRow(body, AtlasFootprintView.RevisitTop + i * 84f);
             _message = LibraryWidgets.Label("Message", body, string.Empty, 22f, LibraryTheme.Colors.TextSecondary);
@@ -165,6 +169,7 @@ namespace OpenSekai.App.UI
             foreach (var command in _commands) command.Bind(null, null);
             foreach (var row in _rows) row.Hide();
             foreach (var row in _revisitRows) row.Hide();
+            _dailyRow.Hide();
             if (_tab != FOOTPRINT) _footprints.Hide();
             _previous.gameObject.SetActive(false);
             _next.gameObject.SetActive(false);
@@ -330,7 +335,8 @@ namespace OpenSekai.App.UI
         {
             try
             {
-                if (_calendar == null) LoadFootprints();
+                DateTime today = AtlasFootprintView.GameToday;
+                if (_calendar?.Today != today) LoadFootprints(today);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -339,7 +345,14 @@ namespace OpenSekai.App.UI
                 return;
             }
             PlayCalendar calendar = _calendar;
-            _footprints.Show(calendar);
+            _footprints.Show(calendar, _dailyCompleted);
+            if (_dailyChart != null)
+            {
+                string title = "每日一谱 · " + LibraryModel.BuildTitle(_dailyChart);
+                string status = _dailyCompleted ? "今日已完成" : "今日待打";
+                _dailyRow.Bind(title, $"Lv.{_dailyChart.Entry.Manifest.playLevel}  ·  {status}",
+                    null, null, null, null, _dailyCompleted ? "再打一次" : "打今日谱", PlayDailyChart);
+            }
             bool playedToday = calendar.CountAt(calendar.TodayIndex) > 0;
             _info.text = calendar.CurrentStreak == 0 ? "打一局就点亮今天的格子。"
                 : $"已连续打歌 {calendar.CurrentStreak} 天" + (playedToday ? "，今天也来过了。" : "，今天再打一局就能延续。");
@@ -362,13 +375,29 @@ namespace OpenSekai.App.UI
                 _message.text = _items.Any(DanLibrarySong.IsCandidate) ? "曲库里的谱面最近都打过了。" : "曲库里还没有可游玩的谱面。";
         }
 
-        private void LoadFootprints()
+        private void LoadFootprints(DateTime today)
         {
             var plays = AtlasFootprintView.ReadPlays(PlayerProfileStore.Local.ReadHistory(0, int.MaxValue)).ToArray();
-            DateTime today = AtlasFootprintView.GameToday;
+            var playable = _items.Where(DanLibrarySong.IsCandidate).ToArray();
+            var keys = playable.Select(item => item.ScoreKey);
+            var daily = PlayCalendar.DailyChart(plays, keys, today);
+            _dailyChart = playable.Where(item => item.ScoreKey == daily.ScoreKey)
+                .OrderBy(item => item.Entry.RootDirectory, StringComparer.Ordinal).FirstOrDefault();
+            _dailyCompleted = daily.PlayedToday;
             _calendar = PlayCalendar.Build(plays.Select(play => play.Day), today);
-            _revisit = PlayCalendar.Revisit(plays, _items.Where(DanLibrarySong.IsCandidate).Select(item => item.ScoreKey),
-                today, _revisitRows.Length);
+            _revisit = PlayCalendar.Revisit(plays, keys, today, _revisitRows.Length);
+        }
+
+        private void PlayDailyChart()
+        {
+            if (_calendar.Today != AtlasFootprintView.GameToday)
+            {
+                Refresh();
+                _message.text = "每日一谱已刷新。";
+                return;
+            }
+            var item = _dailyChart;
+            Launch((token, status) => StartChart(item, token, status));
         }
 
         private static PracticeTemplate SegmentTemplate() => PracticeForm.ReadSequence("密集片段", "0.8x, 1x");
@@ -504,10 +533,10 @@ namespace OpenSekai.App.UI
             private readonly AtlasAction _second;
             private readonly AtlasAction _third;
 
-            internal AtlasRow(Transform parent, float top)
+            internal AtlasRow(Transform parent, float top, float left = 36f)
             {
                 _body = LibraryWidgets.Panel("ChartOption", parent, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Control);
-                LibraryWidgets.TopStrip(_body.rectTransform, 36, 36, top, 76);
+                LibraryWidgets.TopStrip(_body.rectTransform, left, 36, top, 76);
                 _title = LibraryWidgets.Label("Title", _body.transform, string.Empty, 25,
                     LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
                 _detail = LibraryWidgets.Label("Details", _body.transform, string.Empty, 20, LibraryTheme.Colors.TextSecondary);

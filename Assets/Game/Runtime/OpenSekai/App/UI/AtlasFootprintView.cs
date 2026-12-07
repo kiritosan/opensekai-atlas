@@ -34,6 +34,7 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI[] _months = new TextMeshProUGUI[PlayCalendar.WEEKS];
         private readonly Image[] _legend = new Image[PlayCalendar.LEVELS];
         private readonly TextMeshProUGUI[] _figures = new TextMeshProUGUI[4];
+        private readonly Image _dailyMark;
         private readonly RectTransform _ring;
         private readonly TextMeshProUGUI _day;
         private PlayCalendar _calendar;
@@ -64,6 +65,9 @@ namespace OpenSekai.App.UI
                 button.onClick.AddListener(() => Select(index));
                 _cells[i] = cell;
             }
+            _dailyMark = LibraryWidgets.Panel("DailyChartComplete", _root, LibraryTheme.Radius.Frame(3f),
+                LibraryTheme.Colors.TextPrimary);
+            _dailyMark.raycastTarget = false;
             _ring = LibraryWidgets.Shape("Ring", _root, LibraryShapes.Ring(LibraryTheme.Radius.Frame(10f), 2.5f),
                 LibraryTheme.Colors.TextPrimary).rectTransform;
 
@@ -105,7 +109,7 @@ namespace OpenSekai.App.UI
 
         internal PlayCalendar Calendar => _calendar;
 
-        internal void Show(PlayCalendar calendar)
+        internal void Show(PlayCalendar calendar, bool dailyCompleted)
         {
             bool fresh = !ReferenceEquals(calendar, _calendar);
             _calendar = calendar;
@@ -127,6 +131,9 @@ namespace OpenSekai.App.UI
             _figures[2].text = Figure(calendar.ActiveDays, "天");
             _figures[3].text = Figure(calendar.Plays, "局");
             _figures[0].color = calendar.CurrentStreak > 0 ? accent : (Color)LibraryTheme.Colors.TextPrimary;
+            _dailyMark.transform.SetParent(_cells[calendar.TodayIndex].transform, false);
+            LibraryWidgets.Place(_dailyMark.rectTransform, Vector2.one, Vector2.one, new Vector2(-3f, -3f), new Vector2(8f, 8f));
+            _dailyMark.gameObject.SetActive(dailyCompleted);
             Select(calendar.TodayIndex);
 
             _reveal.TryCancel();
@@ -175,6 +182,7 @@ namespace OpenSekai.App.UI
             string date = day.ToString("M月d日", CultureInfo.InvariantCulture) + " " + _weekdays[PlayCalendar.Weekday(day)];
             if (index == _calendar.TodayIndex) date = "今天 · " + date;
             _day.text = count < 0 ? date + " · 尚未到来" : count == 0 ? date + " · 没有打歌" : $"{date} · {count} 局";
+            if (index == _calendar.TodayIndex && _dailyMark.gameObject.activeSelf) _day.text += " · 每日一谱已完成";
         }
 
         private static Color Tint(int level, Color accent) => level <= 0

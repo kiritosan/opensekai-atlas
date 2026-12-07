@@ -1026,6 +1026,10 @@ namespace OpenSekai.Tests.PlayMode
                     Is.EqualTo(PlayCalendar.DAYS));
                 Assert.That(footprints.GetComponentsInChildren<TextMeshProUGUI>().Single(label => label.name == "Day").text,
                     Does.StartWith("今天"));
+                Assert.That(modes.GetComponentsInChildren<TextMeshProUGUI>().Any(label => label.text.StartsWith("每日一谱 · ")), Is.True);
+                Assert.That(AtlasButtons(modes, "打今日谱").Single().interactable, Is.True);
+                Assert.That(footprints.GetComponentsInChildren<Image>(true).Single(cell => cell.name == "DailyChartComplete").gameObject.activeSelf,
+                    Is.False);
                 Assert.That(modes.GetComponentsInChildren<TextMeshProUGUI>().Any(label => label.text.EndsWith("还没打过")), Is.True);
                 Assert.That(AtlasButtons(modes, "开打").Count(), Is.EqualTo(1));
                 AtlasButtons(modes, "复制足迹").Single().onClick.Invoke();
@@ -1033,6 +1037,7 @@ namespace OpenSekai.Tests.PlayMode
 
                 host.GetComponentsInChildren<Button>().Single(button => button.name == "Tab0").onClick.Invoke();
                 Assert.That(footprints.gameObject.activeSelf, Is.False);
+                Assert.That(AtlasButtons(modes, "打今日谱"), Is.Empty);
                 yield return null;
             }
             finally

@@ -108,6 +108,18 @@ namespace OpenSekai.Shared.Scoring
             return new PlayCalendar(today, counts, current, longest);
         }
 
+        /// <summary>The game day indexes a rotation through the installed chart hashes.</summary>
+        public static (string ScoreKey, bool PlayedToday) DailyChart(
+            IEnumerable<(string ScoreKey, DateTime Day, int Score)> plays, IEnumerable<string> installed, DateTime today)
+        {
+            var keys = installed.Where(key => !string.IsNullOrEmpty(key)).Distinct(StringComparer.Ordinal)
+                .OrderBy(key => key, StringComparer.Ordinal).ToArray();
+            if (keys.Length == 0) return default;
+            today = today.Date;
+            string key = keys[today.Ticks / TimeSpan.TicksPerDay % keys.Length];
+            return (key, plays.Any(play => play.ScoreKey == key && play.Day.Date == today));
+        }
+
         /// <summary>
         /// Installed charts in the order they are worth replaying: the longest-unplayed first (once they
         /// have rested <see cref="REVISIT_AFTER_DAYS"/> days), then charts never played.
