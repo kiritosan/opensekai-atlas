@@ -63,7 +63,22 @@ namespace OpenSekai.MaterialPacks
             "hud.score.digit", "hud.score.outline", "hud.add.digit", "hud.add.outline", "hud.life.digit", "hud.life.outline"
         };
 
-        private static readonly HashSet<string> _slots = new(Nodes.Keys.Concat(
+        public const string COMPANION_IDLE = "hud.companion.idle";
+        public const string COMPANION_CELEBRATE = "hud.companion.celebrate";
+        public const string COMPANION_BREAK = "hud.companion.break";
+        public const string COMPANION_LOW_LIFE = "hud.companion.lowLife";
+        public const string COMPANION_CLEAR = "hud.companion.clear";
+        public const string COMPANION_FULL_COMBO = "hud.companion.fullCombo";
+        public const string COMPANION_ALL_PERFECT = "hud.companion.allPerfect";
+        public const string COMPANION_FAILURE = "hud.companion.failure";
+
+        private static readonly HashSet<string> _companionSlots = new(StringComparer.Ordinal)
+        {
+            COMPANION_IDLE, COMPANION_CELEBRATE, COMPANION_BREAK, COMPANION_LOW_LIFE,
+            COMPANION_CLEAR, COMPANION_FULL_COMBO, COMPANION_ALL_PERFECT, COMPANION_FAILURE
+        };
+
+        private static readonly HashSet<string> _slots = new(Nodes.Keys.Concat(_companionSlots).Concat(
             from prefix in _numberPrefixes from digit in Enumerable.Range(0, 10) select prefix + "." + digit)
             .Concat(from prefix in _numberPrefixes.Where(p => p.StartsWith("hud.add.", StringComparison.Ordinal))
                     from sign in new[] { ".plus", ".minus" } select prefix + sign)
@@ -73,6 +88,7 @@ namespace OpenSekai.MaterialPacks
         public static IEnumerable<string> Slots => _slots;
         public static bool HasSlot(string key) => _slots.Contains(key);
         public static bool IsLayout(string key) => key.EndsWith(".layout", StringComparison.Ordinal) && Nodes.ContainsKey(key);
+        public static bool IsCompanion(string key) => _companionSlots.Contains(key);
         public static bool IsRing(string key) => key.EndsWith(".ring", StringComparison.Ordinal) && Nodes.ContainsKey(key);
     }
 }

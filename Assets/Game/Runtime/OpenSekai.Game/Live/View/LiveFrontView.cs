@@ -126,6 +126,7 @@ namespace Sekai.Live
 		private readonly Dictionary<SpriteRenderer, float> _spriteRendererAlphaDict = new Dictionary<SpriteRenderer, float>();
 		private bool _isAuto;
 		private AccuracyBarView _accuracyBar;
+		private LiveCompanionView _companion;
 		private LiveTouchOverlay _touchOverlay;
 		private bool _isPlayedHaptic;
 		private int _life;
@@ -145,6 +146,8 @@ namespace Sekai.Live
 		internal void SetupHud(LiveHudSkin skin, LiveMusicData musicData)
 		{
 			_hudBindings.Setup(transform, skin);
+			RemoveCompanion();
+			_companion = LiveCompanionView.Create(liveRoot, skin);
 			var dan = (_baseController?.BootData as FreeLiveBootData)?.DanSong;
 			lifeView?.Setup(dan?.AllowPause == false ? null : OnPause, dan?.InitialLife);
 			scoreView?.Setup(musicData, skin);
@@ -243,6 +246,7 @@ namespace Sekai.Live
 
 		public override void OnUnload()
 		{
+			RemoveCompanion();
 			if (_accuracyBar != null) _accuracyBar.Remove();
 			if (_touchOverlay != null) Destroy(_touchOverlay.gameObject);
 			_hitFxSkin?.ResetPlayback();
@@ -251,6 +255,12 @@ namespace Sekai.Live
 			liveResultView?.Unload();
 			cutinManager?.Dispose();
 			_tapEffect?.Dispose();
+		}
+
+		private void RemoveCompanion()
+		{
+			_companion?.Dispose();
+			_companion = null;
 		}
 
 		public override void MusicStart(float musicTime)
@@ -365,6 +375,7 @@ namespace Sekai.Live
 		private void Update()
 		{
 			RefreshScreenDependentLayout(force: false);
+			_companion?.Draw(Mathf.Min(Time.unscaledDeltaTime, .1f));
 		}
 
 		public override void CreateNotePool(Dictionary<(NoteCategory, NoteType), int> notePoolCount)
@@ -472,12 +483,14 @@ namespace Sekai.Live
 		{
 			cutinManager?.UpdateCombo(score);
 			comboView?.Excute(score);
+			_companion?.State.Combo(score.combo);
 			ReapplySpriteFade();
 		}
 
 		public override void SetupScore(LiveScore score)
 		{
 			scoreView?.SetupScore(score);
+			_companion?.State.Reset(score.combo);
 			UpdateLife(score);
 			ReapplySpriteFade();
 		}
@@ -496,12 +509,15 @@ namespace Sekai.Live
 		public override void UpdateLife(LiveScore score)
 		{
 			lifeView?.Excute(score.life);
+			_companion?.State.Life(score.life, LiveConfig.Life);
 			_life = score.life;
 		}
 
 		public override void Result(int result)
 		{
-			liveResultView?.Execute((LiveResultAnimationType)result);
+			var type = (LiveResultAnimationType)result;
+			_companion?.State.Result(type);
+			liveResultView?.Execute(type);
 		}
 
 		// Every hit effect playing when the live pauses, the default skin's too: the skin only knows the
@@ -512,6 +528,7 @@ namespace Sekai.Live
 		{
 			CriWare.CriAtomAudioRuntime.StopNotes();
 			_hitFxSkin?.SetPaused(true);
+			if (_companion != null) _companion.State.Paused = true;
 			GetComponentsInChildren(false, _pausedEffects);
 			foreach (var effect in _pausedEffects) effect.SetPackPaused(true);
 			_longTapEffectView?.Silence();
@@ -524,6 +541,7 @@ namespace Sekai.Live
 				if (effect != null) effect.SetPackPaused(false);
 			_pausedEffects.Clear();
 			_hitFxSkin?.SetPaused(false);
+			if (_companion != null) _companion.State.Paused = false;
 		}
 
 		// A retry or a practice cut while paused starts clean: nothing stays frozen for the next take.
@@ -540,6 +558,7 @@ namespace Sekai.Live
 		{
 			CriWare.CriAtomAudioRuntime.StopNotes();
 			_accuracyBar?.ClearSamples();
+			_companion?.State.Reset();
 			ReleasePausedEffects();
 			_hitFxSkin?.ResetPlayback();
 			comboView?.Clear();
@@ -673,6 +692,7 @@ namespace Sekai.Live
 				_accuracyBar.PlaceBelowLine(screen, Screen.safeArea, _baseController.Settings.AccuracyBarHeight);
 			}
 			screenEffectView?.RefreshScreenSize();
+			_companion?.Place(frontViewCamera, Screen.safeArea, laneView?.JudgeLineBounds);
 			lifeView?.CalculateButtonBounds(frontViewCamera);
 			consecutiveAutoLiveView?.CalculateButtonBounds(frontViewCamera);
 		}

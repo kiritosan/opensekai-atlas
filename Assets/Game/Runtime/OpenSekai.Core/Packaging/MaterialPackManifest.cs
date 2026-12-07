@@ -176,6 +176,17 @@ namespace OpenSekai.MaterialPacks
                     result.Slots.Add(property.Name, new MaterialAudioSlot { File = name, Hash = info.hash,
                         Channels = info.wave.Channels, Frames = info.wave.Frames, Start = start, End = end });
                 }
+                if (result.Category == "hud" && group["extensions"]?["opensekai.companion"] is JToken companion)
+                {
+                    if (companion is not JObject poses || poses[MaterialHudSlots.COMPANION_IDLE] == null)
+                        throw Error(companion, "陪玩角色需要待机图");
+                    foreach (var pose in poses.Properties())
+                    {
+                        if (!MaterialHudSlots.IsCompanion(pose.Name) || result.Sprites.ContainsKey(pose.Name))
+                            throw Error(pose, "未知或重复的陪玩角色槽位");
+                        result.Sprites.Add(pose.Name, ParseSprite("hud", pose, images));
+                    }
+                }
                 pack.Groups.Add(result);
             }
             ParseExtensions(root, pack, images);

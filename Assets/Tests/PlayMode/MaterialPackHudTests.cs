@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
@@ -27,6 +28,100 @@ namespace OpenSekai.Tests.PlayMode
 
         [UnityTest]
         public IEnumerator UpstreamZipDrivesTheGameplayHud() => Exercise(true);
+
+        [Test]
+        public void CompanionPrioritizesBreaksAndResultsAndResetsBetweenTakes()
+        {
+            var state = new LiveCompanionState();
+            state.Combo(49);
+            Assert.That(state.Pose, Is.EqualTo(LiveCompanionPose.Idle));
+            state.Combo(51);
+            Assert.That(state.Pose, Is.EqualTo(LiveCompanionPose.Celebrate));
+            state.Life(25, 100);
+            state.Combo(0);
+            Assert.That(state.Pose, Is.EqualTo(LiveCompanionPose.Break));
+            state.Paused = true;
+            state.Advance(2f);
+            Assert.That(state.Pose, Is.EqualTo(LiveCompanionPose.Break));
+            state.Paused = false;
+            state.Advance(1f);
+            state.Life(30, 100);
+            Assert.That(state.Pose, Is.EqualTo(LiveCompanionPose.LowLife));
+            state.Life(33, 100);
+            Assert.That(state.Pose, Is.EqualTo(LiveCompanionPose.Idle));
+
+            state.Reset(110);
+            state.Combo(111);
+            Assert.That(state.Pose, Is.EqualTo(LiveCompanionPose.Idle));
+            state.Combo(150);
+            Assert.That(state.Pose, Is.EqualTo(LiveCompanionPose.Celebrate));
+            state.Result(LiveResultAnimationType.AllPerfect);
+            state.Combo(0);
+            state.Advance(5f);
+            Assert.That(state.Pose, Is.EqualTo(LiveCompanionPose.AllPerfect));
+            state.Reset();
+            Assert.That(state.Pose, Is.EqualTo(LiveCompanionPose.Idle));
+        }
+
+        [UnityTest]
+        public IEnumerator CompanionPackBindsToLiveHudAndFallsBackToItsIdle() => UniTask.ToCoroutine(async () =>
+        {
+            string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            var store = new MaterialPackStore(root);
+            var boot = new FreeLiveBootData(1, "master", 0);
+            var view = Object.Instantiate(Resources.Load<GameObject>("live/view/FrontUIView")).GetComponent<LiveFrontView>();
+            try
+            {
+                var pack = await store.ImportAsync(Generate(root, companion: true));
+                var group = pack.Groups.Single();
+                store.SaveHudSelection(new MaterialGroupSelection { Groups = { pack.GroupReference(group.Id) } }, store.List().Revision);
+                var prep = new MaterialAudioPreparation(new MaterialPackStore(root));
+                boot.HudSkin = prep.Hud;
+                boot.MaterialAudio = prep.Audio;
+                var diagnostics = new List<string>();
+                await prep.PrepareAsync(diagnostics, CancellationToken.None);
+                Assert.That(diagnostics, Is.Empty);
+
+                const BindingFlags instanceField = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public;
+                var field = typeof(LiveFrontView).GetField("_companion", instanceField);
+                view.SetupHud(boot.HudSkin, null);
+                var companion = (LiveCompanionView)field.GetValue(view);
+                var renderer = view.transform.Find("LiveUI/Live companion").GetComponent<SpriteRenderer>();
+                var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", instanceField).GetValue(view);
+                var area = camera.pixelRect;
+                companion.Place(camera, area, null);
+                Assert.That(renderer.enabled, Is.True);
+                Assert.That(camera.WorldToScreenPoint(renderer.bounds.min).x, Is.GreaterThan(area.xMin + area.width * .78f));
+                Assert.That(camera.WorldToScreenPoint(renderer.bounds.max).x, Is.LessThan(area.xMax));
+
+                view.SetupScore(new LiveScore { combo = 49, life = 1000 });
+                view.UpdateCombo(new LiveScore { combo = 50 });
+                companion.Draw(0f);
+                Assert.That(renderer.sprite.name, Is.EqualTo(MaterialHudSlots.COMPANION_CELEBRATE));
+                view.UpdateCombo(new LiveScore { combo = 0 });
+                companion.Draw(0f);
+                Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Break));
+                Assert.That(renderer.sprite.name, Is.EqualTo(MaterialHudSlots.COMPANION_IDLE));
+
+                view.ClearPracticeFrame();
+                companion.Draw(0f);
+                Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Idle));
+                companion.State.Result(LiveResultAnimationType.FullCombo);
+                companion.Draw(0f);
+                Assert.That(renderer.sprite.name, Is.EqualTo(MaterialHudSlots.COMPANION_CLEAR));
+                companion.Place(camera, area, new Bounds(renderer.transform.position, Vector3.one * 100f));
+                Assert.That(renderer.enabled, Is.False);
+                view.SetupHud(null, null);
+                Assert.That(field.GetValue(view), Is.Null);
+            }
+            finally
+            {
+                Object.Destroy(view.gameObject);
+                boot.ReleaseMaterialAudio();
+                Directory.Delete(root, true);
+            }
+        });
 
         private static IEnumerator Exercise(bool upstream) => UniTask.ToCoroutine(async () =>
         {
@@ -116,7 +211,7 @@ namespace OpenSekai.Tests.PlayMode
             }
         });
 
-        private static string Generate(string root)
+        private static string Generate(string root, bool companion = false)
         {
             var texture = new Texture2D(4, 4);
             var png = texture.EncodeToPNG();
@@ -131,8 +226,21 @@ namespace OpenSekai.Tests.PlayMode
                 ["hud.life.layout"] = new { scale = new[] { 2, 1 } },
                 ["hud.countdown.3.ring"] = new { file = "hud.png", scale = new[] { 2, 3 } }
             };
-            var manifest = new { schemaVersion = 1, packId = "test.hud", version = "1",
-                groups = new[] { new { id = "overlay", category = "hud", slots } } };
+            var group = new Dictionary<string, object> { ["id"] = "overlay", ["category"] = "hud", ["slots"] = slots };
+            if (companion)
+            {
+                var pose = new { file = "hud.png", size = new[] { 180, 240 } };
+                group["extensions"] = new Dictionary<string, object>
+                {
+                    ["opensekai.companion"] = new Dictionary<string, object>
+                    {
+                        [MaterialHudSlots.COMPANION_IDLE] = pose,
+                        [MaterialHudSlots.COMPANION_CELEBRATE] = pose,
+                        [MaterialHudSlots.COMPANION_CLEAR] = pose
+                    }
+                };
+            }
+            var manifest = new { schemaVersion = 1, packId = "test.hud", version = "1", groups = new[] { group } };
             string path = Path.Combine(root, "hud.zip");
             using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
             using (var writer = new StreamWriter(zip.CreateEntry("pack.json").Open())) writer.Write(JsonConvert.SerializeObject(manifest));

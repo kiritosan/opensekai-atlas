@@ -59,6 +59,29 @@
 
 倒计时圆环使用整张粒子纹理，支持 `file`、`position` 和 `scale`。每拍文字另有独立的普通图片槽。倒计时动画、生命值填充、换评级、加分动画和 AUTO 显隐由游戏控制。
 
+## 陪玩角色
+
+在已有 `hud` 组的 `slots` 旁加入以下扩展。只有选中的 HUD 提供并成功加载待机图时，角色才会出现在谱面右侧。窗口较窄时，游戏会根据判定线和屏幕安全区缩小或隐藏角色。旧版本仍可导入 ZIP 并应用普通 HUD 槽位。
+
+```json
+"extensions": {
+  "opensekai.companion": {
+    "hud.companion.idle": { "file": "poses.png", "rect": [0, 0, 256, 320], "size": [208, 260] },
+    "hud.companion.celebrate": { "file": "poses.png", "rect": [256, 0, 256, 320], "size": [208, 260] }
+  }
+}
+```
+
+| 槽位后缀 | 显示时机 |
+| --- | --- |
+| `idle` | 待机，必填 |
+| `celebrate` | 每跨过 50 连击的里程碑 |
+| `break` | 断连，优先于连击庆祝 |
+| `lowLife` | 生命低于或等于 25%，回到 32% 以上时结束 |
+| `clear`、`fullCombo`、`allPerfect`、`failure` | 打歌结束时的通关、全连、全完美或失败 |
+
+各状态用尺寸一致、轴心居中的透明 PNG 或同一图集切片即可。角色的朝向和屏幕位置由游戏控制。缺图时使用同一 HUD 组的待机图，全连和全完美会先尝试通关图。暂停时表情和动作停住，重试或练习回跳时重新开始。
+
 ## 本地上游样包与对照
 
 `LocalPacks/upstream-hud/32c91d9/` 中保存 `upstream-hud.zip`、可独立阅读的 `pack.json`、生成脚本、源文件清单和 `comparison.png`。生成器读取 `FrontUIView.prefab` 的序列化引用、精灵切片、九宫格和变换，从分数计算与颜色脚本读取评级阈值和标签颜色。样包的 119 个槽共用 9 张 PNG，包括原始 HUD 图集、倒计时贴图和按上游颜色生成的评级用图。[上游固定版本](https://github.com/cubeww/OpenSekai/tree/32c91d90c7e18135fef1a214144cce3fb756b3e5)
