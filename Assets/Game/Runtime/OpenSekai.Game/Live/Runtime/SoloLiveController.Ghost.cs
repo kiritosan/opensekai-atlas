@@ -16,7 +16,7 @@ namespace Sekai.Core.Live
             _ghostHud = null;
             _ghostRecorder = null;
             if (BootData is not FreeLiveBootData free || free.IsAuto || free.DanSong != null || free.Practice != null
-                || free.ConstantScroll || free.Death || free.Perfect || free.CustomMusicScoreKey?.Length != 64)
+                || free.ConstantScroll || free.Death || free.Perfect || !GhostReplay.IsChartKeyValid(free.CustomMusicScoreKey))
                 return;
 
             _ghostRecorder = new GhostRecorder(TimelineEndMs);

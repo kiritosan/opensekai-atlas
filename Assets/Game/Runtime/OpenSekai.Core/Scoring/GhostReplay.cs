@@ -9,7 +9,7 @@ namespace OpenSekai.Shared.Scoring
 
         public GhostReplay(string chartKey, int rulesVersion, int[] scores, int[] combos)
         {
-            if (chartKey?.Length != 64 || !Array.TrueForAll(chartKey.ToCharArray(), Uri.IsHexDigit))
+            if (!IsChartKeyValid(chartKey))
                 throw new ArgumentException("Invalid chart key.", nameof(chartKey));
             if (rulesVersion < 1 || scores == null || combos == null || scores.Length != combos.Length
                 || scores.Length < 2 || scores.Length > MAX_SAMPLES)
@@ -32,6 +32,14 @@ namespace OpenSekai.Shared.Scoring
         public System.Collections.Generic.IReadOnlyList<int> Scores { get; }
         public System.Collections.Generic.IReadOnlyList<int> Combos { get; }
         public int FinalScore => Scores[Scores.Count - 1];
+
+        internal static bool IsChartKeyValid(string chartKey)
+        {
+            if (chartKey?.Length != 64) return false;
+            foreach (char value in chartKey)
+                if (!Uri.IsHexDigit(value)) return false;
+            return true;
+        }
 
         public bool Matches(string chartKey, int rulesVersion) =>
             RulesVersion == rulesVersion && string.Equals(ChartKey, chartKey, StringComparison.OrdinalIgnoreCase);
@@ -99,7 +107,8 @@ namespace OpenSekai.Shared.Scoring
 
         public GhostReplay Finish(long elapsedMs, int score, int combo, string chartKey, int rulesVersion)
         {
-            if (elapsedMs < 0 || elapsedMs / GhostReplay.INTERVAL_MS >= _scores.Length) return null;
+            if (!GhostReplay.IsChartKeyValid(chartKey) || elapsedMs < 0 || elapsedMs / GhostReplay.INTERVAL_MS >= _scores.Length)
+                return null;
             Record(elapsedMs, score, combo);
             int last = Math.Max(1, _count - 1);
             _scores[last] = score;
