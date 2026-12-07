@@ -1282,6 +1282,12 @@ namespace OpenSekai.Tests.PlayMode
             ParticleSystemController head = null;
             yield return WaitFor(() => (head = heads.FirstOrDefault(effect => effect.IsPlaying)) != null,
                 30f, "showing a long head hit during autoplay");
+            // The batch runner can leave the game view culled. The paused burst still needs to age.
+            foreach (ParticleSystem particles in head.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main = particles.main;
+                main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            }
             var controller = Object.FindFirstObjectByType<SoloLiveController>();
             controller.Pause();
             controller.Resume();
