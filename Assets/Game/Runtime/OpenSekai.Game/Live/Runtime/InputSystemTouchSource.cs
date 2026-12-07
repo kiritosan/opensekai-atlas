@@ -21,7 +21,9 @@ namespace Sekai.Core.Live
                 bool began = touch.began;
                 Vector2 position = began ? touch.startScreenPosition : touch.screenPosition;
                 double time = began ? touch.startTime : touch.time;
-                var screenPoint = new Vector3(position.x, position.y, 0f);
+                // The stage may be moved on screen (LiveStageFrame): judge where the touch falls on its base place.
+                Vector2 basePosition = Sekai.Live.LiveStageFrame.Current.ScreenToBase(position, Screen.width, Screen.height);
+                var screenPoint = new Vector3(basePosition.x, basePosition.y, 0f);
                 Vector3 worldPosition = Camera != null ? Camera.ScreenToWorldPoint(screenPoint) : screenPoint;
                 return new LiveTouchSample(touch.touchId, position, worldPosition,
                     time, touch.phase, touch.delta, touch.finger != null ? touch.finger.index : touch.touchId, touch.startScreenPosition);

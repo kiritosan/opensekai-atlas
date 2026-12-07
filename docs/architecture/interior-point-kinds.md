@@ -7,11 +7,13 @@
 | # | 名称 | 数据 | 改变条形状 | 显示菱形 | 判定 |
 |---|---|---|---|---|---|
 | 1 | 自动中间点 | 转换器生成、`IsSkip = true` 的 `LongHoldCombo` | 否 | 否 | **是** |
-| 2 | 预设中间点 | 谱面里的 `Connection`（`ConnectionNote`） | 是 | 是 | **是** |
-| 3 | 隐藏中间点 | 谱面里的 `HiddenConnection`（`HiddenConnectionNote`），或 `IsSkip` 的 `ConnectionNote` | 是 | 否 | **否** |
+| 2 | 预设中间点 | 谱面里的 `Connection`（`ConnectionNote`）；`IsSkip` 的是附着点，车道由条身曲线算出 | 是（附着点否） | 是 | **是** |
+| 3 | 隐藏中间点 | 谱面里的 `HiddenConnection`（`HiddenConnectionNote`；SUS 的 skip 点也转成它） | 是 | 否 | **否** |
 | 4 | 添加中间点 | 谱面里的 `LongHoldCombo`（`IsSkip = false`） | 否 | 是 | **是** |
 
-「改变形状」= 在 `LineNoteList` 里，条身要按它的位置折；1 和 4 只挂在 `NoteList` 上，所以不折。
+「改变形状」= 在 `LineNoteList` 里，条身要按它的位置折；1 和 4 只挂在 `NoteList` 上，所以不折。附着点（`IsSkip` 的 `ConnectionNote`，编辑器里的「添加中间点」）虽在 `LineNoteList` 里，条身计算会跳过它，车道由 `RuntimeNoteGeometry.CalcSkipNoteLane` 按前后两个非 skip 节点插值，谱面里写的车道（编辑器存成 0–11）不用。
+
+附着点在规则版本 7 之前被当成隐藏点：不画、不判、不计连击，只有练习模式拖动进度时预览会画出菱形。版本 7 起按编辑器和原作的显示，画出菱形、按预设点判定并计连击。
 
 ## 判定规则
 
@@ -33,7 +35,7 @@ NextRUSH+ 原生 Tick 按[原生谱规则](native-next-rush.md)处理。未绑�
 装饰条（Guide 或谱面标了 `isDecoration` 的条）上的点默认继承装饰，不判、不计分。谱面给点写 `"judgedOnDecoration": true`（`ChartNote.judgedOnDecoration`，缺省不写出）时，预设点和添加点改为真实点，对应上游挂在 Guide 上、没有 `activeHead` 的附着 Tick：
 
 - 不要求条被按住，区间内有手指落在条身当帧的车道范围里即算接触，结算方式与条内点相同（`HoldPointNote.JudgesByBarContact`）。
-- 点自己标了 `isDecoration`，或是隐藏点（`isSkip`）时，这个字段不起作用。转换器生成的自动点仍是装饰。
+- 点自己标了 `isDecoration`，或是 `isSkip` 的添加点（`LongHoldCombo`）时，这个字段不起作用；`isSkip` 的连接点（附着点）照常生效。转换器生成的自动点仍是装饰。
 - 计入总连击，全 Auto 仍为 1,000,000。装饰条因此要进判定列表（`LongNote.HasBarContactPoints`），自动播放由条自己作答。
 - 旧谱面没有这个字段，行为不变。
 
@@ -41,7 +43,7 @@ NextRUSH+ 原生 Tick 按[原生谱规则](native-next-rush.md)处理。未绑�
 
 有菱形才有特效，没菱形就没有：
 
-- 判定表现仍由 `JudgmentScheduler.OnJudgmentNote` 驱动，`IsSkip` 的点不进表现层（1、3 因此安静）；
+- 判定表现仍由 `JudgmentScheduler.OnJudgmentNote` 驱动，`NoteBase.IsSilentMarker` 的点不进表现层（1 因此安静；附着点覆写为 `false`）；
 - 2（`ConnectionNote`）和 4（可见的 `LongHoldCombo`）会走 `TapEffectView`：
   `NoteCategory.Connection` 与 `NoteCategory.Combo` 现在都播放 `Connection()` 那个菱形特效；
 - 隐藏点的 `PublishResult` 为空，根本到不了表现层。
@@ -54,7 +56,7 @@ NextRUSH+ 原生 Tick 按[原生谱规则](native-next-rush.md)处理。未绑�
 | 按条收集（不去重） | `LongNote.BuildJudgedPoints` |
 | 条身接触及尾键关联判定 | `HoldPointNote`，由条身更新、输入和尾键结算驱动 |
 | 自动播放时的判定 | `LongNote.ConnectionNoteAutoJudgment` |
-| 隐藏点的静默 | `ConnectionNote.Excute/Terminate/PublishResult` 的 `IsSkip` 分支 |
+| 隐藏点的静默 | `HiddenConnectionNote`（`HasJudgment`、`IsVisible` 为假）；自动点的静默看 `NoteBase.IsSilentMarker` |
 | 计分口径 | `LiveUtility.CalculateTotalComboCount` |
 | 菱形特效 | `TapEffectView.Excute` 的 `Connection` / `Combo` 分支 |
 | 自动点的生成（不避让） | JSON：`RuntimeChartConverter.AddComboNote`；SUS：`SusNoteConverter.AddComboNote` |
@@ -65,6 +67,8 @@ NextRUSH+ 原生 Tick 按[原生谱规则](native-next-rush.md)处理。未绑�
 三种形态都判、隐藏不判、同位各判一次、两根条各判一次、自动播放只回答判定点；
 用 `Tools/fixtures/grid-connections` 经转换器和 `LiveHarness` 固定：隐藏连接点所在格点有自动点且计入总连击，
 可见连接点和它下面的自动点各判一次、各计一次连击，总连击等于实际判定点数、全 Auto 为 1,000,000。
+
+`Assets/Tests/EditMode/Live/InteriorPointViewTests.cs`（夹具 `Tools/fixtures/attach-points`）：附着点在正常游玩中生成视图、车道落在条身上、被判定并计入总连击，全 Auto 为 1,000,000；隐藏连接点不生成视图。
 
 `Assets/Tests/EditMode/Live/DecorationBarPointTests.cs`（夹具 `Tools/fixtures/decoration-bar-points`）：装饰条上的真实点。
 

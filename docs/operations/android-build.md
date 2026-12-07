@@ -60,7 +60,7 @@
 总键数是计分判定点的个数：谱面 173 个音符，加上转换器生成的 77 个长条自动中间点，减去 29 个不判定的音符
 （隐藏中间点、Guide 条、FrictionHide 头和尾）。2026-11-13 到 2026-12-04 之间自动中间点避让本条自己音符的位置，
 这个数曾是 209；之后按上游恢复为不避让（见[中间点的四种形态](../architecture/interior-point-kinds.md)），又回到 221。
-`AutoplayCompletionTests.BaselineTapHas221JudgedNotes` 固定这个数，它变了要同时改这里、`CLAUDE.md` 和推包脚本的提示。
+`AutoplayCompletionTests.BaselineTapHas221JudgedNotes` 固定这个数，它变了要同时改这里、`AGENTS.md` 和推包脚本的提示。
 
 这份谱面是按类别手写的，覆盖运行时全部音符类别（Normal / Long / Connection / Flick / Friction /
 FrictionHide / FrictionLong / FrictionHideLong / FrictionFlick / Hidden / Guide 等），所以一局就能看出

@@ -49,6 +49,7 @@ namespace OpenSekai.NextSekai
             new NextSekaiSkinSlot(MaterialLaneSlots.STAGE_BORDER, (int)SkinPiece.StageBorder, false),
             new NextSekaiSkinSlot(MaterialLaneSlots.STAGE_JUDGE_LINE, (int)SkinPiece.JudgeBar, false),
             new NextSekaiSkinSlot(MaterialLaneSlots.STAGE_JUDGE_TICK, (int)SkinPiece.JudgeTick, false),
+            new NextSekaiSkinSlot(MaterialLaneSlots.STAGE_JUDGE_EDGE, (int)SkinPiece.JudgeEdge, false),
         };
 
         /// <summary>The note slots, from the pack's note skin.</summary>
@@ -56,7 +57,7 @@ namespace OpenSekai.NextSekai
 
         /// <summary>
         /// The stage slots, from the pack's lane skin: the lane floor, a divider, the border, the judgement line and
-        /// its lane mark, each laid flat as its region holds the built-in piece.
+        /// its lane mark and its end border, each laid flat as its region holds the built-in piece.
         /// </summary>
         public static IReadOnlyList<NextSekaiSkinSlot> Stage => _stage;
 

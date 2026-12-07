@@ -2,56 +2,127 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Cysharp.Threading.Tasks;
+using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
-    internal sealed class DanLibraryPicker : IDisposable
+    /// <summary>
+    /// Chooses a chart from the library for 剪辑 and 段位. The card holds the library's browsing half
+    /// (<see cref="LibraryBrowser"/>: 曲库 and its count, grouping, sorting, list or grid), narrower than
+    /// on the library page and with its grid three jackets wide; the search box heads the card with the
+    /// close button beside it. A tap on a chart picks it. Grouping, sorting and the layout are kept on
+    /// this device, apart from the library page's own.
+    /// </summary>
+    internal sealed class DanLibraryPicker : ILibraryBrowseHost, IDisposable
     {
-        private const float ROW_HEIGHT = 62f;
-        private const float ROW_PITCH = ROW_HEIGHT + 8f;
-        private readonly LibraryModal _modal;
-        private readonly TMP_InputField _search;
-        private readonly TextMeshProUGUI _message;
-        private readonly RectTransform _content;
-        private readonly ScrollRect _scroll;
+        internal const int GRID_COLUMNS = 3;
+
+        // The body is 720 wide, against the library page's list column of about 860; any narrower and
+        // 分组 shrinks until its choice no longer reads.
+        private const float CARD_WIDTH = 800f;
+        private const float CARD_HEIGHT = 960f;
+        private const float SEARCH_HEIGHT = 64f;
+
+        // LibraryModal's close button: 64 wide, 28 in from the card's right edge.
+        private const float CLOSE_INSET = 28f + 64f + 16f;
+        private const int THUMBNAIL_CAPACITY = 48;
+        private const string SORT_PREFERENCE = "picker.sort";
+        private const string GROUP_PREFERENCE = "picker.group";
+        private const string VIEW_PREFERENCE = "picker.view";
+
         private readonly Action<SongPackageItem> _pick;
         private readonly Func<SongPackageItem, bool> _isCandidate;
-        private readonly List<PickerRow> _rows = new();
+        private readonly Func<IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary>> _loadHistory;
+        private readonly LibraryModel _model = new LibraryModel();
+        private readonly LibraryBrowser _browser;
+        private LibraryModal _modal;
+        private TMP_InputField _search;
+        private TextMeshProUGUI _message;
+        private JacketThumbnails _thumbnails;
         private SongPackageItem[] _items = Array.Empty<SongPackageItem>();
-        private SongPackageItem[] _matches = Array.Empty<SongPackageItem>();
+        private IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> _history;
+        private SongPackageItem _selected;
+        private LibraryViewMode _viewMode;
+        private int _bindings;
+        private bool _disposed;
 
+        /// <param name="parent">Full-screen layer the card opens over.</param>
+        /// <param name="pick">A chart was tapped; the owner closes the card when it takes it.</param>
+        /// <param name="isCandidate">Which packages are offered; playable ones with a score key by default.</param>
+        /// <param name="loadHistory">Play history per score key for the badges; the cached history by default.</param>
+        /// <param name="stepwise">Build in pieces, through <see cref="Steps"/>; otherwise at once.</param>
         internal DanLibraryPicker(RectTransform parent, Action<SongPackageItem> pick,
-            Func<SongPackageItem, bool> isCandidate = null, string title = "从曲库添加")
+            Func<SongPackageItem, bool> isCandidate = null,
+            Func<IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary>> loadHistory = null, bool stepwise = false)
         {
             _isCandidate = isCandidate ?? DanLibrarySong.IsCandidate;
             _pick = pick;
-            RectTransform root = LibraryUi.CreateRect("DanLibraryPicker", parent);
-            LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(1000f, 760f), title, Close);
-            _search = LibraryWidgets.TextField("Search", _modal.Body, 58f, "搜索曲名或谱面作者", LibraryIcon.Search, 22f);
-            _search.textComponent.richText = false;
-            LibraryWidgets.TopStrip((RectTransform)_search.transform, 0f, 0f, 0f, 58f);
-            _search.onValueChanged.AddListener(Filter);
-            RectTransform list = LibraryUi.CreateRect("List", _modal.Body);
-            LibraryWidgets.Inset(list, 0f, 44f, 0f, 74f);
-            _content = PackWidgets.Scroll(list, out _scroll);
-            _scroll.onValueChanged.AddListener(_ => BindRows());
-            _message = PackWidgets.UserLabel("Status", _modal.Body, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
-            LibraryWidgets.BottomStrip(_message.rectTransform, 6f, 0f, 0f, 32f);
-            root.gameObject.SetActive(false);
+            _loadHistory = loadHistory ?? CustomMusicScorePlayHistoryStorage.LoadSummaries;
+            _model.SortKey = LibraryPresenter.ReadPreference(SORT_PREFERENCE, _model.SortKey);
+            _model.SetGroupKey(LibraryPresenter.ReadPreference(GROUP_PREFERENCE, _model.GroupKey));
+            _viewMode = LibraryPresenter.ReadPreference(VIEW_PREFERENCE, LibraryViewMode.List);
+            _browser = new LibraryBrowser(this, GRID_COLUMNS, onCard: true);
+            Steps = Build(parent);
+            if (!stepwise) LibraryUi.RunSteps(Steps);
         }
 
-        internal bool IsOpen => _modal.IsOpen;
+        /// <summary>The build, a piece per step; the card is usable once it has run to the end.</summary>
+        internal IEnumerator<object> Steps { get; }
+
+        internal bool IsOpen => _modal != null && _modal.IsOpen;
+
+        internal LibraryBrowser Browser => _browser;
+
+        internal TMP_InputField Search => _search;
+
+        private IEnumerator<object> Build(RectTransform parent)
+        {
+            RectTransform root = LibraryUi.CreateRect("DanLibraryPicker", parent);
+            LibraryUi.Stretch(root);
+            // Kept awake: opening only switches its canvas on, and the cells it made stay ready.
+            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), string.Empty, Close, stayAwake: true);
+            _modal.Title.gameObject.SetActive(false);
+
+            // The search box takes the title's place, beside the close button.
+            _search = LibraryBrowser.CreateSearchField(_modal.Card, SEARCH_HEIGHT);
+            _search.textComponent.richText = false;
+            float padding = LibraryTheme.Layout.MODAL_PADDING;
+            LibraryWidgets.TopStrip((RectTransform)_search.transform, padding, CLOSE_INSET,
+                (LibraryTheme.Layout.MODAL_HEADER_HEIGHT - SEARCH_HEIGHT) * 0.5f, SEARCH_HEIGHT);
+            _search.onValueChanged.AddListener(Filter);
+
+            _message = PackWidgets.UserLabel("Status", _modal.Card, string.Empty, LibraryTheme.FontSize.CAPTION,
+                LibraryTheme.Colors.TextSecondary);
+            LibraryWidgets.BottomStrip(_message.rectTransform, padding, padding, 6f, 28f);
+
+            // Above the card, for the dropdown lists.
+            RectTransform overlay = LibraryUi.CreateRect("Overlay", root);
+            LibraryUi.Stretch(overlay);
+            yield return null;
+
+            const float CONTROL_HEIGHT = LibraryTheme.Layout.CONTROL_HEIGHT;
+            RectTransform bar = LibraryUi.CreateRect("TopBar", _modal.Body);
+            LibraryWidgets.TopStrip(bar, 0f, 0f, 0f, CONTROL_HEIGHT);
+            _browser.BuildControls(bar, overlay, 0f, 1f);
+            yield return null;
+
+            RectTransform column = LibraryUi.CreateRect("ListColumn", _modal.Body);
+            LibraryWidgets.Inset(column, 0f, 0f, 0f, CONTROL_HEIGHT + LibraryBrowser.CONTROLS_GAP);
+            _browser.BuildList(column);
+        }
 
         internal void Show() => Show(SongPackageManager.Shared.LoadItems);
 
-        internal void Show(Func<IReadOnlyList<SongPackageItem>> loadItems)
+        /// <param name="loadItems">The library's packages; only the candidates among them are offered.</param>
+        /// <param name="selected">The chart chosen now, marked and scrolled to; none when null.</param>
+        internal void Show(Func<IReadOnlyList<SongPackageItem>> loadItems, SongPackageItem selected = null)
         {
+            LibraryUi.RunSteps(Steps);
             string error = null;
             try { _items = loadItems().Where(_isCandidate).ToArray(); }
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -60,80 +131,126 @@ namespace OpenSekai.App.UI
                 error = "无法读取曲库";
             }
 
+            _history = _loadHistory();
+            _selected = selected;
+            _thumbnails ??= new JacketThumbnails(LibraryBrowser.ThumbnailDirectory, capacity: THUMBNAIL_CAPACITY);
+            _browser.Thumbnails = _thumbnails;
             _search.SetTextWithoutNotify(string.Empty);
+            _model.SearchText = string.Empty;
             _modal.Open();
-            Filter(string.Empty);
-            if (error != null) SetMessage(error);
+            Render(acrossFrames: true);
+            SetMessage(error ?? string.Empty);
         }
 
         internal void Close()
         {
+            if (_modal == null) return;
+            _bindings++;
+            DeferBinding(false);
             _search.DeactivateInputField();
+            _browser.CloseDropdowns();
             _modal.Close();
+            // The cells give their jackets back, and the jackets their memory, until the card opens again.
+            _browser.Clear();
+            _thumbnails?.Dispose();
+            _thumbnails = null;
+            _browser.Thumbnails = null;
+            _items = Array.Empty<SongPackageItem>();
+        }
+
+        /// <summary>The Android back key: an open dropdown list first, then the card. The owner plays the sound.</summary>
+        internal void Back()
+        {
+            if (_browser.IsDropdownOpen) _browser.CloseDropdowns();
+            else Close();
         }
 
         internal void SetMessage(string message) => _message.text = message;
 
+        public void Dispose()
+        {
+            _disposed = true;
+            _bindings++;
+            _browser.Release();
+            _thumbnails?.Dispose();
+            _thumbnails = null;
+            _modal?.Dispose();
+        }
+
         private void Filter(string text)
         {
-            string query = text.Trim();
-            _matches = query.Length == 0 ? _items : _items.Where(item =>
-                Matches(LibraryModel.BuildTitle(item), query) || Matches(item.Entry.Manifest.scoreTitle, query)
-                    || Matches(item.Entry.Manifest.userName, query)).ToArray();
-            _scroll.StopMovement();
-            _content.anchoredPosition = Vector2.zero;
-            _content.sizeDelta = new Vector2(0f, _matches.Length * ROW_PITCH);
-            SetMessage(_matches.Length == 0 ? "没有符合条件的谱面" : string.Empty);
-            BindRows();
+            _model.SearchText = text ?? string.Empty;
+            Render();
         }
 
-        private static bool Matches(string value, string query) =>
-            value?.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
-
-        private void BindRows()
+        /// <param name="acrossFrames">
+        /// Bind the cells one a frame, then make two rows more ahead (12.4): on opening and on a switch
+        /// of layout, where the list's cells may still have to be made, each 14–22 ms on a Dimensity 8100.
+        /// </param>
+        private void Render(bool acrossFrames = false)
         {
-            int visible = Mathf.CeilToInt(_scroll.viewport.rect.height / ROW_PITCH) + 2;
-            int count = Mathf.Min(visible, _matches.Length);
-            int first = Mathf.Clamp(Mathf.FloorToInt(_content.anchoredPosition.y / ROW_PITCH), 0, _matches.Length - count);
-            while (_rows.Count < count) _rows.Add(new PickerRow(_content, _pick));
-            for (int i = 0; i < _rows.Count; i++)
+            if (acrossFrames) DeferBinding(true);
+            LibraryListing listing = _model.Build(_items, _history);
+            _browser.Render(new LibraryViewState(listing, _model.GroupKey, _model.SortKey, _viewMode, _selected, _history));
+            if (acrossFrames) BindAcrossFramesAsync(++_bindings).Forget();
+        }
+
+        private async UniTaskVoid BindAcrossFramesAsync(int pass)
+        {
+            bool Current() => pass == _bindings && !_disposed && IsOpen;
+            while (Current() && !_browser.ActiveList.BindNextVisibleCell())
             {
-                _rows[i].Root.gameObject.SetActive(i < count);
-                if (i < count) _rows[i].Bind(_matches[first + i], (first + i) * ROW_PITCH);
+                await UniTask.Yield(PlayerLoopTiming.Update);
+            }
+
+            if (!Current()) return;
+            DeferBinding(false);
+            VirtualListView list = _browser.ActiveList;
+            int extra = 2 * (_viewMode == LibraryViewMode.Grid ? GRID_COLUMNS : 1);
+            while (Current() && list == _browser.ActiveList && list.PrewarmCell(_items.Length, extra))
+            {
+                await UniTask.Yield(PlayerLoopTiming.Update);
             }
         }
 
-        public void Dispose() => _modal.Dispose();
-
-        private sealed class PickerRow
+        private void DeferBinding(bool deferred)
         {
-            internal RectTransform Root { get; }
-            private readonly TextMeshProUGUI _title;
-            private readonly TextMeshProUGUI _difficulty;
-            private SongPackageItem _item;
+            if (!_browser.HasList) return;
+            _browser.RowList.DeferBinding = _browser.TileList.DeferBinding = deferred;
+        }
 
-            internal PickerRow(RectTransform parent, Action<SongPackageItem> pick)
-            {
-                UnityEngine.UI.Button button = LibraryWidgets.PillButton("Chart", parent, string.Empty, () => pick(_item),
-                    0f, ROW_HEIGHT, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.None);
-                Root = (RectTransform)button.transform;
-                _title = PackWidgets.UserLabel("Title", Root, string.Empty, 24f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-                LibraryWidgets.Inset(_title.rectTransform, 24f, 0f, 210f, 0f);
-                _difficulty = PackWidgets.UserLabel("Difficulty", Root, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
-                _difficulty.alignment = TextAlignmentOptions.Right;
-                LibraryWidgets.Place(_difficulty.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                    new Vector2(-24f, 0f), new Vector2(176f, ROW_HEIGHT));
-            }
+        void ILibraryBrowseHost.SetGroupMode(LibraryGroupKey key)
+        {
+            _model.SetGroupKey(key);
+            LibraryPresenter.WritePreference(GROUP_PREFERENCE, key);
+            Render();
+        }
 
-            internal void Bind(SongPackageItem item, float top)
-            {
-                LibraryWidgets.TopStrip(Root, 0f, 0f, top, ROW_HEIGHT);
-                if (_item == item) return;
-                _item = item;
-                _title.text = LibraryModel.BuildTitle(item);
-                int level = LibraryModel.PlayLevelOf(item);
-                _difficulty.text = LibraryModel.DifficultyLabel(item) + (level > 0 ? " Lv." + level : string.Empty);
-            }
+        void ILibraryBrowseHost.SetSort(LibrarySortKey key)
+        {
+            _model.SortKey = key;
+            LibraryPresenter.WritePreference(SORT_PREFERENCE, key);
+            Render();
+        }
+
+        void ILibraryBrowseHost.SetViewMode(LibraryViewMode mode)
+        {
+            if (_viewMode == mode) return;
+            _viewMode = mode;
+            LibraryPresenter.WritePreference(VIEW_PREFERENCE, mode);
+            Render(acrossFrames: true);
+            UiSound.Play(UiCue.Select);
+        }
+
+        void ILibraryBrowseHost.SelectGroup(string group)
+        {
+            _model.SelectedGroup = group;
+            Render();
+        }
+
+        void ILibraryBrowseHost.Select(SongPackageItem item)
+        {
+            if (item != null) _pick(item);
         }
     }
 }

@@ -54,7 +54,7 @@ namespace OpenSekai.NextSekai.Live
         /// Writes <paramref name="count"/> quads into the mesh, in <paramref name="order"/> (indices into the arrays)
         /// or as they are when it is null.
         /// </summary>
-        public void Upload(float[] corners, float[] rects, byte[] colors, int[] order, int count)
+        public void Upload(float[] corners, float[] rects, byte[] colors, int[] order, int count, bool[] flat = null)
         {
             if (_vertices.Length < count * 4) Resize(Math.Max(count, _vertices.Length / 2));
             for (int i = 0; i < count; i++)
@@ -69,7 +69,8 @@ namespace OpenSekai.NextSekai.Live
                 _vertices[v + 1] = new Vector3(x1, y1, 0);
                 _vertices[v + 2] = new Vector3(x2, y2, 0);
                 _vertices[v + 3] = new Vector3(x3, y3, 0);
-                SonolusQuadBatch.Weights(x0, y0, x1, y1, x2, y2, x3, y3, out float q0, out float q1, out float q2, out float q3);
+                float q0 = 1f, q1 = 1f, q2 = 1f, q3 = 1f;
+                if (flat == null || !flat[quad]) SonolusQuadBatch.Weights(x0, y0, x1, y1, x2, y2, x3, y3, out q0, out q1, out q2, out q3);
                 float left = rects[r], bottom = rects[r + 1], right = rects[r + 2], top = rects[r + 3];
                 _uvBuffer[v] = new Vector3(left * q0, bottom * q0, q0);
                 _uvBuffer[v + 1] = new Vector3(left * q1, top * q1, q1);

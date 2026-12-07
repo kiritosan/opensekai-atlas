@@ -1,6 +1,7 @@
 using System;
 using OpenSekai.Shared.Live.Simulation;
 using Sekai;
+using Sekai.Live;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.EnhancedTouch;
@@ -9,7 +10,7 @@ using EnhancedTouch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 namespace OpenSekai.NextSekai.Live
 {
     /// <summary>
-    /// The player's fingers as the dynamic-stage engine reads them: Sonolus screen units (y from -1 at the bottom
+    /// The player's fingers as the Next SEKAI engine reads them: Sonolus screen units (y from -1 at the bottom
     /// to 1 at the top, x scaled by the aspect ratio), a stable id per finger, started on the first frame and ended
     /// on the last, and times on the engine's clock. An event's time is carried back from the frame's clock by the
     /// same rule as the original live (InputTimeMapping.FromClock: up to 250 ms, never ahead of the frame). A
@@ -161,10 +162,24 @@ namespace OpenSekai.NextSekai.Live
             return -1;
         }
 
+        /// <summary>
+        /// A screen pixel in Sonolus screen units, on the stage's base place: the settings may move or scale the
+        /// stage on screen (<see cref="LiveStageFrame"/>), and the engine lays it out and judges it unmoved.
+        /// </summary>
         private void ToScreen(Vector2 pixels, out double x, out double y)
         {
-            x = (pixels.x / Math.Max(1, Screen.width) * 2.0 - 1.0) * _aspect;
-            y = pixels.y / Math.Max(1, Screen.height) * 2.0 - 1.0;
+            double nx = pixels.x / Math.Max(1, Screen.width) * 2.0 - 1.0;
+            double ny = pixels.y / Math.Max(1, Screen.height) * 2.0 - 1.0;
+            LiveStageFrame frame = LiveStageFrame.Current;
+            if (!frame.IsIdentity)
+            {
+                Vector2 shift = frame.NdcShift;
+                nx = (nx - shift.x) / frame.Scale;
+                ny = (ny - shift.y) / frame.Scale;
+            }
+
+            x = nx * _aspect;
+            y = ny;
         }
     }
 }

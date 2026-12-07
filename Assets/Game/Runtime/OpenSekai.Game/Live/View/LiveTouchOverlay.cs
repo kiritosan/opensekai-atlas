@@ -46,12 +46,15 @@ namespace Sekai.Live
 		private readonly float[] _shownLane = new float[CAPACITY];
 		private Material _labelMaterial;
 		private float _z;
+		private Transform _stage;
 
 		/// <summary>Test mode and the switch are both on.</summary>
 		internal static bool IsRequested => LiveTrace.Enabled && LiveTrace.ShowTouches;
 
 		/// <param name="liveRoot">The lanes' root: the dots take its layer and depth so the front camera draws them.</param>
-		internal static LiveTouchOverlay Create(Transform parent, Transform liveRoot)
+		/// <param name="stage">The moved stage's node (LiveStageRoot), or null: the touches arrive on the stage's base
+		/// place, and the dots go where that place is drawn, under the finger.</param>
+		internal static LiveTouchOverlay Create(Transform parent, Transform liveRoot, Transform stage)
 		{
 			Transform reference = liveRoot != null ? liveRoot : parent;
 			var go = new GameObject("Touch overlay") { layer = reference.gameObject.layer };
@@ -63,6 +66,7 @@ namespace Sekai.Live
 
 			var overlay = go.AddComponent<LiveTouchOverlay>();
 			overlay._z = reference.position.z;
+			overlay._stage = stage;
 			overlay.Build(go.layer);
 			LiveInputRouter.TouchObserver = overlay;
 			return overlay;
@@ -173,7 +177,9 @@ namespace Sekai.Live
 			_phases[slot] = phase;
 			if (phase == InputTouchPhase.Began) _beganUntil[slot] = now + BEGAN_SECONDS;
 			if (IsEndedOrCanceled(phase) && _endedAt[slot] < 0f) _endedAt[slot] = now;
-			_dots[slot].transform.position = new Vector3(worldPosition.x, worldPosition.y, _z);
+			Vector3 point = new Vector3(worldPosition.x, worldPosition.y, 0f);
+			if (_stage != null) point = _stage.TransformPoint(point);
+			_dots[slot].transform.position = new Vector3(point.x, point.y, _z);
 			ShowLane(slot, lane, aboveLine);
 		}
 

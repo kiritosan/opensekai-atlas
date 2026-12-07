@@ -3,7 +3,7 @@
 > 目的：说明从点击「手动/自动」到返回曲库或服务器之间，代码里发生了什么，尤其是时间与计分这两块容易改错的地方。
 > 适用读者：开发者（改判定、改时间轴、改结算）。
 > 前置条件：读过 [曲包与谱面数据](chart-package.md)。
-> 最后更新：2026-11-20
+> 最后更新：2026-12-05
 
 ## 概述
 
@@ -62,7 +62,7 @@ public static float ComputeInputMusicTime(double frameMusicTime, double frameGam
 - 连击清零规则：`effectiveResult < NoteResult.Great` 时 `combo = 0`
 - 百万制评级线为 C 900,000、B 950,000、A 975,000、S 990,000。左上角分数条在各线之间线性填充，到达评级线时分别填至 45%、60%、75%、90%，在 1,000,000 分填满。
 
-计分规则版本记在 `PlaySessionContext.RULES_VERSION`。版本 1 使用 `floor(1e6/n)`，版本 2 引入累积摊分，版本 3 将 Great 和 Bad 的得分比例调整为 85% 和 20%，版本 4 让抬手、尾划、擦滑的窗口随倍速缩放，画面延迟不再改变擦滑判定，并调整同拍候选归属与扣血缩放，版本 5 让旧格式谱面的长条自动连击点与上游一致（不避让本条节点、同一时刻的点各判各的），当前版本 **6** 让装饰条下的划键末端按长条尾划键判、中间点改为区间判定，并让装饰条上的真实点计分（见[装饰条判定对齐计划](../plans/decoration-bar-judgement-alignment.md)）。各版本的说明以 `PlaySessionContext.cs` 的注释为准。
+计分规则版本记在 `PlaySessionContext.RULES_VERSION`。版本 1 使用 `floor(1e6/n)`，版本 2 引入累积摊分，版本 3 将 Great 和 Bad 的得分比例调整为 85% 和 20%，版本 4 让抬手、尾划、擦滑的窗口随倍速缩放，画面延迟不再改变擦滑判定，并调整同拍候选归属与扣血缩放，版本 5 让旧格式谱面的长条自动连击点与上游一致（不避让本条节点、同一时刻的点各判各的），版本 6 让装饰条下的划键末端按长条尾划键判、中间点改为区间判定，并让装饰条上的真实点计分（见[装饰条判定对齐计划](../plans/decoration-bar-judgement-alignment.md)），当前版本 **7** 让谱面里 `isSkip` 的连接点（附着点）画出并判定、计连击（见[中间点的四种形态](interior-point-kinds.md)）。各版本的说明以 `PlaySessionContext.cs` 的注释为准。
 
 ### 结算与返回
 
@@ -80,6 +80,20 @@ public static float ComputeInputMusicTime(double frameMusicTime, double frameGam
 失焦（下拉通知栏、来电浮层、分屏切到另一侧）时：工程开着 Run In Background，打歌以外的界面照常动画；
 `SoloLiveController` 在世期间（编辑器里除外）把 `Application.runInBackground` 关掉，局内随失焦停下并弹暂停框，
 销毁时再打开。真正切到后台时，所有界面都会照常暂停。
+
+### 舞台位置与大小
+
+设置「游玩」页的「舞台」分区有三项：`LiveSettingData.StageScale`（0.5～1.5，以判定线中点为中心缩放）、`StageOffsetX` / `StageOffsetY`（以屏幕高度为单位，向右、向上为正，各 ±0.5）。三项都是默认值时什么都不做，局内和改动前完全一样。
+
+做法是「舞台按设计摆放，整体在屏幕上缩放平移；触摸反向映射回设计位置」，所以判定代码、音符位置、特效的轨道映射一律不变：
+
+- 数学部分在 `LiveStageFrame`（`OpenSekai.Game/Live/Runtime/`）：视口坐标里先绕支点缩放再平移，提供反变换和给特效着色器的 `ShaderClip`。局内视图算出支点后写进静态槽 `LiveStageFrame.Current`，离开局内时清回恒等。
+- 原生引擎：`LiveStageRoot` 在 `LiveUI` 下建一个 `Stage` 节点，把轨道（`LaneRoot`）、隐藏线、判定字、判定说明、连击和音符根挂进去，按前景相机算出位置和缩放。分数、血条、暂停键、全屏元素和背景不动（背景是一张画好的舞台图，移动舞台后和轨道不再对齐，这是有意的）。
+- 音符着色器 `note-slide.shader` 的透视以全局变量 `_LiveStageOriginX`（舞台中线的世界 x，默认 0）为中心挤压。
+- 打击特效按设计位置画（`_TapEffectProjectionMatrix` 不变，长按光束对齐、Next SEKAI 特效拟合仍按设计位置计算），粒子着色器最后一步用全局量 `_LiveStageClip`（`ShaderClip`）在 y 朝上的设备坐标里缩放平移。必须放在 Next SEKAI 的屏幕映射 `_HitFxMap*` 之后，否则映射的透视会绕错的点。也不能叠进投影矩阵：投影的 y 要随平台翻转，编辑器和手机方向相反，叠进去的上下平移在其中一边会反向（手机上曾表现为放大时特效往判定线下飘、缩小时往上飘、上移时落到线下）。
+- 触摸：`InputSystemTouchSource` 和编辑器的鼠标回退在 `ScreenToWorldPoint` 之前先用 `ScreenToBase` 把像素映射回设计位置；Next SEKAI 在 `NextSekaiTouchInput.ToScreen` 里同样反算。判定容差是世界单位，会随舞台一起缩放。
+- Next SEKAI：`NextSekaiViewHost.UpdateStageScale` 每帧按同一个变换摆 `NextSekaiStage` 节点；支点取原生判定线的位置。
+- 资源包页和商店的演示（`LiveDemoController`）始终用设计位置。
 
 ### 开局时关闭 GC
 

@@ -248,7 +248,7 @@ namespace OpenSekai.App.UI
 
             if (_picker.IsOpen)
             {
-                _picker.Close();
+                _picker.Back();
                 UiSound.Play(UiCue.Close);
                 return true;
             }
@@ -398,7 +398,7 @@ namespace OpenSekai.App.UI
         internal void PickChart()
         {
             if (IsStarting) return;
-            _picker.Show(() => _items);
+            _picker.Show(() => _items, Song);
         }
 
         /// <summary>A chart from the picker. On another chart than the saved clip's, the editor becomes a new clip.</summary>
@@ -775,7 +775,8 @@ namespace OpenSekai.App.UI
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
             yield return null;
-            _picker = new DanLibraryPicker(ModalLayer, Pick, IsCandidate, "选择剪辑的谱面");
+            _picker = new DanLibraryPicker(ModalLayer, Pick, IsCandidate, stepwise: true);
+            while (_picker.Steps.MoveNext()) yield return null;
             yield return null;
             _delete = new ClipDeletePanel(ModalLayer);
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Violet);

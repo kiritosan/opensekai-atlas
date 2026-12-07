@@ -178,6 +178,7 @@ pwsh -NoProfile -File Tools/capture-screens.ps1 -Clip tier-upgrade,dan-award,ach
 | `fps` | 所有序列、live / info / finish 单帧 | 序列帧率 1～240；单帧打歌步进 10～240 | `60` |
 | `alpha` / `clean` | clip | 分别对应 `-Alpha` 和 `-Clean` | `false` |
 | `fakePerfect` | live / finish | 自动游玩显示为 PERFECT + 连击 | `true` |
+| `stage` | live / info / finish | 这一局的舞台位置 `[大小, 左右, 上下]`（即 `StageScale`、`StageOffsetX`、`StageOffsetY`），同 `fakePerfect` 只改内存里的设置；不同 `stage` 的打歌镜头要分开 `outDir`，否则同一时间的文件名相同会互相覆盖 | 不改 |
 | `finishAnimation` | finish | `allperfect` / `fullcombo` / `clear` / `finish` / `none` | `allperfect` |
 | `result` | result | 结算样例，见下表 | 见下表 |
 

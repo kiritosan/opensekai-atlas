@@ -168,12 +168,13 @@ namespace Sekai.Live
 
 		/// <summary>
 		/// Auto play generates a point without changing the bar's shape, so an undrawn one is always an
-		/// auto point; a chart connection is judged only when it is drawn; a point added in the editor
-		/// is a drawn <see cref="LongHoldCombo"/>. A hidden point is neither judged nor automatic.
+		/// auto point; a chart connection is judged, an attach point (a skipped one) included; a point
+		/// added in the editor is a drawn <see cref="LongHoldCombo"/>. A hidden point is neither judged
+		/// nor automatic.
 		/// </summary>
 		internal static bool IsJudgedInteriorPoint(NoteBase part)
 		{
-			return part != null && (part is LongHoldCombo || (part.HasJudgment && !part.IsSkip));
+			return part != null && (part is LongHoldCombo || (part.HasJudgment && !part.IsSilentMarker));
 		}
 	}
 }

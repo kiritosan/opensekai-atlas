@@ -257,17 +257,6 @@ namespace OpenSekai.Infrastructure.Packages
             // A deterministic receipt allows a completed download to be acknowledged after a process restart.
             ImportReceiptZipAsync(zipPath, "server-" + long.Parse(downloadId).ToString(), progress, source);
 
-        /// <summary>
-        /// Installs a chart downloaded from opensekai.com inside the game into <c>opensekai-&lt;id&gt;</c>,
-        /// its own folder, so it never meets an Android download's receipt. Returns the installed
-        /// package when that folder already holds one.
-        /// </summary>
-        internal Task<SongPackage> ImportOpenSekaiZipAsync(string zipPath, long chartId, SongPackageSource source) =>
-            ImportReceiptZipAsync(zipPath, OpenSekaiReceipt(chartId), null, source);
-
-        internal static string OpenSekaiReceipt(long chartId) =>
-            "opensekai-" + (chartId > 0 ? chartId : throw new ArgumentOutOfRangeException(nameof(chartId))).ToString();
-
         private async Task<SongPackage> ImportReceiptZipAsync(string zipPath, string receipt, Action<float> progress,
             SongPackageSource source)
         {
@@ -290,42 +279,6 @@ namespace OpenSekai.Infrastructure.Packages
             finally
             {
                 if (Directory.Exists(staging)) Directory.Delete(staging, true);
-            }
-        }
-
-        /// <summary>
-        /// Puts the publisher's newer package in place of the installed one in <paramref name="directory"/>,
-        /// keeping the folder, so the library keeps its place for it. The new package is unpacked and
-        /// checked first; the old one is moved aside only for the swap and restored if that fails.
-        /// </summary>
-        internal async Task<SongPackage> ReplaceWithZipAsync(string zipPath, string directory, SongPackageSource source)
-        {
-            string installed = RequirePackageDirectory(directory);
-            if (!File.Exists(Path.Combine(installed, SongPackageStorage.MANIFEST_FILE_NAME)))
-                throw new InvalidDataException("要更新的曲包已不在曲库中。");
-            string staging = ImportStagingPath(Guid.NewGuid());
-            string retired = ImportStagingPath(Guid.NewGuid());
-            try
-            {
-                SongPackage prepared = await PrepareZipAsync(zipPath, staging, null, source);
-                RequirePackageDirectory(installed);
-                Directory.Move(installed, retired);
-                try
-                {
-                    Directory.Move(prepared.RootDirectory, installed);
-                }
-                catch
-                {
-                    Directory.Move(retired, installed);
-                    throw;
-                }
-
-                return Track(new SongPackage(installed, prepared.Manifest));
-            }
-            finally
-            {
-                if (Directory.Exists(staging)) Directory.Delete(staging, true);
-                DeleteOwnedTree(retired);
             }
         }
 

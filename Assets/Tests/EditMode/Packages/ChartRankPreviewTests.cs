@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using Cysharp.Threading.Tasks;
-using Newtonsoft.Json;
 using NUnit.Framework;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Infrastructure.Sonolus;
@@ -10,12 +9,6 @@ namespace OpenSekai.Tests.EditMode.Packages
 {
     public sealed class ChartRankPreviewTests
     {
-        private const string PREVIEW = "https://chartview.unipjsk.com/preview?cfg=example&mode=preview";
-
-        // Shaped like opensekai.com/web-api/chart-preview.php, which the new site reads.
-        private static string Answer(string url, long chartId = 761) =>
-            "{\"ok\":true,\"data\":{\"chartId\":" + chartId + ",\"url\":\"" + url + "\",\"expiresAt\":1796233570,\"offsetMs\":7930}}";
-
         [TestCase(429)]
         [TestCase(503)]
         public void PreviewHttpErrorKeepsThePublishedRank(long status)
@@ -39,27 +32,13 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
-        public void PreviewAnswerNamesThePublishersPreviewPage()
+        public void OpenSekaiChartsAreNotCheckedOnline()
         {
-            Assert.That(ChartRankLookup.PreviewTarget(Answer(PREVIEW), "761").AbsoluteUri, Is.EqualTo(PREVIEW));
-        }
-
-        [TestCase("https://evil.example/preview?cfg=example", 761L)]
-        [TestCase("http://chartview.unipjsk.com/preview?cfg=example", 761L)]
-        [TestCase("https://chartview.unipjsk.com/other?cfg=example", 761L)]
-        [TestCase(PREVIEW, 99L)]
-        public void PreviewAnswerForAnotherPageOrChartIsRefused(string url, long chartId)
-        {
-            Assert.Throws<InvalidDataException>(() => ChartRankLookup.PreviewTarget(Answer(url, chartId), "761"));
-        }
-
-        [Test]
-        public void RefusedOrBrokenPreviewAnswerIsUnreadable()
-        {
-            Assert.Throws<InvalidDataException>(() =>
-                ChartRankLookup.PreviewTarget("{\"ok\":false,\"error\":{\"code\":\"CHART_NOT_FOUND\"}}", "761"));
-            Assert.Throws<InvalidDataException>(() => ChartRankLookup.PreviewTarget("[]", "761"));
-            Assert.Catch<JsonException>(() => ChartRankLookup.PreviewTarget("<html>", "761"));
+            var source = SongPackageSource.FromWeb("https://opensekai.com/next/chart?id=761", null);
+            Assert.That(ChartRankCache.Key(source), Is.EqualTo("os-761"));
+            UniTask<RankCheck> pending = ChartRankLookup.CheckAsync(source, null, "installed");
+            Assert.That(pending.Status, Is.EqualTo(UniTaskStatus.Succeeded), "answered without a request");
+            Assert.That(pending.GetAwaiter().GetResult().Outcome, Is.EqualTo(RankCheckOutcome.RetryLater));
         }
     }
 }

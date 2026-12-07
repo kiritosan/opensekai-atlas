@@ -1,0 +1,71 @@
+# Waiting issues that stop moving (see CONTRIBUTING.md, "等待反馈的 issue").
+#
+# - awaiting-verification (a fix is out, the reporter was asked to check): reminder on day 7, warning on day 14,
+#   closed as completed with `unverified` on day 21. needs-info (nothing can be done without more
+#   information): reminder on day 7, closed as not planned with `insufficient-information` on day 14. The days
+#   count from when the label was last added.
+# - When the reporter comments, the wait ends (the label comes off); on an issue the timeout closed, the comment
+#   reopens it.
+# - `no-auto-close` exempts an issue. Run it by hand with dry_run to see what it would do without writing.
+#
+# Scheduled and comment-triggered workflows run from the default branch, so this file takes effect once it is
+# on main. The script is read from dev like issue-requests.yml does. The bot knows its own comments by their
+# author: set the repository variable ISSUE_BOT_LOGIN if the token is not GITHUB_TOKEN.
+name: issue-timeouts
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only print what would be done
+        type: boolean
+        default: true
+
+# A sweep never overlaps another; answers on different issues are independent.
+concurrency:
+  group: issue-timeouts-${{ github.event.issue.number || 'sweep' }}
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    if: github.event_name != 'issue_comment'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          lfs: false
+          sparse-checkout: Tools/issues
+      - name: Remind, warn and close
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_BOT_LOGIN: ${{ vars.ISSUE_BOT_LOGIN }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: python3 Tools/issues/issue_timeouts.py sweep
+
+  answer:
+    if: >-
+      github.event_name == 'issue_comment' && github.event.issue.pull_request == null &&
+      github.event.comment.user.login == github.event.issue.user.login
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          lfs: false
+          sparse-checkout: Tools/issues
+      - name: End the wait or reopen
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_BOT_LOGIN: ${{ vars.ISSUE_BOT_LOGIN }}
+        run: python3 Tools/issues/issue_timeouts.py comment

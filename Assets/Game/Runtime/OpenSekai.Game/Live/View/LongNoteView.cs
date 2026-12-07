@@ -50,9 +50,11 @@ namespace Sekai
 				LiveTrace.Write(LiveTraceCategory.Frame, "view barT=" + note.MusicScoreInfo.time.ToString("F3") + " state=" + note.State + " raw=" + note.Progress.ToString("F3") + " view=" + progress.ToString("F3"));
 			}
 
-			transform.localScale = Vector3.one * progress;
 			Vector2 lanes = note is LongNote hold ? hold.ViewLanes(musicTime) : new Vector2(note.LaneStartF, note.LaneEndF);
 			transform.localPosition = CalcNotePosition(ref progress, GetLaneCenter(lanes.x, lanes.y));
+			// Scale after the position, as BaseNoteView does: a reversed key is held on the line there, and a scale
+			// set before that hold kept growing past the line (the 1.1.0 report of giant slide diamonds).
+			transform.localScale = Vector3.one * progress;
 			UpdateSpritePayload(progress);
 
 			if (spriteRenderer != null && (note.Category == NoteCategory.Long || note.Category == NoteCategory.FrictionLong

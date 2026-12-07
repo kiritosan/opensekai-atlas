@@ -1,5 +1,4 @@
 using System;
-using OpenSekai.Infrastructure.OpenSekaiSite;
 using OpenSekai.Infrastructure.Sonolus;
 
 namespace OpenSekai.App.Server
@@ -65,7 +64,7 @@ namespace OpenSekai.App.Server
                     : new Classification(ServerAddressGuess.Invalid, null, null, sonolusError);
             }
 
-            if (web != null && OpenSekaiSiteClient.IsSite(web))
+            if (web != null && IsOpenSekaiSite(web))
             {
                 return new Classification(ServerAddressGuess.Web, null, web, null);
             }
@@ -85,6 +84,11 @@ namespace OpenSekai.App.Server
         /// just not with Sonolus data. A network failure tells nothing, so it is reported instead.
         /// </summary>
         internal static bool MeansWebsite(SonolusException exception) => !exception.IsNetworkFailure;
+
+        // opensekai.com is a website and is added as one without asking it for /sonolus/info.
+        internal static bool IsOpenSekaiSite(string address) =>
+            Uri.TryCreate(address, UriKind.Absolute, out Uri uri) && uri.Scheme == Uri.UriSchemeHttps
+            && uri.IsDefaultPort && string.Equals(uri.Host, "opensekai.com", StringComparison.OrdinalIgnoreCase);
 
         private static bool IsSonolusLink(string text) =>
             text.StartsWith("sonolus:", StringComparison.OrdinalIgnoreCase)

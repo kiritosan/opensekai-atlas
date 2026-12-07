@@ -129,7 +129,7 @@ namespace Sekai
 		public static readonly ResourceEntry<ScreenLayerDataList> EntryScreenLayers =
 			new ResourceEntry<ScreenLayerDataList>("Screen/SceneEntry/EntryScreenLayers");
 
-		// ---- Next SEKAI dynamic-stage engine ------------------------------------------------------
+		// ---- Next SEKAI engine ------------------------------------------------------
 		// The compiled upstream play mode (docs/operations/next-sekai-baseline.md), read by OpenSekai.NextSekai.
 
 		public static readonly ResourceEntry<TextAsset> NextSekaiEnginePlay =
@@ -156,7 +156,7 @@ namespace Sekai
 			new ResourceEntry<Shader>("live/background/LiveStage");
 
 		/// <summary>
-		/// Unlit, vertex-coloured, alpha-blended, with perspective-correct texture coordinates; the dynamic-stage engine
+		/// Unlit, vertex-coloured, alpha-blended, with perspective-correct texture coordinates; the Next SEKAI engine
 		/// draws every quad with it.
 		/// </summary>
 		public static readonly ResourceEntry<Shader> NextSekaiQuadShader =

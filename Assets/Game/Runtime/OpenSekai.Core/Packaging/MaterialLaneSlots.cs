@@ -17,10 +17,12 @@ namespace OpenSekai.MaterialPacks
         public const string STAGE_BORDER = "lane.stage.border";
         public const string STAGE_JUDGE_LINE = "lane.stage.judgeLine";
         public const string STAGE_JUDGE_TICK = "lane.stage.judgeTick";
+        public const string STAGE_JUDGE_EDGE = "lane.stage.judgeEdge";
 
         private static readonly HashSet<string> _slots = new(StringComparer.Ordinal)
         {
             BASE, DIVIDERS, JUDGE_LINE, STAGE_FLOOR, STAGE_DIVIDER, STAGE_BORDER, STAGE_JUDGE_LINE, STAGE_JUDGE_TICK,
+            STAGE_JUDGE_EDGE,
         };
 
         public static IEnumerable<string> Slots => _slots;

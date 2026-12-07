@@ -188,8 +188,6 @@ def already_ranked(host, prefix, item):
             isinstance(tag, dict) and tag.get("icon") == "trophy" and str(tag.get("title") or "").lower() in ("", "staff pick")
             for tag in (item.get("tags") if isinstance(item.get("tags"), list) else [])):
         return "这张谱面带有 Staff Pick 标签，已经是 Ranked"
-    if bare == "coconut.sonolus.com" and prefix == "/next-sekai":
-        return "Next SEKAI 官方服务器的谱面审核发布后会自动成为 Ranked，不需要申请"
     return None
 
 

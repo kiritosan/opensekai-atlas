@@ -49,6 +49,7 @@ namespace OpenSekai.EditorTools.Screenshots
         private float _previousVolume;
         private bool _settingsChanged;
         private int? _previousFakePerfect;
+        private (float scale, float x, float y) _previousStage;
         // The clocks a sequence replaced, until it puts them back.
         private (IMotionScheduler scheduler, float? held, Func<float> introClock)? _heldStatics;
 
@@ -1119,10 +1120,21 @@ namespace OpenSekai.EditorTools.Screenshots
             if (!_settingsChanged)
             {
                 _previousFakePerfect = shared.CustomMusicScoreAutoFakePerfectMode;
+                _previousStage = (shared.StageScale, shared.StageOffsetX, shared.StageOffsetY);
                 _settingsChanged = true;
             }
             shared.CustomMusicScoreAutoFakePerfectMode = fakePerfect;
             boot.LiveSettingData.CustomMusicScoreAutoFakePerfectMode = fakePerfect;
+            if (shot.stage != null)
+            {
+                if (shot.stage.Length != 3) throw new ArgumentException("stage takes [scale, offsetX, offsetY].");
+                foreach (LiveSettingData target in new[] { shared, boot.LiveSettingData })
+                {
+                    target.StageScale = shot.stage[0];
+                    target.StageOffsetX = shot.stage[1];
+                    target.StageOffsetY = shot.stage[2];
+                }
+            }
             if (finishAnimation != null)
             {
                 boot.ResultAnimationPreviewOverride = ResultAnimation(finishAnimation);
@@ -1183,6 +1195,7 @@ namespace OpenSekai.EditorTools.Screenshots
             {
                 LiveSettingData shared = OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load();
                 shared.CustomMusicScoreAutoFakePerfectMode = _previousFakePerfect;
+                (shared.StageScale, shared.StageOffsetX, shared.StageOffsetY) = _previousStage;
                 _settingsChanged = false;
             }
         }

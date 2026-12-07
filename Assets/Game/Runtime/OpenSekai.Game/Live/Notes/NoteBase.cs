@@ -457,6 +457,13 @@ namespace Sekai.Live
 			set;
 		}
 
+		/// <summary>
+		/// A skipped point that draws nothing and never speaks: the generated half-beat points of a bar.
+		/// A skipped chart connection is an attach point instead, drawn and judged (<see cref="ConnectionNote"/>).
+		/// </summary>
+		[JsonIgnore]
+		internal virtual bool IsSilentMarker => IsSkip;
+
 		public virtual bool IsDecoration
 		{
 			[CompilerGenerated]

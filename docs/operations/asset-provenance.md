@@ -8,7 +8,7 @@
 
 ## 判定口径
 
-- **来源只有四类**：`MIT`（本项目代码，以及随许可文件一同收录的第三方 MIT 代码，如动态舞台引擎）、`OFL`（可随包分发的开源字体）、`自制` / `CC0`（音频与美术）、`限本项目`（生成工具条款不允许公开再授权的音乐，文件旁必须放 `LICENSE-AUDIO.txt`，见 [音频署名](../reference/audio-credits.md)）。
+- **来源只有四类**：`MIT`（本项目代码，以及随许可文件一同收录的第三方 MIT 代码，如 Next SEKAI 引擎）、`OFL`（可随包分发的开源字体）、`自制` / `CC0`（音频与美术）、`限本项目`（生成工具条款不允许公开再授权的音乐，文件旁必须放 `LICENSE-AUDIO.txt`，见 [音频署名](../reference/audio-credits.md)）。
 - **状态**：`现行` / `保留` / `已删`。任何新增素材都必须先在这里登记来源与许可。
 - 替换美术时统一用**同 GUID 重画**：只覆盖 PNG 字节，保留 `.meta`、`.asset`（切片矩形、九宫格边界、pivot）、GUID 与 prefab 引用。所以换图不需要改 prefab、不需要改代码，也不引入引用丢失。
 - 图集里的精灵走 `Tools/apply-atlas-art.ps1`：按精灵 `m_Rect` 与 `m_RD.texture` 的 GUID 定位到真正的图集 PNG，再用 `CompositingMode.SourceCopy` 贴进去。**不要用编辑器里的 `OpenSekai/Paint Kit/2. Apply painted sprites`** —— 它会打印 `applied 157, failed 0` 却不动像素。
@@ -40,7 +40,7 @@
 | 字体 | `Assets/Game/Resources/Fonts` | 5 | 32.07 MB | OFL（思源黑体 SC；Barlow Condensed SemiBold，许可见 `BarlowCondensed-OFL.txt`） | 保留 |
 | 补字字体 | `Assets/Graphics/Fonts` | 3 | 0.06 MB | OFL（Noto Sans Armenian Bold，取自 notofonts，许可见 `NotoSansArmenian-OFL.txt`）。只把 ֎ 烘进 128×128 的静态 SDF 图集，挂在 TMP Settings 的全局后备字体上，用作真·皆传第 13 级的文字等级；静态图集不引用 ttf，ttf 不进安装包 | 现行 |
 | 代码 | `Assets/Game/Runtime` | 796 | 2.12 MB | MIT | 保留 |
-| 动态舞台引擎 | `Assets/Game/Resources/NextSekai` | 4 | 1.8 MB | MIT，Next SEKAI 官方引擎（github.com/Next-SEKAI/sonolus-next-sekai-engine，提交见 `Tools/next-sekai-baseline/upstream.json`）编译出的游玩模式节点与配置，许可见同目录 `LICENSE.txt`，生成方法见[动态舞台基准](next-sekai-baseline.md) | 现行 |
+| Next SEKAI 引擎 | `Assets/Game/Resources/NextSekai` | 4 | 1.8 MB | MIT，Next SEKAI 官方引擎（github.com/Next-SEKAI/sonolus-next-sekai-engine，提交见 `Tools/next-sekai-baseline/upstream.json`）编译出的游玩模式节点与配置，许可见同目录 `LICENSE.txt`，生成方法见[动态舞台基准](next-sekai-baseline.md) | 现行 |
 | 动态舞台测试关卡与基准 | `Tools/fixtures/next-sekai-stage` | — | 3.0 MB | MIT，同一上游仓库自带的 8 张测试关卡及由它生成的基准，许可见同目录 `LICENSE.txt`；只用于测试，不进安装包 | 现行 |
 
 字体 33 MB 与代码 2 MB 按许可保留；主界面音乐按「限本项目」条款随包；其余素材均为自制或 CC0。

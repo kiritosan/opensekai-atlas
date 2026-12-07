@@ -38,6 +38,7 @@ namespace OpenSekai.NextSekai.Live
             Ignored,
             Hit,
             Standing,
+            NoteLane,
             Trace,
             Tick,
             EmptyLane,
@@ -58,6 +59,7 @@ namespace OpenSekai.NextSekai.Live
 
         private readonly TapEffectView _tap;
         private readonly LongTapEffectView _hold;
+        private readonly Camera _camera;
         private readonly bool _mirror;
         private readonly double _aspect;
         private readonly double _scale;
@@ -79,6 +81,7 @@ namespace OpenSekai.NextSekai.Live
 
         private SonolusPlayRuntime _runtime;
         private int _nextHandle = 1;
+        private int _nextEmptyLaneSlot;
         private int[] _pendingEntities = new int[64];
         private int[] _pendingEffects = new int[64];
         private double[] _pendingQuads = new double[64 * QUAD];
@@ -88,11 +91,13 @@ namespace OpenSekai.NextSekai.Live
 
         /// <param name="aspectRatio">The screen's width over height, as the engine lays its stage out for.</param>
         /// <param name="mirror">The run is mirrored: the engine turns flicks the other way, and so do the effects.</param>
-        public NextSekaiHitEffects(SonolusEngine engine, TapEffectView tap, LongTapEffectView hold, double aspectRatio,
-            bool mirror)
+        /// <param name="effectCamera">The camera the live's effects are drawn by; its lanes are lined up with the engine's.</param>
+        public NextSekaiHitEffects(SonolusEngine engine, TapEffectView tap, LongTapEffectView hold, Camera effectCamera,
+            double aspectRatio, bool mirror)
         {
             _tap = tap;
             _hold = hold;
+            _camera = effectCamera;
             _mirror = mirror;
             _aspect = aspectRatio;
             _scale = SonolusHitGeometry.StageScale(aspectRatio);
@@ -257,6 +262,7 @@ namespace OpenSekai.NextSekai.Live
         {
             for (int i = _holds.Count - 1; i >= 0; i--) Release(_holds[i]);
             _pendingCount = 0;
+            _nextEmptyLaneSlot = 0;
         }
 
         private void PlayHit(int index)
@@ -264,20 +270,80 @@ namespace OpenSekai.NextSekai.Live
             int entity = _pendingEntities[index], effect = _pendingEffects[index], archetype = _runtime.ArchetypeOf(entity);
             if (_skipped[archetype]) return;
             Span<double> quad = _pendingQuads.AsSpan(index * QUAD, QUAD);
-            double lane = SonolusHitGeometry.LaneOf(SonolusParticleKind.Circular, quad, _scale);
+            int linear = Find(entity, Role.Standing);
+            ReadOnlySpan<double> linearQuad = linear >= 0 ? _pendingQuads.AsSpan(linear * QUAD, QUAD) : ReadOnlySpan<double>.Empty;
+            double lane = linear >= 0 ? SonolusHitGeometry.LinearShearLane(linearQuad) : double.NaN;
+            if (double.IsNaN(lane) || double.IsInfinity(lane)) lane = SonolusHitGeometry.LaneOf(SonolusParticleKind.Circular, quad, _scale);
             if (double.IsNaN(lane) || double.IsInfinity(lane)) return;
+            lane = Math.Clamp(lane, -6.0, 6.0);
+
             float half = HalfWidthOf(entity, archetype);
             Span<double> flat = stackalloc double[9];
             Span<double> standing = stackalloc double[9];
+            Span<double> laneMap = stackalloc double[9];
             MapFrom(SonolusParticleKind.Circular, lane, quad, flat);
-            int linear = Find(entity, Role.Standing);
-            if (linear >= 0) MapFrom(SonolusParticleKind.Linear, lane, _pendingQuads.AsSpan(linear * QUAD, QUAD), standing);
+            if (linear >= 0) MapFrom(SonolusParticleKind.Linear, lane, linearQuad, standing);
             else flat.CopyTo(standing);
+
+            float center = (float)(Math.Round((lane + NATIVE_LANE_OFFSET) * LANE_STEPS) / LANE_STEPS);
+            float laneStart = center - half + 0.5f;
+            float laneEnd = center + half - 0.5f;
+            BuildNoteLaneMap(entity, laneStart, laneEnd, quad, linearQuad, flat, laneMap);
 
             NoteCategory category = _known[archetype] ? _categories[archetype] : _effectCategories[effect];
             if (category == NoteCategory.Connection) category = NoteCategory.Normal;
-            PlayNote(entity, archetype, effect, category, lane, half, flat, standing);
-            if (_heads[archetype]) TakeHoldWidth(lane, half);
+            PlayNote(entity, archetype, effect, category, laneStart, laneEnd, flat, standing, laneMap);
+            if (_heads[archetype]) TakeHoldWidth((quad[0] + quad[2] + quad[4] + quad[6]) * 0.25, (quad[1] + quad[3] + quad[5] + quad[7]) * 0.25, half);
+        }
+
+        private void BuildNoteLaneMap(int entity, float laneStart, float laneEnd, ReadOnlySpan<double> circularQuad,
+            ReadOnlySpan<double> linearQuad, ReadOnlySpan<double> fallback, Span<double> laneMap)
+        {
+            int noteLane = Find(entity, Role.NoteLane);
+            if (noteLane < 0)
+            {
+                fallback.CopyTo(laneMap);
+                return;
+            }
+
+            int first = Math.Max(0, (int)Math.Ceiling(laneStart - 0.999999f));
+            int last = Math.Min(LAST_NATIVE_LANE, (int)Math.Floor(laneEnd + 0.999999f));
+            if (first > last)
+            {
+                fallback.CopyTo(laneMap);
+                return;
+            }
+
+            double refLeft = first - 0.5 - NATIVE_LANE_OFFSET;
+            double refRight = last + 0.5 - NATIVE_LANE_OFFSET;
+            ReadOnlySpan<double> laneQuad = _pendingQuads.AsSpan(noteLane * QUAD, QUAD);
+            double p0x, p0y, p1x, p1y;
+            if (!linearQuad.IsEmpty)
+            {
+                p0x = linearQuad[0];
+                p0y = linearQuad[1];
+                p1x = linearQuad[6];
+                p1y = linearQuad[7];
+            }
+            else
+            {
+                p0x = (circularQuad[0] + circularQuad[2]) * 0.5;
+                p0y = (circularQuad[1] + circularQuad[3]) * 0.5;
+                p1x = (circularQuad[4] + circularQuad[6]) * 0.5;
+                p1y = (circularQuad[5] + circularQuad[7]) * 0.5;
+            }
+
+            Span<double> reference = stackalloc double[QUAD];
+            Span<double> clipped = stackalloc double[QUAD];
+            if (SonolusHitGeometry.ClipLaneQuadToJudgeLine(laneQuad, p0x, p0y, p1x, p1y, clipped))
+            {
+                SonolusHitGeometry.LaneLightReferenceFromJudgeLine(refLeft, refRight, _scale, reference);
+                SonolusHitGeometry.Map(reference, clipped, laneMap);
+                return;
+            }
+
+            SonolusHitGeometry.Reference(SonolusParticleKind.Lane, (refLeft + refRight) * 0.5, refRight - refLeft, _scale, reference);
+            SonolusHitGeometry.Map(reference, laneQuad, laneMap);
         }
 
         private void PlayTrace(int index)
@@ -287,11 +353,13 @@ namespace OpenSekai.NextSekai.Live
             Span<double> quad = _pendingQuads.AsSpan(index * QUAD, QUAD);
             double lane = SonolusHitGeometry.LaneOf(SonolusParticleKind.Tick, quad, _scale);
             if (double.IsNaN(lane) || double.IsInfinity(lane)) return;
+            lane = Math.Clamp(lane, -6.0, 6.0);
             Span<double> map = stackalloc double[9];
             MapFrom(SonolusParticleKind.Tick, lane, quad, map);
             float half = HalfWidthOf(entity, archetype);
-            PlayNote(entity, archetype, effect, NoteCategory.Friction, lane, half, map, map);
-            if (_heads[archetype]) TakeHoldWidth(lane, half);
+            float center = (float)(Math.Round((lane + NATIVE_LANE_OFFSET) * LANE_STEPS) / LANE_STEPS);
+            PlayNote(entity, archetype, effect, NoteCategory.Friction, center - half + 0.5f, center + half - 0.5f, map, map, map);
+            if (_heads[archetype]) TakeHoldWidth((quad[0] + quad[2] + quad[4] + quad[6]) * 0.25, (quad[1] + quad[3] + quad[5] + quad[7]) * 0.25, half);
         }
 
         private void PlayTick(int index)
@@ -301,29 +369,48 @@ namespace OpenSekai.NextSekai.Live
             Span<double> quad = _pendingQuads.AsSpan(index * QUAD, QUAD);
             double lane = SonolusHitGeometry.LaneOf(SonolusParticleKind.Tick, quad, _scale);
             if (double.IsNaN(lane) || double.IsInfinity(lane)) return;
+            lane = Math.Clamp(lane, -6.0, 6.0);
             Span<double> map = stackalloc double[9];
             MapFrom(SonolusParticleKind.Tick, lane, quad, map);
-            PlayNote(entity, archetype, effect, NoteCategory.Connection, lane, 0.5f, map, map);
+            float center = (float)(Math.Round((lane + NATIVE_LANE_OFFSET) * LANE_STEPS) / LANE_STEPS);
+            PlayNote(entity, archetype, effect, NoteCategory.Connection, center, center, map, map, map);
         }
 
         private void PlayEmptyLane(int index)
         {
             Span<double> quad = _pendingQuads.AsSpan(index * QUAD, QUAD);
-            double lane = SonolusHitGeometry.LaneOf(SonolusParticleKind.Lane, quad, _scale);
-            if (double.IsNaN(lane) || double.IsInfinity(lane)) return;
-            double width = SonolusHitGeometry.LaneWidthOf(quad, _scale);
+            for (int i = 0; i < QUAD; i++)
+            {
+                if (double.IsNaN(quad[i]) || double.IsInfinity(quad[i])) return;
+            }
+
+            // Pick the native slot matching the lane when the stage is roughly upright so the default stage maps with
+            // the identity; when rotated or tilted out of range, cycle slots so swiping across lanes does not cut off
+            // the previous lane's fade-out.
+            int native;
+            if (Math.Abs(quad[7] - quad[1]) < 0.05 && quad[3] > quad[1] + 0.2
+                && SonolusHitGeometry.ReadLaneLight(quad, _scale, out double lane, out _)
+                && lane >= -6.0 && lane <= 6.0)
+            {
+                native = Math.Clamp((int)Math.Round(lane + NATIVE_LANE_OFFSET), 0, LAST_NATIVE_LANE);
+            }
+            else
+            {
+                native = _nextEmptyLaneSlot;
+                _nextEmptyLaneSlot = (_nextEmptyLaneSlot + 1) % (LAST_NATIVE_LANE + 1);
+            }
+
             Span<double> reference = stackalloc double[QUAD];
             Span<double> map = stackalloc double[9];
-            // The stage's own light, not a note's: it reaches further up, so a note's shape would skew the map.
-            SonolusHitGeometry.EmptyLaneReference(lane, width, _scale, reference);
+            double placed = native - NATIVE_LANE_OFFSET;
+            SonolusHitGeometry.EmptyLaneReference(placed, 1.0, _scale, reference);
             SonolusHitGeometry.Map(reference, quad, map);
-            int native = (int)Math.Round(lane + NATIVE_LANE_OFFSET);
-            _tap.PlayDynamicEmptyLane(Math.Clamp(native, 0, LAST_NATIVE_LANE), ToScreenMap(map, map));
+            _tap.PlayDynamicEmptyLane(native, ToScreenMap(map, map));
             HitCount++;
         }
 
-        private void PlayNote(int entity, int archetype, int effect, NoteCategory category, double lane, float half,
-            ReadOnlySpan<double> flat, ReadOnlySpan<double> standing)
+        private void PlayNote(int entity, int archetype, int effect, NoteCategory category, float laneStart, float laneEnd,
+            ReadOnlySpan<double> flat, ReadOnlySpan<double> standing, ReadOnlySpan<double> laneMap)
         {
             bool critical = _criticalArchetypes[archetype] || _criticalEffects[effect];
             var direction = NoteDirection.Default;
@@ -343,9 +430,8 @@ namespace OpenSekai.NextSekai.Live
                 if (value >= 0 && value <= 8 && value % 1 == 0) style = (int)value;
             }
 
-            float center = (float)(Math.Round((lane + NATIVE_LANE_OFFSET) * LANE_STEPS) / LANE_STEPS);
             _tap.PlayDynamicHit(category, critical ? NoteType.Critical : NoteType.Default, direction,
-                ResultOf(entity), style, center - half + 0.5f, center + half - 0.5f, ToScreenMap(flat, standing));
+                ResultOf(entity), style, laneStart, laneEnd, ToScreenMap(flat, standing), ToScreenMap(laneMap, laneMap));
             HitCount++;
         }
 
@@ -367,15 +453,18 @@ namespace OpenSekai.NextSekai.Live
             return size > 0 && size <= 6 ? (float)size : DEFAULT_HALF_WIDTH;
         }
 
-        // A hold starts on the frame its head is hit, a tap's or a trace's: the hold nearest the head takes its width.
-        private void TakeHoldWidth(double lane, float half)
+        // A hold starts on the frame its head is hit, a tap's or a trace's: the hold nearest the head in screen space
+        // takes its width.
+        private void TakeHoldWidth(double cx, double cy, float half)
         {
             Hold nearest = null;
             double distance = double.MaxValue;
             foreach (Hold hold in _holds)
             {
                 if (hold.Sized) continue;
-                double away = Math.Abs(SonolusHitGeometry.LaneOf(SonolusParticleKind.HoldLinear, hold.Quad, _scale) - lane);
+                double dx = (hold.Quad[0] + hold.Quad[6]) * 0.5 - cx;
+                double dy = (hold.Quad[1] + hold.Quad[7]) * 0.5 - cy;
+                double away = dx * dx + dy * dy;
                 if (away < distance)
                 {
                     distance = away;
@@ -390,8 +479,10 @@ namespace OpenSekai.NextSekai.Live
 
         private void DrawHold(Hold hold)
         {
-            double lane = SonolusHitGeometry.LaneOf(SonolusParticleKind.HoldLinear, hold.Quad, _scale);
+            double lane = SonolusHitGeometry.LinearShearLane(hold.Quad);
+            if (double.IsNaN(lane) || double.IsInfinity(lane)) lane = SonolusHitGeometry.LaneOf(SonolusParticleKind.HoldLinear, hold.Quad, _scale);
             if (double.IsNaN(lane) || double.IsInfinity(lane)) return;
+            lane = Math.Clamp(lane, -6.0, 6.0);
             if (hold.Pair == null)
             {
                 hold.Pair = _hold.ReserveDynamicHold(hold.Critical);
@@ -422,9 +513,14 @@ namespace OpenSekai.NextSekai.Live
 
         // The maps are over the engine's screen units, x scaled by the aspect ratio; the shader's are over device
         // coordinates, x from -1 to 1.
-        private HitFxScreenMap ToScreenMap(ReadOnlySpan<double> flat, ReadOnlySpan<double> standing)
+        private HitFxScreenMap ToScreenMap(ReadOnlySpan<double> stage, ReadOnlySpan<double> standing)
         {
             float a = (float)_aspect;
+            // What lies on the stage is drawn by the effect camera, whose lanes are a little off the engine's: put its
+            // lane lines on the engine's first, then carry them to where the stage is.
+            Span<double> flat = stackalloc double[9];
+            RefreshLaneFit();
+            SonolusHitGeometry.Multiply(stage, _laneFit, flat);
             return new HitFxScreenMap(
                 new Vector4((float)flat[0], (float)flat[1] / a, (float)flat[2] / a, 0f),
                 new Vector4((float)flat[3] * a, (float)flat[4], (float)flat[5], 0f),
@@ -432,6 +528,38 @@ namespace OpenSekai.NextSekai.Live
                 new Vector4((float)standing[0], (float)standing[1] / a, (float)standing[2] / a, 0f),
                 new Vector4((float)standing[3] * a, (float)standing[4], (float)standing[5], 0f),
                 new Vector4((float)standing[6] * a, (float)standing[7], (float)standing[8], 0f));
+        }
+
+        // The effect camera's lane lines to the engine's, over screen units. The camera's lane is 1.1% wider than the
+        // engine's at the line and its lines meet somewhere else, so the outer lanes' effects sat a few pixels off.
+        private readonly double[] _laneFit = { 1, 0, 0, 0, 1, 0, 0, 0, 1 };
+        private float _fitAspect, _fitFov;
+        private const float FIT_LEFT_LANE = -6f, FIT_RIGHT_LANE = 6f, FIT_NEAR_DEPTH = 0f, FIT_FAR_DEPTH = 3f;
+
+        private void RefreshLaneFit()
+        {
+            if (_camera == null) return;
+            if (_camera.aspect == _fitAspect && _camera.fieldOfView == _fitFov) return;
+            _fitAspect = _camera.aspect;
+            _fitFov = _camera.fieldOfView;
+            Transform floor = _tap.transform;
+            float lane = LiveUtility.EFFECT_LANE_WIDTH;
+            Span<double> native = stackalloc double[QUAD];
+            Span<double> engine = stackalloc double[QUAD];
+            // The corners in the engine's order: bottom left, top left, top right, bottom right.
+            Corner(floor, FIT_LEFT_LANE * lane, FIT_NEAR_DEPTH, native, 0);
+            Corner(floor, FIT_LEFT_LANE * lane, FIT_FAR_DEPTH, native, 2);
+            Corner(floor, FIT_RIGHT_LANE * lane, FIT_FAR_DEPTH, native, 4);
+            Corner(floor, FIT_RIGHT_LANE * lane, FIT_NEAR_DEPTH, native, 6);
+            SonolusHitGeometry.LaneLineQuad(FIT_LEFT_LANE, FIT_RIGHT_LANE, native[1], native[3], _scale, engine); // each row as high as the camera's
+            SonolusHitGeometry.Map(native, engine, _laneFit);
+        }
+
+        private void Corner(Transform floor, float x, float z, Span<double> quad, int at)
+        {
+            Vector3 view = _camera.WorldToViewportPoint(floor.TransformPoint(new Vector3(x, 0f, z)));
+            quad[at] = (view.x * 2f - 1f) * _aspect;
+            quad[at + 1] = view.y * 2f - 1f;
         }
 
         private int Find(int entity, Role role)
@@ -476,7 +604,7 @@ namespace OpenSekai.NextSekai.Live
                 case SonolusParticleKind.Circular: return Role.Hit;
                 case SonolusParticleKind.Linear: return Role.Standing;
                 case SonolusParticleKind.Tick: return Has(name, "Trace") ? Role.Trace : Role.Tick;
-                case SonolusParticleKind.Lane: return style.Plain ? Role.EmptyLane : Role.Ignored;
+                case SonolusParticleKind.Lane: return style.Plain ? Role.EmptyLane : Role.NoteLane;
                 case SonolusParticleKind.HoldLinear: return Role.HoldLoop;
                 case SonolusParticleKind.HoldCircular: return Role.HoldGlow;
                 default: return Role.Ignored;

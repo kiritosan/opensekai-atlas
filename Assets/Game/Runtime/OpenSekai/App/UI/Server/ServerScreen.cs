@@ -5,9 +5,7 @@ using LitMotion;
 using LitMotion.Extensions;
 using OpenSekai.App.Server;
 using OpenSekai.App.Playback;
-using OpenSekai.Infrastructure.OpenSekaiSite;
 using OpenSekai.Infrastructure.Sonolus;
-using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
 using UnityEngine.UI;
@@ -93,13 +91,13 @@ namespace OpenSekai.App.UI
         /// <summary>The saved servers; tests swap in one kept in a temporary folder.</summary>
         internal ServerRegistry Registry { get; set; }
         internal SonolusLevelInstaller Installer { get; private set; }
-        internal RemoteCovers Covers { get; private set; }
+        internal RemoteCovers Covers { get; set; }
         internal SonolusPreviewPlayer Preview { get; private set; }
 
         /// <summary>Accent of the current cover, for buttons and selection.</summary>
         internal Color32 Accent => (Color32)_accent;
 
-        internal Sprite CurrentCover => (Top as SonolusLevelPage)?.Cover ?? (Top as OpenSekaiChartPage)?.Cover;
+        internal Sprite CurrentCover => (Top as SonolusLevelPage)?.Cover;
 
         internal static ServerScreen Create(bool deferBuild = false)
         {
@@ -301,21 +299,13 @@ namespace OpenSekai.App.UI
             if (entry.Kind == ServerKind.WebView)
             {
                 UiSound.Play(UiCue.Forward);
-                // opensekai.com has a JSON API, so the game browses it itself; other sites open in the WebView.
-                if (OpenSekaiSiteClient.IsSite(entry.Address))
-                {
-                    OpenSekaiBrowsePage browse;
-                    using (FrameSpans.Measure("os.browse.build")) browse = new OpenSekaiBrowsePage(this, new OpenSekaiSession(entry), stepwise: true);
-                    Push(browse);
-                    FinishStepsAsync(browse, browse.Steps).Forget();
-                }
-                else if (ServerChartDownloads.IsAvailable)
+                if (ServerChartDownloads.IsAvailable)
                 {
                     ServerChartDownloads.Open(entry.Address, entry.Name);
                 }
                 else
                 {
-                    ShowToast("iOS 版不支持网页服务器。请在浏览器下载曲包后，从曲库导入。");
+                    ShowToast("当前平台不支持网页服务器。请在浏览器下载曲包后，从曲库导入。");
                     UiSound.Play(UiCue.Error);
                 }
 
@@ -331,30 +321,6 @@ namespace OpenSekai.App.UI
 
             UiSound.Play(UiCue.Forward);
             Push(new SonolusBrowsePage(this, new SonolusSession(entry, address)));
-        }
-
-        internal void OpenOpenSekaiChart(OpenSekaiSession session, OpenSekaiChart chart)
-        {
-            if (chart == null)
-            {
-                return;
-            }
-
-            UiSound.Play(UiCue.Forward);
-            OpenSekaiChartPage page;
-            using (FrameSpans.Measure("os.chart.build")) page = new OpenSekaiChartPage(this, session, chart, stepwise: true);
-            Push(page);
-            FinishStepsAsync(page, page.Steps).Forget();
-        }
-
-        // A page's remaining build steps, one a frame while it slides in; stops if the page is left first.
-        private static async UniTaskVoid FinishStepsAsync(ServerPage page, IEnumerator<object> steps)
-        {
-            do
-            {
-                await UniTask.Yield(PlayerLoopTiming.Update);
-            }
-            while (!page.IsDisposed && page.Root != null && steps.MoveNext());
         }
 
         internal void OpenLevel(SonolusSession session, SonolusLevel level)

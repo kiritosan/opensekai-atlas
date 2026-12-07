@@ -62,7 +62,7 @@ namespace OpenSekai.MaterialPacks
     public sealed class MaterialBuiltinSelection
     {
         public int Notes { get; set; } = 1;
-        public int HitFx { get; set; } = 1;
+        public int HitFx { get; set; } = 2;
         // Older indexes can contain Audio = 2. Both historical choices use the same bank.
         public int Audio => 1;
 

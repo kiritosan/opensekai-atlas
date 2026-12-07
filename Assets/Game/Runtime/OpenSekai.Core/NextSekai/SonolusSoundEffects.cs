@@ -132,6 +132,13 @@ namespace OpenSekai.NextSekai
             }
         }
 
+        /// <summary>Drops scheduled events earlier than <paramref name="time"/> without playing them (for an intro skip).</summary>
+        public void SkipScheduledBefore(double time)
+        {
+            if (!_sorted) Sort();
+            while (_next < _count && _events[_next].Time < time) _next++;
+        }
+
         /// <summary>Stops every looped clip and drops what is still scheduled: the run is over.</summary>
         public void StopAll()
         {

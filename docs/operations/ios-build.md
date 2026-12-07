@@ -64,7 +64,7 @@ Bundle ID 是 `io.github.opensekai`，和 Android 包名一致。Sideloadly 这�
 
 | 功能 | iOS 版 |
 | --- | --- |
-| 网页服务器、「网页」「评论 · 网页」按钮、段位里的「打开来源网页」 | 不提供，按钮隐藏（`ServerChartDownloads.IsAvailable`）。曲包请先用浏览器下载，再在曲库导入 |
+| 网页服务器、段位里的「打开来源网页」 | 使用原生 `WKWebView` 全屏页面（`Assets/Plugins/iOS/OpenSekaiWebView.mm`），通过 `WKNavigationDelegate` 拦截下载并交给 `WKDownload` 写入 `Documents/Downloads/`，返回游戏后自动解压导入 |
 | 曲包、资源包导入 | 系统文件选择器（`IosDocumentPicker`）。`.oskp` 由 `IosPlistBuildStep` 在 Info.plist 中声明为 zip 的一种 |
 | 档案备份导出、日志导出 | 系统导出面板，可以存到「文件」App 或 iCloud 云盘 |
 | 高刷 | Player Settings 开启 `appleEnableProMotion`（iPad Pro 需要它），`IosPlistBuildStep` 再写入 `CADisableMinimumFrameDurationOnPhone`（iPhone 需要它），ProMotion 机型可以跑到 120 Hz。`adjustIOSFPSUsingThermalState` 关闭，发热时 Unity 不再把帧率降到 30/15 |

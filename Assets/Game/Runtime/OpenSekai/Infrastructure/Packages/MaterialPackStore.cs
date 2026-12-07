@@ -363,10 +363,13 @@ namespace OpenSekai.Infrastructure.Packages
         private static string InitialMode(MaterialPackState state)
         {
             var builtin = state.Builtin;
+            bool isDefault = builtin.SameAs(new MaterialBuiltinSelection());
             bool mixed = MaterialCategories.All.Any(c => state.Selection(c).Groups.Count > 0 || state.Selection(c).Overrides.Count > 0)
-                || builtin.Notes != builtin.HitFx;
+                || (!isDefault && builtin.Notes != builtin.HitFx);
             if (mixed) return MaterialPackModes.MIX;
-            state.Preset = MaterialPresetChoice.Builtin(builtin.Notes);
+            state.Preset = isDefault
+                ? MaterialPresetChoice.Builtin(builtin)
+                : MaterialPresetChoice.Builtin(builtin.Notes);
             return MaterialPackModes.PRESET;
         }
 

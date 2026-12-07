@@ -5,7 +5,7 @@
 - [个人信息、成绩与段位方案](player-profile-and-results.md) 列出 Claude 前端与 Codex 后端的分工、数据接口和联调验收，涵盖独立结算、Best 30、多曲段位、成就与档案迁移。
 - [打歌材质包后端实施方案（ZIP v1）](material-pack-backend.md)：普通媒体与声明式演出的包格式、九类素材组合、会话接口和分期验收。
 - [NextRUSH+ 完整谱面支持计划](next-rush-support-plan.md)：原生谱面兼容范围及分阶段验收。
-- [Next SEKAI 动态舞台引擎计划](next-sekai-stage-engine.md)：为带动态舞台的 Next SEKAI 系谱面单独做一套打歌引擎，含上游模型、架构、分阶段和已定决策。
+- [Next SEKAI 引擎计划](next-sekai-stage-engine.md)：为带动态舞台的 Next SEKAI 系谱面单独做一套打歌引擎，含上游模型、架构、分阶段和已定决策。
 - [装饰条判定向 NextRUSH+ 对齐计划](decoration-bar-judgement-alignment.md)：装饰条下划键末端、中间点区间判定、装饰条上的可判点，含上游依据、差距、分期与测试。
 - [Android 延迟优化计划](android-latency-optimization-plan.md)：触控、音频与画面反馈的后续分析和验证。
 - [游戏内背景重做计划](live-backgrounds.md)：默认静态背景、封面框和商店动态背景的方案、几何数据和进度。

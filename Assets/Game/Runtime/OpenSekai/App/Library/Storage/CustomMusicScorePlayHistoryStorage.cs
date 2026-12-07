@@ -53,7 +53,7 @@ namespace OpenSekai.App.Library
 			RankingEligibility eligibility;
 			if (result.Kind == PlayResultKind.LoadError) eligibility = RankingEligibility.LoadError;
 			// A dynamic-stage run is recorded like any other; this is one whose recording failed (docs/plans/next-sekai-stage-engine.md, 4.4).
-			else if (result.IsDynamicStage) eligibility = result.IsAuto ? RankingEligibility.Auto : RankingEligibility.DynamicStage;
+			else if (result.IsNextSekaiEngine) eligibility = result.IsAuto ? RankingEligibility.Auto : RankingEligibility.NextSekaiEngine;
 			else throw new InvalidOperationException("This result was produced without a history recorder.");
 			var standing = new RankingStanding(ReadBest30().Total, null, null);
 			return WithDisplayRanking(new RankingSettlement(string.Empty, string.Empty, eligibility,

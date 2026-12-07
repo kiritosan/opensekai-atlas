@@ -76,6 +76,7 @@ namespace OpenSekai.NextSekai
         private byte[] _colors = new byte[INITIAL_QUADS * 4];
         private double[] _depths = new double[INITIAL_QUADS];
         private SonolusDrawLayer[] _layers = new SonolusDrawLayer[INITIAL_QUADS];
+        private bool[] _flat = new bool[INITIAL_QUADS];
         private int[] _order = new int[INITIAL_QUADS];
         private int[] _merge = new int[INITIAL_QUADS];
 
@@ -85,16 +86,24 @@ namespace OpenSekai.NextSekai
         /// The level has no stages of its own and is drawn on the engine's default stage (<see cref="SonolusLevel.HasStages"/>):
         /// its sprites are looked up as <see cref="SonolusSkinMap.OnDefaultStage"/> says.
         /// </param>
-        public SonolusQuadBatch(IReadOnlyList<string> spriteNames, float ribbonOpacity = 1f, bool defaultStage = false)
+        /// <param name="hideSlotEffects">
+        /// Hides the engine's slot-flash and rising slot-glow sprites while still reporting them present, so they do
+        /// not stack over the live's own hit effects (<c>TapEffectView</c>).
+        /// </param>
+        public SonolusQuadBatch(IReadOnlyList<string> spriteNames, float ribbonOpacity = 1f, bool defaultStage = false,
+            bool hideSlotEffects = false)
         {
             _styles = new SonolusSpriteStyle[spriteNames.Count];
             _spriteColors = new byte[spriteNames.Count * 4];
             _spriteLayers = new SonolusDrawLayer[spriteNames.Count];
             for (int i = 0; i < spriteNames.Count; i++)
             {
-                var style = SonolusSpriteStyle.For(defaultStage ? SonolusSkinMap.OnDefaultStage(spriteNames[i]) : spriteNames[i]);
+                string name = spriteNames[i];
+                var style = hideSlotEffects && SonolusSkinMap.IsSlotEffect(name)
+                    ? SonolusSpriteStyle.Hidden
+                    : SonolusSpriteStyle.For(defaultStage ? SonolusSkinMap.OnDefaultStage(name) : name);
                 _styles[i] = style;
-                _spriteLayers[i] = SonolusSkinMap.LayerOf(spriteNames[i]);
+                _spriteLayers[i] = SonolusSkinMap.LayerOf(name);
                 _spriteColors[i * 4] = Byte(style.R);
                 _spriteColors[i * 4 + 1] = Byte(style.G);
                 _spriteColors[i * 4 + 2] = Byte(style.B);
@@ -116,6 +125,13 @@ namespace OpenSekai.NextSekai
         public byte[] Colors => _colors;
 
         public double[] Depths => _depths;
+
+        /// <summary>
+        /// Per quad: its texture is laid on the corners as they are, without <see cref="Weights"/>. A note body is: its
+        /// cell reaches well past the body's rows, so the weights of the whole quad would put the rows of the art that
+        /// stand on the judgement line, and on the node beside it, a tenth of the body's height off from them.
+        /// </summary>
+        public bool[] Flat => _flat;
 
         /// <summary>
         /// The quads in drawing order after <see cref="Sort"/>: ascending z, equal z in call order, except that the
@@ -441,7 +457,7 @@ namespace OpenSekai.NextSekai
             var placed = new SonolusSpriteStyle(SonolusSpriteKind.Plain, style.Region, x0, style.Y0, x1, style.Y1, u0, u1,
                 style.V0, style.V1, style.Slim, 1, 1, 1, 1);
             SonolusSkinGeometry.Place(slice, placed, _placed);
-            Add(_placed, spriteId, x0, style.Y0, x1, style.Y1, alpha, z);
+            Add(_placed, spriteId, x0, style.Y0, x1, style.Y1, alpha, z, true);
         }
 
         /// <summary>
@@ -481,7 +497,8 @@ namespace OpenSekai.NextSekai
             return true;
         }
 
-        private void Add(double[] corners, int spriteId, float x0, float y0, float x1, float y1, double alpha, double z)
+        private void Add(double[] corners, int spriteId, float x0, float y0, float x1, float y1, double alpha, double z,
+            bool flat = false)
         {
             _lastSprite = spriteId;
             _lastAlpha = alpha;
@@ -504,12 +521,14 @@ namespace OpenSekai.NextSekai
             _colors[r + 3] = (byte)Math.Round(_spriteColors[s + 3] * alpha);
             _depths[i] = z;
             _layers[i] = _spriteLayers[spriteId];
+            _flat[i] = flat;
         }
 
         private void Grow()
         {
             int size = _depths.Length * 2;
             Array.Resize(ref _layers, size);
+            Array.Resize(ref _flat, size);
             Array.Resize(ref _corners, size * 8);
             Array.Resize(ref _texture, size * 4);
             Array.Resize(ref _colors, size * 4);

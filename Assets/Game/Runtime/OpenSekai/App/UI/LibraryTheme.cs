@@ -91,6 +91,9 @@ namespace OpenSekai.App.UI
             internal static readonly Color32 Ranked = new Color32(255, 210, 122, 255);
             internal static readonly Color32 RankedLight = new Color32(255, 247, 222, 255);
 
+            /// <summary>The faint gold fill behind a RANKED tag that sits on a card rather than on a picture.</summary>
+            internal static readonly Color32 RankedSurface = new Color32(255, 210, 122, 22);
+
             /// <summary>Each play mode owns one color: its square icon, and its whole row once it is on.</summary>
             internal static readonly Color32 ModeAuto = new Color32(112, 196, 255, 255);
             internal static readonly Color32 ModePractice = new Color32(126, 222, 150, 255);

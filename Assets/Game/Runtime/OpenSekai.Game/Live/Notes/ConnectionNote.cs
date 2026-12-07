@@ -13,7 +13,10 @@ namespace Sekai.Live
 		internal bool UsesNextRushContactWindow { get; private set; }
 		private float _crossingFrame;
 		private LongNote TickOwner => _endpointSection ?? parentNote;
-		private bool IsVisibleTick => Category == NoteCategory.Connection && IsVisible && !IsSkip && HasJudgment;
+		// A skipped connection is an attach point: the chart leaves its lane to the bar's curve, and it is
+		// drawn and judged like any other visible point (the editor and the original game both show it).
+		private bool IsVisibleTick => Category == NoteCategory.Connection && IsVisible && HasJudgment;
+		internal override bool IsSilentMarker => false;
 		internal override bool UsesHoldPointJudgment => IsVisibleTick && !UsesNextRushJudgment && !UsesContactWindow
 			&& parentNote is { IsDecorativeBar: false, NativeConnector: null }
 			&& ParentRole == NoteParentRole.Connection;
@@ -133,12 +136,7 @@ namespace Sekai.Live
 					OffsetJudgeTime = currentFrameInfo.time - MusicScoreInfo.time;
 					if (currentFrameInfo.time > _crossingFrame)
 					{
-						// A skipped connection is the hidden kind of interior point: it shapes the bar and
-						// is never judged, so it ends as Pass instead of failing. It still has to end, or
-						// it would keep sliding down the line forever.
-						JudgeInfo = IsSkip
-							? (NoteResult.Pass, NoteResultDescription.None)
-							: (NoteResult.Miss, NoteResultDescription.None);
+						JudgeInfo = (NoteResult.Miss, NoteResultDescription.None);
 						State = NoteState.Done;
 					}
 				}
@@ -289,34 +287,8 @@ namespace Sekai.Live
 				return;
 			}
 
-			// A hidden point changes the bar's shape only: ending the bar may not award it a hit.
-			JudgeInfo = IsSkip
-				? (NoteResult.Pass, NoteResultDescription.None)
-				: (NoteResult.Perfect, NoteResultDescription.None);
+			JudgeInfo = (NoteResult.Perfect, NoteResultDescription.None);
 			State = NoteState.Done;
-		}
-
-		protected override void OnSpawnNote()
-		{
-			// The hidden kind shapes the bar and draws nothing: giving it a view is what put a diamond
-			// on screen that nobody was meant to press.
-			if (IsSkip)
-			{
-				return;
-			}
-
-			base.OnSpawnNote();
-		}
-
-		protected override void PublishResult()
-		{
-			// The hidden kind never speaks: no judgement text, no sound, no score.
-			if (IsSkip)
-			{
-				return;
-			}
-
-			base.PublishResult();
 		}
 
 		public override bool AutoJudgment(MusicScoreInfo currentFrameInfo)

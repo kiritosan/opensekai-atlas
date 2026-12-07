@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using Sekai;
 
@@ -49,11 +50,81 @@ namespace Sekai.Live
 		public static readonly ScreenSize HighDPISizeForIngame3DMV = CalculateScaleSize(_targetHighRenderingScaleForIngame3DMV, MinHeightForIngame3DMV, MaxHeightForIngame3DMV, false);
 		public static readonly ScreenSize VirtualLiveDefaultDPISize = CalculateDpiSize(_virtualLiveDefaultTargetDpi, MinHeight, MaxHeight, true);
 
+		/// <summary>Render resolution setting that sizes the screen from its density (the quality's DPI size).</summary>
+		public const int RESOLUTION_AUTO = 0;
+
+		/// <summary>Render resolution setting that keeps the native screen size.</summary>
+		public const int RESOLUTION_NATIVE = -1;
+
+		/// <summary>
+		/// Choices for LiveSettingData.RenderResolution. Positive values cap the screen's short edge in pixels.
+		/// Keep this in sync with the settings UI.
+		/// </summary>
+		public static readonly int[] SupportedResolutions = { RESOLUTION_AUTO, RESOLUTION_NATIVE, 1440, 1080, 720 };
+
 		public static ResolutionQuality CurrentResolutionQuality { get; private set; } = ResolutionQuality.Default;
+
+		public static int SanitizeResolution(int resolution)
+		{
+			return Array.IndexOf(SupportedResolutions, resolution) >= 0 ? resolution : RESOLUTION_AUTO;
+		}
+
+		public static string GetResolutionLabel(int resolution)
+		{
+			return resolution == RESOLUTION_AUTO ? "自动" : resolution == RESOLUTION_NATIVE ? "原生" : resolution + "p";
+		}
+
+		/// <summary>
+		/// Applies the player's live render resolution. Auto keeps the density-based size of
+		/// <paramref name="autoQuality"/>; a cap shrinks the screen until its short edge fits and never enlarges it.
+		/// ResetResolution restores the native size.
+		/// </summary>
+		public static void ApplyLiveResolution(int resolution, ResolutionQuality autoQuality)
+		{
+			resolution = SanitizeResolution(resolution);
+			if (resolution == RESOLUTION_AUTO)
+			{
+				DownResolution(autoQuality);
+				return;
+			}
+
+			CurrentResolutionQuality = autoQuality;
+			ScreenSize size = CapShortEdge(DefaultSize, resolution);
+			if (ShouldApplyMobileResolution())
+			{
+				Screen.SetResolution(size.width, size.height, Screen.fullScreenMode);
+			}
+		}
+
+		/// <summary>
+		/// <paramref name="native"/> scaled so its short edge is at most <paramref name="maxShortEdge"/>, keeping
+		/// the aspect. A size that already fits, or a cap of zero or less, comes back unchanged.
+		/// </summary>
+		public static ScreenSize CapShortEdge(ScreenSize native, int maxShortEdge)
+		{
+			int shortEdge = Mathf.Min(native.width, native.height);
+			if (maxShortEdge <= 0 || shortEdge <= maxShortEdge)
+			{
+				return native;
+			}
+
+			float scale = (float)maxShortEdge / shortEdge;
+			return new ScreenSize(Mathf.RoundToInt(native.width * scale), Mathf.RoundToInt(native.height * scale));
+		}
 
 		public static void DownResolution(MVQualityType qualityType)
 		{
-			DownResolution(qualityType == MVQualityType.High ? ResolutionQuality.High : qualityType == MVQualityType.Middle ? ResolutionQuality.Middle : ResolutionQuality.Low);
+			DownResolution(ToResolutionQuality(qualityType));
+		}
+
+		public static void ApplyLiveResolution(int resolution, MVQualityType qualityType)
+		{
+			ApplyLiveResolution(resolution, ToResolutionQuality(qualityType));
+		}
+
+		private static ResolutionQuality ToResolutionQuality(MVQualityType qualityType)
+		{
+			return qualityType == MVQualityType.High ? ResolutionQuality.High : qualityType == MVQualityType.Middle ? ResolutionQuality.Middle : ResolutionQuality.Low;
 		}
 
 		public static void DownResolution(ResolutionQuality resolutionQuality)

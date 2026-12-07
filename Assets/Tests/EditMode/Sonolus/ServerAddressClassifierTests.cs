@@ -38,6 +38,17 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(result.Web, Does.StartWith("https://opensekai.com"));
         }
 
+        [TestCase("https://opensekai.com", true)]
+        [TestCase("https://OpenSekai.com/chart?id=1", true)]
+        [TestCase("https://opensekai.com:8443/", false)]
+        [TestCase("https://www.opensekai.com", false)]
+        [TestCase("https://charts.example", false)]
+        [TestCase("not a url", false)]
+        public void OnlyTheSiteItselfSkipsTheSonolusProbe(string address, bool site)
+        {
+            Assert.That(ServerAddressClassifier.IsOpenSekaiSite(address), Is.EqualTo(site));
+        }
+
         [TestCase("")]
         [TestCase("   ")]
         [TestCase("http://charts.example")]

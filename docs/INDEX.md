@@ -84,7 +84,7 @@
 - [「玩法与找谱」统一规划](plans/atlas-modes-roadmap.md)
 - [多人模式计划](plans/multiplayer-modes.md)
 - [NextRUSH+ 完整谱面支持计划](plans/next-rush-support-plan.md)
-- [Next SEKAI 动态舞台引擎计划](plans/next-sekai-stage-engine.md)
+- [Next SEKAI 引擎计划](plans/next-sekai-stage-engine.md)
 - [个人信息、成绩与段位方案](plans/player-profile-and-results.md)
 - [代码审查过程归档（2026-11-20）](plans/archive-review-2026-11-20/README.md)
 - [代码审查过程归档（2026-12-02）](plans/archive-review-2026-12-02/README.md)

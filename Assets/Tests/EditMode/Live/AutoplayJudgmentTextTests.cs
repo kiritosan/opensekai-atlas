@@ -46,9 +46,9 @@ namespace OpenSekai.Tests.EditMode.Live
 		{
 			Run(out List<NoteBase> effectNotes);
 
-			NoteBase skipInEffect = effectNotes.FirstOrDefault(note => note.IsSkip);
+			NoteBase skipInEffect = effectNotes.FirstOrDefault(note => note.IsSilentMarker);
 			Assert.That(skipInEffect, Is.Null,
-				skipInEffect == null ? "" : $"a skipped marker reached the effect path: id={skipInEffect.Id}");
+				skipInEffect == null ? "" : $"a silent marker reached the effect path: id={skipInEffect.Id}");
 		}
 
 		private static RecordingView Run(out List<NoteBase> effectNotes)

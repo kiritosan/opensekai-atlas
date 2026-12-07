@@ -355,9 +355,9 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [TestCase(true, true, PlayStartStatus.Started)]
-        [TestCase(false, true, PlayStartStatus.Failed)]
+        [TestCase(false, true, PlayStartStatus.Started)]
         [TestCase(true, false, PlayStartStatus.Failed)]
-        public async System.Threading.Tasks.Task NativeDecorationPlaybackRequiresAutoAndVisualContent(
+        public async System.Threading.Tasks.Task NativeDecorationOnlyChartsPlayInEitherModeWhenSomethingIsDrawn(
             bool auto, bool hasFakeKey, PlayStartStatus expected)
         {
             string directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),
@@ -385,11 +385,10 @@ namespace OpenSekai.Tests.EditMode
                 if (expected == PlayStartStatus.Started)
                 {
                     var boot = (FreeLiveBootData)_boot.State.Boot;
-                    Assert.That(boot.IsAuto, Is.True);
-                    Assert.That(boot.MusicData.TotalNoteCount, Is.Zero);
+                    Assert.That(boot.IsAuto, Is.EqualTo(auto));
+                    Assert.That(boot.MusicData.TotalNoteCount, Is.Zero, "nothing to judge, so the run scores 0");
                 }
-                else Assert.That(result.Message, Is.EqualTo(hasFakeKey
-                    ? "此谱面仅含装饰，请选择「自动演奏」。" : "没有可游玩的音符。"));
+                else Assert.That(result.Message, Is.EqualTo("没有可游玩的音符。"));
             }
             finally { Directory.Delete(directory, true); }
         }
@@ -397,12 +396,12 @@ namespace OpenSekai.Tests.EditMode
         [TestCase(false, false, PlayStartStatus.Started)]
         [TestCase(true, false, PlayStartStatus.Started)]
         [TestCase(false, true, PlayStartStatus.Failed)]
-        public async System.Threading.Tasks.Task DynamicStageChartsStartTheDynamicStageEngine(bool auto, bool death,
+        public async System.Threading.Tasks.Task DynamicStageChartsStartTheNextSekaiEngine(bool auto, bool death,
             PlayStartStatus expected)
         {
             string directory = WriteDynamicStagePackage();
-            bool enabled = DynamicStageSwitch.Enabled;
-            DynamicStageSwitch.Enabled = true;
+            bool enabled = NextSekaiEngineSwitch.Enabled;
+            NextSekaiEngineSwitch.Enabled = true;
             try
             {
                 var request = new PlayRequest(directory, auto, SceneManager.Scene.Library) { Death = death };
@@ -411,7 +410,7 @@ namespace OpenSekai.Tests.EditMode
                 Assert.That(result.Status, Is.EqualTo(expected), result.Message);
                 Assert.That(_surface.PushedLiveLoading, Is.Zero, "the original engine's loading screen stays out of it");
                 Assert.That(_boot.PublishCount, Is.Zero, "the original engine's boot slot stays untouched");
-                Assert.That(_surface.EnteredDynamicStage, Is.EqualTo(expected == PlayStartStatus.Started ? 1 : 0));
+                Assert.That(_surface.EnteredNextSekaiEngine, Is.EqualTo(expected == PlayStartStatus.Started ? 1 : 0));
                 var boot = OpenSekai.NextSekai.Live.NextSekaiBoot.Peek();
                 if (expected == PlayStartStatus.Started)
                 {
@@ -428,12 +427,12 @@ namespace OpenSekai.Tests.EditMode
                 else
                 {
                     Assert.That(boot, Is.Null);
-                    Assert.That(result.Message, Does.Contain("动态舞台"));
+                    Assert.That(result.Message, Does.Contain("Next SEKAI 引擎"));
                 }
             }
             finally
             {
-                DynamicStageSwitch.Enabled = enabled;
+                NextSekaiEngineSwitch.Enabled = enabled;
                 OpenSekai.NextSekai.Live.NextSekaiBoot.Take()?.Views?.ReleaseMaterialAudio();
                 Directory.Delete(directory, true);
             }
@@ -443,8 +442,8 @@ namespace OpenSekai.Tests.EditMode
         public async System.Threading.Tasks.Task DynamicStageChartsAreRefusedAsBeforeWhileTheSwitchIsOff()
         {
             string directory = WriteDynamicStagePackage();
-            bool enabled = DynamicStageSwitch.Enabled;
-            DynamicStageSwitch.Enabled = false;
+            bool enabled = NextSekaiEngineSwitch.Enabled;
+            NextSekaiEngineSwitch.Enabled = false;
             try
             {
                 var result = await _service.StartAsync(new PlayRequest(directory, true, SceneManager.Scene.Library),
@@ -452,12 +451,51 @@ namespace OpenSekai.Tests.EditMode
 
                 Assert.That(result.Status, Is.EqualTo(PlayStartStatus.Failed));
                 Assert.That(result.Message, Does.Contain("动态舞台（"), "the original engine's refusal names the stage entity");
-                Assert.That(_surface.EnteredDynamicStage, Is.Zero);
+                Assert.That(_surface.EnteredNextSekaiEngine, Is.Zero);
                 Assert.That(OpenSekai.NextSekai.Live.NextSekaiBoot.Peek(), Is.Null);
             }
             finally
             {
-                DynamicStageSwitch.Enabled = enabled;
+                NextSekaiEngineSwitch.Enabled = enabled;
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [TestCase(true, PlayStartStatus.Started)]
+        [TestCase(false, PlayStartStatus.Failed)]
+        public async System.Threading.Tasks.Task ChartsTheOriginalEngineRefusesStartTheNextSekaiEngine(bool switchOn,
+            PlayStartStatus expected)
+        {
+            string directory = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),
+                "OpenSekai-refused-native-" + Guid.NewGuid().ToString("N"))).FullName;
+            bool enabled = NextSekaiEngineSwitch.Enabled;
+            NextSekaiEngineSwitch.Enabled = switchOn;
+            try
+            {
+                var manifest = JObject.Parse(File.ReadAllText(Path.Combine(_fixtureDirectory, "manifest.json")));
+                manifest["chartFormat"] = "next-rush";
+                File.WriteAllText(Path.Combine(directory, "manifest.json"), manifest.ToString());
+                File.Copy(Path.Combine(_fixtureDirectory, "audio.wav"), Path.Combine(directory, "audio.wav"));
+                // The original engine draws no elevated notes; upstream does.
+                File.WriteAllText(Path.Combine(directory, "score.json"), @"{'bgmOffset':0,'entities':[
+                    {'archetype':'Initialization','data':[{'name':'revision','value':2}]},
+                    {'archetype':'#BPM_CHANGE','data':[{'name':'#BEAT','value':0},{'name':'#BPM','value':120}]},
+                    {'archetype':'NormalTapNote','data':[{'name':'#BEAT','value':2},{'name':'lane','value':0},
+                        {'name':'size','value':1},{'name':'elevation','value':1}]}]}".Replace('\'', '"'));
+
+                var result = await _service.StartAsync(new PlayRequest(directory, true, SceneManager.Scene.Library),
+                    CancellationToken.None);
+
+                Assert.That(result.Status, Is.EqualTo(expected), result.Message);
+                Assert.That(_surface.EnteredNextSekaiEngine, Is.EqualTo(switchOn ? 1 : 0));
+                Assert.That(_boot.PublishCount, Is.Zero, "the original engine never starts the chart");
+                if (switchOn) Assert.That(OpenSekai.NextSekai.Live.NextSekaiBoot.Peek().Level.Entities, Has.Count.EqualTo(3));
+                else Assert.That(result.Message, Does.Contain("音符高度"), "with the switch off the original refusal stands");
+            }
+            finally
+            {
+                NextSekaiEngineSwitch.Enabled = enabled;
+                OpenSekai.NextSekai.Live.NextSekaiBoot.Take()?.Views?.ReleaseMaterialAudio();
                 Directory.Delete(directory, true);
             }
         }
@@ -576,9 +614,9 @@ namespace OpenSekai.Tests.EditMode
 
             public void EnterCore() => PushLiveLoading();
 
-            public void EnterDynamicStage() => EnteredDynamicStage++;
+            public void EnterNextSekaiEngine() => EnteredNextSekaiEngine++;
 
-            public int EnteredDynamicStage { get; private set; }
+            public int EnteredNextSekaiEngine { get; private set; }
             public void PushLiveLoading()
             {
                 if (FailOnPush)

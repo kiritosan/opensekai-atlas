@@ -3,7 +3,7 @@
 > 目的：记录打歌画面以外全部界面的美术风格、数值和现成部件，写新界面时照着做就能和现有界面一致。
 > 适用读者：写界面的开发者（含 AI 助手）、画界面素材的美术。
 > 前置条件：能读 C#；知道界面由代码构建，见 [页面系统](../architecture/screen-system.md)。
-> 最后更新：2026-11-28
+> 最后更新：2026-12-06
 
 ## 概述
 
@@ -213,7 +213,7 @@
 | 页签（弱选中） | `HomePageTabs` | `ControlActive` 滑块、白字，随手势连续移动 | [图](../images/ui-style/profile-best30.jpg) |
 | 分组标签条 | `LibraryGroupBar` | 高 48，横向滚动，选中白底深字，后跟数量 | [图](../images/ui-style/library-grouped.jpg) |
 | 设置分组 | `LibrarySettingRows`：开关、步进、毫秒、分段、下拉、链接、文本、数值、多选 | 灰色小标题 + 圆角 18 的组，行高 72，行间细线 | [图](../images/ui-style/part-settings.jpg) |
-| 曲目行 / 格 | `LibraryRowCell`、`LibraryTileCell`、`SonolusLevelTile` | 虚拟列表 `VirtualListView`，滚动中不做入场动画 | [行](../images/ui-style/part-rows.jpg) · [格](../images/ui-style/part-tiles.jpg) |
+| 曲目行 / 格 | `LibraryRowCell`、`LibraryTileCell`、`SonolusLevelCard` | 虚拟列表 `VirtualListView`，滚动中不做入场动画 | [行](../images/ui-style/part-rows.jpg) · [格](../images/ui-style/part-tiles.jpg) |
 | 内容大卡 | `HomeCardFrame`；各页的 `Card()` | 圆角 30，`HomeTheme.Card`，顶部一层光，描边画在最上层 | [图](../images/ui-style/home.jpg) |
 | 标签 | `ServerWidgets.Chip`、`PackWidgets.Tag` | 宽度跟文字；外部文本会很长时由调用方截断 | [图](../images/ui-style/part-chips.jpg) |
 | 成绩标记 | `LibraryAwardBadge`、`LibraryRankedTag` | 只在 FC / AP / Ranked 时出现 | [图](../images/ui-style/part-rows.jpg) |
@@ -387,7 +387,7 @@
 
 ### 服务器
 
-列表是三列卡片（高 312）；Sonolus 首页是横向封面行，全部谱面是网格，详情页与结算同一种布局，多三个标签页。服务器给的文字一律当纯文本。[空列表](../images/ui-style/server-empty.jpg) · [列表](../images/ui-style/server-list.jpg) · [添加](../images/ui-style/server-add.jpg) · [栏目](../images/ui-style/server-sections.jpg) · [全部](../images/ui-style/server-all.jpg) · [高级搜索](../images/ui-style/server-search.jpg) · [详情](../images/ui-style/server-level.jpg) · [社区](../images/ui-style/server-level-community.jpg) · [排行榜](../images/ui-style/server-level-leaderboard.jpg)
+列表是三列卡片（高 312）；Sonolus 的首页栏目和全部谱面都是两列谱面卡（高 220，`Surface` 底、圆角 18）：左边 188 的封面按曲库网格的做法挂难度与等级、AP / FC 和已下载标记，右边上行作者、引擎和 RANKED，下面居中 34 号曲名、曲师和一行标签；详情页与结算同一种布局，多三个标签页。服务器给的文字一律当纯文本。[空列表](../images/ui-style/server-empty.jpg) · [列表](../images/ui-style/server-list.jpg) · [添加](../images/ui-style/server-add.jpg) · [栏目](../images/ui-style/server-sections.jpg) · [全部](../images/ui-style/server-all.jpg) · [高级搜索](../images/ui-style/server-search.jpg) · [详情](../images/ui-style/server-level.jpg) · [社区](../images/ui-style/server-level-community.jpg) · [排行榜](../images/ui-style/server-level-leaderboard.jpg)
 
 网页服务器的顶栏是 Android 原生界面（`ChartBrowserActivity.java`），颜色和本文一致，改色时一起改。
 

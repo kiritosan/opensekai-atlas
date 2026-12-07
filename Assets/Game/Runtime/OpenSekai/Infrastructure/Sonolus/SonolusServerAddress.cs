@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text;
 
 namespace OpenSekai.Infrastructure.Sonolus
@@ -31,16 +30,6 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         /// <summary>Stable identity of the server, used to key downloads and saved servers.</summary>
         public string Key => Host + Prefix;
-
-        internal string NextSekaiLevelId(string name)
-        {
-            const string PREFIX = "coconut-next-sekai-";
-            if (!(Host is "coconut.sonolus.com" or "coconut.sonolus.com:443") || Prefix != "/next-sekai"
-                || name == null || !name.StartsWith(PREFIX, StringComparison.Ordinal)) return null;
-            string id = name.Substring(PREFIX.Length);
-            return long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out long number)
-                && number > 0 && id == number.ToString(CultureInfo.InvariantCulture) ? id : null;
-        }
 
         /// <summary>
         /// Reads what a player typed or pasted: a bare host (<c>untitledcharts.com</c>), an HTTPS

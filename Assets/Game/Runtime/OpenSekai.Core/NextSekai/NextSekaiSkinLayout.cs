@@ -69,6 +69,13 @@ namespace OpenSekai.NextSekai
 
         /// <summary>A lane mark on the judgement line, as tall as the line between its two gradient strips.</summary>
         JudgeTick,
+
+        /// <summary>
+        /// The border at each end of the judgement line, stretched to the engine's Edge strip. Only a pack has art for
+        /// it; the built-in atlas leaves it clear, so a built-in line has no border. Last of the pieces and the lowest,
+        /// so the pieces before it sit where they always did.
+        /// </summary>
+        JudgeEdge,
     }
 
     /// <summary>
@@ -101,6 +108,15 @@ namespace OpenSekai.NextSekai
         public const int BAR_MARGIN = 6;
         public const int BAR_SLAB = 83;
         public const int BAR_MIDDLE = 256;
+
+        /// <summary>
+        /// The end border piece: a square of this many pixels. The engine's border strip covers its middle; the margins
+        /// run on under the line's bands and the stage's edge so no seam shows there, and the inner one fades out.
+        /// </summary>
+        public const int EDGE_SIZE = 16;
+        public const float EDGE_MARGIN_OUTER = 0.5f;
+        public const float EDGE_MARGIN_INNER = 0.5f;
+        public const float EDGE_MARGIN_ALONG = 0.25f;
 
         // Width and height of flick arrows 1 to 6, then of the diagonal ones (ArtSource/Tools/data/flick-arrows.csv).
         private static readonly int[] _arrowSizes =
@@ -190,6 +206,10 @@ namespace OpenSekai.NextSekai
                 case SkinPiece.JudgeTick:
                     width = 16;
                     height = 64;
+                    return;
+                case SkinPiece.JudgeEdge:
+                    width = EDGE_SIZE;
+                    height = EDGE_SIZE;
                     return;
                 default:
                     width = 354;

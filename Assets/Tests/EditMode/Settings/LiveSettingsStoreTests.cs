@@ -128,6 +128,7 @@ namespace OpenSekai.Tests.EditMode.Settings
             data.NoteSeIndex = 1;
             data.NoteEffect = 1;
             data.FrameRateLimit = 120;
+            data.RenderResolution = 1080;
             data.UseSubtractiveScore = true;
             data.ShowFastLate = true;
             data.AccuracyBarHeight = 0f;
@@ -140,10 +141,38 @@ namespace OpenSekai.Tests.EditMode.Settings
             Assert.That(reloaded.NoteSeIndex, Is.EqualTo(1));
             Assert.That(reloaded.NoteEffect, Is.EqualTo(2));
             Assert.That(reloaded.FrameRateLimit, Is.EqualTo(120));
+            Assert.That(reloaded.RenderResolution, Is.EqualTo(1080));
             Assert.That(reloaded.UseSubtractiveScore, Is.True);
             Assert.That(reloaded.ShowFastLate, Is.True);
             Assert.That(reloaded.AccuracyBarHeight, Is.Zero);
             Assert.That(reloaded.ShowFlickMiss, Is.False);
+        }
+
+        [Test]
+        public void TheStageFrameDefaultsToTheDesignedStageAndComesBackClamped()
+        {
+            var store = new LiveSettingsStore(_path);
+            LiveSettingData data = store.Load();
+            Assert.That(data.StageScale, Is.EqualTo(1f));
+            Assert.That(data.StageOffsetX, Is.Zero);
+            Assert.That(data.StageOffsetY, Is.Zero);
+
+            data.StageScale = 0.8f;
+            data.StageOffsetX = 0.12f;
+            data.StageOffsetY = -0.07f;
+            Assert.That(store.Save(data), Is.True);
+            LiveSettingData reloaded = new LiveSettingsStore(_path).CaptureSnapshot().ToLegacyData();
+            Assert.That(reloaded.StageScale, Is.EqualTo(0.8f));
+            Assert.That(reloaded.StageOffsetX, Is.EqualTo(0.12f));
+            Assert.That(reloaded.StageOffsetY, Is.EqualTo(-0.07f));
+
+            File.WriteAllText(_path, "{\"StageScale\":9,\"StageOffsetX\":-3,\"StageOffsetY\":3}");
+            LiveSettingData outOfRange = new LiveSettingsStore(_path).Load();
+            Assert.That(outOfRange.StageScale, Is.EqualTo(LiveSettingData.MAX_STAGE_SCALE));
+            Assert.That(outOfRange.StageOffsetX, Is.EqualTo(-LiveSettingData.MAX_STAGE_OFFSET));
+            Assert.That(outOfRange.StageOffsetY, Is.EqualTo(LiveSettingData.MAX_STAGE_OFFSET));
+            outOfRange.StageScale = float.NaN;
+            Assert.That(outOfRange.StageScale, Is.EqualTo(1f));
         }
 
         [TestCase(true)]

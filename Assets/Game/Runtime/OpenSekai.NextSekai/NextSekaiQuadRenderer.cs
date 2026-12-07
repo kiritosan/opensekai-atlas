@@ -7,7 +7,7 @@ using UnityEngine;
 namespace OpenSekai.NextSekai.Live
 {
     /// <summary>
-    /// The dynamic-stage engine's host: collects a frame's draw calls as quads of the note skin's atlas
+    /// The Next SEKAI engine's host: collects a frame's draw calls as quads of the note skin's atlas
     /// (<see cref="SonolusQuadBatch"/>), sorts them by z (ties keep call order, as in Sonolus, with hold ribbons under
     /// the notes of their depth) and writes them into one mesh drawn by an orthographic camera in Sonolus screen
     /// units, with texture coordinates set up for the perspective shader. Particle effects are the live's own hit
@@ -54,7 +54,7 @@ namespace OpenSekai.NextSekai.Live
             _sounds = sounds;
             _hitEffects = particles ? hitEffects : null;
             if (_hitEffects != null) particles = false;
-            _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity, defaultStage);
+            _batch = new SonolusQuadBatch(engine.SpriteNames, longNoteOpacity, defaultStage, hideSlotEffects: _hitEffects != null);
             Texture texture = AssetBundleUtility.LoadAsset<Texture>(LiveConfig.GetNoteBundleName(noteSkinIndex), NextSekaiSkinLayout.FILE_NAME);
             if (texture == null)
             {
@@ -140,7 +140,7 @@ namespace OpenSekai.NextSekai.Live
         public void EndFrame(double now)
         {
             _batch.Sort();
-            _stage.Upload(_batch.Corners, _batch.TextureRects, _batch.Colors, _batch.Order, _batch.Count);
+            _stage.Upload(_batch.Corners, _batch.TextureRects, _batch.Colors, _batch.Order, _batch.Count, _batch.Flat);
             _hitEffects?.EndFrame();
             if (_particles == null) return;
             _particles.Emit(now);

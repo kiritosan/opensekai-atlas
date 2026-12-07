@@ -52,7 +52,7 @@ namespace OpenSekai.App.UI
                 case RankingEligibility.BelowRankC: return "成绩评级未达到 C 级，本局不计入 Ranking Score";
                 case RankingEligibility.Unranked: return "本局成绩为 Unranked，不计入 Ranking Score";
                 case RankingEligibility.LoadError: return "无法加载曲包，本局未开始";
-                case RankingEligibility.DynamicStage: return "这局的成绩没能记录，不计入 Ranking Score";
+                case RankingEligibility.NextSekaiEngine: return "这局的成绩没能记录，不计入 Ranking Score";
                 default: return "本局不计入 Ranking Score";
             }
         }

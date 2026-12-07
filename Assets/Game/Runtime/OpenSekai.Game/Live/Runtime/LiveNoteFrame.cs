@@ -311,6 +311,12 @@ namespace Sekai.Core.Live
 		/// </summary>
 		internal const float PRELOAD_MARGIN_SECONDS = 0.1f;
 
+		/// <summary>
+		/// The smallest lead a reversal chart's approach cap may give a key (<see cref="CalcTimeOffset"/>).
+		/// Above the float spacing of a song-length time, so the note's progress stays a real number.
+		/// </summary>
+		internal const float MIN_APPROACH_LEAD_SECONDS = 1e-4f;
+
 		private float PreloadTime => Mathf.Max(Frame.time, (float)_viewChartTime);
 
 		// A leading picture can enter the display window before the logic scan. Prepare
@@ -636,7 +642,11 @@ namespace Sekai.Core.Live
 			{
 				// A reversal can bring a future key near the line on an earlier pass.
 				// Cap its lead before it can enter Scrolling and leave a stale child position.
-				float approachLead = note.MusicScoreInfo.time - note.ScrollApproachStart;
+				// A key that jumps on screen at its own hit (scroll 200 x note speed 10000) has an approach
+				// start that rounds to the hit time. Its lead must stay above zero: a zero lead reads as "no
+				// lead" to the display gate and as progress 1 to the note, which parked the key on the line
+				// from the first frame of the chart.
+				float approachLead = Mathf.Max(note.MusicScoreInfo.time - note.ScrollApproachStart, MIN_APPROACH_LEAD_SECONDS);
 				return timeOffset > 0f ? Mathf.Min(timeOffset, approachLead) : approachLead;
 			}
 			return timeOffset;

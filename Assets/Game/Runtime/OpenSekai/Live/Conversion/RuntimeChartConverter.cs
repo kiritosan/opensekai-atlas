@@ -579,11 +579,13 @@ namespace OpenSekai.Live.Conversion
 		}
 
 		/// <summary>
-		/// A visible point the chart marks as played on a decorative bar. A hidden point only shapes the
-		/// bar and a decoration-flagged one is decoration whatever its bar, so neither takes the mark.
+		/// A visible point the chart marks as played on a decorative bar. A decoration-flagged point is
+		/// decoration whatever its bar, and a skipped added point is a generated-style marker, so neither
+		/// takes the mark. A skipped connection is an attach point, drawn and judged, so it does.
 		/// </summary>
 		private static bool JudgedOnDecoration(ChartNote point) =>
-			point.judgedOnDecoration && !point.isDecoration && !point.isSkip;
+			point.judgedOnDecoration && !point.isDecoration
+			&& (!point.isSkip || point.noteBaseType == ChartNote.NoteBaseType.Connection);
 
 		private static void SetParent(LongNote longNote, NoteBase note)
 		{

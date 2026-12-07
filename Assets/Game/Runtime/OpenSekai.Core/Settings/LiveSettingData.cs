@@ -137,6 +137,45 @@ namespace Sekai
 
 		public float AccuracyBarHeight { get; set; } = 1f;
 
+		public const float MIN_STAGE_SCALE = 0.5f;
+
+		public const float MAX_STAGE_SCALE = 1.5f;
+
+		public const float MAX_STAGE_OFFSET = 0.5f;
+
+		private float _stageScale = 1f;
+
+		private float _stageOffsetX;
+
+		private float _stageOffsetY;
+
+		/// <summary>
+		/// How large the stage (lane, notes, judgement text, combo and hit effects) is drawn, about the middle of
+		/// the judgement line. 1 is the stage as designed. Touches are mapped back, so the hit areas follow.
+		/// </summary>
+		public float StageScale
+		{
+			get => _stageScale;
+			set => _stageScale = float.IsFinite(value) ? System.Math.Clamp(value, MIN_STAGE_SCALE, MAX_STAGE_SCALE) : 1f;
+		}
+
+		/// <summary>How far the stage is moved right, in screen heights (so the same on every aspect ratio).</summary>
+		public float StageOffsetX
+		{
+			get => _stageOffsetX;
+			set => _stageOffsetX = ClampStageOffset(value);
+		}
+
+		/// <summary>How far the stage is moved up, in screen heights.</summary>
+		public float StageOffsetY
+		{
+			get => _stageOffsetY;
+			set => _stageOffsetY = ClampStageOffset(value);
+		}
+
+		private static float ClampStageOffset(float value) =>
+			float.IsFinite(value) ? System.Math.Clamp(value, -MAX_STAGE_OFFSET, MAX_STAGE_OFFSET) : 0f;
+
 		public bool ShowFastLate { get; set; }
 
 		public bool ShowFlickMiss { get; set; }
@@ -153,6 +192,12 @@ namespace Sekai
 		/// The runtime limits this to supported refresh rates.
 		/// </summary>
 		public int FrameRateLimit { get; set; }
+
+		/// <summary>
+		/// Render resolution for live play, as a cap on the screen's short edge in pixels. 0 picks a size from
+		/// the screen density, -1 keeps the native size. The runtime limits this to the supported choices.
+		/// </summary>
+		public int RenderResolution { get; set; }
 
 		/// <summary>
 		/// Judge an input at the frame it was read (legacy) instead of at the moment the touch was sampled.
@@ -287,10 +332,11 @@ namespace Sekai
 			UseAllPerfectEffect = true;
 			QualityType = MVQualityType.Default;
 			FrameRateLimit = 0;
+			RenderResolution = 0;
 			UseLegacyJudgeTiming = false;
 			UseFramePressMatching = false;
 			PreferNoteFaceOnSameBeat = true;
-			NoteEffect = 0;
+			NoteEffect = 1;
 			_noteShowRate = 0f;
 			FeverEffectTypeIndex = 0;
 			UseSimultaneousPushingLine = true;

@@ -92,7 +92,7 @@ namespace OpenSekai.App.Playback
 
         // As the live loading screen does: the library's loading screen comes along over the scene swap and fades
         // into the song's info page, with nothing blank in between.
-        public void EnterDynamicStage() =>
+        public void EnterNextSekaiEngine() =>
             LiveEntryCurtain.WhenCovered(() => SceneManager.Instance.RequestScene(SceneManager.Scene.NextSekaiLive));
 
         public void PushLiveLoading()

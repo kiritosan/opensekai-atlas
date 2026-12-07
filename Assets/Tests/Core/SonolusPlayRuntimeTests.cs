@@ -97,6 +97,15 @@ namespace OpenSekai.Tests.Core
             Assert.That(Run("JumpLoop(2, 3, 1, 42)"), Is.EqualTo(new[] { 42.0 }));
         }
 
+        [TestCase("While(1, 0)")]
+        [TestCase("DoWhile(0, 1)")]
+        [TestCase("JumpLoop(0, 42)")]
+        public void EndlessLoopsFailInsteadOfHanging(string expression)
+        {
+            // A level whose references form a cycle can send upstream's chain walks round forever.
+            Assert.Throws<InvalidDataException>(() => Run(expression));
+        }
+
         [Test]
         public void UnsupportedFunctionsAreRejectedAtLoad()
         {

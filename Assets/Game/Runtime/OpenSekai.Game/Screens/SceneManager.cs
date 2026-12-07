@@ -21,7 +21,7 @@ namespace Sekai
 			MusicScoreMaker = 9,
 			Library = 10,
 
-			/// <summary>The dynamic-stage engine's live (OpenSekai.NextSekai).</summary>
+			/// <summary>The Next SEKAI engine's live (OpenSekai.NextSekai).</summary>
 			NextSekaiLive = 11
 		}
 

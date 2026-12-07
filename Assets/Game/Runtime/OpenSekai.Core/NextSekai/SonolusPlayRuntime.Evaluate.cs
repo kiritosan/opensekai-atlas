@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace OpenSekai.NextSekai
 {
@@ -17,6 +18,12 @@ namespace OpenSekai.NextSekai
         private int _breakLevels;
         private double _breakValue;
         private double[] _copyScratch = new double[64];
+
+        private void SpendLoopIteration()
+        {
+            if (--_loopBudget < 0)
+                throw new InvalidDataException("谱面数据让引擎陷入循环，无法游玩（引用可能成环）。");
+        }
 
         private double Evaluate(int node)
         {
@@ -80,6 +87,7 @@ namespace OpenSekai.NextSekai
                 case SonolusOp.While:
                     while (true)
                     {
+                        SpendLoopIteration();
                         double test = Evaluate(a[s]);
                         if (_breakLevels != 0 || test == 0.0) return 0.0;
                         Evaluate(a[s + 1]);
@@ -88,6 +96,7 @@ namespace OpenSekai.NextSekai
                 case SonolusOp.DoWhile:
                     while (true)
                     {
+                        SpendLoopIteration();
                         Evaluate(a[s]);
                         if (_breakLevels != 0) return 0.0;
                         double test = Evaluate(a[s + 1]);
@@ -122,6 +131,7 @@ namespace OpenSekai.NextSekai
                     int index = 0;
                     while (index >= 0 && index < n)
                     {
+                        SpendLoopIteration();
                         if (index == n - 1) return Evaluate(a[s + index]);
                         double next = Evaluate(a[s + index]);
                         if (_breakLevels != 0) return 0.0;

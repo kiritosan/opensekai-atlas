@@ -52,8 +52,13 @@ namespace OpenSekai.NextSekai
         // A black note is the art darkened: black itself would not show on the floor.
         private static readonly float[] _shade = Rgb(96, 96, 108);
 
-        private static readonly SonolusSpriteStyle _hidden =
-            new SonolusSpriteStyle(SonolusSpriteKind.Hidden, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
+        /// <summary>
+        /// Whether <paramref name="name"/> is a hit's slot flash or rising slot glow drawn by the engine's sprite
+        /// entities (<c>SlotEffect</c>, <c>SlotGlowEffect</c>). Hidden when the live's own hit effects play the hits,
+        /// which already include those lights.
+        /// </summary>
+        public static bool IsSlotEffect(string name) =>
+            !string.IsNullOrEmpty(name) && (name.Contains("Slot Glow") || name.StartsWith("Sekai Slot", StringComparison.Ordinal));
 
         /// <summary>
         /// The sprite a level without stages of its own draws in place of <paramref name="name"/>. Such a level gets
@@ -303,15 +308,27 @@ namespace OpenSekai.NextSekai
 
         /// <summary>
         /// The judgement line is the live view's judgeLine: the background quad carries the slab with its rim, ends
-        /// and diamonds, the per-lane dividers carry its lane marks. The gradient strips and end borders upstream
-        /// draws on top are part of that art already. A coloured line tints the art toward its colour.
+        /// and diamonds, the per-lane dividers carry its lane marks. The gradient strips upstream draws on top are
+        /// part of that art already. The end borders (the Edge strips) are the pack's art when it has one: the
+        /// built-in atlas leaves that piece clear, so a built-in line has none. A coloured line tints the art toward
+        /// its colour.
         /// </summary>
         private static SonolusSpriteStyle Judgment(string name)
         {
             float[] color = Word(name);
             float[] tint = color == null ? _white : Mix(color, _white, 0.5f);
-            if (name.StartsWith("Sekai Judgment Gradient", StringComparison.Ordinal)) return _hidden;
-            if (name.StartsWith("Sekai Judgment Edge Left", StringComparison.Ordinal)) return _hidden;
+            if (name.StartsWith("Sekai Judgment Gradient", StringComparison.Ordinal)) return SonolusSpriteStyle.Hidden;
+            if (name.StartsWith("Sekai Judgment Edge Left", StringComparison.Ordinal))
+            {
+                const float SIZE = NextSekaiSkinLayout.EDGE_SIZE;
+                const float ACROSS = SIZE - NextSekaiSkinLayout.EDGE_MARGIN_OUTER - NextSekaiSkinLayout.EDGE_MARGIN_INNER;
+                const float ALONG = SIZE - 2 * NextSekaiSkinLayout.EDGE_MARGIN_ALONG;
+                return Plain((int)SkinPiece.JudgeEdge, 0, 0, SIZE, SIZE,
+                    -NextSekaiSkinLayout.EDGE_MARGIN_OUTER / ACROSS, 1 + NextSekaiSkinLayout.EDGE_MARGIN_INNER / ACROSS,
+                    -NextSekaiSkinLayout.EDGE_MARGIN_ALONG / ALONG, 1 + NextSekaiSkinLayout.EDGE_MARGIN_ALONG / ALONG)
+                    .WithTint(tint, 1f);
+            }
+
             if (name.StartsWith("Sekai Judgment Background", StringComparison.Ordinal))
             {
                 const float MARGIN = NextSekaiSkinLayout.BAR_MARGIN / (float)NextSekaiSkinLayout.BAR_SLAB;

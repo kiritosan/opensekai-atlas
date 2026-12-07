@@ -184,7 +184,9 @@ namespace Sekai
 			// sits away from the origin and draws into a texture.
 			Transform root = frontCamera.transform.parent;
 			Vector3 point = new Vector3(position.x, position.y, 0f);
-			return frontCamera.WorldToViewportPoint(root != null ? root.TransformPoint(point) : point).y;
+			// The position is on the stage's base place; the notes are clipped where the stage is drawn.
+			Vector3 viewport = frontCamera.WorldToViewportPoint(root != null ? root.TransformPoint(point) : point);
+			return Sekai.Live.LiveStageFrame.Current.ToFramedViewport(viewport).y;
 		}
 
 		public static Vector2 CalcNoteShowRatePosition(float settingsNoteShowRate)

@@ -166,6 +166,13 @@ namespace OpenSekai.EditorTools.Screenshots
         /// </summary>
         public bool fakePerfect = true;
 
+        /// <summary>
+        /// live/info/finish: where the stage is drawn for this live, as <c>[scale, offsetX, offsetY]</c> (the settings'
+        /// StageScale, StageOffsetX and StageOffsetY). Only the in-memory settings change, as for
+        /// <see cref="fakePerfect"/>; null keeps the player's.
+        /// </summary>
+        public float[] stage;
+
         /// <summary>finish: the end-of-live animation autoplay shows: allperfect | fullcombo | clear | finish | none.</summary>
         public string finishAnimation = "allperfect";
 

@@ -629,7 +629,7 @@ namespace Sekai.Core.Live
 				&& (note is not (LongHoldCombo or NextRushHiddenTickNote) || _session.IsAuto);
 			var cue = playSound ? LiveSoundDefine.NextRushCue(note.NativeEffectKind,
 				_session.IsAuto ? NoteResult.Auto : note.Result) : null;
-			if (cue != null && note.HasTimedTraceFeedback && !note.IsSkip)
+			if (cue != null && note.HasTimedTraceFeedback && !note.IsSilentMarker)
 				_presentation.NativeTraceSound(_session.Views, note, cue);
 			else if (cue != null && _session.Views != null)
 				foreach (var view in _session.Views) view?.NativeHitSound(note, cue);
@@ -648,7 +648,7 @@ namespace Sekai.Core.Live
 			// A marker that is not drawn is silent by construction: the half beat points inside a bar
 			// must never talk for the player. Everything else still shows its judgement, a Miss
 			// included: the tap effect decides for itself whether the result deserves a sound.
-			if (note.IsSkip)
+			if (note.IsSilentMarker)
 			{
 				// Autoplay is the one place where a marker can be all there is to grade for a whole
 				// stretch (the friction section of DEINOS), so its exclusion also switched the AUTO

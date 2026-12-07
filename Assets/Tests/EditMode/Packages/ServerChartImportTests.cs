@@ -242,18 +242,8 @@ namespace OpenSekai.Tests.EditMode.Packages
         [TestCase("quality", true)]
         [TestCase("beginner", false)]
         [TestCase("abstract", false)]
-        public void DetailAndDownloadMetadataAgreeOnRankedContentAndLevel(string zone, bool ranked)
+        public void DownloadLabelsGiveRankedContentAndLevel(string zone, bool ranked)
         {
-            // Shaped like opensekai.com/web-api/chart.php, which the new site reads.
-            string json = "{\"ok\":true,\"data\":{\"chart\":{\"id\":761,\"title\":\"曲\",\"difficulty\":\"master\",\"playLevel\":34,"
-                + "\"zone\":\"" + zone + "\",\"tags\":[]},\"detail\":{\"revision\":1}}}";
-            var verdict = ChartRankCache.ParseChart(json, "761");
-            Assert.That(verdict.Ranked, Is.EqualTo(ranked));
-            Assert.That(verdict.Level, Is.EqualTo(34));
-            Assert.That(ChartRankCache.ParseChart(json, "99"), Is.Null, "an answer about another chart");
-            Assert.That(ChartRankCache.ParseChart(json.Replace("\"ok\":true", "\"ok\":false"), "761"), Is.Null);
-            Assert.That(ChartRankCache.ParseChart(json.Replace("\"playLevel\":34", "\"playLevel\":\"34\""), "761"), Is.Null);
-            Assert.That(ChartRankCache.ParseChart("{\"ok\":true,\"data\":[]}", "761"), Is.Null);
             Assert.That(ChartRankCache.FromWeb("unknown", 34, "file"), Is.Null);
             var snapshot = ChartRankCache.FromWeb(zone, 34, "file");
             Assert.That(snapshot.Matches("file", 34), Is.EqualTo(ranked));
@@ -280,128 +270,17 @@ namespace OpenSekai.Tests.EditMode.Packages
             else Assert.That(key, Is.Null);
         }
 
-        [TestCase("https://coconut.sonolus.com/next-sekai/", "coconut-next-sekai-28703", true)]
-        [TestCase("https://coconut.sonolus.com:443/next-sekai", "coconut-next-sekai-28703", true)]
-        [TestCase("https://coconut.sonolus.com/official", "coconut-next-sekai-28703", false)]
-        [TestCase("https://coconut.sonolus.com:444/next-sekai", "coconut-next-sekai-28703", false)]
-        [TestCase("https://other.test/next-sekai", "coconut-next-sekai-28703", false)]
-        [TestCase("https://coconut.sonolus.com/next-sekai", "coconut-next-sekai-123/other", false)]
-        public void NextSekaiRankKeyRequiresTheOfficialLevel(string url, string name, bool eligible)
+        [TestCase("https://coconut.sonolus.com/next-sekai/")]
+        [TestCase("https://coconut.sonolus.com:443/next-sekai")]
+        public void NextSekaiLevelsAreUnrankedWithNothingToCheck(string url)
         {
-            Assert.That(ChartRankCache.SonolusKey(SonolusServerAddress.Parse(url), name), Is.EqualTo(eligible ? name : null));
+            // Whether a level is published there can only be found by paging its search, so it is not asked.
+            var server = SonolusServerAddress.Parse(url);
+            var level = SonolusLevel.From(JObject.FromObject(new { name = "coconut-next-sekai-28703", rating = 25, data = new { hash = "original", url = "/chart" } }));
+            Assert.That(ChartRankCache.SonolusKey(server, level.Name), Is.Null);
+            Assert.That(ChartRankCache.IsRankedLevel(server, level), Is.False);
+            Assert.That(ChartRankCache.FromLevel(server, level, "score").Ranked, Is.False);
         }
-
-        [UnityTest]
-        public IEnumerator NextSekaiConfirmsMembershipAndVersionBeforeRanking() => UniTask.ToCoroutine(async () =>
-        {
-            var client = new SonolusClient(SonolusServerAddress.Parse("https://coconut.sonolus.com/next-sekai"));
-            const string NAME = "coconut-next-sekai-28703";
-            JObject Item(string levelName, string hash, int rating) => JObject.FromObject(new
-            {
-                name = levelName, rating, data = new { hash, url = "/chart" }
-            });
-            var detail = Item(NAME, "original", 25);
-            var listed = Item(NAME, "original", 25);
-            string file = Path.Combine(_root, "list.json");
-            var previous = SonolusClient.CaptureResponder;
-            try
-            {
-                SonolusClient.CaptureResponder = url =>
-                {
-                    Assert.That(url, Does.Contain("/levels/list?").And.Contain("type=quick").And.Contain("keywords=28703"));
-                    bool next = url.Contains("cursor=next");
-                    var page = new JObject { ["pageCount"] = -1, ["items"] = new JArray(next ? listed : Item("another-level", "original", 25)) };
-                    if (!next) page["cursor"] = "next";
-                    File.WriteAllText(file, page.ToString());
-                    return new Uri(file).AbsoluteUri;
-                };
-                var level = SonolusLevel.From(detail);
-                Assert.That(ChartRankCache.FromLevel(client.Address, level, "score"), Is.Null);
-                foreach (var (listedName, hash, rating, expected) in new[]
-                {
-                    (NAME, "original", 25, true), (NAME, "updated", 25, false),
-                    (NAME, "original", 26, false), ("different-level", "original", 25, false)
-                })
-                {
-                    listed = Item(listedName, hash, rating);
-                    await client.CheckNextSekaiPublicationAsync(level, default);
-                    var verdict = ChartRankCache.FromLevel(client.Address, level, "score");
-                    Assert.That(verdict.Matches("score", 25), Is.EqualTo(expected));
-                    Assert.That(verdict.Matches("edited", 25), Is.False);
-                }
-                foreach (string status in new[] { "#REVIEWING", "#DRAFT" })
-                {
-                    detail["tags"] = new JArray(new JObject { ["title"] = status });
-                    level = SonolusLevel.From(detail);
-                    listed = Item(NAME, "original", 25);
-                    await client.CheckNextSekaiPublicationAsync(level, default);
-                    Assert.That(ChartRankCache.FromLevel(client.Address, level, "score").Ranked, Is.False);
-                }
-            }
-            finally { SonolusClient.CaptureResponder = previous; }
-        });
-
-        [UnityTest]
-        public IEnumerator APublicationCheckStopsAfterAFewPagesAndLeavesItUnknown() => UniTask.ToCoroutine(async () =>
-        {
-            var client = new SonolusClient(SonolusServerAddress.Parse("https://coconut.sonolus.com/next-sekai"));
-            const string NAME = "coconut-next-sekai-28703";
-            string file = Path.Combine(_root, "list.json");
-            int requests = 0;
-            var previous = SonolusClient.CaptureResponder;
-            try
-            {
-                // Every page claims more after it and never holds the level.
-                SonolusClient.CaptureResponder = url =>
-                {
-                    requests++;
-                    var page = new JObject { ["pageCount"] = 10000, ["items"] = new JArray(JObject.FromObject(new { name = "another-" + requests, rating = 25 })) };
-                    File.WriteAllText(file, page.ToString());
-                    return new Uri(file).AbsoluteUri;
-                };
-                var level = SonolusLevel.From(JObject.FromObject(new { name = NAME, rating = 25, data = new { hash = "original", url = "/chart" } }));
-                bool failed = false;
-                try { await client.CheckNextSekaiPublicationAsync(level, default); }
-                catch (SonolusException) { failed = true; }
-                Assert.That(failed, Is.True);
-                Assert.That(requests, Is.EqualTo(SonolusClient.PUBLICATION_PAGES));
-                Assert.That(level.NextSekaiPublished, Is.Null, "unknown, not unranked");
-            }
-            finally { SonolusClient.CaptureResponder = previous; }
-        });
-
-        [UnityTest]
-        public IEnumerator ALevelAShortIdBuriesIsFoundByItsTitle() => UniTask.ToCoroutine(async () =>
-        {
-            // The ID search never reaches the level; its title finds it on the first page, so the check
-            // settles where it used to stay unknown however often it ran (R-G-g1).
-            var client = new SonolusClient(SonolusServerAddress.Parse("https://coconut.sonolus.com/next-sekai"));
-            const string NAME = "coconut-next-sekai-28703";
-            string file = Path.Combine(_root, "list.json");
-            var keywords = new List<string>();
-            var previous = SonolusClient.CaptureResponder;
-            try
-            {
-                SonolusClient.CaptureResponder = url =>
-                {
-                    bool byTitle = url.Contains("keywords=" + Uri.EscapeDataString("星空")) || url.Contains("keywords=星空");
-                    keywords.Add(byTitle ? "title" : "id");
-                    var item = byTitle
-                        ? JObject.FromObject(new { name = NAME, rating = 25, data = new { hash = "original", url = "/chart" } })
-                        : JObject.FromObject(new { name = "another-" + keywords.Count, rating = 25 });
-                    File.WriteAllText(file, new JObject { ["pageCount"] = 10000, ["items"] = new JArray(item) }.ToString());
-                    return new Uri(file).AbsoluteUri;
-                };
-                var level = SonolusLevel.From(JObject.FromObject(new
-                {
-                    name = NAME, title = "星空", rating = 25, data = new { hash = "original", url = "/chart" }
-                }));
-                await client.CheckNextSekaiPublicationAsync(level, default);
-                Assert.That(level.NextSekaiPublished, Is.True);
-                Assert.That(keywords, Is.EqualTo(Enumerable.Repeat("id", SonolusClient.PUBLICATION_PAGES).Append("title")));
-            }
-            finally { SonolusClient.CaptureResponder = previous; }
-        });
 
         [TestCase("Staff Pick", "trophy", true)]
         [TestCase("", "trophy", true)]

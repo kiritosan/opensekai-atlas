@@ -41,6 +41,15 @@ namespace OpenSekai.Tests.Core
             Assert.That(decision.DspBufferSize, Is.EqualTo(256));
         }
 
+        [Test]
+        public void LowDefaultRateMovesToNativeEvenWhenBurstIsUnknown()
+        {
+            AudioOutputDecision decision = AudioOutputPlan.Choose(24000, 256, 48000, 0);
+            Assert.That(decision.SampleRate, Is.EqualTo(48000));
+            Assert.That(decision.DspBufferSize, Is.EqualTo(256));
+            Assert.That(decision.Changed, Is.True);
+        }
+
         [TestCase(0, 0)]
         [TestCase(-1, -1)]
         [TestCase(8000, 4096)]

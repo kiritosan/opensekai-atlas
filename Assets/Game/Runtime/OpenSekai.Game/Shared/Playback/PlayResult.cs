@@ -71,14 +71,14 @@ namespace OpenSekai.Shared.Playback
         }
 
         /// <summary>
-        /// Played on the dynamic-stage engine. Its runs are written to the history like any other; only a run whose
+        /// Played on the Next SEKAI engine. Its runs are written to the history like any other; only a run whose
         /// recording failed comes back without a settlement, and the result page shows that one as not recorded.
         /// </summary>
-        public bool IsDynamicStage { get; private set; }
+        public bool IsNextSekaiEngine { get; private set; }
 
-        public PlayResult AsDynamicStage()
+        public PlayResult AsNextSekaiEngine()
         {
-            IsDynamicStage = true;
+            IsNextSekaiEngine = true;
             return this;
         }
 

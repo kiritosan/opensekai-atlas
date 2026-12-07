@@ -3,6 +3,7 @@ using System.Linq;
 
 using NUnit.Framework;
 
+using Sekai.Core.Live;
 using Sekai.Live;
 
 namespace OpenSekai.Tests.EditMode.Live
@@ -337,6 +338,101 @@ namespace OpenSekai.Tests.EditMode.Live
 			finally
 			{
 				LiveConfig.CacheSpeedTime = previousWindow;
+				UnityEngine.Object.DestroyImmediate(host);
+			}
+		}
+
+		/// <summary>
+		/// A reversal chart with a key that scrolls at 200 x its own speed 10000 (Designant.): the key comes
+		/// on screen at its own hit, so its approach start rounds to the hit time and the capped lead was 0.
+		/// A zero lead skipped the display gate and drew the key at progress 1, so the full-width rub sat on
+		/// the judgement line from the first frame of the chart, a hundred seconds before its time.
+		/// </summary>
+		[TestCase(6f)]
+		[TestCase(10.6f)]
+		public void AKeyThatJumpsOnAtItsHitIsNotDrawnBeforeIt(float speed)
+		{
+			var score = AutoplayCompletionTests.LoadFixture("instant-key");
+			using var harness = new LiveHarness();
+			float previousWindow = LiveConfig.CacheSpeedTime;
+			try
+			{
+				LiveConfig.CacheSpeedTime = 0f;
+				harness.Arrange(score, displayTimeOffset: LiveConfig.GetNoteDisplayOffsetTime(speed), auto: true);
+				harness.BindViews();
+				NoteBase key = score.NoteArray.Single(n => n is FrictionNote);
+				float hit = key.MusicScoreInfo.time;
+				Assert.That(hit - key.ScrollApproachStart, Is.LessThan(1e-5f),
+					"the fixture must reproduce an approach start that rounds onto the hit");
+				for (int frame = 0; ; frame++)
+				{
+					float now = frame / 60f;
+					if (now >= hit - 0.05f) break;
+					harness.OnUpdate(now, now + 10d);
+					harness.Logic.OnAutoInput();
+					harness.Logic.OnView();
+					// The frame loop looks a display window ahead, so the key may go live inside that window,
+					// but only at a progress that keeps it off the top of the screen.
+					if (key.State != NoteState.Wait)
+						Assert.That(key.Progress, Is.LessThan(0f), $"key at {now:F3}s, {hit - now:F3}s before its hit");
+					Assert.That(LiveConfig.IsKeyVisible(key, now), Is.False, $"key drawn at {now:F3}s");
+				}
+				for (int frame = 0; frame < 60; frame++)
+				{
+					float now = hit - 0.05f + frame / 60f;
+					harness.OnUpdate(now, now + 10d);
+					harness.Logic.OnAutoInput();
+					harness.Logic.OnView();
+				}
+				Assert.That(key.State, Is.EqualTo(NoteState.Done), "autoplay still hits the key");
+			}
+			finally
+			{
+				LiveConfig.CacheSpeedTime = previousWindow;
+			}
+		}
+
+		/// <summary>
+		/// A slide's connection point in a reversed section that nobody takes, left to run past its time until
+		/// its late window closes. Its position is held on the judgement line there, but the key view used to
+		/// set its scale before that hold, so the scale kept growing (up to about 14 x at progress 2): the 1.1.0
+		/// report of giant slide diamonds sitting side by side at the line.
+		/// </summary>
+		[Test]
+		public void AReversedConnectionPointPastItsTimeKeepsItsSize()
+		{
+			var score = AutoplayCompletionTests.LoadFixture("reversed-slide-point");
+			ConnectionNote point = score.NoteArray.SelectMany(root => root.NoteList).OfType<ConnectionNote>().Single();
+			using var harness = new LiveHarness();
+			var host = new UnityEngine.GameObject("reversed connection point");
+			try
+			{
+				harness.Arrange(score);
+				harness.BindViews();
+				var view = host.AddComponent<Sekai.LongNoteView>();
+				view.Setup(LiveConfig.SpawnPosition, LiveConfig.JudgmentPositions, 1f);
+				view.Spawn(point, 0f);
+				int pastItsTime = 0;
+				for (int frame = 0; frame < 240 && point.State != NoteState.Done; frame++)
+				{
+					float now = point.MusicScoreInfo.time - 2f + frame / 60f;
+					harness.OnUpdate(now, now + 10d);
+					harness.Logic.OnInput();
+					harness.Logic.OnView();
+					if (point.State == NoteState.Done || !LiveConfig.IsKeyVisible(point, now)) continue;
+					view.Move(now);
+					if (now <= point.MusicScoreInfo.time) continue;
+
+					pastItsTime++;
+					Assert.That(point.IsNegativeSpeed, Is.True, "the fixture must scroll the point backwards");
+					Assert.That(view.transform.localScale.x, Is.LessThanOrEqualTo(1f + 1e-4f),
+						$"point {now - point.MusicScoreInfo.time:F3}s past its time");
+				}
+
+				Assert.That(pastItsTime, Is.GreaterThan(0), "the point must still be drawn after its time for the check to mean anything");
+			}
+			finally
+			{
 				UnityEngine.Object.DestroyImmediate(host);
 			}
 		}

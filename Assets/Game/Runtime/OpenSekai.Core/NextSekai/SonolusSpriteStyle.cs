@@ -97,6 +97,9 @@ namespace OpenSekai.NextSekai
 
         public static readonly SonolusSpriteStyle Missing = default;
 
+        public static readonly SonolusSpriteStyle Hidden =
+            new SonolusSpriteStyle(SonolusSpriteKind.Hidden, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
+
         public SonolusSpriteStyle WithTint(float[] color, float alpha) =>
             new SonolusSpriteStyle(Kind, Region, X0, Y0, X1, Y1, U0, U1, V0, V1, Slim, color[0], color[1], color[2], alpha);
 

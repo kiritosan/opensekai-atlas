@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sekai;
 using Sekai.Core.Live;
 using Sekai.Live;
 using UnityEngine;
@@ -8,67 +9,87 @@ using UnityEngine;
 namespace OpenSekai.Tests.EditMode.Live
 {
 	/// <summary>
-	/// A hidden interior point shapes the bar and draws nothing. It used to get a view like any other
-	/// connection, which put a diamond on screen that nobody was meant to press - and, once it stopped
-	/// being judged, one that slid past the line forever.
+	/// A skipped chart connection is an attach point: the chart leaves its lane to the bar's curve, and the
+	/// editor and the original game both draw and judge it. It was taken for a hidden point, which drew
+	/// nothing in play while the practice seek still drew its diamond. A hidden connection still draws
+	/// nothing.
 	/// </summary>
 	public sealed class InteriorPointViewTests
 	{
-		private static MusicScoreInfo Info(float time) => new MusicScoreInfo(0, time / 2, time, 120, 4, 1, 1);
+		// A hold from lanes 1-3 to 7-9 and a hidden-trace hold on 9-11, each with two attach points
+		// written at lanes 0-11 as the editor saves them.
+		private const string ATTACH_FIXTURE = "attach-points";
+		private const string GRID_FIXTURE = "grid-connections";
 
-		private static (MusicScore score, ConnectionNote point, LongNote bar) Chart(bool skip)
+		private static List<ConnectionNote> AttachPoints(MusicScore score) =>
+			score.NoteArray.SelectMany(root => root.NoteList).OfType<ConnectionNote>().Where(point => point.IsSkip).ToList();
+
+		[Test]
+		public void AnAttachPointIsDrawnInPlay()
 		{
-			var start = Info(0f);
-			var end = Info(2f);
-			var bar = new LongNote(start, 1, 4, 5, NoteCategory.Long, NoteType.Default, 1f, 0f);
-			var tail = new NormalNote(end, 2, 4, 5, NoteCategory.Normal, 1f, NoteType.Default, 0f);
-			bar.AddNoteListAndSetupChildNote(tail);
-			var point = new ConnectionNote(Info(0.5f), 3, 4, 5, NoteCategory.Connection, NoteType.Default, 1f, 0f);
-			point.SetSkip(skip);
-			bar.AddConnectionNote(point);
-			bar.SortNoteList();
-			var score = new MusicScore(new[] { start, end }, System.Array.Empty<EventBase>(), new NoteBase[] { bar });
-			return (score, point, bar);
+			MusicScore score = AutoplayCompletionTests.LoadFixture(ATTACH_FIXTURE);
+			List<ConnectionNote> points = AttachPoints(score);
+			Assert.That(points, Has.Count.EqualTo(4));
+
+			Running recorder = Run(score, null);
+
+			foreach (ConnectionNote point in points)
+				Assert.That(recorder.Spawned, Has.Member(point), $"the attach point at {point.MusicScoreInfo.time:F3}s gets its diamond");
 		}
 
 		[Test]
-		public void AHiddenPointNeverSpawnsAView()
+		public void AnAttachPointSitsOnItsBarNotOnTheLanesTheChartWrote()
 		{
-			var (score, point, _) = Chart(skip: true);
-			Running recorder = Run(score);
+			MusicScore score = AutoplayCompletionTests.LoadFixture(ATTACH_FIXTURE);
+			ConnectionNote first = AttachPoints(score).OrderBy(point => point.MusicScoreInfo.time).First();
 
-			Assert.That(recorder.Spawned.Where(n => ReferenceEquals(n, point)), Is.Empty,
-				"a hidden point draws nothing");
+			// A quarter of the way from 1-3 to 7-9.
+			Assert.That(first.LaneStartF, Is.EqualTo(2.5f).Within(1e-3f));
+			Assert.That(first.LaneEndF, Is.EqualTo(4.5f).Within(1e-3f));
 		}
 
 		[Test]
-		public void AVIsiblePointStillSpawnsAView()
+		public void AnAttachPointIsJudgedCountedAndScoresAMillionOnAuto()
 		{
-			var (score, point, _) = Chart(skip: false);
-			Running recorder = Run(score);
+			MusicScore score = AutoplayCompletionTests.LoadFixture(ATTACH_FIXTURE);
+			List<ConnectionNote> points = AttachPoints(score);
+			foreach (ConnectionNote point in points)
+				Assert.That(((LongNote)point.ParentNote).JudgedPoints, Has.Member(point));
 
-			Assert.That(recorder.Spawned.Where(n => ReferenceEquals(n, point)), Is.Not.Empty,
-				"a drawn point still gets its diamond");
+			var bundle = Resources.Load<LiveBundleBuildData>("live/config/LiveBundleBuildData");
+			var scoreLogic = new ScoreLogic(bundle);
+			Run(score, scoreLogic);
+
+			foreach (ConnectionNote point in points)
+				Assert.That(point.Result, Is.EqualTo(NoteResult.Auto), $"autoplay answers the attach point at {point.MusicScoreInfo.time:F3}s");
+			Assert.That(scoreLogic.Score.totalComboCount, Is.EqualTo(LiveUtility.CalculateTotalComboCount(score)));
+			Assert.That(scoreLogic.Score.autoCount, Is.EqualTo(scoreLogic.Score.totalComboCount));
+			Assert.That(scoreLogic.Score.totalScore, Is.EqualTo(1000000));
 		}
 
 		[Test]
-		public void AHiddenPointEndsAsPassInsteadOfSlidingForever()
+		public void AHiddenConnectionNeverSpawnsAView()
 		{
-			var (score, point, _) = Chart(skip: true);
-			Run(score);
+			MusicScore score = AutoplayCompletionTests.LoadFixture(GRID_FIXTURE);
+			HiddenConnectionNote hidden = score.NoteArray.SelectMany(root => root.NoteList).OfType<HiddenConnectionNote>().Single();
 
-			Assert.That(point.State, Is.EqualTo(NoteState.Done),
-				"the point leaves the play state instead of sliding past the line");
-			Assert.That(point.Result, Is.EqualTo(NoteResult.Pass), "and it is not a miss either");
+			Running recorder = Run(score, null);
+
+			Assert.That(recorder.Spawned, Has.No.Member(hidden), "a hidden point draws nothing");
 		}
 
-		private static Running Run(MusicScore score)
+		private static Running Run(MusicScore score, ScoreLogic scoreLogic)
 		{
 			using var harness = new LiveHarness();
 			var recorder = new GameObject("interior-point-recorder").AddComponent<Running>();
 			try
 			{
 				harness.Arrange(score, auto: true);
+				if (scoreLogic != null)
+				{
+					harness.Logic.scoreLogic = scoreLogic;
+					scoreLogic.Setup(null, score);
+				}
 				harness.BindViews(recorder);
 				for (float now = 0f; now < 3f; now += 1f / 60f)
 				{

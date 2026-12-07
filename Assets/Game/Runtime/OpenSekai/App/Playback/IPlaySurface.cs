@@ -29,8 +29,8 @@ namespace OpenSekai.App.Playback
 
         void EnterCore();
 
-        /// <summary>Enters the dynamic-stage engine's scene (NextSekaiLive).</summary>
-        void EnterDynamicStage();
+        /// <summary>Enters the Next SEKAI engine's scene (NextSekaiLive).</summary>
+        void EnterNextSekaiEngine();
 
         void SubscribeSceneExit(Action handler);
 

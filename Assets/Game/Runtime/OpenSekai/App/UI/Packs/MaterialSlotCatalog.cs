@@ -38,7 +38,7 @@ namespace OpenSekai.App.UI
             [MaterialCategories.NOTES] = new CategoryInfo(MaterialCategories.NOTES, "音符皮肤", "NOTE SKIN",
                 "音头、长条、方向箭头、同时线", HomeTheme.Colors.Rose, "样式 1", "样式 2"),
             [MaterialCategories.HIT_FX] = new CategoryInfo(MaterialCategories.HIT_FX, "打击特效", "HIT EFFECTS",
-                "打击、长按、轨道反馈与演出", HomeTheme.Colors.Violet, "特效 1", "特效 2"),
+                "打击、长按、轨道反馈与演出", HomeTheme.Colors.Violet, "完整", "轻量"),
             [MaterialCategories.AUDIO] = new CategoryInfo(MaterialCategories.AUDIO, "音效", "SOUNDS",
                 "打击、循环、倒数与结算", HomeTheme.Colors.Periwinkle, "默认音效"),
             [MaterialCategories.JUDGMENT] = new CategoryInfo(MaterialCategories.JUDGMENT, "判定文字", "JUDGMENT",
@@ -175,6 +175,7 @@ namespace OpenSekai.App.UI
                         MaterialLaneSlots.STAGE_BORDER => "动态舞台边线",
                         MaterialLaneSlots.STAGE_JUDGE_LINE => "动态舞台判定线",
                         MaterialLaneSlots.STAGE_JUDGE_TICK => "动态舞台判定线刻度",
+                        MaterialLaneSlots.STAGE_JUDGE_EDGE => "动态舞台判定线两端边条",
                         _ => slot
                     }, "轨道");
                 case MaterialCategories.BACKGROUND:

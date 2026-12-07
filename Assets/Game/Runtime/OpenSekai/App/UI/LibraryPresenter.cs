@@ -14,7 +14,7 @@ using UnityEngine;
 
 namespace OpenSekai.App.UI
 {
-    internal sealed class LibraryPresenter : IDisposable
+    internal sealed class LibraryPresenter : ILibraryBrowseHost, IDisposable
     {
         private const string PACKAGE_EXTENSION = ".oskp";
         private const string SORT_PREFERENCE = "library.sort";
@@ -177,17 +177,28 @@ namespace OpenSekai.App.UI
             UiSound.Play(UiCue.Select);
         }
 
-        private static T ReadPreference<T>(string key, T fallback) where T : struct, Enum
+        void ILibraryBrowseHost.SetGroupMode(LibraryGroupKey key) => SetGroupMode(key);
+        void ILibraryBrowseHost.SetSort(LibrarySortKey key) => SetSort(key);
+        void ILibraryBrowseHost.SetViewMode(LibraryViewMode mode) => SetViewMode(mode);
+        void ILibraryBrowseHost.SelectGroup(string group) => SelectGroup(group);
+        void ILibraryBrowseHost.Select(SongPackageItem item) => Select(item);
+
+        /// <summary>A browse choice saved on this device; <paramref name="fallback"/> when there is none or it is unknown.</summary>
+        internal static T ReadPreference<T>(string key, T fallback) where T : struct, Enum
         {
             string saved = PlayerPrefs.GetString(key, string.Empty);
             return Enum.TryParse(saved, out T value) && Enum.IsDefined(typeof(T), value) ? value : fallback;
         }
 
-        private void SavePreference<T>(string key, T value) where T : struct, Enum
+        internal static void WritePreference<T>(string key, T value) where T : struct, Enum
         {
-            if (!_persistBrowsePreferences) return;
             PlayerPrefs.SetString(key, value.ToString());
             PlayerPrefs.Save();
+        }
+
+        private void SavePreference<T>(string key, T value) where T : struct, Enum
+        {
+            if (_persistBrowsePreferences) WritePreference(key, value);
         }
 
         /// <summary>

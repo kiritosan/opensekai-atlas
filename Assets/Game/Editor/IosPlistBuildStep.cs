@@ -31,6 +31,16 @@ namespace OpenSekai.EditorTools
             plist.ReadFromFile(plistPath);
             Apply(plist.root);
             plist.WriteToFile(plistPath);
+
+            string pbxPath = PBXProject.GetPBXProjectPath(report.summary.outputPath);
+            var project = new PBXProject();
+            project.ReadFromFile(pbxPath);
+            string frameworkTarget = project.GetUnityFrameworkTargetGuid();
+            if (!string.IsNullOrEmpty(frameworkTarget))
+            {
+                project.AddFrameworkToProject(frameworkTarget, "WebKit.framework", false);
+                project.WriteToFile(pbxPath);
+            }
         }
 
         internal static void Apply(PlistElementDict root)

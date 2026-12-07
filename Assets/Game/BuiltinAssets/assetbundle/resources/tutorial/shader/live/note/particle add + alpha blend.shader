@@ -65,6 +65,9 @@ Shader "Sekai/Note/Particles/Additive+AlphaBlend"
             float _UseFlipMatrix;
             float4x4 _TapEffectViewMatrix;
             float4x4 _TapEffectProjectionMatrix;
+            // The stage frame over device coordinates with y up: (scale - 1, shift x, shift y); all zero, the
+            // value of an unset global, leaves the effect where it is.
+            float4 _LiveStageClip;
 
             v2f vert(appdata_t v)
             {
@@ -77,14 +80,21 @@ Shader "Sekai/Note/Particles/Additive+AlphaBlend"
                 float4 viewPos = mul(_TapEffectViewMatrix, worldPos);
                 float projectionYSign = UNITY_MATRIX_P[1][1] < 0.0 ? -1.0 : 1.0;
                 float4x4 tapProjection = _TapEffectProjectionMatrix;
-                tapProjection._m11 *= projectionYSign;
+                tapProjection[1] *= projectionYSign;
                 float4 customClip = mul(tapProjection, viewPos);
                 float4 unityClip = UnityWorldToClipPos(worldPos.xyz);
                 float4 clip = lerp(unityClip, customClip, step(0.5, _UseFlipMatrix));
                 float3 device = float3(clip.x, clip.y * projectionYSign, clip.w);
                 float3 mapped = float3(dot(_HitFxMapX.xyz, device), dot(_HitFxMapY.xyz, device), dot(_HitFxMapW.xyz, device));
-                clip.xy = mapped.xy / mapped.z * clip.w;
-                clip.y *= projectionYSign;
+                // The stage frame (LiveStageFrame) last: the map above puts the effect on the designed stage, with
+                // a dynamic stage's perspective, and the frame then scales and moves that picture like the stage.
+                mapped.xy = (1.0 + _LiveStageClip.x) * mapped.xy + _LiveStageClip.yz * mapped.z;
+                clip.x = mapped.x;
+                clip.y = mapped.y * projectionYSign;
+                // Keep homogeneous w = mapped.z so GPU near-plane clipping and rasterisation stay projective-linear
+                // when _HitFxMapW has perspective tilt (ZWrite Off / ZTest Always makes depth itself unused).
+                clip.z = 0.5 * mapped.z;
+                clip.w = mapped.z;
                 o.vertex = clip;
                 o.color = v.color;
                 o.texcoord = TRANSFORM_TEX(v.texcoord.xy, _MainTex);

@@ -17,11 +17,6 @@ namespace OpenSekai.Infrastructure.Charts
     {
         public const string FORMAT = "next-rush";
         private const int MAX_FILE_BYTES = 32 * 1024 * 1024;
-        private static readonly HashSet<string> _noteFields = new HashSet<string>(new[] {
-            "#BEAT", "#TIMESCALE_GROUP", "lane", "size", "style", "direction", "isAttached", "isSeparator",
-            "connectorEase", "segmentKind", "segmentAlpha", "segmentLayer", "effectKind", "segmentThroughJudgeLine",
-            "segmentPresentation", "next", "prev", "activeHead", "attachHead", "attachTail", "elevation"
-        }, StringComparer.Ordinal);
 
         public static bool IsNativeFileName(string path) =>
             path.EndsWith(".next-rush.json", StringComparison.OrdinalIgnoreCase)
@@ -192,12 +187,6 @@ namespace OpenSekai.Infrastructure.Charts
                 {
                     if (entry.Value is NextRushHiddenTickNote) continue;
                     bool onPath = _geometryNodes.Contains(entry.Key);
-                    if (entry.Value.IsDecoration && entry.Key.Has("activeHead"))
-                    {
-                        var start = Resolve(entry.Key, "activeHead", true);
-                        if (!_notes.ContainsKey(start) || Beat(start) > Beat(entry.Key))
-                            throw Invalid("Fake 音符的 activeHead 无效");
-                    }
                     if (_attachments.TryGetValue(entry.Key, out var attachment))
                     {
                         // A scored connector tick needs a hold. Other attachments only borrow geometry.
@@ -231,7 +220,6 @@ namespace OpenSekai.Infrastructure.Charts
                         && !entry.Key.Has("next") && !entry.Key.Has("prev") && !entry.Key.Has("activeHead");
                     if (!entry.Value.IsDecoration && member && !onPath && !endpointTick && !independentBridgeTail && !standaloneTick)
                         throw Invalid("孤立的长条节点 " + entry.Key.Name);
-                    if (entry.Key.Has("next") && !onPath) throw Unsupported("缺少 Connector 的长条片段");
                     _incomingBars.TryGetValue(entry.Key, out var before);
                     _outgoingBars.TryGetValue(entry.Key, out var after);
                     LongNote activeSection = null;
@@ -251,11 +239,10 @@ namespace OpenSekai.Infrastructure.Charts
                         roots.Add(tick);
                     }
                     if (standaloneTick) roots.Add(entry.Value);
+                    // A next, prev or activeHead on a note no Connector reaches only feeds upstream's walks along
+                    // the chain; the note itself plays on its own.
                     if (independentBridgeTail)
                         BindIndependentTail(entry.Key, roots);
-                    if (kind != "TransientHiddenDamageTickNote" && !member && !onPath
-                        && (entry.Key.Has("next") || entry.Key.Has("prev") || entry.Key.Has("activeHead")))
-                        throw Unsupported("独立音符的长条连接");
                 }
                 foreach (var (entity, note) in _notes)
                 {
@@ -347,23 +334,20 @@ namespace OpenSekai.Infrastructure.Charts
 
                 internal TimingMap(NextRushChart source)
                 {
-                    var changes = source.Entities.Where(e => e.Archetype == "#BPM_CHANGE").OrderBy(Beat).ToArray();
-                    int origin = Array.FindLastIndex(changes, entity => Beat(entity) <= 0);
-                    if (changes.Length == 0) throw Invalid("谱面缺少 BPM 事件");
-                    for (int i = 0; i < changes.Length; i++)
+                    // As Sonolus: changes sort stably by beat, a later change at the same beat replaces an
+                    // earlier one, and a level without any runs at 60 BPM.
+                    var changes = source.Entities.Where(e => e.Archetype == "#BPM_CHANGE").OrderBy(Beat)
+                        .GroupBy(Beat).Select(sameBeat => sameBeat.Last()).ToArray();
+                    foreach (var entity in changes)
                     {
-                        var entity = changes[i];
-                        Fields(entity, "#BEAT", "#BPM", "meter");
-                        double beat = Beat(entity), nextBpm = entity.Number("#BPM");
-                        if (i > 0 && beat == _bpm[i - 1].beat) throw Invalid("同一拍有重复 BPM");
+                        double nextBpm = entity.Number("#BPM");
                         // No upper cap beyond float storage: charts use BPMs far above any musical
                         // tempo to squeeze long attached-tick runs into a fraction of a second.
                         if (nextBpm <= 0 || nextBpm > float.MaxValue) throw Invalid("BPM 必须是单精度范围内的正数");
-                        // The upstream play archetype times beats using BPM alone. Validate
-                        // the optional numeric meter metadata without rescaling the beat.
-                        entity.Number("meter", 4);
-                        _bpm.Add((beat, 0, nextBpm));
+                        _bpm.Add((Beat(entity), 0, nextBpm));
                     }
+                    if (_bpm.Count == 0) _bpm.Add((0, 0, 60));
+                    int origin = _bpm.FindLastIndex(point => point.beat <= 0);
                     // Anchor beat zero before accumulating in either direction. A distant
                     // negative marker must not cost precision on the positive timeline.
                     if (origin < 0)
@@ -418,7 +402,6 @@ namespace OpenSekai.Infrastructure.Charts
 
             private NoteBase CreateNote(NextRushEntity entity, bool activeHead = false, bool connectorHeadView = false)
             {
-                Fields(entity, _noteFields.ToArray());
                 string kind = Kind(entity);
                 bool fake = entity.Archetype.StartsWith("Fake", StringComparison.Ordinal);
                 var type = TypeOf(entity);
@@ -427,24 +410,8 @@ namespace OpenSekai.Infrastructure.Charts
                 double elevation = entity.Number("elevation");
                 if (elevation != 0)
                     throw Unsupported(FormattableString.Invariant($"音符高度（第 {entity.Number("#BEAT")} 拍，高度 {elevation}）"));
-                double layer = entity.Number("segmentLayer");
-                if (layer < 0 || layer > 3 || layer % 1 != 0) throw Unsupported("segmentLayer=" + layer);
-                double presentation = entity.Number("segmentPresentation");
-                if (presentation != 0 && presentation != 1) throw Unsupported("segmentPresentation=" + presentation);
-                double through = entity.Number("segmentThroughJudgeLine");
-                if (through != 0 && through != 1) throw Invalid("穿判定线标记无效");
-                double attachment = entity.Number("isAttached");
-                double separator = entity.Number("isSeparator");
-                if ((attachment != 0 && attachment != 1) || (separator != 0 && separator != 1))
-                    throw Invalid("附着或连接分隔标记无效");
-                bool attached = attachment == 1;
-                if (!attached && (entity.Has("attachHead") || entity.Has("attachTail")))
-                    throw Invalid("没有附着标记的音符包含附着引用");
-                double alpha = entity.Number("segmentAlpha", 1);
-                if (alpha < 0 || alpha > float.MaxValue) throw Invalid("长条透明度超出范围");
-                double ease = entity.Number("connectorEase", 1);
-                if (ease < 0 || ease > 41 || ease % 1 != 0)
-                    throw Unsupported("connectorEase=" + ease);
+                // NextRushChart.Parse already reads flags and enums the way upstream imports them.
+                bool attached = entity.Number("isAttached") == 1;
                 double segment = entity.Number("segmentKind", type == NoteType.Critical ? 2 : 1);
                 if (segment % 1 != 0 || !(segment >= 0 && segment <= 3 || segment >= 11 && segment <= 18
                     || segment >= 21 && segment <= 28 || segment >= 31 && segment <= 38
@@ -453,16 +420,11 @@ namespace OpenSekai.Infrastructure.Charts
                     || segment >= 101 && segment <= 108))
                     throw Unsupported("segmentKind=" + segment);
                 double rawDirection = entity.Number("direction");
-                if (rawDirection < 0 || rawDirection > (int)NoteDirection.DownRight || rawDirection % 1 != 0)
-                    throw Unsupported("direction=" + rawDirection);
                 // Upstream reads direction only on flick kinds; on any other kind it has no effect.
                 var direction = kind.Contains("Flick") ? (NoteDirection)(int)rawDirection : NoteDirection.Default;
                 double size = entity.Number("size"), lane = entity.Number("lane");
-                if (!attached)
-                {
-                    if (!entity.Has("lane") && entity.Archetype != "TransientHiddenTickNote" || size < 0)
-                        throw Invalid("音符位置或宽度无效");
-                }
+                // A missing lane reads as 0, as upstream imports it.
+                if (!attached && size < 0) throw Invalid("音符宽度为负");
                 if (attached) { lane = 0; size = 0; }
                 if (_isMirror)
                 {
@@ -550,8 +512,6 @@ namespace OpenSekai.Infrastructure.Charts
             private static void SetPresentation(NextRushEntity entity, NoteBase note)
             {
                 double style = entity.Number("style"), effect = entity.Number("effectKind");
-                if (style < 0 || style > 8 || style % 1 != 0) throw Unsupported("style=" + style);
-                if (effect < 0 || effect > 10 || effect % 1 != 0) throw Unsupported("effectKind=" + effect);
                 note.NativeStyle = (int)style;
                 var kind = Kind(entity);
                 bool critical = TypeOf(entity) == NoteType.Critical;
@@ -581,8 +541,6 @@ namespace OpenSekai.Infrastructure.Charts
                 _geometryNodes.Add(head);
                 var path = new List<NextRushEntity> { head };
                 _linearPositions.Add(head, (path, 0));
-                NextRushEntity lastUnattached = null;
-                CheckNextLink(head, ref lastUnattached);
                 var current = head;
                 while (_edges.TryGetValue(current, out var first))
                 {
@@ -600,8 +558,6 @@ namespace OpenSekai.Infrastructure.Charts
                         if (!_geometryNodes.Add(next)) throw Invalid("长条连接存在循环或共享节点");
                         _linearPositions.Add(next, (path, path.Count));
                         path.Add(next);
-                        CheckNextLink(next, ref lastUnattached,
-                            allowChainBreak: edge.activeHead != null && current == lastUnattached);
                         _outgoingBars.Add(current, bar);
                         _incomingBars.Add(next, bar);
                         point.NativeConnector = edge.segment;
@@ -663,41 +619,10 @@ namespace OpenSekai.Infrastructure.Charts
                         edge = following;
                     }
                 }
-                if (lastUnattached != null && Resolve(lastUnattached, "next", false) is { } lastNext
-                    && !IsAttachedLinkPoint(lastNext))
-                    throw Unsupported("缺少 Connector 的长条片段");
             }
 
-            private void CheckNextLink(NextRushEntity point, ref NextRushEntity previous, bool allowChainBreak = false)
-            {
-                // Exporters may link the surrounding notes directly or route either
-                // link through an attached point. Connectors still define the geometry.
-                if (_attachments.ContainsKey(point)) return;
-                var declaredNext = previous != null ? Resolve(previous, "next", false) : null;
-                var declaredPrev = Resolve(point, "prev", false);
-                bool viaAttachedNext = declaredNext != null && IsAttachedLinkPoint(declaredNext)
-                    && Beat(declaredNext) <= Beat(point);
-                bool viaAttachedPrev = declaredPrev != null && IsAttachedLinkPoint(declaredPrev)
-                    && (previous == null || Beat(declaredPrev) >= Beat(previous));
-                bool connectsChainEnds = allowChainBreak && declaredNext == null && declaredPrev == null;
-                if (previous != null && declaredNext != point && !viaAttachedNext && !connectsChainEnds
-                        && !(declaredNext == null && (viaAttachedPrev || HasAttachedNeighborLink(previous, point)))
-                    || declaredPrev != null && declaredPrev != previous && !viaAttachedPrev)
-                    throw Invalid("Connector 的未附着节点与 next/prev 不一致");
-                previous = point;
-            }
-
-            private bool HasAttachedNeighborLink(NextRushEntity from, NextRushEntity to)
-            {
-                var (path, start) = _linearPositions[from];
-                int end = _linearPositions[to].index;
-                for (int i = start + 1; i < end; i++)
-                {
-                    if (Resolve(path[i], "prev", false) == from || Resolve(path[i], "next", false) == to)
-                        return true;
-                }
-                return false;
-            }
+            // Upstream draws a chain from its Connectors and only walks next to find the current segment, so
+            // next and prev that disagree with the Connectors change nothing here.
 
             // Hidden ticks resolve their owning hold after the connector graph is built.
             private bool IsAttachedLinkPoint(NextRushEntity point) =>
@@ -1451,9 +1376,7 @@ namespace OpenSekai.Infrastructure.Charts
                 foreach (var entity in _source.Entities)
                 {
                     if (entity.Archetype != "Connector") continue;
-                    Fields(entity, "head", "tail", "segmentHead", "segmentTail", "activeHead", "activeTail", "legacyHiddenPop");
                     double legacyPop = entity.Number("legacyHiddenPop");
-                    if (legacyPop != 0 && legacyPop != 1) throw Invalid("Connector.legacyHiddenPop 必须为 0 或 1");
                     var head = Resolve(entity, "head", true); var tail = Resolve(entity, "tail", true);
                     var a = Resolve(entity, "segmentHead", true); var b = Resolve(entity, "segmentTail", true);
                     var activeHead = Resolve(entity, "activeHead", false);
@@ -1484,6 +1407,11 @@ namespace OpenSekai.Infrastructure.Charts
                         activeHead = null;
                         activeTail = null;
                     }
+                    // Upstream draws a repeated edge twice over the same place; one copy plays the same.
+                    if (_graphEdges.ContainsKey((head, tail)) || _crossChainGuides.ContainsKey((head, tail))) continue;
+                    // Kind NONE draws nothing upstream; the edge still carries its geometry and judgment.
+                    bool invisible = kind == 0;
+                    if (invisible) kind = (int)defaultKind;
                     bool headAttached = _attachments.TryGetValue(head, out var headAttachment);
                     bool tailAttached = _attachments.TryGetValue(tail, out var tailAttachment);
                     bool sameBeat = Beat(head) == Beat(tail);
@@ -1492,22 +1420,17 @@ namespace OpenSekai.Infrastructure.Charts
                         _soundEdges.Add((head, tail, activeHead, activeTail));
                         if (head == activeHead) _soundStarts.Add((head, activeTail, tail, a, kind, legacyPop == 1));
                     }
-                    if (kind == 0) throw Invalid("Connector 的 segmentKind 为空");
                     var segment = new NextRushConnectorSegment(
                         kind,
                         headAttached ? headAttachment.ease : (int)head.Number("connectorEase", 1),
-                        AlphaAt(head, a, b), AlphaAt(tail, a, b), styleHead, a.Number("segmentThroughJudgeLine") == 1,
+                        invisible ? 0f : AlphaAt(head, a, b), invisible ? 0f : AlphaAt(tail, a, b), styleHead, a.Number("segmentThroughJudgeLine") == 1,
                         (NextRushConnectorLayer)(int)a.Number("segmentLayer"), a.Number("segmentPresentation") == 1,
                         headAttached && !sameBeat ? headAttachment.fraction : 0f,
                         tailAttached && !sameBeat ? tailAttachment.fraction : 1f, activeHead != null, legacyPop == 1);
                     if (activeHead == null && !headAttached && !tailAttached && !FollowsNoteChain(head, tail))
-                    {
-                        if (_graphEdges.ContainsKey((head, tail)) || !_crossChainGuides.TryAdd((head, tail), segment))
-                            throw Invalid("重复的跨链 Connector");
-                    }
-                    else if (_crossChainGuides.ContainsKey((head, tail))
-                        || !_graphEdges.TryAdd((head, tail), new ConnectorEdge(tail, activeHead, activeTail, segment)))
-                        throw Invalid("重复的长条连接片段");
+                        _crossChainGuides.Add((head, tail), segment);
+                    else
+                        _graphEdges.Add((head, tail), new ConnectorEdge(tail, activeHead, activeTail, segment));
                 }
             }
 
@@ -1659,9 +1582,9 @@ namespace OpenSekai.Infrastructure.Charts
 
             private bool NeedsSimLineTimeline(NextRushEntity line)
             {
-                var left = Resolve(line, "left", true);
-                var right = Resolve(line, "right", true);
-                if (left == right) return false;
+                var left = Resolve(line, "left", false);
+                var right = Resolve(line, "right", false);
+                if (left == null || right == null || left == right) return false;
                 return Beat(left) != Beat(right) || Kind(left) is "AnchorNote" or "TransientHiddenTickNote"
                     || Kind(right) is "AnchorNote" or "TransientHiddenTickNote";
             }
@@ -1672,10 +1595,10 @@ namespace OpenSekai.Infrastructure.Charts
                 foreach (var entity in _source.Entities)
                 {
                     if (entity.Archetype != "SimLine") continue;
-                    Fields(entity, "left", "right");
-                    var a = Resolve(entity, "left", true); var b = Resolve(entity, "right", true);
-                    if (!_notes.TryGetValue(a, out var left)
-                        || !_notes.TryGetValue(b, out var right)) throw Invalid("SimLine 引用无效");
+                    // A line missing an end, or ending on something other than a note, draws nothing.
+                    var a = Resolve(entity, "left", false); var b = Resolve(entity, "right", false);
+                    if (a == null || b == null || !_notes.TryGetValue(a, out var left)
+                        || !_notes.TryGetValue(b, out var right)) continue;
                     if (!_showPair) continue;
                     if (_standaloneKeys.TryGetValue(a, out var leftKey)) left = leftKey;
                     if (_standaloneKeys.TryGetValue(b, out var rightKey)) right = rightKey;
@@ -1766,14 +1689,10 @@ namespace OpenSekai.Infrastructure.Charts
                     ? NoteType.Critical : NoteType.Default;
             private static double Beat(NextRushEntity entity)
             {
+                // A missing beat reads as 0, as upstream imports it.
                 double beat = entity.Number("#BEAT");
-                if (!entity.Has("#BEAT") || Math.Abs(beat) > 1000000) throw Invalid("拍数缺失或超出范围");
+                if (Math.Abs(beat) > 1000000) throw Invalid("拍数超出范围");
                 return beat;
-            }
-            private static void Fields(NextRushEntity entity, params string[] allowed)
-            {
-                foreach (var field in entity.Fields)
-                    if (Array.IndexOf(allowed, field) < 0) throw Unsupported(entity.Archetype + "." + field);
             }
         }
         private static InvalidDataException Unsupported(string feature) => new InvalidDataException("暂不支持：" + feature + "。");

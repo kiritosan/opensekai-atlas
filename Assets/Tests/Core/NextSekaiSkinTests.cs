@@ -269,6 +269,21 @@ namespace OpenSekai.Tests.Core
             Assert.That(batch.TextureRects[10], Is.EqualTo((cell.X + SonolusSkinMap.BODY_RIGHT + SonolusSkinMap.BODY_GLOW) * texel).Within(1e-6));
         }
 
+        // The body's cell reaches far past its rows, so weights of the extended quad would move the rows that stand on the
+        // judgement line, and the node beside them, a tenth of the body's height apart: bodies are laid on flat.
+        [Test]
+        public void BatchLaysNoteBodiesFlatAndEverythingElseInPerspective()
+        {
+            var names = new[] { "Sekai Normal Note Left", "Sekai Normal Note Middle", "Sekai Normal Note Right", "Sekai Guide Green" };
+            var batch = new SonolusQuadBatch(names);
+            DrawBody(batch, 0, 3, 0.25, z: 1);
+            batch.Draw(3, 0, 0, 0, 1, 1, 1, 1, 0, 2, 1);
+            batch.Sort();
+            Assert.That(batch.Count, Is.EqualTo(4));
+            Assert.That(batch.Flat.Take(3), Is.All.True);
+            Assert.That(batch.Flat[3], Is.False);
+        }
+
         [Test]
         public void BatchDrawsStraySlicesAndSortsByDepthKeepingCallOrder()
         {
@@ -439,6 +454,19 @@ namespace OpenSekai.Tests.Core
             Assert.That(SonolusSkinMap.OnDefaultStage("Sekai Normal Note Left Purple"), Is.EqualTo("Sekai Normal Note Left Purple"));
         }
 
+        // The border at the judgement line's ends is a piece of its own that only a pack has art for, so a built-in line
+        // has none, and it is the last piece of the atlas, which leaves the others where they were.
+        [Test]
+        public void TheJudgementLinesEndBorderIsAPiecePacksFill()
+        {
+            var edge = SonolusSpriteStyle.For("Sekai Judgment Edge Left Purple");
+            Assert.That(edge.Region, Is.EqualTo((int)SkinPiece.JudgeEdge));
+            Assert.That(NextSekaiSkinSlots.Stage.Select(slot => slot.Region), Does.Contain((int)SkinPiece.JudgeEdge));
+            Assert.That((int)SkinPiece.JudgeEdge, Is.EqualTo((int)SkinPiece.JudgeTick + 1));
+            SkinRegion tick = NextSekaiSkinLayout.Of(SkinPiece.JudgeTick), last = NextSekaiSkinLayout.Of(SkinPiece.JudgeEdge);
+            Assert.That(last.Y >= tick.Y, Is.True, "below the pieces that were there");
+        }
+
         [TestCase("arc-test")]
         [TestCase("lane-color-demo")]
         public void ALevelWithAStageEntityHasStages(string fixture)
@@ -550,6 +578,43 @@ namespace OpenSekai.Tests.Core
             Assert.That(batch.TextureRects[0], Is.EqualTo((line.X + 33.5f) * texel).Within(1e-6));
             Assert.That(batch.TextureRects[2], Is.EqualTo((line.X + 272.5f) * texel).Within(1e-6));
             Assert.That(batch.Colors[3], Is.EqualTo(128).Within(1));
+        }
+
+        [Test]
+        public void SlotEffectsCanBeHiddenWithoutFallback()
+        {
+            string[] names =
+            {
+                "Sekai Slot Glow Normal",
+                "Sekai Normal Slide Slot Glow",
+                "Sekai Critical Slide Slot Glow Cyan",
+                "Sekai Slot Normal",
+                "Sekai Slot Critical Slide",
+                "Sekai Normal Note Left",
+            };
+
+            var hidden = new SonolusQuadBatch(names, hideSlotEffects: true);
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.That(hidden.HasSprite(i), Is.True, names[i]);
+                hidden.Draw(i, 0, 0, 0, 1, 1, 1, 1, 0, 16, 0.8);
+            }
+
+            hidden.Sort();
+            Assert.That(hidden.Count, Is.EqualTo(0));
+
+            hidden.Draw(5, 0, 0, 0, 1, 1, 1, 1, 0, 16, 1);
+            hidden.Sort();
+            Assert.That(hidden.Count, Is.EqualTo(1));
+
+            var shown = new SonolusQuadBatch(names);
+            for (int i = 0; i < 5; i++)
+            {
+                shown.Draw(i, 0, 0, 0, 1, 1, 1, 1, 0, 16, 0.8);
+            }
+
+            shown.Sort();
+            Assert.That(shown.Count, Is.EqualTo(5));
         }
 
         [Test]

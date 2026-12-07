@@ -342,7 +342,7 @@ namespace OpenSekai.App.UI
         {
             Clear(_tags);
             _tagChips.Clear();
-            if (ChartRankCache.IsSbuga(_session.Address) || _level.NextSekaiPublished == true)
+            if (ChartRankCache.IsSbuga(_session.Address))
             {
                 var chip = ServerWidgets.Chip(_tags, "Ranked", LibraryIcon.Trophy, LibraryTheme.Colors.Control,
                     LibraryTheme.Colors.TextSecondary, out float width);
@@ -789,7 +789,8 @@ namespace OpenSekai.App.UI
 
         /// <summary>
         /// Starts the preview once each time the page is shown. When the list entry carries no
-        /// music it waits for the details; once the player presses 试听 it leaves the preview alone.
+        /// preview it waits for the details; once the player presses 试听 it leaves the preview alone.
+        /// A level with only its full music has no preview (无试听).
         /// </summary>
         private void TryAutoPreview()
         {
@@ -805,7 +806,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (_level.Preview == null && _level.Bgm == null)
+            if (_level.Preview == null)
             {
                 return;
             }
@@ -827,10 +828,10 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (_level.Preview == null && _level.Bgm == null)
+            if (_level.Preview == null)
             {
                 UiSound.Play(UiCue.Blocked);
-                Screen.ShowToast("服务器未提供可试听的音乐");
+                Screen.ShowToast("该谱面没有试听");
                 return;
             }
 
@@ -847,7 +848,9 @@ namespace OpenSekai.App.UI
             }
             else if (!Screen.Preview.IsLoading)
             {
-                ServerWidgets.SetLabelledButton(_preview, "试听", LibraryIcon.Wave, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
+                bool available = _level.Preview != null;
+                ServerWidgets.SetLabelledButton(_preview, available ? "试听" : "无试听", LibraryIcon.Wave, LibraryTheme.Colors.Control,
+                    available ? LibraryTheme.Colors.TextPrimary : LibraryTheme.Colors.TextMuted);
             }
         }
 

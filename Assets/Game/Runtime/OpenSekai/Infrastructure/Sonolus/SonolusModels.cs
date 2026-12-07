@@ -100,9 +100,6 @@ namespace OpenSekai.Infrastructure.Sonolus
             ? ((long)Rating).ToString(CultureInfo.InvariantCulture)
             : Rating.ToString("0.#", CultureInfo.InvariantCulture);
 
-        // Set only from the official published list, never from an imported level's JSON.
-        internal bool? NextSekaiPublished { get; set; }
-
         public static SonolusLevel From(JToken token)
         {
             if (!(token is JObject value))

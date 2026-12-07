@@ -7,7 +7,7 @@ using UnityEngine;
 namespace OpenSekai.NextSekai.Live
 {
     /// <summary>
-    /// Plays the dynamic-stage engine's sound effects with the original live's hit sounds: each upstream clip is the
+    /// Plays the Next SEKAI engine's sound effects with the original live's hit sounds: each upstream clip is the
     /// original's cue for the same thing, the resource pack's sound where it has one, through the note bus at the
     /// note volume. A clip whose cue is missing falls back as on the native NextRUSH+ path; one with no sound at all
     /// is reported missing, so the engine falls back on its own. Scheduled clips (autoplay) keep their spacing on

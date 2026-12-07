@@ -215,7 +215,6 @@ namespace OpenSekai.App.UI
         private const float LABEL_SPACING = 1.5f;
         private const float COLUMN_GAP = 20f;
         private const float TAG_GAP = 10f;
-        private static readonly Color32 _rankedBackground = new Color32(255, 210, 122, 22);
 
         private readonly Image _background;
         private readonly Image _shadow;
@@ -228,11 +227,17 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _difficulty;
         private readonly RectTransform _difficultyChip;
         private readonly TextMeshProUGUI _level;
+        private readonly bool _raised;
         private MotionHandle _shiftMotion;
 
-        internal LibraryRowCell(RectTransform parent, Action<LibraryCell> onClick) : base(parent, "Row", onClick)
+        /// <param name="raised">
+        /// Lift the row off what it sits on, for a list on a card that is itself <see cref="LibraryTheme.Colors.Surface"/>,
+        /// where a row of that color would not show.
+        /// </param>
+        internal LibraryRowCell(RectTransform parent, Action<LibraryCell> onClick, bool raised = false) : base(parent, "Row", onClick)
         {
-            _background = LibraryWidgets.Panel("Background", Body, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Surface);
+            _raised = raised;
+            _background = LibraryWidgets.Panel("Background", Body, LibraryTheme.Radius.ROW, RestColor);
             LibraryUi.Stretch(_background.rectTransform);
             _shadow = LibraryWidgets.Shadow(Body, LibraryTheme.Radius.ROW, 24f, 8f, 100);
             _ring = LibraryWidgets.Shape(
@@ -265,7 +270,7 @@ namespace OpenSekai.App.UI
             LibraryUi.UseSpacedCondensedFont(_difficulty, LABEL_SPACING * 100f / _difficulty.fontSize);
             LibraryWidgets.Inset(_difficulty.rectTransform, CHIP_PADDING, 0f, CHIP_PADDING, 0f);
 
-            _ranked = new LibraryRankedTag(Body, CHIP_HEIGHT, 16f, _rankedBackground);
+            _ranked = new LibraryRankedTag(Body, CHIP_HEIGHT, 16f, LibraryTheme.Colors.RankedSurface);
             _award = new LibraryAwardBadge(Body, CHIP_HEIGHT, LibraryTheme.Radius.CHIP);
 
             _title = LibraryWidgets.Label(
@@ -275,6 +280,10 @@ namespace OpenSekai.App.UI
         }
 
         protected override Image Cover => _cover;
+
+        // On a card the rows take the lift of its fields and buttons; the selected one lifts further.
+        private Color32 RestColor => _raised ? LibraryTheme.Colors.Control : LibraryTheme.Colors.Surface;
+        private Color32 SelectedColor => _raised ? LibraryTheme.Colors.Overlay(28) : LibraryTheme.Colors.SurfaceSelected;
 
         protected override void OnBind(SongPackageItem item, CustomMusicScorePlayHistorySummary summary)
         {
@@ -322,7 +331,7 @@ namespace OpenSekai.App.UI
 
         protected override void ApplySelection(bool animate)
         {
-            _background.color = Selected ? LibraryTheme.Colors.SurfaceSelected : LibraryTheme.Colors.Surface;
+            _background.color = Selected ? SelectedColor : RestColor;
             _shadow.enabled = Selected;
             _ring.sprite = LibraryShapes.Ring(LibraryTheme.Radius.ROW, Selected ? 2f : 1f);
             _ring.color = Selected ? Palette.Accent : LibraryTheme.Colors.Overlay(13);

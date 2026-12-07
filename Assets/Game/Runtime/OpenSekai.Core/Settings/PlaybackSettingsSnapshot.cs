@@ -9,6 +9,7 @@ namespace OpenSekai.Shared.Settings
         public bool IsMirror => _data.IsMirror;
         public bool ShowSimultaneousLine => _data.UseSimultaneousPushingLine;
         public int FrameRateLimit => _data.FrameRateLimit;
+        public int RenderResolution => _data.RenderResolution;
 
         internal PlaybackSettingsSnapshot(LiveSettingData source) { _data = source.CopyForPlayback(); }
         public LiveSettingData ToLegacyData() => _data.CopyForPlayback();

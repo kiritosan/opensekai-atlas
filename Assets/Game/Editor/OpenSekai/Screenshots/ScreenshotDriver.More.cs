@@ -88,6 +88,8 @@ namespace OpenSekai.EditorTools.Screenshots
                 home.UsePracticeStores(clips, templates);
                 screen.SetPresented(false, false);
                 screen.SetPresented(true, false);
+                // The page reads its clips off the main thread.
+                yield return WaitUntil(() => screen.Records.Count > 0, "the sample clips");
                 PracticeClip first = screen.Records.FirstOrDefault(clip => clip.Id != missing.Id) ?? screen.Records[0];
                 screen.Select(first);
                 yield return new WaitForSecondsRealtime(0.5f);
@@ -114,6 +116,15 @@ namespace OpenSekai.EditorTools.Screenshots
                 screen.PickChart();
                 yield return new WaitForSecondsRealtime(0.5f);
                 yield return Capture(shot, stem + "-clips-picker", "choosing the chart", null);
+                // The grid too; the picker saves its layout, so the player's choice is put back after.
+                string savedView = PlayerPrefs.GetString("picker.view", null);
+                ILibraryBrowseHost picker = screen.Picker;
+                picker.SetViewMode(LibraryViewMode.Grid);
+                yield return new WaitForSecondsRealtime(0.6f);
+                yield return Capture(shot, stem + "-clips-picker-grid", "choosing the chart, three jackets a row", null);
+                picker.SetViewMode(LibraryViewMode.List);
+                if (savedView == null) PlayerPrefs.DeleteKey("picker.view");
+                else PlayerPrefs.SetString("picker.view", savedView);
                 screen.TryHandleBack();
 
                 screen.Back();

@@ -179,7 +179,8 @@ namespace Sekai.Core.Live
 				delta = screenPosition - cachedPosition.position;
 			}
 
-			Vector3 screenPoint = new Vector3(screenPosition.x, screenPosition.y, 0f);
+			Vector2 basePosition = Sekai.Live.LiveStageFrame.Current.ScreenToBase(screenPosition, Screen.width, Screen.height);
+			Vector3 screenPoint = new Vector3(basePosition.x, basePosition.y, 0f);
 			Vector3 worldPosition = calcCamera != null
 				? calcCamera.ScreenToWorldPoint(screenPoint)
 				: new Vector3(screenPosition.x, screenPosition.y, 0f);

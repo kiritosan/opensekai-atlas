@@ -14,10 +14,10 @@
 | `DamageNote`、`TransientHiddenDamageTickNote` | 独立伤害键和隐藏伤害点均已接入。隐藏点可沿连接路径附着 |
 | `Fake` 系列 | 32 个 Normal/Critical 组合及 Anchor、Damage、隐藏 Tick、隐藏 Damage Tick 的 Fake 版本均已接入。Fake 只影响几何和显示 |
 | `#TIMESCALE_CHANGE` | 编译链接事件，供原生分组轨迹求值 |
-| `Stage`、`CameraChange`、`StageTransformChange`、`StageMaskChange`、`StagePivotChange`、`StageStyleChange` | 动态舞台。预检报 `Unsupported`（`HasDynamicStage`），本加载器拒绝；`DynamicStageSwitch` 打开时，开局和入库时整张谱面改交动态舞台引擎（`IsDynamicStagePlayable`：无无效数据、无未知实体）；开关默认打开。见 [Next SEKAI 动态舞台引擎计划](../plans/next-sekai-stage-engine.md) |
+| `Stage`、`CameraChange`、`StageTransformChange`、`StageMaskChange`、`StagePivotChange`、`StageStyleChange` | 动态舞台。预检报 `Unsupported`（`HasDynamicStage`），本加载器拒绝；`NextSekaiEngineSwitch` 打开时，开局和入库时整张谱面改交 Next SEKAI 引擎（`IsDynamicStagePlayable`：无无效数据、无未知实体）；开关默认打开。见 [Next SEKAI 引擎计划](../plans/next-sekai-stage-engine.md) |
 | `Skill`、`FeverChance`、`FeverStart`、`EditorGroupFolder`、`EditorStageFolder` | 约定忽略。保留原始实体，只校验 LevelData 语法 |
 | `StaticStage`、`_InputManager`、`SlideManager`、`ConnectorSfxManager`、`SlotGlowEffect`、`SlotEffect`、`ComboJudge`、`JudgmentAccuracy`、`DamageFlash`、`ParticleManager` | 引擎生成，作为 LevelData 输入时拒绝 |
-| 其余名称 | 未知输入，拒绝 |
+| 其余名称 | 未知输入，拒绝（上游同样无法加载未定义的原型） |
 
 | Normal/Critical 后缀 | 已接入 |
 | --- | --- |
@@ -28,7 +28,7 @@
 
 判定上有一处有意的偏离：上游只在 Tick 到拍那一帧检查接触，本引擎在目标时刻前后 ±83.3 ms 内都接受接触（规则版本 6，见[原生加载](native-next-rush.md)）。TailFlick 与上游一致，不论挂在什么条下都不需要按下，用长条尾划键窗口。
 
-候选实体仍需通过字段、值域与引用图检查。预检报告 `NextRushCompatibility.Analyze` 可直接用于不可播放的谱面，提供 revision、每个实体类型的数量、分类及预检阻塞原因。成功编译后的 `RuntimeChartDefinition.NextRushCompatibility` 保留该报告。
+候选实体的字段、值域按上游导入规则读取，原生加载器再检查引用图；哪些情况拒绝、哪些改交 Next SEKAI 引擎，见 [拒绝规则与回退](native-next-rush.md#拒绝规则与回退)。预检报告 `NextRushCompatibility.Analyze` 可直接用于不可播放的谱面，提供 revision、每个实体类型的数量、分类及预检阻塞原因。成功编译后的 `RuntimeChartDefinition.NextRushCompatibility` 保留该报告。
 
 ## 输入字段与缺省值
 
@@ -37,8 +37,8 @@
 | 实体 | 输入字段 | OpenSekai 当前处理 |
 | --- | --- | --- |
 | LevelData | `bgmOffset`、`entities` | P1 支持有符号偏移，换算规则见 [音乐偏移与演奏时序](native-next-rush.md#音乐偏移与演奏时序) |
-| Initialization | `revision=1`、`initialLife=1000`、`firstCamera` | 接受 revision 0、1、2，缺省为 1；`initialLife` 接受非负 32 位整数，缺省为 1000，用法见 [当前兼容范围](native-next-rush.md#当前兼容范围)。相机引用需指向 CameraChange，实际使用待 P5 |
-| #BPM_CHANGE | `#BEAT`、`#BPM`、可选数值 `meter` | 至少一个事件，BPM 为正，同拍多事件拒绝。BPM 不设上限，只要求能存为单精度：有谱面用 20000 BPM 把 700 多个隐藏中间点压进约 1 秒。OpenSekai 将第 0 拍定为 0 秒，首事件之前沿用首个 BPM。固定版本的 NextRUSH+ 将拍数交给 Sonolus 的 `BeatToTime`；[官方接口说明](https://wiki.sonolus.com/engine-specs/functions/beat-to-time) 未说明首事件之前的规则。客户端对照点为第 4 拍首次设为 90 BPM、背景音乐偏移为 0 时，第 3 拍在 OpenSekai 为 2 秒，Sonolus 实测值待补。`meter` 保留在原谱中 |
+| Initialization | `revision=1`、`initialLife=1000`、`firstCamera` | revision 缺省为 1，其他值按上游的 `>=` 比较归到 0、1、2；`initialLife` 截断取整，为负或超出 32 位时用缺省值 1000，用法见 [当前兼容范围](native-next-rush.md#当前兼容范围)。相机引用需指向 CameraChange，实际使用待 P5 |
+| #BPM_CHANGE | `#BEAT`、`#BPM`、可选数值 `meter` | BPM 为正；同拍多事件时后出现的生效，没有事件时全曲 60 BPM（与 Sonolus 相同）。BPM 不设上限，只要求能存为单精度：有谱面用 20000 BPM 把 700 多个隐藏中间点压进约 1 秒。OpenSekai 将第 0 拍定为 0 秒，首事件之前沿用首个 BPM。固定版本的 NextRUSH+ 将拍数交给 Sonolus 的 `BeatToTime`；[官方接口说明](https://wiki.sonolus.com/engine-specs/functions/beat-to-time) 未说明首事件之前的规则。客户端对照点为第 4 拍首次设为 90 BPM、背景音乐偏移为 0 时，第 3 拍在 OpenSekai 为 2 秒，Sonolus 实测值待补。`meter` 保留在原谱中 |
 | #TIMESCALE_GROUP | `first`、`forceNoteSpeed` | 编译各组独立轨迹，保留 `editorName`、`editorHidden` 编辑器元数据 |
 | #TIMESCALE_CHANGE | `#BEAT`、`#TIMESCALE`、`#TIMESCALE_SKIP`、`#TIMESCALE_GROUP`、`#TIMESCALE_EASE=0`、`transitionStyle=0`、`hideNotes`、`next` | 已接入分组轨迹。Life Reset Button 附带的 `editorLane` 作为编辑器元数据保留 |
 | 全部音符（含 Anchor、Fake、Damage、隐藏点） | `#BEAT`、`#TIMESCALE_GROUP`、`stage`、`lane`、`size`、`elevation=0`、`direction`、`style`、`activeHead`、`isAttached`、`connectorEase`、`isSeparator`、`segmentKind`、`segmentAlpha`、`segmentLayer`、`segmentThroughJudgeLine`、`segmentPresentation`、`attachHead`、`attachTail`、`next`、`prev`、`effectKind` | 可判定键和 Anchor 接受零宽以及部分或全部超出 12 轨的浮点几何，已支持的划键接受方向 0–5，非划键上的方向和上游一样不生效。连接曲线、层级和透明度的处理见 [原生加载](native-next-rush.md)。支持样式 0–8 和打击音覆盖 0–10。附着的普通隐藏 Tick 读取通用音符字段，可直接作为 Connector 的几何端点。未附着的普通隐藏 Tick 读取自身的音符字段，`lane` 和 `size` 缺省为 0 |

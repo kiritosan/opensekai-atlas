@@ -25,7 +25,6 @@ namespace OpenSekai.App.UI
             "· sonolus.sbuga.com 上的全部谱面\n" +
             "· opensekai.com 标为「上架」的谱面\n" +
             "· UntitledCharts 评为 Staff Pick 或 Spotlight 的谱面\n" +
-            "· Next SEKAI 官方服务器已审核并发布的谱面\n" +
             "· 玩家在项目仓库申请、经审核收录的谱面（名单随版本更新）\n" +
             "其他服务器的谱面都是 Unranked\n" +
             EMPHASIS + "③ 与发布版本一致" + EMPHASIS_END +

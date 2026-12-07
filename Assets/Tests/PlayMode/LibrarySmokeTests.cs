@@ -438,12 +438,25 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(LibraryUi.IsShown(canvas), Is.False, "the home page is hidden under the part");
                 Assert.That(page.Find("ClipsPage/TopBar/Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("剪辑"));
                 var picker = page.Find("Modals/DanLibraryPicker");
-                Assert.That(picker.gameObject.activeInHierarchy, Is.False);
+                Assert.That(clips.Picker.IsOpen, Is.False);
                 var song = page.Find("ClipsPage/Body/Right/Editor/Surface/Body/Song").GetComponent<Button>();
                 Click(song);
-                yield return WaitFor(() => picker.gameObject.activeInHierarchy, BOOT_TIMEOUT_SECONDS, "opening the chart picker");
-                Assert.That(picker.Find("Frame/Card/Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("选择剪辑的谱面"));
-                Assert.That(picker.GetComponentInChildren<TMP_InputField>().IsInteractable(), Is.True);
+                yield return WaitFor(() => clips.Picker.IsOpen, BOOT_TIMEOUT_SECONDS, "opening the chart picker");
+                // The library's browsing half: the search box on top beside the close button, no back button.
+                var pickerCard = (RectTransform)picker.Find("Frame/Card");
+                var search = (RectTransform)pickerCard.Find("Search");
+                var close = (RectTransform)pickerCard.Find("Close");
+                Assert.That(search.GetComponent<TMP_InputField>().IsInteractable(), Is.True);
+                Vector2 OnCard(RectTransform rect) => pickerCard.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
+                Assert.That(OnCard(search).x, Is.LessThan(OnCard(close).x), "the close button is right of the search box");
+                Assert.That(Mathf.Abs(OnCard(search).y - OnCard(close).y), Is.LessThan(1f), "and on its line");
+                var bar = pickerCard.Find("Body/TopBar");
+                Assert.That(OnCard((RectTransform)bar).y, Is.LessThan(OnCard(search).y), "the browse controls sit under the search box");
+                Assert.That(bar.Find("Title").GetComponent<TextMeshProUGUI>().text, Is.EqualTo("曲库"));
+                Assert.That(bar.Find("Back"), Is.Null);
+                Assert.That(bar.Find("Controls/ViewMode/Grid"), Is.Not.Null);
+                Assert.That(pickerCard.Find("Body/ListColumn/ListArea/Rows"), Is.Not.Null);
+                Assert.That(pickerCard.Find("Body/ListColumn/ListArea/Tiles"), Is.Not.Null);
             }
             finally
             {

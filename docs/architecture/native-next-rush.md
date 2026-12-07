@@ -21,7 +21,7 @@ NextRUSH+ 不经过 ChartDocument，不生成中间 score.json，也不反向转
 
 | 位置 | 职责 |
 | --- | --- |
-| `OpenSekai.Core/Charts/NextRushChart.cs` | 不依赖 Unity 的数据解析，保留实体名称、archetype 和 value/ref 字段；拒绝重复名称/字段、非有限数值 |
+| `OpenSekai.Core/Charts/NextRushChart.cs` | 不依赖 Unity 的数据解析，保留实体名称、archetype 和 value/ref 字段；按上游导入规则读取（见[拒绝规则与回退](#拒绝规则与回退)），只拒绝 JSON 格式错误、缺 archetype 或 entities、非有限数值和超出大小限制 |
 | `OpenSekai.Core/Charts/NextRushCompatibility.cs` | 按固定上游 play 输入分类，记录 revision、实体类型和数量、约定忽略项与预检阻塞原因 |
 | `OpenSekai/Infrastructure/Charts/NextRushChartLoader.cs` | 读取 GZip/JSON；解释 native BPM、音符及连接，直接创建 MusicScore；检查兼容性 |
 | `OpenSekai/Infrastructure/Charts/RuntimeChartLoader.cs` | 根据曲包格式标识分派，未知格式报错 |
@@ -146,8 +146,34 @@ manifest 示例：
 
 当前仍有限制：
 
-- `DynamicStageSwitch` 打开时，动态舞台不走本加载器：带 `Stage`、`CameraChange` 等实体的谱面由动态舞台引擎（`OpenSekai.NextSekai`）直接运行上游游玩模式（开关默认打开），见 [Next SEKAI 动态舞台引擎计划](../plans/next-sekai-stage-engine.md)。本加载器遇到它们仍会拒绝。
-- 未知实体或字段。
+- `NextSekaiEngineSwitch` 打开时，动态舞台不走本加载器：带 `Stage`、`CameraChange` 等实体的谱面由 Next SEKAI 引擎（`OpenSekai.NextSekai`）直接运行上游游玩模式（开关默认打开），见 [Next SEKAI 引擎计划](../plans/next-sekai-stage-engine.md)。本加载器遇到它们仍会拒绝。
+- 未知实体。上游未导入的字段直接忽略。
+- 本加载器表达不了的结构（见下节）。开关打开时这些谱面改交 Next SEKAI 引擎。
+
+## 拒绝规则与回退
+
+2026-12-05 起，拒绝规则按上游对齐：上游能开局的谱面，本项目也尽量开局。依据是固定版本的 play 模式和 sonolus.py 1.3.0 的 `parse_level_data`。
+
+**解析与取值**（`NextRushChart.Parse`，原生加载器、兼容预检和服务器安装共用）：
+
+- 同名实体或同名字段，后出现的生效。字段同时有 `ref` 和 `value` 时按引用读；两者都没有读作 0。缺 `data`、`name` 不是字符串、缺 `bgmOffset` 都按缺省处理。
+- 指向不存在实体的引用视为没有引用（上游读作实体 0，即「无」）。上游按引用导入的字段（`next`、`prev`、`activeHead`、`attachHead`、`#TIMESCALE_GROUP`、`first`、`firstCamera` 等）写成数值时也视为没有引用。
+- 布尔字段（`isAttached`、`isSeparator`、`segmentThroughJudgeLine`、`legacyHiddenPop`、`hideNotes`）非零即真。`style`、`effectKind`、`direction`、`segmentLayer`、`segmentPresentation` 超出枚举范围读作 0，`connectorEase` 超出范围按缺省曲线，`segmentAlpha` 小于 0 读作 0。`isAttached` 为 0 时忽略 `attachHead`、`attachTail`。
+- 上游未导入的字段（包括编辑器元数据和以后新增的字段）一律忽略。缺 `#BEAT` 读作 0，未附着音符缺 `lane` 读作 0。
+- `Initialization`：取最后一个；`revision` 按上游的 `>=` 比较归到最接近的已知版本；`initialLife` 截断取整，为负或超出 32 位时用 1000；`firstCamera` 不指向 `CameraChange` 时视为没有。没有 `Initialization` 仍报无效。
+- `#BPM_CHANGE`：按拍稳定排序，同拍后出现的生效；一个也没有时全曲 60 BPM。BPM 不为正仍报无效。
+
+**结构**：
+
+- `next`、`prev` 与 Connector 不一致、Fake 音符的 `activeHead` 无效、没有 Connector 经过的音符带 `next`/`prev`/`activeHead`：上游只从 Connector 画长条，`next` 只用于沿链查找，所以这些不再拒绝，音符按自身键型独立判定。
+- 重复的 Connector 只编一份；`segmentKind` 为 0 的 Connector 按缺省种类编入、透明度为 0（上游不画，几何和判定照常）。端点缺失或不是音符的 SimLine 不画。
+- 变速组与上游相同：引用错误、所属组不一致、成环、事件倒序、带回弹的缓动都使该组无效，但只有被实体引用的无效组才拒绝谱面（上游在音符查询该组时报错）。不在任何链上的变速事件忽略。
+
+仍会拒绝的情况分两类：上游同样不能运行的（成环的引用、BPM 不为正、超出大小或时间范围、无 `Initialization`、未知实体、引擎内部实体），以及本加载器的长条模型表达不了的（音符高度、未实现的 `segmentKind`、判定区间与几何片段不对齐、共享节点等，以 `NextRushChartLoader` 中的 `Unsupported`、`Invalid` 为准）。
+
+**回退到 Next SEKAI 引擎**：`NextSekaiEngineSwitch` 打开时，本加载器拒绝的谱面只要兼容预检没有无效数据和未知实体（`NextRushCompatibilityReport.IsUpstreamPlayable`），开局（`PlayService.PrepareChart`）和服务器入库、临时游玩（`SonolusLevelInstaller`）都改交 Next SEKAI 引擎，与动态舞台谱面走同一路径：成绩照常记录，暂不支持练习、段位、无变速、死亡和完美模式。本加载器能加载的谱面不受影响。解释器每次回调最多运行 2²⁴ 次循环，成环的数据在加载或运行时报错返回曲库，而不会卡死。
+
+**全是装饰的谱面**：没有可计分音符、但有可见内容的谱面可以手动开局，与上游一样播放到底。没有判定点时分数为 0、评级 D，没有通关标记，也不计 Ranking Score。完全没有可见内容的谱面仍提示「没有可游玩的音符」。
 
 原生数据加载支持不等于复刻完整 NextRUSH+ 引擎。目前复用本项目判定、计分、音效和画面；后续玩法扩展应在原始数据保留的前提下逐项接入运行时。
 
@@ -198,7 +224,7 @@ UntitledCharts 使用 `NextRUSH_P`，Sbuga 使用 `next-rush`。在服务器页�
 
 ## 验证
 
-`Assets/Tests/EditMode/Charts/NextRushChartLoaderTests.cs` 覆盖：原生来源不依赖 ChartDocument、分数轨道、变 BPM、命名长条连接、判定点数量、自动播放、同时押线、坏引用/循环、未知功能拒绝、GZip、失败替换保护和 ZIP 导入导出字节保留。
+`Assets/Tests/EditMode/Charts/NextRushChartLoaderTests.cs` 覆盖：原生来源不依赖 ChartDocument、分数轨道、变 BPM、命名长条连接、判定点数量、自动播放、同时押线、按上游读取越界值、悬空引用、重复实体与字段，成环和被引用的无效变速组仍拒绝、GZip、失败替换保护和 ZIP 导入导出字节保留。
 
 真实媒体与原谱未加入仓库。重复真实样本集成测试时：
 

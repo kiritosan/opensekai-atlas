@@ -316,6 +316,52 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             }
         });
 
+        [UnityTest]
+        public IEnumerator AnInstallTakesTheCoverTheServerPagesAlreadyDownloaded() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
+            var details = ServedLevel(server, out string rankKey, withCover: true);
+            KeepCover(server, details, _servedCover);
+            try
+            {
+                SongPackage package = await InstallServedAsync(server, details, (_, _) => UniTask.FromResult(true));
+                Assert.That(File.ReadAllBytes(Path.Combine(package.RootDirectory, "jacket.png")), Is.EqualTo(_servedCover),
+                    "the cover comes from the cache; asking the server for it fails this test");
+            }
+            finally
+            {
+                ForgetRank(rankKey);
+            }
+        });
+
+        [UnityTest]
+        public IEnumerator AKeptCoverThatIsNotTheOneTheLevelNamesIsDownloadedAgain() => UniTask.ToCoroutine(async () =>
+        {
+            var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
+            var details = ServedLevel(server, out string rankKey, withCover: true);
+            byte[] other = (byte[])_servedCover.Clone();
+            other[other.Length - 1] ^= 0xFF;
+            KeepCover(server, details, other);
+            try
+            {
+                SongPackage package = await InstallServedAsync(server, details, (_, _) => UniTask.FromResult(true), _servedCover);
+                Assert.That(File.ReadAllBytes(Path.Combine(package.RootDirectory, "jacket.png")), Is.EqualTo(_servedCover));
+            }
+            finally
+            {
+                ForgetRank(rankKey);
+            }
+        });
+
+        private void KeepCover(SonolusServerAddress server, SonolusLevelDetails details, byte[] bytes)
+        {
+            string path = SonolusCoverCache.PathOf(CoverDirectory, server, details.Level.Cover);
+            Directory.CreateDirectory(CoverDirectory);
+            File.WriteAllBytes(path, bytes);
+        }
+
+        private string CoverDirectory => Path.Combine(_root, "covers");
+
         private async UniTask DeclineAsync(bool withPrompt)
         {
             var server = SonolusServerAddress.Parse("sonolus.sbuga.com");
@@ -353,8 +399,9 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         private const string DECLARED_CHART_HASH = "507fdaf5b1e2df13e9692c06244d1fa4a05158b0";
         private static readonly byte[] _servedChart = Encoding.UTF8.GetBytes("{\"bgmOffset\":0,\"entities\":[]}");
         private static readonly byte[] _servedAudio = Encoding.ASCII.GetBytes("RIFF\0\0\0\0WAVEfmt audio fixture");
+        private static readonly byte[] _servedCover = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
 
-        private static SonolusLevelDetails ServedLevel(SonolusServerAddress server, out string rankKey)
+        private static SonolusLevelDetails ServedLevel(SonolusServerAddress server, out string rankKey, bool withCover = false)
         {
             string name = "mismatch-" + Guid.NewGuid().ToString("N");
             rankKey = ChartRankCache.SonolusKey(server, name);
@@ -367,25 +414,29 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                     ["rating"] = 30,
                     ["engine"] = new JObject { ["name"] = SonolusLevelInstaller.SUPPORTED_ENGINE },
                     ["data"] = new JObject { ["hash"] = DECLARED_CHART_HASH, ["url"] = "/chart" },
-                    ["bgm"] = new JObject { ["hash"] = SonolusLevelInstaller.Sha1Hex(_servedAudio), ["url"] = "/music" }
+                    ["bgm"] = new JObject { ["hash"] = SonolusLevelInstaller.Sha1Hex(_servedAudio), ["url"] = "/music" },
+                    ["cover"] = withCover ? new JObject { ["hash"] = SonolusLevelInstaller.Sha1Hex(_servedCover), ["url"] = "/cover" } : null
                 }
             });
         }
 
         // Runs a real install against local files standing in for the server's chart and music.
         private async UniTask<SongPackage> InstallServedAsync(SonolusServerAddress server, SonolusLevelDetails details,
-            SonolusHashMismatchPrompt prompt)
+            SonolusHashMismatchPrompt prompt, byte[] servedCover = null)
         {
             string served = Directory.CreateDirectory(Path.Combine(_root, "served")).FullName;
             string chart = Path.Combine(served, "chart");
             string music = Path.Combine(served, "music");
             File.WriteAllBytes(chart, _servedChart);
             File.WriteAllBytes(music, _servedAudio);
+            string cover = Path.Combine(served, "cover");
+            File.WriteAllBytes(cover, servedCover ?? Array.Empty<byte>());
             var previous = SonolusClient.CaptureResponder;
             try
             {
                 SonolusClient.CaptureResponder = url => new Uri(url.EndsWith("/chart", StringComparison.Ordinal) ? chart
-                    : url.EndsWith("/music", StringComparison.Ordinal) ? music : throw new AssertionException("unexpected request " + url)).AbsoluteUri;
+                    : url.EndsWith("/music", StringComparison.Ordinal) ? music
+                    : url.EndsWith("/cover", StringComparison.Ordinal) && servedCover != null ? cover : throw new AssertionException("unexpected request " + url)).AbsoluteUri;
                 return await CreateInstaller().InstallAsync(new SonolusClient(server), details, null, CancellationToken.None, prompt);
             }
             finally
@@ -400,7 +451,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         }
 
         private SonolusLevelInstaller CreateInstaller(SongPackageManager packages = null) => new SonolusLevelInstaller(
-            packages ?? _packages, _indexDirectory, Path.Combine(_root, "staging"));
+            packages ?? _packages, _indexDirectory, Path.Combine(_root, "staging")) { CoverCacheDirectory = CoverDirectory };
 
         private string StagePackage(bool withCover)
         {

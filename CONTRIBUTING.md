@@ -15,6 +15,21 @@
 
 提交前请先搜索一下，避免重复。维护者会按模块加上分类标签：`judging`（判定与延迟）、`chart-compat`（谱面兼容）、`packs`（资源包）、`dan`（段位）、`performance`（性能）、`ui`（游戏界面）。怎么导入谱面、调整延迟这类使用问题，先看[开发与使用文档](docs/README.md)。
 
+## 等待反馈的 issue
+
+有些问题维护者没法自己验证（特定机型、系统版本、第三方服务器），或者信息不足无法处理。这类 issue 不会一直挂着，由 `issue-timeouts` 工作流按等待标签计时，天数从标签最后一次加上算起：
+
+| 标签 | 含义 | 第 7 天 | 第 14 天 | 第 21 天 |
+| --- | --- | --- | --- | --- |
+| `awaiting-verification` | 已尝试修复，等反馈者验证 | 提醒 | 预告将关闭 | 关闭（Completed），加 `unverified` |
+| `needs-info` | 信息不足，没法开始修 | 提醒 | 关闭（Not planned），加 `insufficient-information` | — |
+
+- **超时关闭不是确认修复。** `unverified` 表示修复没有得到验证；确认过的 issue 由维护者加 `verified` 后关闭。`cannot-reproduce` 之类的结论照常手动标。
+- 反馈者在 issue 下回复，等待标签会摘掉，issue 回到待处理。已被超时关闭的 issue，反馈者回复后会自动重新打开。申请类 issue（`rank-request`、`dan-plate`）的 `needs-info` 由机器人维护，请直接编辑正文补充。
+- 数据丢失、安全漏洞、严重崩溃这类高优先级问题加 `no-auto-close`，不参与计时。
+- 维护者：修好后回复反馈者的同时加上 `awaiting-verification`。在 Actions 页手动运行 `issue-timeouts` 并勾选 dry run，可以只看它会做什么。
+- 看板的状态列（Triage、In Review 等）不由这个工作流改动；用 Projects 自带的 Auto-add 和 Item closed / reopened 自动化就能和标签、开关状态对上。
+
 ## 申请 Ranked
 
 Ranked 谱面的成绩可以计入 Best 30 和 Ranking Score。下面这些谱面已经**自动**是 Ranked，不需要申请：
@@ -22,7 +37,6 @@ Ranked 谱面的成绩可以计入 Best 30 和 Ranking Score。下面这些谱�
 - sonolus.sbuga.com 上的全部谱面
 - opensekai.com 标为「上架」的谱面
 - UntitledCharts 评为 Staff Pick 或 Spotlight 的谱面
-- Next SEKAI 官方服务器已审核并发布的谱面
 
 其他 Sonolus 服务器上的谱面，可以通过 issue 申请收录。
 

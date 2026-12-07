@@ -1,9 +1,9 @@
 # 服务器页面
 
-> 目的：说明首页「服务器」入口之后的整套页面：服务器列表、添加服务器、网页服务器（内置 WebView），以及 Sonolus 服务器和 opensekai.com 的原生浏览、搜索、详情、下载与游玩。
+> 目的：说明首页「服务器」入口之后的整套页面：服务器列表、添加服务器、网页服务器（内置 WebView），以及 Sonolus 服务器的原生浏览、搜索、详情、下载与游玩。
 > 适用读者：改服务器页面、Sonolus 接入或 WebView 的开发者。
 > 前置条件：读过 [首页、开屏与品牌标](home-and-brand.md) 和 [NextRUSH+ 原生加载](native-next-rush.md)。
-> 最后更新：2026-12-02
+> 最后更新：2026-12-06
 
 ## 概述
 
@@ -13,8 +13,8 @@
 - **进入**：首页的服务器卡像曲库卡一样放大盖住整页、颜色过渡到底色，然后服务器列表从同色幕布里升起。
 - **服务器列表**：游戏不内置任何谱面服务器。列表一开始是空的，中间提示并给出「添加服务器」按钮；之后的每个服务器都是玩家自己添加的。
 - **退出**：列表页左上角返回（或 Android 返回键）时幕布落下，服务器卡缩回首页原位。
-- **页面栈**：列表 → Sonolus 首页 / 搜索结果（或 opensekai.com 谱面广场）→ 谱面详情，左右滑入滑出；返回键先关掉页面上打开的卡片、下拉框，再回上一页。
-- **试听**播放试听片段。服务器只提供完整音乐时，使用该音频试听。
+- **页面栈**：列表 → Sonolus 首页 / 搜索结果 → 谱面详情，左右滑入滑出；返回键先关掉页面上打开的卡片、下拉框，再回上一页。
+- **试听**播放服务器提供的试听片段，下载过的片段留在缓存里。只有完整音乐的谱面显示「无试听」，不为试听下载整首歌。
 - **临时游玩**加载谱面和音乐，在当前进程暂存数据。曲包已入库时，按钮为「游玩」，使用曲库文件。结算后回到原服务器页面。
 - **下载**保存曲包并写入曲库和安装索引。「更新」替换旧曲包。若已有相同版本的缓存数据，下载会复用缓存，入库成功后释放。临时缓存有容量上限，重启游戏后清空。
 
@@ -27,24 +27,22 @@
 | `Infrastructure/Sonolus/SonolusServerAddress.cs` | 地址与分享链接解析（裸域名、HTTPS、路径前缀、`/levels/{name}`、`sonolus://`、`open.sonolus.com` 包装），资源 URL 相对服务器前缀解析；拒绝 HTTP |
 | `Infrastructure/Sonolus/SonolusModels.cs` | 宽松解析：服务器信息、`levels/info` 的栏目与搜索表单、列表分页（页码 / cursor）、详情、评论、排行榜记录 |
 | `Infrastructure/Sonolus/SonolusClient.cs` | `UnityWebRequest` 匿名 GET，`localization=zhs`、超时、取消、大小上限，401/403/404/429/5xx 转成中文提示 |
+| `Infrastructure/Sonolus/SonolusCoverCache.cs` | 封面缓存的位置与命名（`temporaryCachePath/SonolusCovers`，有 SHA-1 按 SHA-1，没有按完整 URL 的哈希）。`RemoteCovers` 往里存，下载谱面时先从这里取封面，内容与谱面声明的 SHA-1 不符才重新下载 |
+| `Infrastructure/Sonolus/SonolusRequestGate.cs` | 所有发往服务器的请求共用的限流（`SendAsync` 里），按域名计：同时最多 4 个，令牌桶容量 30、每秒补 4 个；收到 429 或 503 后按 `Retry-After`（默认 30 秒，最长 10 分钟）暂停该域名，期间的请求不发出、直接提示稍后再试 |
 | `Infrastructure/Sonolus/SonolusLevelInstaller.cs` | 下载 data / bgm / cover、校验 SHA-1、按文件头识别格式、解析一次谱面、写 manifest 与 `sonolus-source.json`，经 `SongPackageManager.ImportFolder` 入库；维护「已下载 / 可更新」索引 |
 | `Infrastructure/Sonolus/SonolusText.cs` | `#NEWEST`、`#KEYWORDS` 等 Sonolus 文本常量的中文 |
 | `App/Server/ServerRegistry.cs` | 保存的服务器（`persistentDataPath/servers.json`），只有玩家自己添加的；游戏不内置任何服务器 |
 | `App/UI/Server/ServerScreen.cs` | 相机、Canvas、背景光晕、页面栈与滑动、模态层与下拉层、提示条、幕布；`ServerPage` 基类、`SonolusSession` |
-| `App/UI/Server/ServerListPage.cs` | 服务器卡片网格（沿用首页卡片框）、⋯ 菜单（打开 / 编辑 / 移除，opensekai.com 另有「在网页中打开」） |
-| `App/Server/ServerAddressClassifier.cs` | 不用选类型：按地址判断 Sonolus 链接、opensekai.com、需要询问的地址和不可用的地址；询问失败时只有网络错误不算网站 |
+| `App/UI/Server/ServerListPage.cs` | 服务器卡片网格（沿用首页卡片框）、⋯ 菜单（打开 / 编辑 / 移除） |
+| `App/Server/ServerAddressClassifier.cs` | 不用选类型：按地址判断 Sonolus 链接、opensekai.com（直接算网站）、需要询问的地址和不可用的地址；询问失败时只有网络错误不算网站 |
 | `App/UI/Server/ServerAddPanel.cs` | 添加服务器卡：地址、名称；需要时先请求 `/sonolus/info`，是 Sonolus 服务器就验证并取默认名称。「编辑」复用同一张卡（`OpenEdit`），经 `ServerRegistry.TryUpdate` 原位保存，换了地址的服务器清掉旧的高级筛选 |
-| `App/UI/Server/SonolusBrowsePage.cs` | 首页栏目（横向封面行）、全部谱面与搜索结果（虚拟网格，滚到底自动加载下一页）、快速搜索、筛选 |
+| `App/UI/Server/SonolusBrowsePage.cs` | 首页栏目（栏目标题下两列谱面卡）、全部谱面与搜索结果（两列虚拟列表，滚到底自动加载下一页）、快速搜索、筛选；按本地曲包记录的来源匹配已下载与 AP / FC（`LocalRecords`）；只为当前视口内的卡片请求封面，快速滑动期间暂停并取消未完成的封面请求，停稳后再请求当前屏幕内的封面 |
 | `App/UI/Server/SonolusSearchPanel.cs` | 按服务器 `searches` 声明生成的高级搜索表单 |
 | `App/UI/Server/SonolusLevelPage.cs` | 谱面详情含封面、等级、难度、引擎、署名和标签。提供试听、临时游玩 / 游玩、下载 / 更新，以及简介、社区和排行榜。顶栏「复制链接」复制服务器网站上的谱面页地址（`LevelPage`）。 |
-| `App/UI/Server/SonolusLevelTile.cs` | 封面格子（等级角标、已下载标记），栏目行与网格共用 |
-| `App/UI/Server/RemoteCovers.cs` | 远程封面磁盘缓存（按 SHA-1 命名），解码与取色复用曲库的 `JacketThumbnails` |
-| `App/UI/Server/SonolusPreviewPlayer.cs` | 试听：下载 preview（没有则用 bgm），按音乐音量循环播放并淡入淡出；也可从给定秒数起播（opensekai.com 的整首音乐） |
-| `Infrastructure/OpenSekaiSite/OpenSekaiSiteModels.cs` | opensekai.com JSON 接口的谱面、详情、分页与筛选条件；只跟随站内路径（`/web-api/...`） |
-| `Infrastructure/OpenSekaiSite/OpenSekaiSiteClient.cs` | 谱面广场、详情、下载签名链接；复用 `SonolusClient.SendAsync` 的超时、大小上限和错误提示 |
-| `Infrastructure/OpenSekaiSite/OpenSekaiChartInstaller.cs` | 下载网站曲包并经 `SongPackageManager.ImportOpenSekaiZipAsync` 入库到 `opensekai-<id>`，记录 Ranked；按 `os-<id>` 找已下载的副本 |
-| `App/UI/Server/OpenSekaiBrowsePage.cs` | 谱面广场：搜索、排序、分区、难度，虚拟网格滚到底加载下一页；`OpenSekaiSession` |
-| `App/UI/Server/OpenSekaiChartPage.cs` | 谱面详情：封面、等级、难度、分区、署名、标签、简介与数据；试听、下载、游玩，评论在网页里看；顶栏「复制链接」复制网站详情页地址 |
+| `App/UI/Server/SonolusLevelCard.cs` | 谱面卡，仿 Sonolus 的列表项：左封面照曲库网格的做法（右下难度与等级、左下 AP / FC、右上已下载标记），右侧上行作者、引擎与 RANKED，下面居中曲名、曲师和标签。栏目与列表共用 |
+| `App/UI/Server/RemoteCovers.cs` | 远程封面磁盘缓存（按 SHA-1 命名），按域名限流（同时最多 2 个，令牌桶容量 4、每秒补 2 个）；全部调用方取消时中止下载；解码与取色复用曲库的 `JacketThumbnails` |
+| `App/UI/Server/SonolusPreviewPlayer.cs` | 试听：下载 preview（没有就不试听），按音乐音量循环播放并淡入淡出；也可从给定秒数起播 |
+| `App/UI/Server/SonolusPreviewCache.cs` | 试听片段的磁盘缓存（`temporaryCachePath/SonolusPreview`），按 SHA-1（没有就按完整 URL 的哈希）命名，再次打开同一谱面不再下载；总量超过 50 MB 时先删最久没用的 |
 | `App/UI/UiToast.cs` | 首页与服务器页共用的底部提示条 |
 
 路径均相对 `Assets/Game/Runtime/OpenSekai/`。复用的曲库部件：`LibraryWidgets`（新增 `TextField`）、`LibrarySettingRows`（新增文本、数值、多选行，供高级搜索）、`LibraryModal`、`LibraryDropdown`、`VirtualListView`、`JacketThumbnails`、首页的 `HomeCardFrame`。
@@ -58,10 +56,15 @@
 | 全部谱面 | `GET /sonolus/levels/list?page=n` |
 | 快速搜索 | `GET /sonolus/levels/list?type=quick&keywords=…` |
 | 高级搜索 | `GET /sonolus/levels/list?type=<search.type>&<每个字段>=…`，字段与默认值全部来自服务器 |
-| 详情 / 简介 | `GET /sonolus/levels/{name}`：`item`、`description`、`hasCommunity`、`leaderboards` |
+| 详情 / 简介 | `GET /sonolus/levels/{name}`：`item`、`description`、`hasCommunity`、`leaderboards`。`GetLevelAsync` 在同一服务器会话里把详情留 5 分钟，来回打开同一谱面不重复请求；Ranked 核验走 `ReadLevelDetailsAsync`，总是重新读 |
 | 社区 | `GET /sonolus/levels/{name}/community/comments/list?page=n` |
 | 排行榜 | `GET /sonolus/levels/{name}/leaderboards/{lb}/records/list?page=n`，空时回退到 `/leaderboards/{lb}` 的 `topRecords` |
 | 下载 / 试听 / 封面 | 跟随 SRL 的 `url`，以 `/` 开头的相对服务器地址（含前缀）拼接 |
+
+谱面卡上的内容只取自列表应答和本地记录，不为它多发任何请求：
+
+- **RANKED**：按 `ChartRankCache.IsRankedLevel` 从列表数据直接算（Sbuga 全部、UntitledCharts 的精选与聚光推荐、社区名单），与详情页一致。
+- **已下载与 AP / FC**：曲库缓存里每个曲包的 `sonolus-source.json` 记了服务器和谱面名，按它匹配本服务器的谱面；同一谱面有多份时取最好的 AP / FC，成绩来自内存中的游玩记录汇总。下载索引（`sonolus-downloads.json`）认得的副本也算已下载。从详情页返回时重新匹配。只临时游玩、没有下载的谱面没有本地曲包，不显示 AP / FC。
 
 `pageCount < 0` 的服务器按 cursor 分页。提交的高级搜索条件按服务器保存在 `servers.json` 的 `advancedSearch` 中，打开表单时按服务器当前声明恢复。高级搜索支持 `text`、`textArea`、`slider`、`toggle`、`select`、`multi`；其它类型（如 `serverItem`）不显示也不发送。
 
@@ -69,7 +72,7 @@ UntitledCharts 实测（2026-11-18）：`levels/info` 有 4 个栏目（Random S
 
 ### 下载与入库
 
-接受 NextRUSH+（`NextRUSH_P`）、Sbuga Next RUSH（`next-rush`）和 Next SEKAI 官方服（`coconut-next-sekai-1`）。后者在读取音乐前使用游玩加载器检查普通谱，详情页会显示音符高度等具体限制；带动态舞台的谱面在 `DynamicStageSwitch` 打开时（默认打开）跳过这一检查，交给动态舞台引擎游玩；关闭开关时这类谱面仍按「动态舞台」拒绝。其它引擎在详情页标明原因并禁用下载。
+接受 NextRUSH+（`NextRUSH_P`）、Sbuga Next RUSH（`next-rush`）和 Next SEKAI 官方服（`coconut-next-sekai-1`）。后者在读取音乐前使用游玩加载器检查普通谱，详情页会显示音符高度等具体限制；带动态舞台的谱面在 `NextSekaiEngineSwitch` 打开时（默认打开）跳过这一检查，交给 Next SEKAI 引擎游玩；关闭开关时这类谱面仍按「动态舞台」拒绝。其它引擎在详情页标明原因并禁用下载。
 上限：谱面数据 32 MiB、音乐 256 MiB、封面 16 MiB；有 hash 的资源逐个校验 SHA-1，失败不入库。
 暂存目录在 `temporaryCachePath/SonolusStaging/<随机>`，谱面能解析后才交给 `ImportFolder`，结束即删除。
 
@@ -89,29 +92,19 @@ sonolus-source.json    服务器地址、name、version、引擎、各资源 has
 
 下载可随时取消；能否播放仍以 [NextRUSH+ 原生加载](native-next-rush.md) 的兼容范围为准，不兼容的谱面在开局时报原因。
 
-### opensekai.com（原生）
+### opensekai.com
 
-地址的 host 为 `opensekai.com`（默认端口）的网页服务器不再打开 WebView，而是推入 `OpenSekaiBrowsePage`，读取新站用的 JSON 接口：
+opensekai.com 和其它网页服务器一样在 WebView 里打开，游戏不调用它的接口。添加时不请求 `/sonolus/info`，直接记为网页服务器（`ServerAddressClassifier.IsOpenSekaiSite`）。
 
-| 用途 | 请求 |
-| --- | --- |
-| 谱面广场 | `GET /web-api/catalog.php?page=&per_page=30[&q=][&sort=hot\|level_asc\|level_desc][&zone=quality\|beginner\|abstract][&difficulty_mode=type&difficulty=]` |
-| 详情 | `GET /web-api/chart.php?id=`（署名、简介、版本、浏览 / 下载数、音乐路径） |
-| 封面 | `/web-api/cover.php?id=&v=`，经 `RemoteCovers` 缓存 |
-| 试听 | `/web-api/chart-media.php?id=&kind=audio`（302 到签名存储），从 `previewStartSec`（没有则 `previewClimaxSec`）起播 |
-| 下载 | `POST /web-api/chart-download.php`，正文 `{"id":N}`，带 `X-OJSK-Action: chart-download` 与 `Origin`；只接受本谱面、站方存储域名 `/ojskcommunity/` 下的 HTTPS 链接 |
+游戏内浏览（谱面广场、详情、试听、下载与更新）整套移除。原因是站方在 2026-12-06 的公告里反映 `OpenSekaiAtlas` 用户代理造成大量流量，主要来自整首音乐的试听。之前的实现在 git 历史里（`Infrastructure/OpenSekaiSite/`、`OpenSekaiBrowsePage`、`OpenSekaiChartPage`），和站方商定优化方案后再考虑恢复。
 
-曲包是网站自己的格式（manifest、score、音乐、封面），解压校验同 Android 网页下载，但装进 `opensekai-<id>` 目录，与 DownloadManager 编号的 `server-<n>` 互不相撞。来源记为新站详情页地址，所以 Ranked 键仍是 `os-<id>`，入库时按详情里的分区和等级写入判定（上架即 Ranked）。不论从游戏内还是网页下载，曲库里有 `os-<id>` 的副本都算「已下载」。
-
-**更新**：游戏内下载会在 `web-source.json` 记下详情的 `revision`。详情页加载后比对：记录的版本更低即可更新；没有记录（网页下载的副本）时，用核对 Ranked 的同一条路径（`chart-preview.php` → 公开谱面文件的 SHA-256）和副本的 ScoreKey 比对，不同即可更新，相同就补记当前版本。读不到时不提示更新。点「更新」后新曲包先解压校验，再由 `SongPackageManager.ReplaceWithZipAsync` 在原目录换下旧曲包（旧目录先移到暂存、换入失败则移回），曲库位置不变，并按新文件重写 Ranked 判定。
-
-不做的部分：登录、评论、点赞评分、上传，以及「临时游玩」（网站只提供整包下载，「游玩」会先下载入库）。详情页右上和服务器卡的 ⋯ 菜单都可在网页中打开，做这些事。
+Ranked：网页下载时按页面上的分区标签写入判定，键仍是 `os-<id>`，已记录的判定保留。游戏不再联网核验 opensekai.com 的谱面，没有判定的副本保持「待确认」，点「检查」时只提示暂不支持。
 
 ### 网页服务器（WebView）
 
-网页服务器在 Android 的独立 Activity（`ChartBrowserActivity`）里打开，顶栏与游戏同色：**返回**（先退网页历史，到第一页时回到游戏）、站名和状态、刷新、关闭。
-系统返回键 / 返回手势同返回按钮。可导航的范围是该站的 host 及其子域名（OpenSekai 另加其曲包存储域名）；站外链接被拦截并在顶栏提示。
-下载必须由本站页面发起、且为 HTTPS，文件本身可来自 CDN；Cookie 只发给本站 host。下载与导入流程见 [服务器使用指南](../guides/server-chart-downloads.md)。
+网页服务器在 Android 的独立 Activity（`ChartBrowserActivity`）与 iOS 的全屏 `WKWebView` 页面（`Assets/Plugins/iOS/OpenSekaiWebView.mm`）里打开，顶栏与游戏同色：**返回**（先退网页历史，到第一页时回到游戏）、站名和状态、刷新、关闭。
+Android 的系统返回键 / 返回手势与 iOS 的侧滑返回同返回按钮。可导航的范围是该站的 host 及其子域名（OpenSekai 另加其曲包存储域名）；站外链接被拦截并在顶栏提示。
+下载必须由本站页面发起、且为 HTTPS，文件本身可来自 CDN；Android 通过 `DownloadListener` 交给 `DownloadManager`（Cookie 只发给本站 host），iOS 通过 `WKNavigationDelegate` 拦截并转为 `WKDownload`（`WKDownloadDelegate`）写入 `Documents/Downloads/`。下载与导入流程见 [服务器使用指南](../guides/server-chart-downloads.md)。
 编辑器里没有内置 WebView，会用系统浏览器打开网址。
 
 ## 示例
@@ -129,8 +122,8 @@ powershell -File Tools/capture-screens.ps1 -Server -Width 1920 -Height 1080
 ## 验证
 
 - `Assets/Tests/EditMode/Sonolus/SonolusProtocolTests.cs`（不联网）：地址与分享链接解析、前缀拼接与资源 URL、栏目 / 搜索表单 / 详情 / 评论 / 排行榜解析、分页、文本常量、引擎判断、manifest 映射、媒体文件头、服务器列表的保存与恢复。
-- `OpenSekaiSiteTests`（不联网）：广场条目、详情、筛选参数、下载链接校验、`opensekai-<id>` 入库目录与 Ranked 键；其中 `BrowsesAndInstallsFromTheLiveSite` 为 `[Explicit]`，联网下载一首上架谱面到临时曲库（会给网站计一次下载）。
-- `Assets/Tests/PlayMode/OpenSekaiPagesTests.cs`：谱面广场的筛选与搜索、详情页的署名、分区与标签换行。
+- `ServerAddressClassifierTests`：添加服务器时的类型判断，opensekai.com 不经询问直接算网站。
+- `ChartRankPreviewTests`：opensekai.com 谱面的 Ranked 检查不发请求。
 - `SonolusLiveServerTests`（可选，联网）：设置 `OPENSEKAI_SONOLUS_LIVE=untitledcharts.com` 后读取栏目与两页列表，把第一首 NextRUSH+ 谱面装进临时曲库，检查谱面字节与 SHA-1 一致、可解析、索引为「已下载」。
 - `Tools/capture-screens.ps1 -Server`：见上文示例。
 

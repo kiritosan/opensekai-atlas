@@ -1,7 +1,7 @@
 # Next SEKAI 引擎编译与几何基准
 
 > 适用读者：要升级上游 Next SEKAI 引擎、更新动态舞台基准或排查 `NextSekaiStageGoldenTests` 失败的人。
-> 前置条件：读过 [Next SEKAI 动态舞台引擎计划](../plans/next-sekai-stage-engine.md) 第 4 节。
+> 前置条件：读过 [Next SEKAI 引擎计划](../plans/next-sekai-stage-engine.md) 第 4 节。
 > 最后更新：2026-12-04
 
 动态舞台谱面由 Core 里的 `SonolusPlayRuntime` 运行：它是一个 Sonolus 游玩模式解释器，执行上游引擎编译出来的节点图。本页说明这份编译产物从哪来，以及怎样生成用来比对它的基准。

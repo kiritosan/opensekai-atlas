@@ -27,7 +27,7 @@ git status --porcelain          # 必须是空的
 #    否则覆盖安装会被系统拒绝（INSTALL_FAILED_VERSION_DOWNGRADE）
 # 3. 构建（编辑器打开本工程时走 Pipeline 命令；没人开编辑器时用 unity build）
 #    文件名带版本号：OpenSekaiAtlas-v<版本>.apk，GitHub 附件和网盘都用这个名字
-$version = "1.1.0"   # 与 bundleVersion 一致
+$version = "1.1.3"   # 与 bundleVersion 一致
 $apk = "Builds/$version/OpenSekaiAtlas-v$version.apk"
 unity command build run --target Android `
   --outputPath $apk --confirm true
@@ -152,7 +152,7 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
 ### 安装
 1. 下载 `OpenSekaiAtlas-v2.1.0.apk`
 2. 允许「安装未知来源应用」
-3. 覆盖安装；如果是从旧 debug 签名包升级，需要先备份曲库再卸载旧版
+3. 覆盖安装
 
 ### 已知问题
 - …
@@ -165,7 +165,7 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
 本地验证一个已经下发的包是不是这次构建出来的：
 
 ```powershell
-$apk = "Builds/1.1.0/OpenSekaiAtlas-v1.1.0.apk"
+$apk = "Builds/1.1.3/OpenSekaiAtlas-v1.1.3.apk"
 (Get-FileHash $apk -Algorithm SHA256).Hash.ToLower()
 # 与 release notes 里的 SHA-256 逐字符对照
 ```

@@ -91,6 +91,24 @@ namespace Sekai
 			_offset = new Vector3(layout.Position[0], layout.Position[1], 0f) * unit;
 		}
 
+		/// <summary>
+		/// Makes a lane light's strips (the "white" layers) <paramref name="width"/> across, once: they are drawn a little
+		/// wider than the lane they light. Their size is their own, so the controller's scale does not change it.
+		/// </summary>
+		internal void FitStripWidth(float width)
+		{
+			if (_stripFitted || Sequence != null) return;
+			_stripFitted = true;
+			foreach (var layer in _particleSystems ?? GetComponentsInChildren<ParticleSystem>(true))
+			{
+				if (!layer.name.StartsWith("white", System.StringComparison.Ordinal)) continue;
+				var main = layer.main;
+				main.startSizeX = width;
+			}
+		}
+
+		private bool _stripFitted;
+
 		internal void Place(Vector3 anchor) => transform.localPosition = anchor + _offset;
 
 		internal HitEffectSequence Sequence { get; set; }

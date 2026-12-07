@@ -44,7 +44,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             var restored = _target.ConfirmImport(preview.Id);
             Assert.That(restored.Appearance.Nickname, Is.EqualTo("初音"));
             Assert.That(restored.Best30.Total, Is.EqualTo(restored.Best30.Entries.Sum(entry => entry.Points)));
-            Assert.That(restored.Best30.Total, Is.EqualTo(600));
+            Assert.That(restored.Best30.Total, Is.EqualTo(632));
             _target = new PlayerProfileStore(_targetRoot);
             Assert.That(_target.Read().Appearance.AvatarId, Is.EqualTo("miku"));
             Save(_target, "c", "C");
@@ -52,7 +52,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             var repeat = _target.PreviewBackup(_backup);
             Assert.That(repeat.Duplicates, Is.EqualTo(2));
             Assert.That(repeat.Added, Is.Zero);
-            Assert.That(_target.ConfirmImport(repeat.Id).Best30.Total, Is.EqualTo(900));
+            Assert.That(_target.ConfirmImport(repeat.Id).Best30.Total, Is.EqualTo(948));
             var page = _target.ReadHistory(1, 1);
             Assert.That(page.TotalCount, Is.EqualTo(3));
             Assert.That(page.Records.Single().RecordId, Is.EqualTo("b"));
@@ -194,7 +194,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             var history = _target.ReadHistory(0, 10);
             Assert.That(history.TotalCount, Is.EqualTo(3));
             Assert.That(history.Records.Single(p => p.RecordId == "a").ScoreKey, Is.EqualTo("local"));
-            Assert.That(_target.Read().Best30.Total, Is.EqualTo(600));
+            Assert.That(_target.Read().Best30.Total, Is.EqualTo(632));
             string path = Path.Combine(SongPackageStorage.ActivePlayerDirectory(_targetRoot), "PlayHistory.jsonl");
             Assert.That(_target.Summaries.Load(path)["local"].PlayCount, Is.EqualTo(1));
         }
@@ -213,7 +213,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             var restarted = new PlayerProfileStore(_targetRoot);
             Assert.That(restarted.ReadHistory(0, 10).TotalCount, Is.EqualTo(1));
             Assert.Throws<InvalidOperationException>(() => restarted.ConfirmImport(abandoned.Id));
-            Assert.That(restarted.PreviewBackup(_backup).Result.Best30.Total, Is.EqualTo(900));
+            Assert.That(restarted.PreviewBackup(_backup).Result.Best30.Total, Is.EqualTo(948));
         }
 
         [TestCase("modified")]
@@ -250,7 +250,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             catch (OperationCanceledException) { }
             Assert.That(_target.Read().Best30.Total, Is.Zero);
             var preview = await _target.PreviewBackupAsync(_backup);
-            Assert.That(_target.ConfirmImport(preview.Id).Best30.Total, Is.EqualTo(600));
+            Assert.That(_target.ConfirmImport(preview.Id).Best30.Total, Is.EqualTo(632));
         }
 
         [TestCase("")]
@@ -302,9 +302,9 @@ namespace OpenSekai.Tests.EditMode.Packages
             string pointer = Path.Combine(_targetRoot, "PlayerArchives", "active");
             Directory.CreateDirectory(pointer);
             Assert.Catch<IOException>(() => _target.ConfirmImport(preview.Id));
-            Assert.That(new PlayerProfileStore(_targetRoot).Read().Best30.Total, Is.EqualTo(300));
+            Assert.That(new PlayerProfileStore(_targetRoot).Read().Best30.Total, Is.EqualTo(316));
             Directory.Delete(pointer);
-            Assert.That(_target.ConfirmImport(preview.Id).Best30.Total, Is.EqualTo(900));
+            Assert.That(_target.ConfirmImport(preview.Id).Best30.Total, Is.EqualTo(948));
         }
 
         [Test]
@@ -339,7 +339,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             reopened.ConfirmImport(preview.Id);
             Assert.That(reopened.HasCurrentBackup, Is.False);
             Assert.That(reopened.ReadHistory(0, 10).TotalCount, Is.EqualTo(3));
-            Assert.That(reopened.Read().Best30.Total, Is.EqualTo(600));
+            Assert.That(reopened.Read().Best30.Total, Is.EqualTo(632));
             Assert.That(reopened.Summaries.Load(Journal())["A"].Best.RecordId, Is.EqualTo("a"));
             Assert.That(new PlayerProfileStore(_sourceRoot).Summaries.Load(Journal())["A"].PlayCount, Is.EqualTo(2));
         }

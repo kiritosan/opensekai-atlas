@@ -286,15 +286,14 @@ namespace OpenSekai.Tests.EditMode.Charts
             Assert.That(board.Score.life, Is.EqualTo(_config.Life));
         }
 
-        [TestCase(-1d)]
-        [TestCase(10.5d)]
-        [TestCase(2147483648d)]
-        public void InvalidInitialLifeStopsAtPreflight(double authored)
+        [TestCase(-1d, 1000)]
+        [TestCase(10.5d, 10)]
+        [TestCase(2147483648d, 1000)]
+        public void InitialLifeTruncatesAndKeepsTheDefaultOutOfRange(double authored, int expected)
         {
             var chart = Chart(N("NormalTapNote", "tap", 4));
             Add((JObject)chart["entities"][0], V("initialLife", authored));
-            Assert.That(() => Load(chart), Throws.TypeOf<InvalidDataException>()
-                .With.Message.Contains("Initialization.initialLife"));
+            Assert.That(Load(chart).NextRushCompatibility.InitialLife, Is.EqualTo(expected));
         }
 
         [Test]
@@ -439,11 +438,12 @@ namespace OpenSekai.Tests.EditMode.Charts
         }
 
         [Test]
-        public void MeterMustBeNumericWhenPresent()
+        public void MeterIsNotRead()
         {
+            // Upstream does not import meter, so even a reference there changes nothing.
             var chart = Chart(N("NormalTapNote", "tap", 1));
             Add((JObject)chart["entities"][1], R("meter", "tap"));
-            Assert.That(() => Load(chart), Throws.TypeOf<InvalidDataException>().With.Message.Contains("meter"));
+            Assert.That(Load(chart).TotalNoteCount, Is.EqualTo(1));
         }
 
         [Test]
@@ -754,11 +754,11 @@ namespace OpenSekai.Tests.EditMode.Charts
         [TestCase(-1)]
         [TestCase(3.5)]
         [TestCase(6)]
-        public void InvalidFlickDirectionIsRejected(double direction)
+        public void OutOfRangeFlickDirectionReadsAsTheDefault(double direction)
         {
             var flick = N("NormalFlickNote", "flick", 4);
             Add(flick, V("direction", direction));
-            Assert.That(() => Load(Chart(flick)), Throws.TypeOf<InvalidDataException>().With.Message.Contains("direction="));
+            Assert.That(Load(Chart(flick)).Score.NoteArray.Single().Direction, Is.EqualTo(NoteDirection.Default));
         }
 
         [TestCase("NormalTapNote")]
@@ -859,15 +859,16 @@ namespace OpenSekai.Tests.EditMode.Charts
             Assert.That(result.TotalNoteCount, Is.EqualTo(1));
         }
 
-        [TestCase(-1)]
-        [TestCase(1.5)]
-        [TestCase(3)]
-        public void UnknownInitializationRevisionBlocksPlayback(double revision)
+        [TestCase(-1, NextRushRevision.Base)]
+        [TestCase(1.5, NextRushRevision.Sonolus110)]
+        [TestCase(3, NextRushRevision.ApparentElevation)]
+        public void UnknownRevisionsActAsTheNearestRevisionBelow(double revision, NextRushRevision expected)
         {
+            // Upstream compares the revision with >=.
             var json = Chart(N("NormalTapNote", null, 1));
             json["entities"][0]["data"] = new JArray(V("revision", revision));
 
-            Assert.That(() => Load(json), Throws.TypeOf<InvalidDataException>().With.Message.Contains("Initialization.revision"));
+            Assert.That(Load(json).NextRushCompatibility.Revision, Is.EqualTo(expected));
         }
 
         [Test]
@@ -882,7 +883,8 @@ namespace OpenSekai.Tests.EditMode.Charts
             Assert.That(result.NextRushCompatibility.Archetypes
                 .Where(a => a.Status == NextRushEntityStatus.IgnoredByProject)
                 .Select(a => (a.Archetype, a.Count)), Is.EquivalentTo(new[] { ("Skill", 1), ("FeverChance", 1), ("FeverStart", 1) }));
-            Assert.That(result.NextRush.NamedEntities["skill"].Reference("unusedReference"), Is.EqualTo("missing"));
+            Assert.That(result.NextRush.NamedEntities["skill"].Reference("unusedReference"), Is.Null,
+                "a reference that names no entity means none, as upstream reads it");
             Assert.That(result.TotalNoteCount, Is.EqualTo(baseline.TotalNoteCount));
             Assert.That(result.TicksMax, Is.EqualTo(baseline.TicksMax));
             Assert.That(result.Score.NoteArray.Single().MusicScoreInfo.time, Is.EqualTo(baseline.Score.NoteArray.Single().MusicScoreInfo.time));
@@ -899,7 +901,9 @@ namespace OpenSekai.Tests.EditMode.Charts
             Assert.That(() => Load(json), Throws.TypeOf<InvalidDataException>().With.Message.Contains("next"));
 
             ((JArray)json["entities"][0]["data"]).Add(R("firstCamera", "skill"));
-            Assert.That(() => Load(json), Throws.TypeOf<InvalidDataException>().With.Message.Contains("firstCamera"));
+            var report = NextRushCompatibility.Analyze(NextRushChart.Parse(json.ToString()));
+            Assert.That(report.UnsupportedFeatures, Has.None.Contains("firstCamera"), "a skill is no camera");
+            Assert.That(report.InvalidData, Is.Empty);
         }
 
         [Test]
@@ -926,7 +930,7 @@ namespace OpenSekai.Tests.EditMode.Charts
         [TestCase("Stage")]
         [TestCase("CameraChange")]
         [TestCase("StageTransformChange")]
-        public void DynamicStageChartsGoToTheDynamicStageEngine(string archetype)
+        public void DynamicStageChartsGoToTheNextSekaiEngine(string archetype)
         {
             var dynamic = NextRushCompatibility.Analyze(NextRushChart.Parse(Chart(E(archetype, null), N("NormalTapNote", null, 4)).ToString()));
             var plain = NextRushCompatibility.Analyze(NextRushChart.Parse(Chart(N("NormalTapNote", null, 4)).ToString()));
@@ -2416,17 +2420,31 @@ namespace OpenSekai.Tests.EditMode.Charts
         [TestCase("cycle")]
         [TestCase("owner")]
         [TestCase("order")]
-        [TestCase("orphan")]
-        public void InvalidTimescaleGraphsAreRejected(string problem)
+        public void BrokenTimescaleGroupsRefuseTheChartOnlyWhenUsed(string problem)
         {
             var group = E("#TIMESCALE_GROUP", "group", R("first", "first"));
-            var first = E("#TIMESCALE_CHANGE", "first", V("#BEAT", 2), V("#TIMESCALE", 1));
+            var first = E("#TIMESCALE_CHANGE", "first", V("#BEAT", 2), V("#TIMESCALE", 1), R("next", "second"));
             var second = E("#TIMESCALE_CHANGE", "second", V("#BEAT", problem == "order" ? 1 : 2), V("#TIMESCALE", 1));
-            if (problem != "orphan") Add(first, R("next", "second"));
             if (problem == "cycle") Add(second, R("next", "first"));
             if (problem == "owner") Add(second, R("#TIMESCALE_GROUP", "elsewhere"));
+            var tap = N("NormalTapNote", "tap", 4);
+            // Upstream validates every group but errors only when a note asks a broken one for its position.
+            Assert.That(Load(Chart(group, first, second, E("#TIMESCALE_GROUP", "elsewhere"), (JObject)tap.DeepClone()))
+                .TotalNoteCount, Is.EqualTo(1));
+            Add(tap, R("#TIMESCALE_GROUP", "group"));
             Assert.Throws<InvalidDataException>(() =>
-                Load(Chart(group, first, second, E("#TIMESCALE_GROUP", "elsewhere"))));
+                Load(Chart(group, first, second, E("#TIMESCALE_GROUP", "elsewhere"), tap)));
+        }
+
+        [Test]
+        public void TimescaleChangesOutsideEveryChainAreIgnored()
+        {
+            var tap = N("NormalTapNote", "tap", 4);
+            Add(tap, R("#TIMESCALE_GROUP", "group"));
+            var result = Load(Chart(tap, E("#TIMESCALE_GROUP", "group", R("first", "first")),
+                E("#TIMESCALE_CHANGE", "first", V("#BEAT", 2), V("#TIMESCALE", 1)),
+                E("#TIMESCALE_CHANGE", "orphan", V("#BEAT", 3), V("#TIMESCALE", 5))));
+            Assert.That(result.TotalNoteCount, Is.EqualTo(1));
         }
 
         [Test]
@@ -2520,11 +2538,14 @@ namespace OpenSekai.Tests.EditMode.Charts
         [TestCase("segmentPresentation", 2)]
         [TestCase("connectorEase", 99)]
         [TestCase("futureField", 1)]
-        public void UnsupportedFieldsAreNeverSilentlyDropped(string field, double value)
+        public void OutOfRangeValuesReadAsUpstreamImportsThem(string field, double value)
         {
+            // Flags read as non-zero, unknown enum values as the default, and fields upstream does not import not at all.
             var note = N("NormalTapNote", null, 1);
             Add(note, V(field, value));
-            Assert.Throws<InvalidDataException>(() => Load(Chart(note)));
+            var result = Load(Chart(note));
+            Assert.That(result.TotalNoteCount, Is.EqualTo(1));
+            AssertCompletesAutoplay(result);
         }
 
         private sealed class SoundRecorder : LiveViewBase
@@ -3680,7 +3701,6 @@ namespace OpenSekai.Tests.EditMode.Charts
 
         [TestCase("next", "head")]
         [TestCase("prev", "tail")]
-        [TestCase("prev", "missing")]
         [TestCase("next", "self")]
         public void InvalidAttachedNeighborIsRejected(string field, string reference)
         {
@@ -4938,15 +4958,23 @@ namespace OpenSekai.Tests.EditMode.Charts
             Assert.That(holds[1].TailNote.Result, Is.EqualTo(NoteResult.Auto));
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public void CrossChainGeometryRejectsDuplicateEdgesAndSameBeatCycles(bool cycle)
+        [Test]
+        public void CrossChainGeometryRejectsSameBeatCycles()
         {
             var a = N("AnchorNote", "a", 2, -1);
             var b = N("AnchorNote", "b", 2, 1);
-            Assert.That(() => Load(Chart(a, b, Segment("a", "b", "a", "b"),
-                cycle ? Segment("b", "a", "b", "a") : Segment("a", "b", "a", "b"))),
-                Throws.TypeOf<InvalidDataException>().With.Message.Contains(cycle ? "循环" : "重复"));
+            Assert.That(() => Load(Chart(a, b, Segment("a", "b", "a", "b"), Segment("b", "a", "b", "a"))),
+                Throws.TypeOf<InvalidDataException>().With.Message.Contains("循环"));
+        }
+
+        [Test]
+        public void RepeatedCrossChainEdgesDrawOnce()
+        {
+            // Upstream draws both copies over the same place.
+            var a = N("AnchorNote", "a", 2, -1);
+            var b = N("AnchorNote", "b", 2, 1);
+            var chart = Load(Chart(a, b, Segment("a", "b", "a", "b"), Segment("a", "b", "a", "b")));
+            Assert.That(chart.Score.NoteArray.OfType<GuideNote>().Count(), Is.EqualTo(1));
         }
 
         [Test]
@@ -5726,17 +5754,20 @@ namespace OpenSekai.Tests.EditMode.Charts
         }
 
         [Test]
-        public void MissingAndDuplicateConnectorSegmentsAreRefused()
+        public void MissingConnectorSegmentsAreRefusedAndRepeatedOnesPlayOnce()
         {
             var json = Hold();
             var entities = (JArray)json["entities"];
             var connector = entities.OfType<JObject>().First(e => (string)e["archetype"] == "Connector");
             connector.Remove();
             Assert.Throws<InvalidDataException>(() => Load(json));
+            var baseline = Load(Hold());
             json = Hold();
             entities = (JArray)json["entities"];
             entities.Add(entities.OfType<JObject>().First(e => (string)e["archetype"] == "Connector").DeepClone());
-            Assert.Throws<InvalidDataException>(() => Load(json));
+            var repeated = Load(json);
+            Assert.That(repeated.TotalNoteCount, Is.EqualTo(baseline.TotalNoteCount));
+            AssertCompletesAutoplay(repeated);
         }
 
         [Test]
@@ -5753,13 +5784,43 @@ namespace OpenSekai.Tests.EditMode.Charts
         }
 
         [Test]
-        public void ParserRejectsDuplicateNamesFieldsAndNonfiniteNumbers()
+        public void ParserLetsLaterNamesAndFieldsWinAndRejectsNonfiniteNumbers()
         {
-            Assert.Throws<InvalidDataException>(() => NextRushChart.Parse(Chart(N("NormalTapNote", "x", 1), N("NormalTapNote", "x", 2)).ToString()));
+            // As sonolus.py's parse_level_data: later entries replace earlier ones with the same name.
+            var named = NextRushChart.Parse(Chart(N("NormalTapNote", "x", 1), N("NormalTapNote", "x", 2)).ToString());
+            Assert.That(named.NamedEntities["x"].Number("#BEAT"), Is.EqualTo(2));
             var note = N("NormalTapNote", null, 1);
             Add(note, V("#BEAT", 2));
-            Assert.Throws<InvalidDataException>(() => NextRushChart.Parse(Chart(note).ToString()));
+            Assert.That(NextRushChart.Parse(Chart(note).ToString()).Entities.Last().Number("#BEAT"), Is.EqualTo(2));
             Assert.Throws<InvalidDataException>(() => NextRushChart.Parse("{\"bgmOffset\":NaN,\"entities\":[]}"));
+        }
+
+        [Test]
+        public void DanglingReferencesAndStrayNextLinksDoNotStopPlayback()
+        {
+            // A reference to no entity means none upstream; a next on a note no Connector reaches only feeds walks.
+            var tap = N("NormalTapNote", "tap", 1);
+            Add(tap, R("next", "missing"), R("prev", "missing"), R("#TIMESCALE_GROUP", "missing"));
+            var other = N("NormalTapNote", "other", 2);
+            Add(other, R("next", "tap"));
+            var result = Load(Chart(tap, other, E("SimLine", null, R("left", "tap"), R("right", "missing"))));
+            Assert.That(result.TotalNoteCount, Is.EqualTo(2));
+            AssertCompletesAutoplay(result);
+        }
+
+        [Test]
+        public void BpmChangesFollowSonolusOrderAndDefault()
+        {
+            var tap = N("NormalTapNote", "tap", 2);
+            var chart = Chart(tap);
+            var entities = (JArray)chart["entities"];
+            entities.Add(E("#BPM_CHANGE", null, V("#BEAT", 0), V("#BPM", 240)));
+            // The later change at the same beat wins.
+            Assert.That(Load(chart).Score.NoteArray.Single().MusicScoreInfo.time, Is.EqualTo(0.5f));
+            foreach (var change in entities.OfType<JObject>().Where(e => (string)e["archetype"] == "#BPM_CHANGE").ToArray())
+                change.Remove();
+            // Without any change the level runs at 60 BPM.
+            Assert.That(Load(chart).Score.NoteArray.Single().MusicScoreInfo.time, Is.EqualTo(2f));
         }
 
         [Test]

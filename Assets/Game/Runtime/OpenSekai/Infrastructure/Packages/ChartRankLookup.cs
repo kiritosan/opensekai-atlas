@@ -3,14 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Packages;
-using UnityEngine.Networking;
 
 namespace OpenSekai.Infrastructure.Packages
 {
@@ -65,6 +62,9 @@ namespace OpenSekai.Infrastructure.Packages
             if (key == null) return UniTask.FromResult(RankCheck.Known);
             if (string.IsNullOrEmpty(hash))
                 return UniTask.FromResult(new RankCheck(RankCheckOutcome.Unreadable, "缺少谱面文件，无法核验"));
+            // opensekai.com is not asked from the game; what its labels said at download stays on record.
+            if (key.StartsWith("os-", StringComparison.Ordinal))
+                return UniTask.FromResult(new RankCheck(RankCheckOutcome.RetryLater, "opensekai.com 的谱面暂不支持在游戏内核验"));
             return CheckRemoteAsync(key, hash, package.Manifest.playLevel, known => FetchVerdictAsync(key, source, package, hash, known));
         }
 
@@ -123,25 +123,11 @@ namespace OpenSekai.Infrastructure.Packages
             bool readingDetails = true;
             try
             {
-                if (key.StartsWith("os-", StringComparison.Ordinal))
-                {
-                    string id = key.Substring(3);
-                    using var page = Api("https://opensekai.com/web-api/chart.php?id=" + id);
-                    await SonolusClient.SendAsync(page, 1024 * 1024, null, default);
-                    var verdict = ChartRankCache.ParseChart(page.downloadHandler.text, id);
-                    if (verdict == null) throw new InvalidDataException("未能识别上架状态");
-                    // A publisher may replace the file under the same ID. Bind each fresh positive lookup to its bytes.
-                    readingDetails = false;
-                    verdict.ScoreKey = verdict.Ranked ? await PreviewHashAsync(id) : hash;
-                    return verdict;
-                }
-
                 if (!SonolusServerAddress.TryParse(source.SonolusLevelUrl, out var address, out var name, out _))
                     throw new InvalidDataException("无法识别 Sonolus 谱面链接");
                 var client = new SonolusClient(address);
                 var details = await client.ReadLevelDetailsAsync(name, CancellationToken.None);
                 readingDetails = false;
-                await client.CheckNextSekaiPublicationAsync(details.Level, CancellationToken.None);
                 string verified = await VerifyLocalAsync(package, details.Level);
                 if (verified == null && known?.DataHash != null && known.DataHash == details.Level.Data?.Hash)
                     verified = known.ScoreKey;
@@ -174,52 +160,6 @@ namespace OpenSekai.Infrastructure.Packages
             });
         }
 
-        // opensekai.com's JSON API, the one its new site (opensekai.com/next/) reads.
-        private static UnityWebRequest Api(string url)
-        {
-            var request = UnityWebRequest.Get(url);
-            request.timeout = 8;
-            request.SetRequestHeader("Accept", "application/json");
-            return request;
-        }
-
         private static string Hex(byte[] digest) => BitConverter.ToString(digest).Replace("-", "").ToLowerInvariant();
-
-        /// <summary>
-        /// The chartview preview link in opensekai.com's preview answer
-        /// (<c>/web-api/chart-preview.php?id=</c>): <c>{"ok":true,"data":{"chartId":761,"url":"https://chartview.unipjsk.com/preview?cfg=...&amp;mode=preview",...}}</c>.
-        /// </summary>
-        internal static Uri PreviewTarget(string json, string id)
-        {
-            if (JToken.Parse(json) is JObject root && root["ok"]?.Type == JTokenType.Boolean && (bool)root["ok"]
-                && root["data"] is JObject data && data["chartId"]?.Type == JTokenType.Integer && data["chartId"].ToString() == id
-                && data["url"]?.Type == JTokenType.String && SongPackageSource.TryHttps((string)data["url"], out var uri) && uri.IsDefaultPort
-                && uri.Host == "chartview.unipjsk.com" && uri.AbsolutePath == "/preview")
-                return uri;
-            throw new InvalidDataException("无法获取用于核验的谱面数据");
-        }
-
-        internal static async UniTask<string> PreviewHashAsync(string id)
-        {
-            // Read only the preview link. The preview editor, jacket and audio are not needed.
-            using var preview = Api("https://opensekai.com/web-api/chart-preview.php?id=" + id);
-            await SonolusClient.SendAsync(preview, 1024 * 1024, null, default);
-            var uri = PreviewTarget(preview.downloadHandler.text, id);
-            foreach (string field in uri.Query.TrimStart('?').Split('&'))
-            {
-                if (!field.StartsWith("cfg=", StringComparison.Ordinal)) continue;
-                string encoded = Uri.UnescapeDataString(field.Substring(4)).Replace('-', '+').Replace('_', '/');
-                var config = JObject.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(encoded.PadRight((encoded.Length + 3) / 4 * 4, '='))));
-                string url = (string)(config["j"] ?? config["s"]);
-                if (!SongPackageSource.TryHttps(url, out var asset) || !asset.IsDefaultPort ||
-                    asset.Host != "tzi998.oss-cn-shanghai.aliyuncs.com" || !asset.AbsolutePath.StartsWith("/ojskcommunity/", StringComparison.Ordinal)) break;
-                using var chart = UnityWebRequest.Get(asset.AbsoluteUri);
-                chart.timeout = 15;
-                await SonolusClient.SendAsync(chart, 32 * 1024 * 1024, null, default);
-                byte[] bytes = chart.downloadHandler.data;
-                return await UniTask.RunOnThreadPool(() => { using var sha = SHA256.Create(); return Hex(sha.ComputeHash(bytes)); });
-            }
-            throw new InvalidDataException("缺少公开的谱面文件");
-        }
     }
 }

@@ -1,4 +1,7 @@
 using System;
+#if UNITY_IOS && !UNITY_EDITOR
+using System.Runtime.InteropServices;
+#endif
 using System.Text;
 using OpenSekai.Shared.Live.Simulation;
 using UnityEngine;
@@ -9,9 +12,10 @@ namespace Sekai
 	/// Configures Unity's audio output for low latency before the first scene plays anything.
 	///
 	/// The output latency L is everything between "Unity mixed this block" and "the player hears it".
-	/// Unity cannot shorten the device's own path, but it can stop adding to it: on Android the output
-	/// is moved to the device's native sample rate (a resampled stream is refused the low-latency path)
-	/// and the mixing block is aligned to the hardware burst (see <see cref="AudioOutputPlan"/>).
+	/// Unity cannot shorten the device's own path, but it can stop adding to it: on Android and iOS the
+	/// output is moved to the device's native sample rate (a resampled stream is refused the low-latency
+	/// path, and Unity on iOS otherwise falls back to 24 kHz when no sample rate is set) and the mixing
+	/// block is aligned to the hardware burst (see <see cref="AudioOutputPlan"/>).
 	///
 	/// <see cref="AudioSettings.Reset"/> stops every playing sound, so this runs once, at startup, and a
 	/// later route change (headphones plugged in, Bluetooth connecting) is only reported, never re-applied
@@ -28,6 +32,12 @@ namespace Sekai
 		private const int TYPE_BLE_HEADSET = 26;
 		private const int TYPE_BLE_SPEAKER = 27;
 		private const int GET_DEVICES_OUTPUTS = 2;
+		private const int DEFAULT_IOS_SAMPLE_RATE = 48000;
+
+#if UNITY_IOS && !UNITY_EDITOR
+		[DllImport("__Internal")]
+		private static extern string _OpenSekaiAudio_Query(out int sampleRate, out int burstFrames, out int hasBluetooth);
+#endif
 
 		public static string Report { get; private set; } = "audio output not tuned";
 		internal static volatile string LatestRouteReport;
@@ -141,6 +151,14 @@ namespace Sekai
 				}
 
 				outputs = builder.Length > 0 ? builder.ToString() : "none";
+			}
+#elif UNITY_IOS && !UNITY_EDITOR
+			string queriedOutputs = _OpenSekaiAudio_Query(out nativeRate, out nativeBurst, out int hasBluetooth);
+			HasBluetoothOutput = hasBluetooth != 0;
+			outputs = string.IsNullOrEmpty(queriedOutputs) ? "none" : queriedOutputs;
+			if (nativeRate <= 0)
+			{
+				nativeRate = DEFAULT_IOS_SAMPLE_RATE;
 			}
 #endif
 		}

@@ -121,7 +121,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place((RectTransform)library.transform, Vector2.one, Vector2.one, new Vector2(-360f, 0f),
                 new Vector2(176f, SMALL_HEIGHT));
             yield return null;
-            _libraryPicker = new DanLibraryPicker(layer, PickLibrarySong);
+            _libraryPicker = new DanLibraryPicker(layer, PickLibrarySong, stepwise: true);
+            while (_libraryPicker.Steps.MoveNext()) yield return null;
             yield return null;
 
             RectTransform rules = LibraryUi.CreateRect("Rules", left);
@@ -336,7 +337,7 @@ namespace OpenSekai.App.UI
 
         internal void Back()
         {
-            if (_libraryPicker.IsOpen) _libraryPicker.Close();
+            if (_libraryPicker.IsOpen) _libraryPicker.Back();
             else if (_gradePicker.IsOpen) _gradePicker.Close();
             else Close();
         }

@@ -129,7 +129,9 @@ namespace OpenSekai.NextSekai.Live
         {
             TapEffectView tap = _front.TapEffect;
             LongTapEffectView hold = _front.LongTapEffect;
-            return tap != null && hold != null ? new NextSekaiHitEffects(engine, tap, hold, aspectRatio, mirror) : null;
+            return tap != null && hold != null
+                ? new NextSekaiHitEffects(engine, tap, hold, _front.EffectCamera, aspectRatio, mirror)
+                : null;
         }
 
         /// <summary>
@@ -212,6 +214,15 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>The music started: the chart's movie, if any, starts with it.</summary>
         public void MusicPlaybackStarted(double timeline) => LiveViewExt.MusicPlaybackStart(_views, (float)timeline);
 
+        /// <summary>The clock jumped (an intro skip): the background movie follows it.</summary>
+        public void MusicSeek(double timeline) => LiveViewExt.MusicSeek(_views, (float)timeline);
+
+        /// <summary>Shows the skip button in place of the pause button until pressed or <see cref="HideSkip"/>.</summary>
+        public void ShowSkip(Action onSkip) => LiveViewExt.ShowSkip(_views, onSkip);
+
+        /// <summary>Hides the skip button and restores the pause button.</summary>
+        public void HideSkip() => LiveViewExt.HideSkip(_views);
+
         /// <summary>A note was counted (<see cref="SonolusJudgmentTally.Judged"/>): the judgement text, score and combo.</summary>
         public void Judge(int judgment, int points, LiveScore score)
         {
@@ -265,11 +276,23 @@ namespace OpenSekai.NextSekai.Live
             return score.life > 0 ? LiveResultAnimationType.Clear : LiveResultAnimationType.LifeZero;
         }
 
+        /// <summary>
+        /// Scales the stage from Sonolus screen units to the camera's, then moves and scales it on screen as the
+        /// settings ask (<see cref="LiveStageFrame"/>, published by the front view; the touches are mapped back by
+        /// <see cref="NextSekaiTouchInput"/>). Sonolus units are device coordinates with x times the aspect ratio, so
+        /// the frame's shift is in the camera's half extents.
+        /// </summary>
         private void UpdateStageScale()
         {
             float size = BaseCamera != null ? BaseCamera.orthographicSize : 1f;
+            float aspect = BaseCamera != null ? BaseCamera.aspect : 1f;
+            LiveStageFrame frame = LiveStageFrame.Current;
+            Vector2 shift = frame.NdcShift;
+            var position = new Vector3(shift.x * size * aspect, shift.y * size, 0f);
+            float stageScale = size * frame.Scale;
+            if (_stageRoot.localPosition != position) _stageRoot.localPosition = position;
             Vector3 scale = _stageRoot.localScale;
-            if (scale.x != size || scale.y != size) _stageRoot.localScale = new Vector3(size, size, 1f);
+            if (scale.x != stageScale || scale.y != stageScale) _stageRoot.localScale = new Vector3(stageScale, stageScale, 1f);
         }
 
         // The pause button: the controller pauses the run, or leaves it be when it cannot pause now.

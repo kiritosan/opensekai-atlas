@@ -7,7 +7,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
@@ -82,7 +81,6 @@ namespace OpenSekai.Infrastructure.Packages
 
         internal static string SonolusKey(SonolusServerAddress server, string name)
         {
-            if (server?.NextSekaiLevelId(name) != null) return name;
             if (!IsSbuga(server))
                 return UntitledKey(server, name) ?? (CommunityRanks.Find(server, name) != null ? Hashed("community-", server.Key, name) : null);
             return string.IsNullOrWhiteSpace(name) ? null : Hashed("sbuga-", server.Prefix, name);
@@ -97,7 +95,6 @@ namespace OpenSekai.Infrastructure.Packages
 
         internal static bool IsRankedLevel(SonolusServerAddress server, SonolusLevel level) =>
             level != null && (IsSbuga(server) || (UntitledKey(server, level.Name) != null && IsStaffRated(level))
-                || (server?.NextSekaiLevelId(level.Name) != null && level.NextSekaiPublished == true)
                 || CommunityRanks.Approves(server, level));
 
         /// <summary>Whether UntitledCharts' staff rated the level: Staff Pick or Spotlight, both Ranked.</summary>
@@ -115,7 +112,6 @@ namespace OpenSekai.Infrastructure.Packages
 
         internal static Verdict FromLevel(SonolusServerAddress server, SonolusLevel level, string scoreKey)
         {
-            if (server?.NextSekaiLevelId(level.Name) != null && !level.NextSekaiPublished.HasValue) return null;
             return new Verdict
             {
                 Ranked = IsRankedLevel(server, level), Level = (int)Math.Round(level.Rating), DataHash = level.Data?.Hash,
@@ -144,25 +140,6 @@ namespace OpenSekai.Infrastructure.Packages
             }
 
             Save(key, FromWeb(zone, publishedLevel, hash) ?? FromUnreadableResponse(hash, installedLevel));
-        }
-
-        /// <summary>
-        /// The verdict in opensekai.com's chart detail (<c>/web-api/chart.php?id=</c>):
-        /// <c>{"ok":true,"data":{"chart":{"id":761,"zone":"quality","playLevel":34,...}}}</c>.
-        /// Null when the answer is not about this chart or lacks its zone and level.
-        /// </summary>
-        internal static Verdict ParseChart(string json, string id)
-        {
-            if (string.IsNullOrEmpty(json) || !_id.IsMatch(id)) return null;
-            if (!(JToken.Parse(json) is JObject root) || root["ok"]?.Type != JTokenType.Boolean || !(bool)root["ok"]
-                || !(root["data"] is JObject data) || !(data["chart"] is JObject chart)) return null;
-            var chartId = chart["id"];
-            var level = chart["playLevel"];
-            var zone = chart["zone"];
-            if (chartId?.Type != JTokenType.Integer || chartId.ToString() != id
-                || level?.Type != JTokenType.Integer || zone?.Type != JTokenType.String) return null;
-            long value = (long)level;
-            return value is > 0 and <= int.MaxValue ? FromWeb((string)zone, (int)value, null) : null;
         }
 
         private static string PathOf(string key) => Path.Combine(Application.persistentDataPath, "ChartRanks", key + ".json");

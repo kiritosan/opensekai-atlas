@@ -1,6 +1,6 @@
 # 界面首次打开卡顿 · 性能优化交接
 
-更新于 2026-12-01。项目位于 `E:\Projects\OpenSekai`，工作分支为 `dev`。Unity 版本为 6000.6.7f1，目标平台为 Android ARM64 / IL2CPP。首页按页预加载的起点是提交 `ca1abcb5`。在原工作区还可读根目录的 `CLAUDE.md`；其他检出可从 [Android 构建](android-build.md) 和 [测试](testing.md) 入手。
+更新于 2026-12-01。项目位于 `E:\Projects\OpenSekai`，工作分支为 `dev`。Unity 版本为 6000.6.7f1，目标平台为 Android ARM64 / IL2CPP。首页按页预加载的起点是提交 `ca1abcb5`。在原工作区还可读根目录的 `AGENTS.md`；其他检出可从 [Android 构建](android-build.md) 和 [测试](testing.md) 入手。
 
 ## 接手时的状态
 

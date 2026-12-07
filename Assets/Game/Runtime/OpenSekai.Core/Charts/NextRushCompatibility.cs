@@ -32,16 +32,19 @@ namespace OpenSekai.Charts
 
         /// <summary>
         /// The chart uses the dynamic stage (Stage, CameraChange and the Stage*Change entities, the ones classified
-        /// Unsupported). The original engine cannot play it; the dynamic-stage engine (OpenSekai.NextSekai) can.
+        /// Unsupported). The original engine cannot play it; the Next SEKAI engine (OpenSekai.NextSekai) can.
         /// </summary>
         public bool HasDynamicStage => Archetypes.Any(a => a.Status == NextRushEntityStatus.Unsupported);
 
         /// <summary>
-        /// A dynamic-stage chart the dynamic-stage engine can load: it runs the upstream engine itself, so the
-        /// original engine's feature limits do not apply, but malformed data and unknown entities still do.
+        /// The Next SEKAI engine, which runs the upstream play mode itself, can load the chart: nothing in it is
+        /// malformed and every entity is one upstream defines. The original engine's feature limits do not apply.
         /// </summary>
-        public bool IsDynamicStagePlayable => HasDynamicStage && InvalidData.Count == 0
+        public bool IsUpstreamPlayable => InvalidData.Count == 0
             && Archetypes.All(a => a.Status != NextRushEntityStatus.Unknown);
+
+        /// <summary>A dynamic-stage chart the Next SEKAI engine can load.</summary>
+        public bool IsDynamicStagePlayable => HasDynamicStage && IsUpstreamPlayable;
 
         internal NextRushCompatibilityReport(NextRushRevision? revision, int initialLife,
             List<(string, NextRushEntityStatus, int)> archetypes, List<string> unsupported, List<string> invalid)
@@ -130,72 +133,35 @@ namespace OpenSekai.Charts
 
             NextRushRevision? revision = null;
             int initialLife = 1000;
-            var initializations = source.Entities.Where(e => e.Archetype == "Initialization").Take(2).ToArray();
-            if (initializations.Length != 1)
-                invalid.Add("需要且只能有一个 Initialization");
+            // Every Initialization runs upstream and each sets the same configuration, so the last one decides.
+            var initialization = source.Entities.LastOrDefault(e => e.Archetype == "Initialization");
+            if (initialization == null)
+                invalid.Add("缺少 Initialization");
             else
-                revision = AnalyzeInitialization(source, initializations[0], unsupported, invalid, ref initialLife);
+                revision = AnalyzeInitialization(source, initialization, unsupported, ref initialLife);
 
             return new NextRushCompatibilityReport(revision, initialLife, archetypes, unsupported, invalid);
         }
 
-        private static NextRushRevision? AnalyzeInitialization(NextRushChart source, NextRushEntity entity,
-            List<string> unsupported, List<string> invalid, ref int initialLife)
+        private static NextRushRevision AnalyzeInitialization(NextRushChart source, NextRushEntity entity,
+            List<string> unsupported, ref int initialLife)
         {
-            foreach (var field in entity.Fields)
-                if (field != "revision" && field != "initialLife" && field != "firstCamera")
-                    unsupported.Add("Initialization." + field);
+            // Upstream compares the revision with >=, so values past the latest act as the latest and values
+            // below 1 act as the base revision.
+            double value = entity.Number("revision", (int)NextRushRevision.Sonolus110);
+            var revision = value >= (int)NextRushRevision.ApparentElevation ? NextRushRevision.ApparentElevation
+                : value >= (int)NextRushRevision.Sonolus110 ? NextRushRevision.Sonolus110 : NextRushRevision.Base;
 
-            NextRushRevision? revision = null;
-            try
-            {
-                double value = entity.Number("revision", (int)NextRushRevision.Sonolus110);
-                if (value == (int)NextRushRevision.Base || value == (int)NextRushRevision.Sonolus110
-                    || value == (int)NextRushRevision.ApparentElevation)
-                    revision = (NextRushRevision)(int)value;
-                else
-                    unsupported.Add(FormattableString.Invariant($"Initialization.revision={value}"));
-            }
-            catch (InvalidDataException) { invalid.Add("Initialization.revision 需要数值"); }
+            // An integer import truncates. A negative or overlarge life keeps the default.
+            double life = Math.Truncate(entity.Number("initialLife", initialLife));
+            if (life >= 0 && life <= int.MaxValue) initialLife = (int)life;
 
-            try
-            {
-                double value = entity.Number("initialLife", initialLife);
-                if (value < 0 || value > int.MaxValue || value % 1 != 0)
-                    invalid.Add("Initialization.initialLife 需要有效的非负整数");
-                else
-                    initialLife = (int)value;
-            }
-            catch (InvalidDataException) { invalid.Add("Initialization.initialLife 需要数值"); }
-
-            try
-            {
-                // Upstream's own levels write "no camera" as the number 0 instead of a reference.
-                var camera = IsZero(entity, "firstCamera") ? null : entity.Reference("firstCamera");
-                if (camera != null)
-                {
-                    if (source.NamedEntities.TryGetValue(camera, out var target) && target.Archetype == "CameraChange")
-                        unsupported.Add("Initialization.firstCamera");
-                    else
-                        invalid.Add("Initialization.firstCamera 未指向 CameraChange");
-                }
-            }
-            catch (InvalidDataException) { invalid.Add("Initialization.firstCamera 需要实体引用"); }
+            // A reference to anything but a camera reads no camera; the parser already drops dangling references.
+            var camera = entity.Reference("firstCamera");
+            if (camera != null && source.NamedEntities.TryGetValue(camera, out var target) && target.Archetype == "CameraChange")
+                unsupported.Add("Initialization.firstCamera");
 
             return revision;
-        }
-
-        private static bool IsZero(NextRushEntity entity, string field)
-        {
-            if (!entity.Has(field)) return false;
-            try
-            {
-                return entity.Number(field, double.NaN) == 0;
-            }
-            catch (InvalidDataException)
-            {
-                return false;
-            }
         }
     }
 }

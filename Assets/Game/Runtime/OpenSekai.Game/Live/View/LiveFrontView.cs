@@ -128,6 +128,7 @@ namespace Sekai.Live
 		private AccuracyBarView _accuracyBar;
 		private LiveCompanionView _companion;
 		private LiveTouchOverlay _touchOverlay;
+		private LiveStageRoot _stage;
 		private bool _isPlayedHaptic;
 		private int _life;
 		private int _lastScreenWidth;
@@ -209,16 +210,37 @@ namespace Sekai.Live
 			SetupBackgroundMaterial(controller);
 			SetupDeadMask();
 			ResolveChildViews();
+			SetupStage(controller);
 			if (controller?.Settings?.ShowAccuracyBar == true && !_isAuto)
 				_accuracyBar = AccuracyBarView.Create(transform);
 			// The resource pack page's demo has no judging to diagnose.
 			if (LiveTouchOverlay.IsRequested && controller is not LiveDemoController)
-				_touchOverlay = LiveTouchOverlay.Create(transform, liveRoot);
+				_touchOverlay = LiveTouchOverlay.Create(transform, liveRoot, _stage?.Root);
 			// Update lays the view out when the screen size changes; the last step does it once, so until
 			// then it should see nothing new.
 			_lastScreenWidth = Screen.width;
 			_lastScreenHeight = Screen.height;
 		}
+
+		/// <summary>
+		/// Moves the stage's views under their own node when the settings move or scale the stage
+		/// (<see cref="LiveStageRoot"/>), and lays it out. The resource pack page's demo keeps the designed stage.
+		/// </summary>
+		private void SetupStage(BaseLiveController controller)
+		{
+			if (_stage == null && controller is not LiveDemoController)
+			{
+				_stage = LiveStageRoot.Create(liveRoot, controller?.Settings, new[]
+				{
+					TransformOf(laneView), TransformOf(noteShowRateView), TransformOf(judgmentView),
+					TransformOf(judgmentDescriptionView), TransformOf(comboView)
+				});
+			}
+
+			_stage?.Apply(frontViewCamera);
+		}
+
+		private static Transform TransformOf(Component component) => component != null ? component.transform : null;
 
 		private void FinishSetup(FreeLiveBootData boot)
 		{
@@ -249,6 +271,7 @@ namespace Sekai.Live
 			RemoveCompanion();
 			if (_accuracyBar != null) _accuracyBar.Remove();
 			if (_touchOverlay != null) Destroy(_touchOverlay.gameObject);
+			if (_stage != null) LiveStageRoot.Clear();
 			_hitFxSkin?.ResetPlayback();
 			_longTapEffectView?.Clear();
 			CancelMotions();
@@ -419,6 +442,9 @@ namespace Sekai.Live
 
 		/// <summary>The hold effects, for a dynamic stage that plays them from its own engine.</summary>
 		internal LongTapEffectView LongTapEffect => _longTapEffectView;
+
+		/// <summary>The camera the hit effects are drawn by, which a dynamic stage lines up with its own lanes.</summary>
+		internal Camera EffectCamera => effectCamera;
 
 		public override void NativeHitSound(NoteBase note, string cue) => _tapEffect?.PlayNativeCue(note, cue);
 
@@ -679,13 +705,14 @@ namespace Sekai.Live
 			// OpenSekai: desktop windows can be resized during live; keep camera/world-space effects aligned.
 			ResolveCameraReferences();
 			cameraSizeUpdater?.ForceUpdate();
+			_stage?.Apply(frontViewCamera);
 			UpdateBackgroundScale();
 			SetupDeadMask();
 			RefreshTapEffectProjection();
 			if (_accuracyBar != null && frontViewCamera != null)
 			{
 				var line = new Vector3(0f, LiveConfig.JudgmentPositions[0].y, 0f);
-				var point = (liveRoot != null ? liveRoot : transform).TransformPoint(line);
+				var point = (_stage != null ? _stage.Root : liveRoot != null ? liveRoot : transform).TransformPoint(line);
 				if (laneView?.JudgeLineBounds is Bounds bounds)
 					point.y = Mathf.Min(point.y, bounds.min.y);
 				var screen = frontViewCamera.WorldToScreenPoint(point);
@@ -917,7 +944,7 @@ namespace Sekai.Live
 
 		private void SetupNotesView()
 		{
-			Transform parent = liveRoot != null ? liveRoot : transform;
+			Transform parent = _stage != null ? _stage.Root : liveRoot != null ? liveRoot : transform;
 			_notesViewManager = new NotesViewManager();
 			_notesViewManager.Setup(parent);
 		}
@@ -1084,6 +1111,8 @@ namespace Sekai.Live
 				_longTapEffectView.AlignBeamToLine(frontViewCamera, effectCamera, judgmentPoint);
 			}
 			Shader.SetGlobalMatrix(_tapEffectViewMatrixId, effectCamera.worldToCameraMatrix);
+			// The effects are laid out on the stage's base place (the beam above, the Next SEKAI effects' fit); the
+			// effect shader moves them where the stage is after everything else (LiveStageRoot.Apply).
 			Shader.SetGlobalMatrix(_tapEffectProjectionMatrixId, GL.GetGPUProjectionMatrix(effectCamera.projectionMatrix, false));
 		}
 
@@ -1171,6 +1200,7 @@ namespace Sekai.Live
 		private void OnDestroy()
 		{
 			if (_backgroundView != null) _backgroundView.MovieModeChanged -= ApplyBackgroundBrightness;
+			if (_stage != null) LiveStageRoot.Clear();
 			if (_backgroundMaterial != null)
 			{
 				Destroy(_backgroundMaterial);

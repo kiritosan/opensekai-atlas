@@ -73,6 +73,9 @@ namespace OpenSekai.NextSekai
         private const int BLOCK_SLOTS = 18;
         private const int UI_CONFIGURATION_SIZE = 64;
         private const string BPM_CHANGE = "#BPM_CHANGE";
+        // Loop iterations one callback may run. Upstream walks chains at most a few entities long per step; a level
+        // whose references form a cycle would loop forever, and this turns that into a load or play error.
+        private const int LOOP_BUDGET = 1 << 24;
 
         private readonly SonolusEngine _engine;
         private readonly ISonolusPlayHost _host;
@@ -97,6 +100,7 @@ namespace OpenSekai.NextSekai
         private byte[] _states;
         private double[] _spawnOrders;
         private int _current = -1;
+        private int _loopBudget = LOOP_BUDGET;
 
         private int[] _spawnQueue;
         private int _spawnHead;
@@ -421,7 +425,9 @@ namespace OpenSekai.NextSekai
             }
 
             int previous = _current;
+            int previousBudget = _loopBudget;
             _current = entity;
+            _loopBudget = LOOP_BUDGET;
             _breakLevels = 0;
             try
             {
@@ -430,6 +436,7 @@ namespace OpenSekai.NextSekai
             finally
             {
                 _current = previous;
+                _loopBudget = previousBudget;
             }
         }
 

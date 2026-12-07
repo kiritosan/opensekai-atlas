@@ -14,35 +14,21 @@ using UnityEngine.UI;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// The library page: a top bar, the package list on the left (rows or a jacket grid, with
-    /// grouping and sorting above it) and the selected package's details on the right. It draws
-    /// what <see cref="LibraryPresenter"/> hands it and reports input back; it holds no library
-    /// state of its own beyond what is on screen.
+    /// The library page: a top bar, the package list on the left (<see cref="LibraryBrowser"/>: rows
+    /// or a jacket grid, with grouping and sorting above it) and the selected package's details on
+    /// the right. It draws what <see cref="LibraryPresenter"/> hands it and reports input back; it
+    /// holds no library state of its own beyond what is on screen.
     /// </summary>
     internal sealed class LibraryView : ILibraryView, IDisposable
     {
-        private const string THUMBNAIL_DIRECTORY = "JacketThumbnails";
         private const int DETAIL_THUMBNAIL_CAPACITY = 4;
         private const float LIST_COLUMN = 0.48f;
         private const float DETAIL_COLUMN = 0.52f;
-        private const float CONTROLS_GAP = 14f;
-        private const float BROWSE_CONTROL_HEIGHT = LibraryTheme.Layout.CONTROL_HEIGHT;
-        private const float GROUP_DROPDOWN_WIDTH = 216f;
-        private const float SORT_DROPDOWN_WIDTH = 236f;
-
-        // The list's viewport reaches past its column so a selected row can slide and a selected
-        // tile can grow without being clipped; the layout pads the cells back into the column.
-        private const float VIEWPORT_BLEED_LEFT = 8f;
-        private const float VIEWPORT_BLEED_RIGHT = 24f;
-        private const float LIST_PADDING_TOP = 8f;
-        private const float LIST_PADDING_BOTTOM = 0f;
-        private const int MAX_STAGGERED_CELLS = 16;
 
         private readonly GameObject _page;
-        private readonly Dictionary<RectTransform, LibraryCell> _cells = new Dictionary<RectTransform, LibraryCell>();
-        private readonly Dictionary<SongPackageItem, int> _indexByItem = new Dictionary<SongPackageItem, int>();
 
         private LibraryPresenter _presenter;
+        private LibraryBrowser _browser;
         private LibraryViewState _state;
         private IReadOnlyList<SongPackageItem> _items = Array.Empty<SongPackageItem>();
         private SongPackageItem _selected;
@@ -59,20 +45,7 @@ namespace OpenSekai.App.UI
         private Color _glowColor;
         private Color _accentColor;
 
-        private TextMeshProUGUI _countText;
-        private RectTransform _browseControls;
         private TextMeshProUGUI _statusText;
-        private TextMeshProUGUI _emptyText;
-        private LibraryDropdown _groupDropdown;
-        private LibraryDropdown _sortDropdown;
-        private Button _listModeButton;
-        private Button _gridModeButton;
-        private Image _listModeIcon;
-        private Image _gridModeIcon;
-        private LibraryGroupBar _groupBar;
-        private RectTransform _listArea;
-        private VirtualListView _rowList;
-        private VirtualListView _tileList;
         private LibraryDetailPanel _detail;
         private LibraryPreview _preview;
         private bool _startingPlayback;
@@ -98,19 +71,22 @@ namespace OpenSekai.App.UI
             _presented = presented;
         }
 
-        public bool HasList => _rowList != null;
+        public bool HasList => _browser != null && _browser.HasList;
 
         internal bool IsPresented => _presented;
+
+        /// <summary>The package list with its controls: the page's left half.</summary>
+        internal LibraryBrowser Browser => _browser;
 
         /// <summary>The top bar's back button.</summary>
         internal Action BackRequested { get; set; }
 
-        private VirtualListView ActiveList =>
-            _state != null && _state.ViewMode == LibraryViewMode.Grid ? _tileList : _rowList;
+        private VirtualListView ActiveList => _browser.ActiveList;
 
         internal IEnumerable<object> BuildLayout(LibraryPresenter presenter)
         {
             _presenter = presenter;
+            _browser = new LibraryBrowser(presenter);
 
             // A dedicated camera keeps the page self-contained (no ScreenManager camera stack),
             // and makes the UI capturable through camera-based screenshots.
@@ -136,8 +112,9 @@ namespace OpenSekai.App.UI
             RectTransform root = (RectTransform)_page.transform;
             LibraryUi.Stretch(root);
 
-            string cacheDirectory = Path.Combine(Application.temporaryCachePath, THUMBNAIL_DIRECTORY);
+            string cacheDirectory = LibraryBrowser.ThumbnailDirectory;
             _thumbnails = new JacketThumbnails(cacheDirectory);
+            _browser.Thumbnails = _thumbnails;
             _detailThumbnails = new JacketThumbnails(cacheDirectory, JacketThumbnails.DETAIL_SIZE, DETAIL_THUMBNAIL_CAPACITY);
 
             BuildBackground(root);
@@ -163,7 +140,7 @@ namespace OpenSekai.App.UI
             detailRoot.anchorMax = new Vector2(1f, 1f);
             detailRoot.offsetMin = Vector2.zero;
             detailRoot.offsetMax = Vector2.zero;
-            _detail = new LibraryDetailPanel(detailRoot, LIST_PADDING_TOP, PlaySelected, presenter.OpenActionsForSelected, OnDetailsButton, OpenModes,
+            _detail = new LibraryDetailPanel(detailRoot, LibraryBrowser.LIST_PADDING_TOP, PlaySelected, presenter.OpenActionsForSelected, OnDetailsButton, OpenModes,
                 stepwise: true);
             while (_detail.Steps.MoveNext()) yield return null;
             yield return null;
@@ -199,21 +176,23 @@ namespace OpenSekai.App.UI
             bool AtOnce() => atOnce?.Invoke() == true;
             // A hidden library can bind its first screen of jackets across frames while home scrolls.
             bool deferred = !_presented && !AtOnce();
-            _rowList.DeferBinding = _tileList.DeferBinding = deferred;
+            VirtualListView rows = _browser.RowList;
+            VirtualListView tiles = _browser.TileList;
+            rows.DeferBinding = tiles.DeferBinding = deferred;
             _presenter.Refresh();
             if (deferred)
             {
                 yield return null;
                 while (!AtOnce() && !ActiveList.BindNextVisibleCell()) yield return null;
             }
-            _rowList.DeferBinding = _tileList.DeferBinding = false;
+            rows.DeferBinding = tiles.DeferBinding = false;
             // Finished at once halfway through: the rest of the screen is bound now.
             if (deferred && AtOnce()) ActiveList.Refresh();
             // The other layout's cells, one a frame while the page is hidden: the first switch between list
             // and grid made a screenful of them at once (~42 ms for the grid on a Dimensity 8100). Not when
             // the page is finished at once, where they would all land in that frame.
             if (AtOnce()) yield break;
-            VirtualListView other = ActiveList == _rowList ? _tileList : _rowList;
+            VirtualListView other = ActiveList == rows ? tiles : rows;
             other.gameObject.SetActive(true);
             while (!_presented && other.PrewarmCell(_items.Count)) yield return null;
             // A switch while this ran made it the list on show.
@@ -224,44 +203,11 @@ namespace OpenSekai.App.UI
 
         public void Render(LibraryViewState state)
         {
-            bool modeChanged = _state == null || _state.ViewMode != state.ViewMode;
             _state = state;
             _items = state.Listing.Items;
             _selected = state.Selected;
-            _indexByItem.Clear();
-            for (int i = 0; i < _items.Count; i++)
-            {
-                _indexByItem[_items[i]] = i;
-            }
-
-            LibraryListing listing = state.Listing;
-            _countText.text = listing.TotalCount + " 首";
-            RectTransform count = _countText.rectTransform;
-            float countWidth = Mathf.Min(count.rect.width, Mathf.Ceil(_countText.GetPreferredValues(_countText.text).x));
-            _browseControls.offsetMin = new Vector2(count.anchoredPosition.x + countWidth + 16f, -BROWSE_CONTROL_HEIGHT * 0.5f);
-
-            using (FrameSpans.Measure("library.options")) RenderOptions(state);
-            using (FrameSpans.Measure("library.groups")) RenderGroups(listing);
-
-            _rowList.gameObject.SetActive(state.ViewMode == LibraryViewMode.List);
-            _tileList.gameObject.SetActive(state.ViewMode == LibraryViewMode.Grid);
-            if (modeChanged)
-            {
-                // The list that just went off screen gives its cells and jackets back.
-                (state.ViewMode == LibraryViewMode.Grid ? _rowList : _tileList).SetItemCount(0);
-            }
-
-            VirtualListView list = ActiveList;
-            list.SetItemCount(_items.Count);
-            if (_selected != null && _indexByItem.TryGetValue(_selected, out int selectedIndex))
-            {
-                list.ScrollTo(selectedIndex);
-            }
-
-            using (FrameSpans.Measure("library.enter")) if (_presented) PlayEnter(list);
-
-            _emptyText.gameObject.SetActive(_items.Count == 0);
-            _emptyText.text = listing.TotalCount == 0 ? "还没有曲包" : "没有符合条件的谱面";
+            _browser.Render(state);
+            using (FrameSpans.Measure("library.enter")) if (_presented) _browser.PlayEnter();
             ShowDetail();
         }
 
@@ -272,22 +218,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            VirtualListView list = ActiveList;
-            for (int i = 0; i < _items.Count; i++)
-            {
-                SongPackageItem item = _items[i];
-                if (!string.Equals(item.ScoreKey, scoreKey, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                RectTransform root = list.CellAt(i);
-                if (root != null && _cells.TryGetValue(root, out LibraryCell cell))
-                {
-                    cell.UpdateLabels(LibraryModel.SummaryOf(item, _state.History));
-                }
-            }
-
+            _browser.RefreshLabels(item => string.Equals(item.ScoreKey, scoreKey, StringComparison.Ordinal));
             if (_selected != null && string.Equals(_selected.ScoreKey, scoreKey, StringComparison.Ordinal))
             {
                 _detail.ShowScore(_selected, LibraryModel.SummaryOf(_selected, _state.History));
@@ -301,17 +232,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            VirtualListView list = ActiveList;
-            for (int i = 0; i < _items.Count; i++)
-            {
-                SongPackageItem item = _items[i];
-                RectTransform root = item.RankKey == rankKey ? list.CellAt(i) : null;
-                if (root != null && _cells.TryGetValue(root, out LibraryCell cell))
-                {
-                    cell.UpdateLabels(LibraryModel.SummaryOf(item, _state.History));
-                }
-            }
-
+            _browser.RefreshLabels(item => item.RankKey == rankKey);
             if (_selected?.RankKey == rankKey)
             {
                 RefreshAccess(_selected);
@@ -325,15 +246,8 @@ namespace OpenSekai.App.UI
 
         public void SetSelection(SongPackageItem selected, bool reveal = false)
         {
-            SongPackageItem previous = _selected;
             _selected = selected;
-            if (reveal && selected != null && _indexByItem.TryGetValue(selected, out int index))
-            {
-                ActiveList.ScrollTo(index);
-            }
-
-            CellOf(previous)?.SetSelected(false, true);
-            CellOf(selected)?.SetSelected(true, true);
+            _browser.SetSelection(selected, reveal);
             ShowDetail();
         }
 
@@ -560,9 +474,9 @@ namespace OpenSekai.App.UI
                 .WithEase(LibraryTheme.Motion.FADE_EASE)
                 .WithOnComplete(() => _curtain.gameObject.SetActive(false))
                 .Bind(alpha => _curtain.color = WithAlpha(LibraryTheme.Colors.Ground, alpha));
-            if (_rowList != null)
+            if (HasList)
             {
-                PlayEnter(ActiveList);
+                _browser.PlayEnter();
             }
         }
 
@@ -619,17 +533,8 @@ namespace OpenSekai.App.UI
             }
 
             if (_atlasModes?.IsOpen == true) { _atlasModes.Close(); return true; }
-            if (_groupDropdown != null && _groupDropdown.IsOpen)
+            if (_browser != null && _browser.TryCloseDropdown())
             {
-                _groupDropdown.Close();
-                UiSound.Play(UiCue.Collapse);
-                return true;
-            }
-
-            if (_sortDropdown != null && _sortDropdown.IsOpen)
-            {
-                _sortDropdown.Close();
-                UiSound.Play(UiCue.Collapse);
                 return true;
             }
 
@@ -815,11 +720,7 @@ namespace OpenSekai.App.UI
             _curtainMotion.TryCancel();
             _glowMotion.TryCancel();
             _glowMotion = default;
-            foreach (LibraryCell cell in _cells.Values)
-            {
-                cell.Release();
-            }
-
+            _browser?.Release();
             _modes?.Dispose();
             _detail?.Dispose();
             _detail = null;
@@ -871,15 +772,7 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.TextSecondary, UiCue.Back);
             LibraryWidgets.Place((RectTransform)back.transform, leftCenter, leftCenter, Vector2.zero, new Vector2(height, height));
 
-            TextMeshProUGUI title = LibraryWidgets.Label(
-                "Title", bar, "曲库", LibraryTheme.FontSize.PAGE_TITLE, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-            LibraryWidgets.Place(
-                title.rectTransform, leftCenter, leftCenter, new Vector2(height + 16f, 0f), new Vector2(84f, height));
-            _countText = LibraryWidgets.Label(
-                "Count", bar, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.Place(
-                _countText.rectTransform, leftCenter, leftCenter, new Vector2(height + 112f, -5f), new Vector2(124f, height));
-            BuildBrowseControls(bar, overlay);
+            _browser.BuildControls(bar, overlay, height + 16f, LIST_COLUMN);
 
             // Right-aligned actions, laid out from the edge inward.
             float right = AddSettingsButton(bar, _presenter.OpenSettings);
@@ -918,7 +811,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place((RectTransform)atlas.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 new Vector2(-right, 0f), new Vector2(ATLAS_WIDTH, height));
             right += ATLAS_WIDTH + 16f;
-            TMP_InputField search = CreateSearchField(bar, height);
+            TMP_InputField search = LibraryBrowser.CreateSearchField(bar, height);
             RectTransform searchRect = (RectTransform)search.transform;
             searchRect.anchorMin = new Vector2(DETAIL_COLUMN, 0.5f);
             searchRect.anchorMax = new Vector2(1f, 0.5f);
@@ -961,65 +854,6 @@ namespace OpenSekai.App.UI
             return button;
         }
 
-        private static TMP_InputField CreateSearchField(Transform parent, float height) =>
-            LibraryWidgets.TextField("Search", parent, height, "搜索曲名、作者", LibraryIcon.Search);
-
-        private void BuildBrowseControls(RectTransform bar, RectTransform overlay)
-        {
-            const float HEIGHT = BROWSE_CONTROL_HEIGHT;
-            const float MODE_WIDTH = 72f;
-            const float TOGGLE_WIDTH = MODE_WIDTH * 2f + 12f;
-            _browseControls = LibraryUi.CreateRect("Controls", bar);
-            _browseControls.anchorMin = new Vector2(0f, 0.5f);
-            _browseControls.anchorMax = new Vector2(LIST_COLUMN, 0.5f);
-            _browseControls.offsetMax = new Vector2(0f, HEIGHT * 0.5f);
-
-            var layout = _browseControls.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.childAlignment = TextAnchor.MiddleLeft;
-            layout.childControlWidth = true;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = false;
-            layout.childForceExpandHeight = false;
-
-            _groupDropdown = LibraryDropdown.Create(_browseControls, overlay, "分组", GROUP_DROPDOWN_WIDTH, HEIGHT);
-            SetBrowseControlWidth(_groupDropdown.gameObject, 140f, GROUP_DROPDOWN_WIDTH);
-            SetBrowseControlWidth(LibraryUi.CreateRect("DropdownGap", _browseControls).gameObject, 10f, 10f);
-            _sortDropdown = LibraryDropdown.Create(_browseControls, overlay, "排序", SORT_DROPDOWN_WIDTH, HEIGHT);
-            SetBrowseControlWidth(_sortDropdown.gameObject, 152f, SORT_DROPDOWN_WIDTH);
-            LayoutElement space = LibraryUi.CreateRect("Space", _browseControls).gameObject.AddComponent<LayoutElement>();
-            space.minWidth = 6f;
-            space.flexibleWidth = 1f;
-
-            Image toggle = LibraryWidgets.Panel("ViewMode", _browseControls, LibraryTheme.Radius.Pill(HEIGHT), LibraryTheme.Colors.Control);
-            toggle.rectTransform.sizeDelta = new Vector2(TOGGLE_WIDTH, HEIGHT);
-            SetBrowseControlWidth(toggle.gameObject, TOGGLE_WIDTH, TOGGLE_WIDTH);
-            LibraryWidgets.Outline(toggle, HEIGHT * 0.5f);
-            _listModeButton = LibraryWidgets.PillButton(
-                "List", toggle.transform, string.Empty, () => _presenter.SetViewMode(LibraryViewMode.List), MODE_WIDTH, HEIGHT - 8f,
-                LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, LibraryTheme.FontSize.CAPTION, FontStyles.Bold,
-                UiCue.None);
-            _listModeIcon = LibraryWidgets.Icon(_listModeButton.transform, LibraryIcon.List, LibraryTheme.Colors.TextOnAccent, 28f);
-            LibraryWidgets.Place(
-                (RectTransform)_listModeButton.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(4f, 0f), new Vector2(MODE_WIDTH, HEIGHT - 8f));
-            _gridModeButton = LibraryWidgets.PillButton(
-                "Grid", toggle.transform, string.Empty, () => _presenter.SetViewMode(LibraryViewMode.Grid), MODE_WIDTH, HEIGHT - 8f,
-                LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, LibraryTheme.FontSize.CAPTION, FontStyles.Bold,
-                UiCue.None);
-            _gridModeIcon = LibraryWidgets.Icon(_gridModeButton.transform, LibraryIcon.Grid, LibraryTheme.Colors.TextSecondary, 28f);
-            LibraryWidgets.Place(
-                (RectTransform)_gridModeButton.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-4f, 0f), new Vector2(MODE_WIDTH, HEIGHT - 8f));
-        }
-
-        private static void SetBrowseControlWidth(GameObject control, float minimum, float preferred)
-        {
-            LayoutElement size = control.AddComponent<LayoutElement>();
-            size.minWidth = minimum;
-            size.preferredWidth = preferred;
-            size.flexibleWidth = 0f;
-        }
-
         private void BuildListColumn(RectTransform main)
         {
             RectTransform column = LibraryUi.CreateRect("ListColumn", main);
@@ -1027,97 +861,7 @@ namespace OpenSekai.App.UI
             column.anchorMax = new Vector2(LIST_COLUMN, 1f);
             column.offsetMin = Vector2.zero;
             column.offsetMax = Vector2.zero;
-
-            _groupBar = LibraryGroupBar.Create(column);
-            LibraryWidgets.TopStrip((RectTransform)_groupBar.transform, 0f, 0f, 0f, LibraryGroupBar.HEIGHT);
-
-            _listArea = LibraryUi.CreateRect("ListArea", column);
-            LibraryUi.Stretch(_listArea);
-
-            _rowList = CreateList(
-                "Rows",
-                width => VirtualListLayout.Rows(
-                    width, LibraryTheme.Layout.ROW_HEIGHT, LibraryTheme.Layout.ROW_SPACING,
-                    LIST_PADDING_TOP, LIST_PADDING_BOTTOM, VIEWPORT_BLEED_LEFT, VIEWPORT_BLEED_RIGHT),
-                parent => Register(new LibraryRowCell(parent, OnCellClicked)));
-            _tileList = CreateList(
-                "Tiles",
-                width => VirtualListLayout.Grid(
-                    width, LibraryTheme.Layout.GRID_COLUMNS, LibraryTheme.Layout.GRID_SPACING_X,
-                    LibraryTheme.Layout.GRID_SPACING_Y, LibraryTheme.Layout.GRID_TITLE_HEIGHT,
-                    LIST_PADDING_TOP, LIST_PADDING_BOTTOM, VIEWPORT_BLEED_LEFT, VIEWPORT_BLEED_RIGHT),
-                parent => Register(new LibraryTileCell(parent, OnCellClicked)));
-            _tileList.gameObject.SetActive(false);
-
-            _emptyText = LibraryWidgets.Label(
-                "Empty", _listArea, string.Empty, LibraryTheme.FontSize.ROW_TITLE, LibraryTheme.Colors.TextMuted,
-                FontStyles.Normal, TextAlignmentOptions.Center);
-            LibraryUi.Stretch(_emptyText.rectTransform);
-            _emptyText.gameObject.SetActive(false);
-        }
-
-        private VirtualListView CreateList(
-            string name, Func<float, VirtualListLayout> layoutForWidth, Func<RectTransform, RectTransform> createCell)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(ScrollRect));
-            go.transform.SetParent(_listArea, false);
-            LibraryWidgets.Inset((RectTransform)go.transform, -VIEWPORT_BLEED_LEFT, 0f, -VIEWPORT_BLEED_RIGHT, 0f);
-
-            // An invisible graphic lets a drag that starts between cells still scroll the list.
-            Image dragSurface = go.AddComponent<Image>();
-            dragSurface.color = new Color32(0, 0, 0, 0);
-
-            RectTransform viewport = LibraryUi.CreateRect("Viewport", go.transform);
-            viewport.gameObject.AddComponent<RectMask2D>();
-            LibraryUi.Stretch(viewport);
-            RectTransform content = LibraryUi.CreateRect("Content", viewport);
-
-            ScrollRect scroll = go.GetComponent<ScrollRect>();
-            scroll.viewport = viewport;
-            scroll.content = content;
-            scroll.horizontal = false;
-            scroll.vertical = true;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.decelerationRate = 0.135f;
-            scroll.scrollSensitivity = 40f;
-            return VirtualListView.Attach(scroll, layoutForWidth, createCell, BindCell, ReleaseCell);
-        }
-
-        private RectTransform Register(LibraryCell cell)
-        {
-            _cells[cell.Root] = cell;
-            return cell.Root;
-        }
-
-        private void BindCell(RectTransform root, int index)
-        {
-            SongPackageItem item = _items[index];
-            _cells[root].Bind(
-                item, LibraryModel.SummaryOf(item, _state?.History), ReferenceEquals(item, _selected), _thumbnails);
-        }
-
-        private void ReleaseCell(RectTransform root)
-        {
-            _cells[root].Release();
-        }
-
-        private void OnCellClicked(LibraryCell cell)
-        {
-            if (cell.Item != null)
-            {
-                _presenter.Select(cell.Item);
-            }
-        }
-
-        private LibraryCell CellOf(SongPackageItem item)
-        {
-            if (item == null || !_indexByItem.TryGetValue(item, out int index))
-            {
-                return null;
-            }
-
-            RectTransform root = ActiveList.CellAt(index);
-            return root != null ? _cells[root] : null;
+            _browser.BuildList(column);
         }
 
         private void PlaySelected(bool isAuto)
@@ -1128,86 +872,11 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private void RenderOptions(LibraryViewState state)
-        {
-            var groupLabels = new string[LibraryModel.GroupKeys.Count];
-            int selected = 0;
-            for (int i = 0; i < groupLabels.Length; i++)
-            {
-                groupLabels[i] = LibraryModel.Label(LibraryModel.GroupKeys[i]);
-                if (LibraryModel.GroupKeys[i] == state.GroupKey)
-                {
-                    selected = i;
-                }
-            }
-
-            _groupDropdown.SetOptions(groupLabels, selected, index => _presenter.SetGroupMode(LibraryModel.GroupKeys[index]));
-
-            var sortLabels = new string[LibraryModel.SortKeys.Count];
-            selected = 0;
-            for (int i = 0; i < sortLabels.Length; i++)
-            {
-                sortLabels[i] = LibraryModel.Label(LibraryModel.SortKeys[i]);
-                if (LibraryModel.SortKeys[i] == state.SortKey)
-                {
-                    selected = i;
-                }
-            }
-
-            _sortDropdown.SetOptions(sortLabels, selected, index => _presenter.SetSort(LibraryModel.SortKeys[index]));
-
-            ShowModeButton(_listModeButton, _listModeIcon, state.ViewMode == LibraryViewMode.List);
-            ShowModeButton(_gridModeButton, _gridModeIcon, state.ViewMode == LibraryViewMode.Grid);
-        }
-
-        private static void ShowModeButton(Button button, Image icon, bool active)
-        {
-            button.targetGraphic.color = active ? LibraryTheme.Colors.TextPrimary : new Color32(255, 255, 255, 0);
-            icon.color = active ? LibraryTheme.Colors.TextOnAccent : LibraryTheme.Colors.TextSecondary;
-        }
-
-        private void RenderGroups(LibraryListing listing)
-        {
-            bool grouped = listing.Groups.Count > 0;
-            _groupBar.gameObject.SetActive(grouped);
-            float top = 0f;
-            if (grouped)
-            {
-                _groupBar.Set(listing.MatchCount, listing.Groups, listing.SelectedGroup, _presenter.SelectGroup);
-                top += LibraryGroupBar.HEIGHT + CONTROLS_GAP;
-            }
-
-            // Without a group bar the list takes the row it would have used.
-            _listArea.offsetMax = new Vector2(0f, -top);
-        }
-
-        /// <summary>Fades the visible cells in one after another, top to bottom.</summary>
         /// <summary>
         /// Nothing on the page moves: the curtain is up, the list has cascaded in and is not flinging. The song
         /// preview starts only then; starting a streamed clip holds the frame ~32 ms on a Dimensity 8100.
         /// </summary>
-        private bool IsStill() =>
-            Time.unscaledTime >= _movingUntil && !_curtainMotion.IsActive() && _rowList != null && !ActiveList.IsFlinging;
-
-        private float _movingUntil;
-
-        private void PlayEnter(VirtualListView list)
-        {
-            _movingUntil = Mathf.Max(_movingUntil,
-                Time.unscaledTime + MAX_STAGGERED_CELLS * LibraryTheme.Motion.STAGGER + LibraryTheme.Motion.STANDARD);
-            int order = 0;
-            for (int index = list.FirstActiveIndex; index < list.EndActiveIndex; index++)
-            {
-                RectTransform root = list.CellAt(index);
-                if (root == null)
-                {
-                    continue;
-                }
-
-                _cells[root].PlayEnter(Mathf.Min(order, MAX_STAGGERED_CELLS) * LibraryTheme.Motion.STAGGER);
-                order++;
-            }
-        }
+        private bool IsStill() => !_curtainMotion.IsActive() && _browser.IsStill;
 
         private void ShowDetail()
         {
@@ -1277,8 +946,7 @@ namespace OpenSekai.App.UI
         /// <summary>Moves the background glow and the dropdown accents to a jacket's colors.</summary>
         private void SetPalette(JacketPalette palette)
         {
-            _groupDropdown.SetAccent(palette.Accent);
-            _sortDropdown.SetAccent(palette.Accent);
+            _browser.SetAccent(palette.Accent);
 
             Color fromGlow = _glowColor;
             Color fromAccent = _accentColor;

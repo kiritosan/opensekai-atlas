@@ -82,7 +82,7 @@ namespace OpenSekai.Tests.EditMode.Live
         public void TheOverlayDrawsTheJudgedPositionAndLane()
         {
             _parent = new GameObject("Live root");
-            LiveTouchOverlay overlay = LiveTouchOverlay.Create(_parent.transform, null);
+            LiveTouchOverlay overlay = LiveTouchOverlay.Create(_parent.transform, null, null);
             Assert.That(LiveInputRouter.TouchObserver, Is.SameAs(overlay));
 
             var position = new Vector3(1.5f, -2.25f, 99f);

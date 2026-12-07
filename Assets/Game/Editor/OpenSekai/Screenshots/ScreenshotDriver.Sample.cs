@@ -121,7 +121,7 @@ namespace OpenSekai.EditorTools.Screenshots
             Call("SetViewMode", LibraryViewMode.List);
             yield return new WaitForSecondsRealtime(1f);
 
-            var sort = (LibraryDropdown)view.GetType().GetField("_sortDropdown", ANY).GetValue(view);
+            LibraryDropdown sort = view.Browser.SortDropdown;
             sort.GetType().GetMethod("Toggle", ANY).Invoke(sort, null);
             yield return new WaitForSecondsRealtime(0.6f);
             yield return Capture(shot, stem + "-dropdown", "the sort dropdown open", null);

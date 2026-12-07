@@ -33,6 +33,29 @@ namespace OpenSekai.Tests.Core
             }
         }
 
+        [TestCase(16.0 / 9.0, -1.2249)]
+        [TestCase(16.0 / 9.0, -2.4812)]
+        [TestCase(4.0 / 3.0, -2.4812)]
+        public void ALaneLightIsReadBackWhereverItsQuadStartsAndEnds(double aspectRatio, double bottom)
+        {
+            double scale = SonolusHitGeometry.StageScale(aspectRatio);
+            var quad = new double[8];
+            SonolusHitGeometry.LaneLineQuad(-2.5, -1.5, bottom * scale, scale, scale, quad);
+
+            Assert.That(SonolusHitGeometry.ReadLaneLight(quad, scale, out double lane, out double width), Is.True);
+            Assert.That(lane, Is.EqualTo(-2.0).Within(TOLERANCE));
+            Assert.That(width, Is.EqualTo(1.0).Within(TOLERANCE));
+        }
+
+        [Test]
+        public void ADegenerateLaneLightIsNotRead()
+        {
+            var quad = new double[8];
+            double vanish = 1.092607;
+            quad[1] = vanish;
+            Assert.That(SonolusHitGeometry.ReadLaneLight(quad, 1.0, out _, out _), Is.False);
+        }
+
         [TestCase(16.0 / 9.0)]
         [TestCase(4.0 / 3.0)]
         [TestCase(21.0 / 9.0)]
@@ -127,6 +150,142 @@ namespace OpenSekai.Tests.Core
             Span<double> map = stackalloc double[9];
             SonolusHitGeometry.Map(flat, square, map);
             AssertIdentity(map, 0);
+        }
+
+        [TestCase(-4.5, 0.0, 1.0)]
+        [TestCase(-4.0, 90.0, 0.8145)]
+        [TestCase(4.0, 180.0, 1.0)]
+        [TestCase(2.5, 270.0, 1.2)]
+        [TestCase(-3.0, 45.0, 0.7)]
+        public void LinearShearLaneMatchesTrueLaneUnderRotationAndScale(double trueLane, double degrees, double zoom)
+        {
+            double scale = 1.0;
+            Span<double> reference = stackalloc double[8];
+            Span<double> rotated = stackalloc double[8];
+            Span<double> map = stackalloc double[9];
+            SonolusHitGeometry.Reference(SonolusParticleKind.Linear, trueLane, 0.0, scale, reference);
+            TransformQuad(reference, degrees, zoom, 0.3, -0.2, rotated);
+
+            double recovered = SonolusHitGeometry.LinearShearLane(rotated);
+            Assert.That(recovered, Is.EqualTo(trueLane).Within(1e-6));
+
+            // With the true lane, the standing map is a pure similarity transform (zero shear), so a vertical line on
+            // the default stage rotates by exactly the stage's angle.
+            SonolusHitGeometry.Map(reference, rotated, map);
+            double x = trueLane * SonolusHitGeometry.LANE_WIDTH;
+            double y0 = SonolusHitGeometry.JUDGE_Y, y1 = y0 + 2.0 * SonolusHitGeometry.LANE_WIDTH;
+            var p0 = SonolusHitGeometry.Apply(map, x, y0);
+            var p1 = SonolusHitGeometry.Apply(map, x, y1);
+            double radians = degrees * Math.PI / 180.0;
+            double expectedDx = -Math.Sin(radians), expectedDy = Math.Cos(radians);
+            double dx = p1.X - p0.X, dy = p1.Y - p0.Y;
+            double len = Math.Sqrt(dx * dx + dy * dy);
+            Assert.That(dx / len, Is.EqualTo(expectedDx).Within(1e-6));
+            Assert.That(dy / len, Is.EqualTo(expectedDy).Within(1e-6));
+        }
+
+        [TestCase(0.0)]
+        [TestCase(90.0)]
+        [TestCase(180.0)]
+        public void NoteLaneMapMatchesTiltedAndRotatedStageEdges(double degrees)
+        {
+            // ENDYMION opening (stageTilt = 0.6, lane = -4, size = 1): top y = 1.412 exceeds default VANISH_Y (1.0926).
+            Span<double> baseLane = stackalloc double[] { -1.783, -2.5776, -0.1168, 1.412, -0.0701, 1.412, -1.0698, -2.5776 };
+            Span<double> baseLinear = stackalloc double[] { -0.9497, -0.582443, -1.0447, -0.2026, -0.6648, -0.2026, -0.5698, -0.582443 };
+            Span<double> laneQuad = stackalloc double[8];
+            Span<double> linearQuad = stackalloc double[8];
+            TransformQuad(baseLane, degrees, 1.0, 0.0, 0.0, laneQuad);
+            TransformQuad(baseLinear, degrees, 1.0, 0.0, 0.0, linearQuad);
+
+            Span<double> clipped = stackalloc double[8];
+            Span<double> reference = stackalloc double[8];
+            Span<double> map = stackalloc double[9];
+            Assert.That(SonolusHitGeometry.ClipLaneQuadToJudgeLine(laneQuad, linearQuad[0], linearQuad[1], linearQuad[6], linearQuad[7], clipped), Is.True);
+            SonolusHitGeometry.LaneLightReferenceFromJudgeLine(-5.0, -3.0, 1.0, reference);
+            SonolusHitGeometry.Map(reference, clipped, map);
+
+            // Both judge-line corners and far-end corners land on the tilted/rotated stage's edges.
+            for (int corner = 0; corner < 4; corner++)
+            {
+                var (x, y) = SonolusHitGeometry.Apply(map, reference[corner * 2], reference[corner * 2 + 1]);
+                Assert.That(x, Is.EqualTo(clipped[corner * 2]).Within(1e-6));
+                Assert.That(y, Is.EqualTo(clipped[corner * 2 + 1]).Within(1e-6));
+            }
+        }
+
+        [TestCase(0.0)]
+        [TestCase(90.0)]
+        [TestCase(180.0)]
+        public void EmptyLaneMapStaysInFrontOfVanishingLineWhenStageTiltsOrRotates(double degrees)
+        {
+            // ENDYMION opening empty tap (stageTilt = 0.6): top y = 1.5989 exceeds default VANISH_Y (1.0926).
+            Span<double> baseEmpty = stackalloc double[] { 0.0, -2.5776, 0.0, 1.5989, 0.0077, 1.5989, 0.3566, -2.5776 };
+            Span<double> emptyQuad = stackalloc double[8];
+            TransformQuad(baseEmpty, degrees, 1.0, 0.0, 0.0, emptyQuad);
+
+            Span<double> reference = stackalloc double[8];
+            Span<double> map = stackalloc double[9];
+            SonolusHitGeometry.EmptyLaneReference(0.5, 1.0, 1.0, reference);
+            SonolusHitGeometry.Map(reference, emptyQuad, map);
+
+            for (int corner = 0; corner < 4; corner++)
+            {
+                var (x, y) = SonolusHitGeometry.Apply(map, reference[corner * 2], reference[corner * 2 + 1]);
+                Assert.That(x, Is.EqualTo(emptyQuad[corner * 2]).Within(1e-6));
+                Assert.That(y, Is.EqualTo(emptyQuad[corner * 2 + 1]).Within(1e-6));
+            }
+
+            // Midpoint of the default lane stays strictly inside the screen-space strip with positive projective w.
+            double midX = (reference[0] + reference[2] + reference[4] + reference[6]) * 0.25;
+            double midY = (reference[1] + reference[3] + reference[5] + reference[7]) * 0.25;
+            double w = map[6] * midX + map[7] * midY + map[8];
+            Assert.That(w, Is.GreaterThan(0.1));
+        }
+
+        [TestCase(0.0)]
+        [TestCase(90.0)]
+        [TestCase(180.0)]
+        [TestCase(270.0)]
+        public void MapKeepsPositiveHomogeneousWAcrossMappedCorners(double degrees)
+        {
+            Span<double> reference = stackalloc double[8];
+            Span<double> target = stackalloc double[8];
+            Span<double> map = stackalloc double[9];
+            Span<double> composed = stackalloc double[9];
+            Span<double> fit = stackalloc double[9];
+            SonolusHitGeometry.Identity(fit);
+            SonolusHitGeometry.LaneLightReferenceFromJudgeLine(-4.0, -1.0, 1.0, reference);
+            // Stronger perspective convergence than the default stage (as in ENDYMION's stageTilt and tilted lanes).
+            Span<double> tilted = stackalloc double[8]
+            {
+                -0.9328, -0.5824,
+                -0.1954, 0.8587,
+                -0.0651, 0.8587,
+                -0.2332, -0.5824,
+            };
+            TransformQuad(tilted, degrees, 1.0, 0.35, -0.25, target);
+
+            SonolusHitGeometry.Map(reference, target, map);
+            SonolusHitGeometry.Multiply(map, fit, composed);
+
+            for (int corner = 0; corner < 4; corner++)
+            {
+                double x = reference[corner * 2], y = reference[corner * 2 + 1];
+                Assert.That(map[6] * x + map[7] * y + map[8], Is.GreaterThan(0.0), $"map corner {corner}");
+                Assert.That(composed[6] * x + composed[7] * y + composed[8], Is.GreaterThan(0.0), $"composed corner {corner}");
+            }
+        }
+
+        private static void TransformQuad(ReadOnlySpan<double> src, double degrees, double zoom, double tx, double ty, Span<double> dst)
+        {
+            double radians = degrees * Math.PI / 180.0;
+            double c = Math.Cos(radians), s = Math.Sin(radians);
+            for (int i = 0; i < 8; i += 2)
+            {
+                double x = src[i] * zoom, y = src[i + 1] * zoom;
+                dst[i] = c * x - s * y + tx;
+                dst[i + 1] = s * x + c * y + ty;
+            }
         }
 
         // A convex quad, corners in order around it, as the engine gives them.

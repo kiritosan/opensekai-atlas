@@ -196,7 +196,7 @@ namespace Sekai.Core.Live
 			if (bootData != null)
 			{
 				EnsureBackgroundTextureSizeForCurrentScreen();
-				ScreenConfig.DownResolution(ConvertQualityType(bootData.MVQualityType));
+				ScreenConfig.ApplyLiveResolution(Settings?.RenderResolution ?? ScreenConfig.RESOLUTION_AUTO, ConvertQualityType(bootData.MVQualityType));
 			}
 
 			ApplicationLocalSettings localSettings = ApplicationLocalSettings.LoadFromStorage();

@@ -32,6 +32,9 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>The player's frame rate limit (FramerateUtility); 0 follows the display.</summary>
         public int FrameRateLimit { get; set; }
 
+        /// <summary>The player's live render resolution (ScreenConfig.SupportedResolutions); 0 sizes it from the screen density.</summary>
+        public int RenderResolution { get; set; }
+
         /// <summary>
         /// The boot the original live's views are set up with around the stage (its background, score, combo,
         /// judgement text and result effect, with the resource pack's skins); it carries no chart. The live takes

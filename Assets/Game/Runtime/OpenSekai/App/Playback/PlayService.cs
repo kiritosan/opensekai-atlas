@@ -160,9 +160,10 @@ namespace OpenSekai.App.Playback
                     ((await ChartRankLookup.ReadInstalledAsync(SongPackageSource.Read(entry), entry))?.Matches(chartHash, entry.Manifest.playLevel) == true));
                 if (stageLevel != null)
                 {
-                    // Dynamic-stage charts run on their own engine and scene (docs/plans/next-sekai-stage-engine.md).
+                    // Dynamic-stage charts, and those the original engine refuses, run on their own engine and scene
+                    // (docs/plans/next-sekai-stage-engine.md).
                     if (request.Practice != null || request.DanSong != null || request.ConstantScroll || request.Death || request.Perfect)
-                        return Result(PlayStartStatus.Failed, "动态舞台谱面暂不支持练习、段位和特殊模式。");
+                        return Result(PlayStartStatus.Failed, "此谱面由 Next SEKAI 引擎运行，暂不支持练习、段位和特殊模式。");
                     _surface.BeginSession(chartHash);
                     progress?.Invoke("正在加载音乐…");
                     audioRegistrationStarted = true;
@@ -170,7 +171,7 @@ namespace OpenSekai.App.Playback
                         await RegisterTemporaryAudio(temporary, cancellationToken);
                     else if (!await _audio.RegisterAsync(entry, cancellationToken))
                         return Result(PlayStartStatus.Failed, "无法加载音乐文件。");
-                    progress?.Invoke("正在加载动态舞台引擎…");
+                    progress?.Invoke("正在加载 Next SEKAI 引擎…");
                     await NextSekaiEngineCache.LoadAsync();
                     cancellationToken.ThrowIfCancellationRequested();
                     // The stage is drawn among the original live's views, with the resource pack's skins.
@@ -195,7 +196,7 @@ namespace OpenSekai.App.Playback
                     using (FrameSpans.Measure("play.enter"))
                     {
                         _surface.ForceFinishTransition();
-                        _surface.EnterDynamicStage();
+                        _surface.EnterNextSekaiEngine();
                     }
                     transitionAccepted = true;
                     // The live owns the skins now and releases them when it goes.
@@ -203,13 +204,10 @@ namespace OpenSekai.App.Playback
                     string started = request.IsAuto ? "正在开始自动演奏…" : "正在开始游玩…";
                     return new PlayStartResult(PlayStartStatus.Started, started, materialDiagnostics.ToArray());
                 }
-                if (chart == null || !chart.HasPlayableNotes)
-                {
-                    if (chart?.NextRush == null || chart.Score?.HasVisualNotes != true)
-                        return Result(PlayStartStatus.Failed, "没有可游玩的音符。");
-                    if (!request.IsAuto)
-                        return Result(PlayStartStatus.Failed, "此谱面仅含装饰，请选择「自动演奏」。");
-                }
+                // A NextRUSH+ chart of decoration only plays as upstream does, through to its end. With nothing to
+                // judge it scores 0 (ScoreLogic) and earns no award or Ranking points.
+                if ((chart == null || !chart.HasPlayableNotes) && (chart?.NextRush == null || chart.Score?.HasVisualNotes != true))
+                    return Result(PlayStartStatus.Failed, "没有可游玩的音符。");
                 _surface.BeginSession(chartHash);
                 cancellationToken.ThrowIfCancellationRequested();
                 progress?.Invoke("正在加载音乐…");
@@ -318,8 +316,8 @@ namespace OpenSekai.App.Playback
         }
 
         /// <summary>
-        /// Reads and compiles the chart. A NextRUSH+ chart with a dynamic stage is not compiled: it comes back as
-        /// the Sonolus level the dynamic-stage engine runs, with a null chart.
+        /// Reads and compiles the chart. A NextRUSH+ chart with a dynamic stage, or one the original engine refuses
+        /// but the Next SEKAI engine can load, comes back as the Sonolus level that engine runs, with a null chart.
         /// </summary>
         private static (SongPackage entry, RuntimeChartDefinition chart, string hash, StageLevel stageLevel) PrepareChart(
             PlayRequest request, SongPackage cached, ChartConversionSettings config, PlaybackSettingsSnapshot settings,
@@ -334,22 +332,38 @@ namespace OpenSekai.App.Playback
             string hash = temporary?.ChartHash ?? SongPackageHash.Compute(entry.ScorePath);
             NextRushChart nextRush = temporary?.Chart
                 ?? (RuntimeChartLoader.IsNextRushChart(entry) ? NextRushChartLoader.ReadFile(entry.ScorePath) : null);
-            if (nextRush != null)
+            if (nextRush == null)
             {
-                if (DynamicStageSwitch.Plays(NextRushCompatibility.Analyze(nextRush)))
-                {
-                    using Stream level = temporary != null
-                        ? new MemoryStream(temporary.ChartData, writable: false)
-                        : File.OpenRead(entry.ScorePath);
-                    return (entry, null, hash, StageLevel.Load(level));
-                }
+                var document = RuntimeChartLoader.Load(entry, config, settings.ShowSimultaneousLine, settings.IsMirror);
+                token.ThrowIfCancellationRequested();
+                return (entry, document, hash, null);
             }
 
-            var chart = nextRush != null
-                ? NextRushChartLoader.Load(nextRush, config, settings.ShowSimultaneousLine, settings.IsMirror)
-                : RuntimeChartLoader.Load(entry, config, settings.ShowSimultaneousLine, settings.IsMirror);
+            var report = NextRushCompatibility.Analyze(nextRush);
+            if (NextSekaiEngineSwitch.Plays(report)) return (entry, null, hash, LoadStageLevel(entry, temporary));
+            RuntimeChartDefinition chart;
+            try
+            {
+                chart = NextRushChartLoader.Load(nextRush, config, settings.ShowSimultaneousLine, settings.IsMirror);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException && NextSekaiEngineSwitch.TakesRefused(report))
+            {
+                // The upstream play mode has none of the original engine's structural limits.
+                Debug.Log("[PlayService] The original engine refused the chart, so the Next SEKAI engine plays it: "
+                    + exception.GetType().Name + ": " + exception.Message);
+                return (entry, null, hash, LoadStageLevel(entry, temporary));
+            }
+
             token.ThrowIfCancellationRequested();
             return (entry, chart, hash, null);
+        }
+
+        private static StageLevel LoadStageLevel(SongPackage entry, TemporarySongPackage temporary)
+        {
+            using Stream level = temporary != null
+                ? new MemoryStream(temporary.ChartData, writable: false)
+                : File.OpenRead(entry.ScorePath);
+            return StageLevel.Load(level);
         }
 
         /// <summary>A run started from the result page's retry button names the run it retries.</summary>
@@ -382,6 +396,7 @@ namespace OpenSekai.App.Playback
                 VisualLatencyMs = data.VisualLatencyMs,
                 JudgeOffsetMs = data.JudgeOffsetMs,
                 FrameRateLimit = settings.FrameRateLimit,
+                RenderResolution = settings.RenderResolution,
                 PackageDirectory = request.PackageDirectory ?? entry.RootDirectory,
                 Title = manifest.title,
                 Difficulty = manifest.musicDifficultyType,

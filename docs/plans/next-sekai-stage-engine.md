@@ -1,8 +1,10 @@
-# Next SEKAI 动态舞台引擎计划
+# Next SEKAI 引擎计划
 
+> **名称（2026-12-05）**：原称「动态舞台引擎」。它从那天起也运行原生加载器拒绝的普通谱面（第 7 节决策 2），所以改称「Next SEKAI 引擎」，与程序集 `OpenSekai.NextSekai` 和场景 `NextSekaiLive` 一致；代码里指引擎的标识符同步改名（`NextSekaiEngineSwitch`、`EnterNextSekaiEngine`、`PlayResult.IsNextSekaiEngine`、`RankingEligibility.NextSekaiEngine`），指「谱面带动态舞台」的 `HasDynamicStage`、`IsDynamicStagePlayable` 不变。文件名保留。
+>
 > 状态：S0–S3 已完成并通过真机验收（2026-12-04）；S4 进行中：背景、HUD、曲目信息页、暂停、结算特效、打击音效、打击光效（原引擎打击特效，随舞台形变映射）、音符颜色样式、样式交叉淡化、资源包音符贴图和打击特效皮肤已接入，S4 待真机验收。第 7 节的决策已于 2026-12-03 由用户确认；2026-12-04 选定以解释器执行上游编译产物（第 4 节）。
 >
-> **默认打开（2026-12-04）**：1.0.4 发布时 `DynamicStageSwitch.Enabled`（`OpenSekai.App.Playback`）默认 `false`，因为真机实测时服务器上的大部分动态舞台谱面跑不起来：Next SEKAI 编辑器把显示名写成指向不存在实体的引用，解释器加载时报错。原因已查清并修复（第 6.1 节），并在真机上验收（同一天又修了长条身盖住音符的叠放问题，见 4.7 节），默认值改为 `true`。关闭开关时，开局和服务器入库都按原来的方式拒绝动态舞台谱面（「动态舞台（…）」）。
+> **默认打开（2026-12-04）**：1.0.4 发布时开关（当时叫 `DynamicStageSwitch`，现为 `NextSekaiEngineSwitch.Enabled`，`OpenSekai.App.Playback`）默认 `false`，因为真机实测时服务器上的大部分动态舞台谱面跑不起来：Next SEKAI 编辑器把显示名写成指向不存在实体的引用，解释器加载时报错。原因已查清并修复（第 6.1 节），并在真机上验收（同一天又修了长条身盖住音符的叠放问题，见 4.7 节），默认值改为 `true`。关闭开关时，开局和服务器入库都按原来的方式拒绝动态舞台谱面（「动态舞台（…）」）。
 > 制定日期：2026-12-03，仓库基线 `c799eab7`。
 > 上游锁定：Next SEKAI 官方引擎 `bfe61449e20484fd403d5314aba61a740aab3486`（2026-11-01）；NextRUSH+ `5dd119156a7f9041403086134cd0a10c66a3d4c1`（2026-11-28）。两者均为 MIT 许可，NextRUSH+ 是官方引擎的 fork，舞台实体的字段一致。
 > 关系：本文取代 [NextRUSH+ 完整谱面支持计划](next-rush-support-plan.md) 中 P5（动态舞台）的做法。固定舞台的原生谱面继续走现有加载器，见 [NextRUSH+ 原生加载](../architecture/native-next-rush.md)。
@@ -107,9 +109,10 @@
 ### 4.4 开局与路由
 
 - `PlayService.PrepareChart` 对 NextRUSH+ 谱面（服务器临时游玩和已入库的都算）先做兼容预检：报告里出现第 3.1 节任一实体，且没有无效数据和未知实体（`NextRushCompatibilityReport.IsDynamicStagePlayable`）时，直接把原始关卡数据读成 `SonolusLevel` 交给新引擎，不经 `NextRushChartLoader`；否则照旧编译。`NextRushChartLoader` 本身仍拒绝动态舞台。`SonolusLevelInstaller` 入库时对这类谱面跳过原引擎的编译检查。
-- 动态舞台暂不支持练习、段位、无变速、死亡和完美模式，开局时直接拒绝。
+- 原生加载器拒绝的谱面在开关打开时同样走这条路径（`NextSekaiEngineSwitch.TakesRefused`，判断依据是 `NextRushCompatibilityReport.IsUpstreamPlayable`），服务器入库和临时游玩的检查也一样放行。
+- 动态舞台（及上一条的回退谱面）暂不支持练习、段位、无变速、死亡和完美模式，开局时直接拒绝。
 - 开局时先加载引擎（`NextSekaiEngineCache`，节点图在线程池解析，一个进程只加载一次），准备资源包的贴图（与原引擎开局相同的 `MaterialAudioPreparation.PrepareAsync`），再把开局数据（`NextSekaiBootData`，其中 `Views` 是给局内视图用的 `FreeLiveBootData`，见第 4.7 节）写进 `NextSekaiBoot` 静态槽，切到 `NextSekaiLive` 场景（`SceneManager.Scene.NextSekaiLive`）。和 `Core` 一样从曲库直接进入，结束后经 `TransitionBlank` 回到曲库或服务器详情页。
-- 成绩经 `PlayResultHandoff` 返回，曲库和服务器页照常显示结算。**成绩和普通谱面一样写进游玩历史、Best 30 和 Ranking Score（1.1.0 起，第 7 节决策 3 已取消）**：开局时 `PlayService` 把 `PlayHistoryRecorder.Current` 和局内视图用的 `FreeLiveBootData`（带谱面哈希、是否 Ranked、重试来源）交给场景，`NextSekaiLiveController` 结束时调 `IPlayHistoryRecorder.Finish`，把返回的结算放进 `PlayResult`。计分规则版本用 `PlaySessionContext.RULES_VERSION`，不另设标识。结果仍带 `PlayResult.IsDynamicStage` 标记；只有记录抛异常时结算页才按「未记录」显示（`RankingEligibility.DynamicStage`）。自动演奏、没有谱面哈希等情形的资格判断由记录端统一处理。自动演奏的判定和原引擎一样计入「自动判定」（`autoCount`），不算 Perfect。
+- 成绩经 `PlayResultHandoff` 返回，曲库和服务器页照常显示结算。**成绩和普通谱面一样写进游玩历史、Best 30 和 Ranking Score（1.1.0 起，第 7 节决策 3 已取消）**：开局时 `PlayService` 把 `PlayHistoryRecorder.Current` 和局内视图用的 `FreeLiveBootData`（带谱面哈希、是否 Ranked、重试来源）交给场景，`NextSekaiLiveController` 结束时调 `IPlayHistoryRecorder.Finish`，把返回的结算放进 `PlayResult`。计分规则版本用 `PlaySessionContext.RULES_VERSION`，不另设标识。结果仍带 `PlayResult.IsNextSekaiEngine` 标记；只有记录抛异常时结算页才按「未记录」显示（`RankingEligibility.NextSekaiEngine`）。自动演奏、没有谱面哈希等情形的资格判断由记录端统一处理。自动演奏的判定和原引擎一样计入「自动判定」（`autoCount`），不算 Perfect。
 
 ### 4.5 每帧流程
 
@@ -213,7 +216,7 @@
 - **重试**：在同一个场景里从头再来：停掉音乐和全部音效并清空排定（`SonolusSoundEffects.Reset`，同一音效的最小间隔也从头算），清空粒子，视图清掉上一局的状态，按同一份关卡数据新建解释器并预处理，重新准备背景音乐，再从曲目信息页开始。
 - **返回曲库**：按中途退出结算，和之前返回键的结果相同。
 - **退场**：和普通模式一样，离开前视图先用 2 秒淡到全黑（`NextSekaiViewHost.FadeOut`，即 `LiveViewExt.Finish`），黑透了再切场景；完成的一局在结算特效的 4 秒之后淡出。切回曲库时 `SceneManager.RequestScene` 会立刻释放资源包皮肤，直接切场景时被释放的贴图和材质会在最后一帧露出来（画面中央的紫黑色块），淡到黑之后才切就看不到了。
-- **开场的遮罩**：从曲库开局时，曲库的加载遮罩和普通模式一样被带过场景切换（`LegacyPlayPorts.EnterDynamicStage` 先等 `LiveEntryCurtain.WhenCovered`），由曲目信息页开始时释放，遮罩直接淡入信息页，中间不再空出几帧。没有局内视图时，控制器开局就释放遮罩。
+- **开场的遮罩**：从曲库开局时，曲库的加载遮罩和普通模式一样被带过场景切换（`LegacyPlayPorts.EnterNextSekaiEngine` 先等 `LiveEntryCurtain.WhenCovered`），由曲目信息页开始时释放，遮罩直接淡入信息页，中间不再空出几帧。没有局内视图时，控制器开局就释放遮罩。
 
 ## 5. 分阶段
 
@@ -272,7 +275,7 @@ S2、S3 在编辑器里的验收：
 以下四项已于 2026-12-03 由用户确认。
 
 1. **判定窗口与计分**：沿用项目规则（`JudgeWindow` 与累积摊分），与现有成绩、Best 30 口径一致。成绩记录里另用一个规则标识，与现有引擎的成绩分开。不照搬上游的判定窗口和计分模式。
-2. **新引擎的范围**：先只接动态舞台谱面。新引擎稳定后，再决定是否让它接管全部 Next SEKAI 系谱面，并让现有原生路径退回只服务 JSON / SUS，以免两套连接语义长期并存、行为分叉。
+2. **新引擎的范围**：先只接动态舞台谱面。新引擎稳定后，再决定是否让它接管全部 Next SEKAI 系谱面，并让现有原生路径退回只服务 JSON / SUS，以免两套连接语义长期并存、行为分叉。**2026-12-05 扩大一步**：原生加载器拒绝、但兼容预检没有无效数据和未知实体的谱面，也改交新引擎（开关同为 `NextSekaiEngineSwitch`）；原生能加载的谱面仍走原生。见 [拒绝规则与回退](../architecture/native-next-rush.md#拒绝规则与回退)。
 3. **Rank**：原定 S5 前一律不可上 Rank。**2026-12-05 取消这条限制**：动态舞台的成绩和普通谱面一样记录、计分，不另设规则标识（决策 1 里「另用规则标识」也因此不做）。
 4. **舞台素材**：用项目自己的代码绘制流程改出来，不使用上游参考皮肤。做法见 4.7 节。
 

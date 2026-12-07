@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using OpenSekai.App.Playback;
 using NUnit.Framework;
 using OpenSekai.Infrastructure.Charts;
 using OpenSekai.Infrastructure.Packages;
@@ -96,11 +97,14 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             var token = timeout.Token;
             string root = Path.Combine(Path.GetTempPath(), "sonolus-next-sekai-" + Guid.NewGuid().ToString("N"));
+            bool enabled = NextSekaiEngineSwitch.Enabled;
+            // While the switch is on, the Next SEKAI engine plays what the original engine refuses
+            // (docs/plans/next-sekai-stage-engine.md), so only the switched-off installer explains a refusal.
+            NextSekaiEngineSwitch.Enabled = false;
             try
             {
                 var packages = new SongPackageManager(Path.Combine(root, "library"), Path.Combine(root, "tmp"));
                 var installer = new SonolusLevelInstaller(packages, root, Path.Combine(root, "staging"));
-                // Dynamic-stage charts are accepted while DynamicStageSwitch is on: their own engine plays them (docs/plans/next-sekai-stage-engine.md).
                 foreach (var (name, reason) in new[] { ("coconut-next-sekai-28784", "音符高度") })
                 {
                     var details = await client.GetLevelAsync(name, token);
@@ -122,6 +126,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             }
             finally
             {
+                NextSekaiEngineSwitch.Enabled = enabled;
                 if (Directory.Exists(root)) Directory.Delete(root, true);
             }
         });

@@ -10,14 +10,14 @@ namespace OpenSekai.Tests.EditMode.Packages
 {
     public class RankingHistoryTests
     {
-        [TestCase(SettlementExample.FirstClear, 267, 0, 267)]
-        [TestCase(SettlementExample.SameChartFullCombo, 272, 267, 272)]
-        [TestCase(SettlementExample.NewChartAllPerfectTierUp, 310, 7790, 7850)]
-        [TestCase(SettlementExample.OutsideBest30, 172, 7790, 7790)]
+        [TestCase(SettlementExample.FirstClear, 285, 0, 285)]
+        [TestCase(SettlementExample.SameChartFullCombo, 290, 285, 290)]
+        [TestCase(SettlementExample.NewChartAllPerfectTierUp, 326, 7740, 7810)]
+        [TestCase(SettlementExample.OutsideBest30, 190, 7740, 7740)]
         [TestCase(SettlementExample.Auto, 0, 0, 0)]
         [TestCase(SettlementExample.Failed, 0, 0, 0)]
         [TestCase(SettlementExample.Retired, 0, 0, 0)]
-        [TestCase(SettlementExample.SaveFailed, 272, 267, 267)]
+        [TestCase(SettlementExample.SaveFailed, 290, 285, 285)]
         public void PreviewMatchesProductionRules(SettlementExample example, int points, int before, int after)
         {
             var result = SettlementSamples.Create(example);
@@ -64,19 +64,26 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(RankingRules.NextTierThreshold(threshold), Is.EqualTo(nextThreshold));
         }
 
-        [TestCase(31, 990000, 290)]
-        [TestCase(33, 975000, 290)]
+        [TestCase(31, 990000, 310)]
         [TestCase(33, 899999, 0)]
-        [TestCase(33, 900000, 250)]
-        [TestCase(33, 925000, 260)]
-        [TestCase(33, 950000, 270)]
-        [TestCase(33, 962500, 280)]
-        [TestCase(33, 982500, 300)]
-        [TestCase(33, 995000, 320)]
-        [TestCase(34, 1000000, 345)]
-        [TestCase(35, 990000, 340)]
-        [TestCase(35, 1100000, 360)]
-        public void RankingPointsFollowGradeAndCorrectedLevel(int level, int raw, int expected)
+        [TestCase(33, 900000, 225)]
+        [TestCase(33, 949999, 274)]
+        [TestCase(33, 950000, 280)]
+        [TestCase(33, 974999, 304)]
+        [TestCase(33, 975000, 310)]
+        [TestCase(33, 989999, 324)]
+        [TestCase(33, 990000, 330)]
+        [TestCase(33, 990999, 330)]
+        [TestCase(33, 991000, 331)]
+        [TestCase(33, 991949, 331)]
+        [TestCase(33, 991950, 332)]
+        [TestCase(33, 995000, 335)]
+        [TestCase(33, 999749, 344)]
+        [TestCase(33, 999750, 345)]
+        [TestCase(33, 1000000, 346)]
+        [TestCase(37, 964000, 334)]
+        [TestCase(35, 1100000, 366)]
+        public void RankingPointsStepThroughGradeLinesAndShrinkingTopSegments(int level, int raw, int expected)
         {
             Assert.That(RankingRules.BasePoints(level, raw, 1000000), Is.EqualTo(expected));
             Assert.That(RankingRules.BasePoints(level, raw * 2, 2000000), Is.EqualTo(expected));
@@ -94,7 +101,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(board.Snapshot().Entries, Is.Empty);
             var old = board.Evaluate(Play("old", "chart", 900000, formulaVersion: 1), HistorySaveState.Saved);
             Assert.That(old.Eligibility, Is.EqualTo(RankingEligibility.Eligible));
-            Assert.That(board.Snapshot().Total, Is.EqualTo(220));
+            Assert.That(board.Snapshot().Total, Is.EqualTo(195));
         }
 
         [TestCase("2026-01-01T12:00:00+09:00", "2026-01-01T09:00:00Z")]
@@ -144,7 +151,7 @@ namespace OpenSekai.Tests.EditMode.Packages
                 var initial = history.Submit(first, null, out _);
                 var refresh = history.Submit(better, null, out _);
                 Assert.That(refresh.Before.ChartBest, Is.EqualTo(initial.Points));
-                Assert.That(refresh.After.ChartBest, Is.EqualTo(267));
+                Assert.That(refresh.After.ChartBest, Is.EqualTo(285));
                 Assert.That(history.Read().Entries.Count, Is.EqualTo(1));
 
                 File.AppendAllText(path, "{broken");
@@ -153,9 +160,9 @@ namespace OpenSekai.Tests.EditMode.Packages
                 Assert.That(summary, Is.Null);
                 Assert.That(duplicate.Delta, Is.EqualTo(initial.Delta));
                 reopened.Submit(Play("run-c", "other", 980000), null, out _);
-                Assert.That(reopened.Read().Total, Is.EqualTo(534));
+                Assert.That(reopened.Read().Total, Is.EqualTo(570));
                 Assert.That(File.ReadLines(path).Count(), Is.EqualTo(4));
-                Assert.That(new RankingHistory(path, new PlayHistorySummaryCache()).Read().Total, Is.EqualTo(534));
+                Assert.That(new RankingHistory(path, new PlayHistorySummaryCache()).Read().Total, Is.EqualTo(570));
             }
             finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
         }
@@ -175,8 +182,8 @@ namespace OpenSekai.Tests.EditMode.Packages
                 Assert.That(failed.Delta, Is.Zero);
                 Assert.That(failed.CoinReward, Is.Zero);
                 File.Delete(blocked);
-                Assert.That(history.Retry("retry", out _).Delta, Is.EqualTo(300));
-                Assert.That(history.Retry("retry", out var duplicate).Delta, Is.EqualTo(300));
+                Assert.That(history.Retry("retry", out _).Delta, Is.EqualTo(316));
+                Assert.That(history.Retry("retry", out var duplicate).Delta, Is.EqualTo(316));
                 Assert.That(duplicate, Is.Null);
                 Assert.That(history.PlayCoins, Is.EqualTo(30));
                 Assert.That(history.Read().Entries.Count, Is.EqualTo(1));
@@ -191,7 +198,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             for (int i = 31; i >= 1; i--)
                 board.Evaluate(Play(i.ToString("D2"), "chart-" + i, 1000000), HistorySaveState.Saved);
             var top = board.Snapshot();
-            Assert.That(top.Total, Is.EqualTo(9000));
+            Assert.That(top.Total, Is.EqualTo(9480));
             Assert.That(top.Entries.Count, Is.EqualTo(30));
             Assert.That(top.Entries[29].Play.RecordId, Is.EqualTo("30"));
             board.Evaluate(Play("late", "chart-1", 1000000, "2026-11-23"), HistorySaveState.Saved);

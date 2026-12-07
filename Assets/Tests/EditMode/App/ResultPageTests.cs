@@ -73,10 +73,10 @@ namespace OpenSekai.Tests.EditMode
                 "a retired run and a failed one give different reasons");
         }
 
-        [TestCase(SettlementExample.FirstClear, "0  →  267", "267", "第 1 名", "基础 267")]
-        [TestCase(SettlementExample.SameChartFullCombo, "267  →  272", "267  →  272", "第 1 名", "基础 267   全连奖励 +5")]
-        [TestCase(SettlementExample.NewChartAllPerfectTierUp, "7,790  →  7,850", "310", "第 1 名", "基础 300   全 Perfect 奖励 +10")]
-        [TestCase(SettlementExample.OutsideBest30, "谱面新纪录在 Best 30 之外，总分持平", "167  →  172", "榜外", "基础 167   全连奖励 +5")]
+        [TestCase(SettlementExample.FirstClear, "0  →  285", "285", "第 1 名", "基础 285")]
+        [TestCase(SettlementExample.SameChartFullCombo, "285  →  290", "285  →  290", "第 1 名", "基础 285   全连奖励 +5")]
+        [TestCase(SettlementExample.NewChartAllPerfectTierUp, "7,740  →  7,810", "326", "第 1 名", "基础 316   全 Perfect 奖励 +10")]
+        [TestCase(SettlementExample.OutsideBest30, "谱面新纪录在 Best 30 之外，总分持平", "185  →  190", "榜外", "基础 185   全连奖励 +5")]
         public void TheContributionLinesDescribeTheRanking(
             SettlementExample example, string standing, string best, string position, string breakdown)
         {
@@ -122,15 +122,15 @@ namespace OpenSekai.Tests.EditMode
             ResultPage page = Create();
             PlayResult played = SettlementSamples.Create(SettlementExample.NewChartAllPerfectTierUp);
             page.Show(played, null, _accent);
-            Assert.That(Text(page, "Total"), Is.EqualTo("7,790"), "the total starts where it was");
+            Assert.That(Text(page, "Total"), Is.EqualTo("7,740"), "the total starts where it was");
             Assert.That(Text(page, "TierName"), Is.EqualTo(RankingTiers.Name(played.Settlement.Before.TierId)));
 
             page.Skip();
 
             Assert.That(Text(page, "Score"), Is.EqualTo("1,000,000"));
-            Assert.That(Text(page, "Points"), Is.EqualTo("310"));
-            Assert.That(Text(page, "Total"), Is.EqualTo("7,850"));
-            Assert.That(ChipText(page, "Delta"), Is.EqualTo("+60"));
+            Assert.That(Text(page, "Points"), Is.EqualTo("326"));
+            Assert.That(Text(page, "Total"), Is.EqualTo("7,810"));
+            Assert.That(ChipText(page, "Delta"), Is.EqualTo("+70"));
             Assert.That(ChipText(page, "Record"), Is.EqualTo(ResultCopy.NEW_RECORD));
             Assert.That(ChipText(page, "TierUp"), Is.EqualTo(ResultCopy.TIER_UP));
             Assert.That(Text(page, "TierName"), Is.EqualTo(RankingTiers.Name(played.Settlement.After.TierId)));
@@ -162,13 +162,13 @@ namespace OpenSekai.Tests.EditMode
             page.Skip();
 
             Assert.That(Text(page, "Status"), Is.EqualTo(ResultCopy.NOT_SAVED));
-            Assert.That(Text(page, "Total"), Is.EqualTo("267"));
+            Assert.That(Text(page, "Total"), Is.EqualTo("285"));
             Assert.That(Find<Button>(page, "SaveRetry").gameObject.activeSelf, Is.True);
             Assert.That(Find<RectTransform>(page, "Delta").gameObject.activeSelf, Is.False, "no gain is shown until it is saved");
 
             // The sample was never written, so saving again finds nothing and the page stays as it was.
             Find<Button>(page, "SaveRetry").onClick.Invoke();
-            Assert.That(Text(page, "Total"), Is.EqualTo("267"));
+            Assert.That(Text(page, "Total"), Is.EqualTo("285"));
             Assert.That(Find<Button>(page, "SaveRetry").gameObject.activeSelf, Is.True);
         }
 
@@ -201,12 +201,12 @@ namespace OpenSekai.Tests.EditMode
 
         [TestCase(false, "这局的成绩没能记录，不计入 Ranking Score")]
         [TestCase(true, "自动演奏不计入 Ranking Score")]
-        public void ADynamicStageRunShowsItsJudgementsAsNotRecorded(bool auto, string reason)
+        public void ANextSekaiEngineRunShowsItsJudgementsAsNotRecorded(bool auto, string reason)
         {
             var score = new Sekai.Core.Live.LiveScore { totalComboCount = 17, maxCombo = 17, totalScore = 1_000_000 };
             if (auto) score.autoCount = 17;
             else score.perfectCount = 17;
-            var result = new PlayResult(PlayResultKind.Completed, auto, string.Empty, "Stage", 1, score).AsDynamicStage();
+            var result = new PlayResult(PlayResultKind.Completed, auto, string.Empty, "Stage", 1, score).AsNextSekaiEngine();
             ResultPage page = Create();
             page.Show(result, null, _accent);
             page.Skip();

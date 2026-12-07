@@ -58,6 +58,8 @@ Shader "Sekai/Live/Note/Slide"
             float4 _NoteSkinSlice;
             fixed4 _Color;
             float _NoteShowRate;
+            // The world x of the lane's middle (LiveStageFrame moves the stage); zero, the default, is the designed place.
+            float _LiveStageOriginX;
 
             // Lane geometry (LiveConfig): notes travel from SpawnPosition (0, 5.46) to the judge line at
             // y -2.96 and are scaled by their progress, so every lane edge is a ray from (0, 5.46). A note
@@ -78,7 +80,7 @@ Shader "Sekai/Live/Note/Slide"
                 float ly = (frac(v.uv.y * AtlasCells) - 0.5) * CellPixels / PixelsPerUnit;
                 if (_NoteSkinSlice.y > 0) ly = (v.uv.y - _NoteSkinSlice.x) * _NoteSkinSlice.y + _NoteSkinSlice.z;
                 float q = max(1.0 - ly / LaneDepth, 1e-4);
-                world.x *= q;
+                world.x = _LiveStageOriginX + (world.x - _LiveStageOriginX) * q;
 
                 v2f o;
                 o.vertex = mul(UNITY_MATRIX_VP, float4(world.xyz, 1.0));

@@ -175,7 +175,7 @@ namespace OpenSekai.Tests.EditMode
         {
             var store = Store(MaterialBuiltinSelection.FromLegacy(1, 0, 1));
             Assert.That(Sets(store.List().Builtin), Is.EqualTo((2, 1, 1)));
-            Assert.That(Sets(Store().List().Builtin), Is.EqualTo((1, 1, 1)), "新档沿用游戏原默认值");
+            Assert.That(Sets(Store().List().Builtin), Is.EqualTo((1, 2, 1)), "新档沿用游戏原默认值");
 
             // An index written before the page existed: external groups and overrides, no sets.
             var pack = await store.ImportAsync(SAMPLE);
@@ -285,10 +285,10 @@ namespace OpenSekai.Tests.EditMode
             var active = state.ActiveConfiguration();
             Assert.That(active.Audio.Groups, Is.EqualTo(new[] { preset.GroupReference("clicks") }));
             Assert.That(active.Notes.Groups, Is.EqualTo(new[] { preset.GroupReference("keys") }));
-            Assert.That(Sets(active.Builtin), Is.EqualTo((1, 1, 1)), "整合包各类别均跟随内置整合包");
+            Assert.That(Sets(active.Builtin), Is.EqualTo((1, 2, 1)), "整合包各类别均跟随内置整合包");
             Assert.That(active.Judgment.Groups, Is.Empty);
             Assert.That(state.MixConfiguration().SameChoicesAs(mixed), Is.True, "使用预设不改动混搭");
-            Assert.That(Sets(store.Builtin), Is.EqualTo((1, 1, 1)), "下一局取内置整合包的套装");
+            Assert.That(Sets(store.Builtin), Is.EqualTo((1, 2, 1)), "下一局取内置整合包的套装");
 
             store.SetMode(MaterialPackModes.MIX, store.List().Revision);
             state = store.List();
@@ -425,7 +425,7 @@ namespace OpenSekai.Tests.EditMode
             var bindings = store.Bind(MaterialPresets.Build(preset));
             Assert.That(bindings.Audio.Single(b => b.Slot == "audio.tap").Source, Is.EqualTo(preset.GroupReference("clicks")));
             Assert.That(bindings.Notes.Single(b => b.Slot == "notes.notes_2").Source, Is.EqualTo(preset.GroupReference("keys")));
-            Assert.That(Sets(bindings.Builtin), Is.EqualTo((1, 1, 1)));
+            Assert.That(Sets(bindings.Builtin), Is.EqualTo((1, 2, 1)));
             Assert.That(store.IsInSession, Is.False);
             Assert.DoesNotThrow(() => store.SetMode(MaterialPackModes.MIX, store.List().Revision), "演示不占用存储");
 
@@ -485,7 +485,7 @@ namespace OpenSekai.Tests.EditMode
             var state = Store().List();
             Assert.That(state.Mode, Is.EqualTo(MaterialPackModes.PRESET));
             Assert.That(state.Preset.IsBuiltin && state.Preset.BuiltinSet == 1, Is.True);
-            Assert.That(state.ActiveConfiguration().SameChoicesAs(MaterialPresets.BuildBuiltin(1)), Is.True);
+            Assert.That(state.ActiveConfiguration().SameChoicesAs(new MaterialPackConfiguration()), Is.True);
             Assert.That(state.Notes.Groups, Is.Empty);
             Assert.That(state.Installed, Is.Empty);
         }
