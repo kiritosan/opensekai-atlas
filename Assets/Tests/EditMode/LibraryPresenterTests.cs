@@ -407,6 +407,7 @@ namespace OpenSekai.Tests.EditMode
             public void SetStatus(string message) => Status = message;
             public void ShowSettings() { }
             public void ShowResult(PlayResult result) => Result = result;
+            public void ShowPracticeError(PlayResult result, string message) => SetStatus(message);
             public void ShowLoading(string title, string packageDirectory) => Loading = true;
             public void HideLoading() => Loading = false;
             public void SetLoadingMessage(string message) => LoadingMessage = message;

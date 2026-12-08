@@ -116,6 +116,19 @@ namespace OpenSekai.Shared.Playback
         public MistakeTimeline Mistakes { get; private set; }
         public string MistakeChartHash { get; private set; }
         public MistakePracticeReview LastMistakePractice { get; private set; }
+        private MistakeStats?[] _mistakeQueueResults;
+
+        public MistakeStats? MistakeQueueResult(int index) => _mistakeQueueResults?[index];
+
+        public int NextMistakeQueueIndex
+        {
+            get
+            {
+                for (int i = 0; i < (Mistakes?.Sections.Count ?? 0); i++)
+                    if (!MistakeQueueResult(i).HasValue) return i;
+                return -1;
+            }
+        }
         public GhostReplay GhostReplay { get; private set; }
         public GhostReplay GhostOpponent { get; private set; }
 
@@ -136,6 +149,11 @@ namespace OpenSekai.Shared.Playback
         internal PlayResult WithMistakePractice(MistakePracticeReview review)
         {
             LastMistakePractice = review;
+            if (review.QueueIndex is int index && review.Practice is MistakeStats stats)
+            {
+                _mistakeQueueResults ??= new MistakeStats?[Mistakes.Sections.Count];
+                _mistakeQueueResults[index] = stats;
+            }
             return this;
         }
 

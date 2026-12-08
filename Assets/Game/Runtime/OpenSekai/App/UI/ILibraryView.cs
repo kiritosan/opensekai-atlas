@@ -56,6 +56,7 @@ namespace OpenSekai.App.UI
         void SetStatus(string message);
         void ShowSettings();
         void ShowResult(PlayResult result);
+        void ShowPracticeError(PlayResult result, string message);
         void ShowLoading(string title, string packageDirectory);
         void HideLoading();
         void SetLoadingMessage(string message);

@@ -272,7 +272,7 @@ namespace OpenSekai.App.UI
             if (_resultPage == null)
             {
                 _resultPage = ResultPage.Create(_page.transform, _presenter.OnResultRetry, "返回曲库",
-                    _presenter.OnMistakePractice, ShowRelatedPractice);
+                    _presenter.OnResultPractice, ShowRelatedPractice);
                 _resultPage.OnClose = ResumePreview;
             }
             _resultPage.Show(result, null, Accent);
@@ -704,6 +704,9 @@ namespace OpenSekai.App.UI
             }
             return text;
         }
+
+        public void ShowPracticeError(PlayResult result, string message) =>
+            _resultPage?.ShowPracticeError(result, message);
 
         public void SetStatus(string message)
         {

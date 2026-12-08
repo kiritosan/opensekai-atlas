@@ -94,7 +94,7 @@ namespace OpenSekai.Tests.EditMode
             PlayResult relatedResult = null;
             MistakeSection relatedSection = default;
             var page = ResultPage.Create(_canvas.transform, null, "返回",
-                (result, section) => plan = LibraryModes.MistakePractice(result, section),
+                (_, practice) => plan = practice,
                 (result, section) => (relatedResult, relatedSection) = (result, section));
             var marks = new[] { new MistakeSample(9, Sekai.Live.NoteResult.Miss, 100, null, null) };
             PlayResult played = SettlementSamples.Create(SettlementExample.FirstClear)
@@ -133,6 +133,44 @@ namespace OpenSekai.Tests.EditMode
             page.Show(played.WithMistakePractice(related.Review), null, _accent);
             Assert.That(page.Page, Is.EqualTo(2));
             Assert.That(Text(page, "Comparison"), Does.Contain("Related Song").And.Contain("MISS 1"));
+        }
+
+        [Test]
+        public void PracticeQueueKeepsCompletedSectionsAndRetriesAnInterruptedSection()
+        {
+            PracticePlan plan = null;
+            var page = ResultPage.Create(_canvas.transform, null, "返回", (_, practice) => plan = practice);
+            var marks = new[]
+            {
+                new MistakeSample(5, Sekai.Live.NoteResult.Great, 15, null, null),
+                new MistakeSample(9, Sekai.Live.NoteResult.Miss, 100, null, null)
+            };
+            PlayResult played = SettlementSamples.Create(SettlementExample.FirstClear)
+                .WithMistakes(MistakeTimeline.Create(marks, 0, 18, 8f), "chart");
+
+            page.Show(played, null, _accent);
+            page.ShowPage(2, false);
+            Button queue = page.GetComponentsInChildren<Button>().Single(button => button.name == "PracticeQueue");
+            queue.onClick.Invoke();
+            Assert.That(plan.Review.QueueIndex, Is.EqualTo(0));
+            Assert.That(plan.Review.Section.Start, Is.EqualTo(8));
+
+            page.Show(played.WithMistakePractice(plan.Review), null, _accent);
+            queue.onClick.Invoke();
+            Assert.That(plan.Review.QueueIndex, Is.EqualTo(0));
+
+            var improved = new[] { new MistakeSample(9, Sekai.Live.NoteResult.Perfect, 0, null, null) };
+            plan.Review.Complete(MistakeTimeline.Summarize(improved, plan.Review.Section, 8f));
+            page.Show(played.WithMistakePractice(plan.Review), null, _accent);
+            queue.onClick.Invoke();
+            Assert.That(plan.Review.QueueIndex, Is.EqualTo(1));
+            Assert.That(plan.Review.Section.End, Is.EqualTo(8));
+
+            plan.Review.Complete(MistakeTimeline.Summarize(marks, plan.Review.Section, 8f));
+            page.Show(played.WithMistakePractice(plan.Review), null, _accent);
+            Assert.That(queue.interactable, Is.False);
+            Assert.That(played.MistakeQueueResult(0)?.Accuracy, Is.EqualTo(1d));
+            Assert.That(played.MistakeQueueResult(1)?.Accuracy, Is.EqualTo(.85d).Within(.001d));
         }
 
         [Test]

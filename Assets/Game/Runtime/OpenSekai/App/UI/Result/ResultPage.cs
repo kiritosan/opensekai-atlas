@@ -51,7 +51,7 @@ namespace OpenSekai.App.UI
         private static readonly HashSet<string> _announced = new HashSet<string>(StringComparer.Ordinal);
 
         private Action<PlayResult> _onRetry;
-        private Action<PlayResult, MistakeSection> _onPractice;
+        private Action<PlayResult, PracticePlan> _onPractice;
         private Action<PlayResult, MistakeSection> _onRelatedPractice;
         private PlayResult _current;
         private RankingSettlement _ranking;
@@ -86,7 +86,7 @@ namespace OpenSekai.App.UI
         /// <param name="onRetry">重试: start the same chart in the same mode.</param>
         /// <param name="backLabel">Names where the back button leads.</param>
         internal static ResultPage Create(Transform parent, Action<PlayResult> onRetry, string backLabel,
-            Action<PlayResult, MistakeSection> onPractice = null, Action<PlayResult, MistakeSection> onRelatedPractice = null)
+            Action<PlayResult, PracticePlan> onPractice = null, Action<PlayResult, MistakeSection> onRelatedPractice = null)
         {
             RectTransform root = LibraryUi.CreateRect("ResultPage", parent);
             LibraryUi.Stretch(root);

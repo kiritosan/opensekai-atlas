@@ -73,6 +73,11 @@ namespace OpenSekai.App.UI
             _pageMotion.Run(_pageProgress, page, ApplyPage, null);
         }
 
+        internal void ShowPracticeError(PlayResult result, string message)
+        {
+            if (_current == result) _mistakes?.ShowPracticeError(message);
+        }
+
         private void BuildPager(RectTransform results, RectTransform actions)
         {
             _summaryGroup = _summaryPage.gameObject.AddComponent<CanvasGroup>();

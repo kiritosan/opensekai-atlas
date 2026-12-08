@@ -20,16 +20,29 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _end;
         private readonly TextMeshProUGUI _empty;
         private readonly TextMeshProUGUI _comparison;
+        private readonly Button _queue;
+        private readonly TextMeshProUGUI _queueLabel;
+        private PlayResult _result;
         private MistakeTimeline _timeline;
 
-        internal ResultMistakeView(RectTransform root, Action<MistakeSection> practice, Action<MistakeSection> relatedPractice)
+        internal ResultMistakeView(RectTransform root, Action<PracticePlan> practice, Action<MistakeSection> relatedPractice)
         {
             Image card = LibraryWidgets.Panel("HeatmapCard", root, LibraryTheme.Radius.PANEL, LibraryTheme.Colors.Surface);
             LibraryUi.Stretch(card.rectTransform);
             LibraryWidgets.Outline(card, LibraryTheme.Radius.PANEL);
             var caption = LibraryWidgets.Label("Caption", card.transform, "掉分时间轴", 26f,
                 LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-            LibraryWidgets.TopStrip(caption.rectTransform, PADDING, PADDING, 22f, 36f);
+            LibraryWidgets.TopStrip(caption.rectTransform, PADDING, 300f, 22f, 36f);
+            _queue = LibraryWidgets.PillButton("PracticeQueue", card.transform, "开始复练",
+                () =>
+                {
+                    int next = _result.NextMistakeQueueIndex;
+                    if (next >= 0) practice(LibraryModes.MistakePractice(_result, _timeline.Sections[next], next));
+                }, 220f, 46f, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary, 22f,
+                FontStyles.Bold, UiCue.Forward);
+            LibraryWidgets.Place((RectTransform)_queue.transform, Vector2.one, Vector2.one,
+                new Vector2(-PADDING, -17f), new Vector2(220f, 46f));
+            _queueLabel = _queue.GetComponentInChildren<TextMeshProUGUI>();
             RectTransform cells = LibraryUi.CreateRect("Heat", card.transform);
             LibraryWidgets.TopStrip(cells, PADDING, PADDING, 72f, 32f);
             for (int i = 0; i < _heat.Length; i++)
@@ -63,7 +76,8 @@ namespace OpenSekai.App.UI
                 _stats[i] = LibraryWidgets.Label("Judgments", row.transform, string.Empty, 18f, LibraryTheme.Colors.TextSecondary);
                 LibraryWidgets.TopStrip(_stats[i].rectTransform, 20f, actionSpace, 40f, 24f);
                 Button button = LibraryWidgets.PillButton("Practice", row.transform, "练难段",
-                    () => practice(_timeline.Sections[index]), 145f, 54f, LibraryTheme.Colors.ControlActive,
+                    () => practice(LibraryModes.MistakePractice(_result, _timeline.Sections[index])),
+                    145f, 54f, LibraryTheme.Colors.ControlActive,
                     LibraryTheme.Colors.TextPrimary, 22f, FontStyles.Bold, UiCue.Forward);
                 LibraryWidgets.Place((RectTransform)button.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                     new Vector2(-12f, 0f), new Vector2(145f, 54f));
@@ -82,7 +96,15 @@ namespace OpenSekai.App.UI
 
         internal void Bind(PlayResult result)
         {
+            _result = result;
             _timeline = result.Mistakes;
+            int next = result.NextMistakeQueueIndex;
+            int count = _timeline.Sections.Count;
+            bool queueStarted = result.LastMistakePractice?.QueueIndex != null || next != 0;
+            _queue.gameObject.SetActive(count > 1);
+            _queue.interactable = next >= 0;
+            _queueLabel.text = next < 0 ? "复练完成" : queueStarted
+                ? $"练第 {next + 1}/{count} 段" : $"复练 {count} 个难段";
             int peak = 0;
             foreach (int weight in _timeline.Heat) peak = Math.Max(weight, peak);
             for (int i = 0; i < _heat.Length; i++)
@@ -101,11 +123,16 @@ namespace OpenSekai.App.UI
                 if (!available) continue;
                 MistakeSection section = _timeline.Sections[i];
                 _ranges[i].text = RangeLabel(section);
-                _stats[i].text = $"MISS {section.Stats.Misses}    GREAT {section.Stats.Greats}    GOOD/BAD {section.Stats.OtherErrors}";
+                _stats[i].text = result.MistakeQueueResult(i) is MistakeStats after &&
+                    section.Stats.Judgments == after.Judgments
+                    ? $"MISS {section.Stats.Misses} → {after.Misses}    准确率 {section.Stats.Accuracy:P1} → {after.Accuracy:P1}"
+                    : $"MISS {section.Stats.Misses}    GREAT {section.Stats.Greats}    GOOD/BAD {section.Stats.OtherErrors}";
             }
 
             _comparison.text = Comparison(result.LastMistakePractice);
         }
+
+        internal void ShowPracticeError(string message) => _comparison.text = message;
 
         private string TimeLabel(double seconds)
         {

@@ -396,10 +396,10 @@ namespace OpenSekai.App.UI
             StartPlayback(result.PackageDirectory, result.Title, result.IsAuto, result.Settlement, ghost: result.GhostOpponent);
         }
 
-        internal void OnMistakePractice(PlayResult result, MistakeSection section)
+        internal void OnResultPractice(PlayResult result, PracticePlan practice)
         {
             if (_isStartingPlayback || string.IsNullOrEmpty(result.PackageDirectory)) return;
-            StartPlayback(result.PackageDirectory, result.Title, false, practice: LibraryModes.MistakePractice(result, section));
+            StartPlayback(result.PackageDirectory, result.Title, false, practice: practice);
         }
 
         private void ExportPackage(SongPackageItem item)
@@ -616,7 +616,10 @@ namespace OpenSekai.App.UI
                     _view.SetStatus(result.Message);
                     if (result.Status == PlayStartStatus.Failed)
                     {
-                        _view.ShowResult(PlayResult.FromLoadError(title, isAuto, packageDirectory, result.Message));
+                        if (practice?.Review is { QueueIndex: not null } review)
+                            _view.ShowPracticeError(review.Original, result.Message);
+                        else
+                            _view.ShowResult(PlayResult.FromLoadError(title, isAuto, packageDirectory, result.Message));
                     }
                 }
                 else

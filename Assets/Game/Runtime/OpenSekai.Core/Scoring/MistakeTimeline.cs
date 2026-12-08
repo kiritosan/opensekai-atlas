@@ -30,10 +30,13 @@ namespace OpenSekai.Shared.Scoring
         public int Early { get; private set; }
         public int Late { get; private set; }
         public int OtherErrors { get; private set; }
+        private long _lossWeight;
+        public double Accuracy => Judgments == 0 ? 0d : 1d - _lossWeight / (100d * Judgments);
 
         internal void Add(MistakeSample sample, float onTimeMs)
         {
             Judgments++;
+            _lossWeight += sample.LossWeight;
             if (sample.Result == NoteResult.Miss) Misses++;
             if (sample.Result == NoteResult.Great) Greats++;
             if (sample.OffsetMs < -onTimeMs) Early++;

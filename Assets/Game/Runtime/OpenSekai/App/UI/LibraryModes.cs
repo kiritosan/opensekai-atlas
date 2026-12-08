@@ -112,12 +112,13 @@ namespace OpenSekai.App.UI
             new PracticePlan(from, to, PracticeForm.WithoutRests(sequence), ClipPassOverlay.Create, SpeedFollows, JudgmentFollows, false,
                 PracticePlanKind.Clip) { UseClipLeadIn = useLeadIn };
 
-        internal static PracticePlan MistakePractice(PlayResult result, OpenSekai.Shared.Scoring.MistakeSection section)
+        internal static PracticePlan MistakePractice(PlayResult result, OpenSekai.Shared.Scoring.MistakeSection section,
+            int? queueIndex = null)
         {
             const double TAIL_SECONDS = 0.6d;
             double from = Math.Max(result.Mistakes.Start, section.Start);
             double to = Math.Min(result.Mistakes.End, section.End + TAIL_SECONDS);
-            return ReviewedClip(from, to, new MistakePracticeReview(result, section));
+            return ReviewedClip(from, to, new MistakePracticeReview(result, section) { QueueIndex = queueIndex });
         }
 
         internal static PracticePlan RelatedPractice(PlayResult result, OpenSekai.Shared.Scoring.MistakeSection section,

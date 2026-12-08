@@ -430,8 +430,8 @@ namespace OpenSekai.App.UI
                 _result = ResultPage.Create(ModalLayer,
                     retry => RaisePlayRequested(new PlayRequest(retry.PackageDirectory, retry.Title, retry.IsAuto, _temporaryPlay, retry.Settlement)),
                     "返回服务器",
-                    (original, section) => RaisePlayRequested(new PlayRequest(original.PackageDirectory, original.Title, false, _temporaryPlay,
-                        practice: LibraryModes.MistakePractice(original, section))));
+                    (original, plan) => RaisePlayRequested(new PlayRequest(original.PackageDirectory, original.Title, false, _temporaryPlay,
+                        practice: plan)));
                 _result.OnClose = () => _temporaryPlay = null;
             }
 
