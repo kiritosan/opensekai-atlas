@@ -131,11 +131,13 @@ namespace OpenSekai.Shared.Playback
         }
         public GhostReplay GhostReplay { get; private set; }
         public GhostReplay GhostOpponent { get; private set; }
+        public double GhostAudioTimeAtChartZero { get; private set; }
 
-        internal PlayResult WithGhost(GhostReplay replay, GhostReplay opponent)
+        internal PlayResult WithGhost(GhostReplay replay, GhostReplay opponent, double audioTimeAtChartZero = 0d)
         {
             GhostReplay = replay;
             GhostOpponent = opponent;
+            GhostAudioTimeAtChartZero = audioTimeAtChartZero;
             return this;
         }
 

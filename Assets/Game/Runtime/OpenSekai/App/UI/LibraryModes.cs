@@ -126,6 +126,16 @@ namespace OpenSekai.App.UI
             ReviewedClip(from, to, new MistakePracticeReview(result, section, chartHash, title,
                 new OpenSekai.Shared.Scoring.MistakeSection(from, to, default)));
 
+        internal static PracticePlan GhostPractice(PlayResult result, OpenSekai.Shared.Scoring.GhostSection section, int index)
+        {
+            double from = section.StartMs / 1000d - result.GhostAudioTimeAtChartZero;
+            double end = section.EndMs / 1000d - result.GhostAudioTimeAtChartZero;
+            var selected = new OpenSekai.Shared.Scoring.MistakeSection(from, end, default);
+            var review = new MistakePracticeReview(result, selected, result.GhostReplay.ChartKey, null, selected)
+                { GhostSectionIndex = index };
+            return ReviewedClip(from, end + .6d, review);
+        }
+
         private static PracticePlan ReviewedClip(double from, double to, MistakePracticeReview review)
         {
             var template = PracticeForm.ReadSequence("练难段", "0.8x, 0.9x, 1x");

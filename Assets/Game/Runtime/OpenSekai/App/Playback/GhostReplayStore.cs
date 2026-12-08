@@ -92,7 +92,8 @@ namespace OpenSekai.App.Playback
 
         internal static string DescribeChallenge(PlayResult result, string separator)
         {
-            if (result.GhostReplay == null || result.GhostOpponent == null) return string.Empty;
+            if (result.GhostReplay == null || result.GhostOpponent == null ||
+                !result.GhostReplay.Matches(result.GhostOpponent.ChartKey, result.GhostOpponent.RulesVersion)) return string.Empty;
             var comparison = result.GhostReplay.Compare(result.GhostOpponent);
             string lead = comparison.OvertakeMs is long time
                 ? "最近一次进入领先 " + TimeSpan.FromMilliseconds(time).ToString(@"mm\:ss")

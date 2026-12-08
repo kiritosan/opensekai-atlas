@@ -24,6 +24,33 @@ namespace OpenSekai.Tests.Core
         }
 
         [Test]
+        public void GhostSectionsCountScoreGainsAndLeadChangesOnceAcrossBoundaries()
+        {
+            string key = new string('e', 64);
+            var ownScores = new int[20];
+            var rivalScores = new int[19];
+            Array.Fill(ownScores, 100);
+            Array.Fill(rivalScores, 50);
+            ownScores[19] = 300;
+            rivalScores[16] = 100;
+            rivalScores[17] = 210;
+            rivalScores[18] = 260;
+            var player = new GhostReplay(key, 7, ownScores, new int[ownScores.Length]);
+            var rival = new GhostReplay(key, 7, rivalScores, new int[rivalScores.Length]);
+
+            GhostSection[] sections = player.CompareSections(rival);
+            Assert.That(sections.Length, Is.EqualTo(2));
+            Assert.That((sections[0].StartMs, sections[0].EndMs, sections[0].Gained, sections[0].OpponentGained),
+                Is.EqualTo((0L, 8000L, 100, 100)));
+            Assert.That(sections[0].TookLead || sections[0].LostLead, Is.False);
+            Assert.That((sections[1].StartMs, sections[1].EndMs, sections[1].Delta), Is.EqualTo((8000L, 9500L, 40)));
+            Assert.That(sections[1].TookLead && sections[1].LostLead, Is.True);
+            Assert.That(sections[0].Delta + sections[1].Delta, Is.EqualTo(player.Compare(rival).FinalDelta));
+            var incompatible = new GhostReplay(key, 6, rivalScores, new int[rivalScores.Length]);
+            Assert.Throws<ArgumentException>(() => player.CompareSections(incompatible));
+        }
+
+        [Test]
         public void ReplaysRejectImpossibleScoreCurves()
         {
             string key = new string('b', 64);

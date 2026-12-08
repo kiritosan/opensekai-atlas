@@ -19,6 +19,7 @@ namespace OpenSekai.Shared.Playback
         }
 
         public int? QueueIndex { get; init; }
+        public int? GhostSectionIndex { get; init; }
         public PlayResult Original { get; }
         public MistakeSection Section { get; }
         public string PracticeChartHash { get; }

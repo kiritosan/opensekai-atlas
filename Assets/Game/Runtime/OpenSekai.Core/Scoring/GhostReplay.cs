@@ -2,10 +2,32 @@ using System;
 
 namespace OpenSekai.Shared.Scoring
 {
+    public readonly struct GhostSection
+    {
+        internal GhostSection(long startMs, long endMs, int gained, int opponentGained, bool tookLead, bool lostLead)
+        {
+            StartMs = startMs;
+            EndMs = endMs;
+            Gained = gained;
+            OpponentGained = opponentGained;
+            TookLead = tookLead;
+            LostLead = lostLead;
+        }
+
+        public long StartMs { get; }
+        public long EndMs { get; }
+        public int Gained { get; }
+        public int OpponentGained { get; }
+        public int Delta => Gained - OpponentGained;
+        public bool TookLead { get; }
+        public bool LostLead { get; }
+    }
+
     public sealed class GhostReplay
     {
         public const int INTERVAL_MS = 500;
         public const int MAX_SAMPLES = 14401;
+        public const int SECTION_MS = 8000;
 
         public GhostReplay(string chartKey, int rulesVersion, int[] scores, int[] combos)
         {
@@ -49,6 +71,46 @@ namespace OpenSekai.Shared.Scoring
             if (milliseconds < 0) return default;
             int index = (int)Math.Min(milliseconds / INTERVAL_MS, Scores.Count - 1);
             return (Scores[index], Combos[index]);
+        }
+
+        /// <summary>Groups score gains and lead changes on the replay's audio clock.</summary>
+        public GhostSection[] CompareSections(GhostReplay opponent)
+        {
+            if (opponent == null || !Matches(opponent.ChartKey, opponent.RulesVersion))
+                throw new ArgumentException("Replays are for different charts or rules.", nameof(opponent));
+
+            const int FRAMES_PER_SECTION = SECTION_MS / INTERVAL_MS;
+            int lastFrame = Math.Max(Scores.Count, opponent.Scores.Count) - 1;
+            var sections = new GhostSection[(lastFrame + FRAMES_PER_SECTION - 1) / FRAMES_PER_SECTION];
+            int previousScore = 0;
+            int previousOpponent = 0;
+            int leader = 0;
+            int frame = 0;
+            for (int i = 0; i < sections.Length; i++)
+            {
+                int first = i * FRAMES_PER_SECTION;
+                int last = Math.Min(lastFrame, first + FRAMES_PER_SECTION);
+                bool tookLead = false;
+                bool lostLead = false;
+                for (; frame <= last; frame++)
+                {
+                    long time = (long)frame * INTERVAL_MS;
+                    int direction = Math.Sign(At(time).Score - opponent.At(time).Score);
+                    if (direction == 0) continue;
+                    tookLead |= direction > 0 && leader < 0;
+                    lostLead |= direction < 0 && leader > 0;
+                    leader = direction;
+                }
+
+                long end = (long)last * INTERVAL_MS;
+                int score = At(end).Score;
+                int other = opponent.At(end).Score;
+                sections[i] = new GhostSection((long)first * INTERVAL_MS, end,
+                    score - previousScore, other - previousOpponent, tookLead, lostLead);
+                previousScore = score;
+                previousOpponent = other;
+            }
+            return sections;
         }
 
         public (int FinalDelta, long? OvertakeMs, int PeakLead, int PeakDeficit) Compare(GhostReplay opponent)

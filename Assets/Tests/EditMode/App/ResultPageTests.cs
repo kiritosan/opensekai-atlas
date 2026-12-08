@@ -174,6 +174,46 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void GhostReportPagesAndUsesTheAudioOffsetForNonRankingPractice()
+        {
+            PracticePlan plan = null;
+            var page = ResultPage.Create(_canvas.transform, null, "返回", (_, practice) => plan = practice);
+            string key = new string('a', 64);
+            var scores = new int[70];
+            var opponentScores = new int[70];
+            Array.Fill(scores, 100);
+            Array.Fill(opponentScores, 150, 65, 5);
+            var sample = SettlementSamples.Create(SettlementExample.FirstClear);
+            PlayResult played = new PlayResult(PlayResultKind.Completed, false, "package", "Ghost Track", 20, default,
+                settlement: sample.Settlement)
+                .WithGhost(new GhostReplay(key, 7, scores, new int[scores.Length]),
+                    new GhostReplay(key, 7, opponentScores, new int[scores.Length]), 1.25d);
+            var marks = new[] { new MistakeSample(12, Sekai.Live.NoteResult.Miss, 100, null, null) };
+            played.WithMistakes(MistakeTimeline.Create(marks, -1.25d, 35d, 8f), key);
+            page.Show(played, null, _accent);
+            page.ShowPage(3, false);
+
+            Assert.That(Text(page, "GhostReportPage"), Is.EqualTo("2 / 2"));
+            Assert.That(Text(page, "GhostReportSummary"), Does.Contain("失分最多"));
+            page.GetComponentsInChildren<Button>().Single(button => button.name == "GhostPrevious").onClick.Invoke();
+            Assert.That(Text(page, "GhostReportPage"), Is.EqualTo("1 / 2"));
+            page.GetComponentsInChildren<Button>().Single(button => button.name == "GhostNext").onClick.Invoke();
+            page.GetComponentsInChildren<Button>().Single(button => button.name == "PracticeGhostSection").onClick.Invoke();
+            Assert.That(plan.Review.PracticeChartHash, Is.EqualTo(key));
+            Assert.That(plan.Review.GhostSectionIndex, Is.EqualTo(4));
+            Assert.That(plan.StartSeconds, Is.EqualTo(30.75d));
+            Assert.That(plan.UseClipLeadIn, Is.True);
+            Assert.That(plan.RecordResult, Is.False);
+
+            plan.Review.Complete(MistakeTimeline.Summarize(
+                new[] { new MistakeSample(31, Sekai.Live.NoteResult.Miss, 100, null, null) }, plan.Review.Section, 8f));
+            page.Show(played.WithMistakePractice(plan.Review), null, _accent);
+            Assert.That(page.Page, Is.EqualTo(3));
+            Assert.That(Text(page, "GhostReportPage"), Is.EqualTo("2 / 2"));
+            Assert.That(Text(page, "GhostReportSummary"), Does.Contain("MISS 1"));
+        }
+
+        [Test]
         public void ASettledTierUpShowsTheGainAndTheNewBadge()
         {
             ResultPage page = Create();

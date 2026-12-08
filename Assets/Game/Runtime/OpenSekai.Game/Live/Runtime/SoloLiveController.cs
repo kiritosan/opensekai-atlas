@@ -831,7 +831,7 @@ namespace Sekai.Core.Live
 							PracticePlan?.JudgmentFollows ?? false)
 						.WithTiming(_liveLogic?.scoreLogic?.SummarizeTimings())
 						.WithMistakes(mistakes, _context.ChartHash)
-						.WithGhost(FinishGhost(free, kind, score), free.Ghost));
+						.WithGhost(FinishGhost(free, kind, score), free.Ghost, free.MusicData.ChartToAudioTime(0d)));
 				}
 			}
 

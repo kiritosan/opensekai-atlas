@@ -21,6 +21,8 @@ namespace OpenSekai.App.UI
 
         private static readonly string[] _pageNames = { "总评", "延迟统计" };
         private static readonly string[] _practicePageNames = { "总评", "延迟统计", "失误热图" };
+        private static readonly string[] _ghostPageNames = { "总评", "延迟统计", "幽灵战报" };
+        private static readonly string[] _practiceGhostPageNames = { "总评", "延迟统计", "失误热图", "幽灵战报" };
 
         private RectTransform _summaryPage;
         private CanvasGroup _summaryGroup;
@@ -30,6 +32,14 @@ namespace OpenSekai.App.UI
         private ResultTimingView _timing;
         private HomePageTabs _pageTabs;
         private HomePageTabs _practiceTabs;
+        private HomePageTabs _ghostTabs;
+        private HomePageTabs _practiceGhostTabs;
+        private ResultGhostView _ghostView;
+        private RectTransform _ghostResults;
+        private RectTransform _ghostActions;
+        private CanvasGroup _ghostGroup;
+        private Vector2 _ghostHome;
+        private int _ghostPage = -1;
         private ResultMistakeView _mistakes;
         private CanvasGroup _mistakesGroup;
         private Vector2 _mistakesHome;
@@ -75,7 +85,9 @@ namespace OpenSekai.App.UI
 
         internal void ShowPracticeError(PlayResult result, string message)
         {
-            if (_current == result) _mistakes?.ShowPracticeError(message);
+            if (_current != result) return;
+            if (_page == _ghostPage) _ghostView?.ShowPracticeError(message);
+            else _mistakes?.ShowPracticeError(message);
         }
 
         private void BuildPager(RectTransform results, RectTransform actions)
@@ -103,21 +115,50 @@ namespace OpenSekai.App.UI
             _practiceTabs = new HomePageTabs(actions, _practicePageNames, page => ShowPage(page, true), 150f, 56f, 22f);
             LibraryWidgets.Place(_practiceTabs.Root, left, left, Vector2.zero, _practiceTabs.Root.sizeDelta);
             mistakes.SetAsFirstSibling();
+            _ghostResults = results;
+            _ghostActions = actions;
+        }
+
+        private void BuildGhostReport()
+        {
+            RectTransform ghost = LibraryUi.CreateRect("GhostReport", _ghostResults);
+            LibraryWidgets.Inset(ghost, 0f, BUTTON_HEIGHT + GAP, 0f, 0f);
+            _ghostGroup = ghost.gameObject.AddComponent<CanvasGroup>();
+            _ghostHome = ghost.anchoredPosition;
+            _ghostView = new ResultGhostView(ghost, plan => _onPractice(_current, plan));
+            _ghostTabs = new HomePageTabs(_ghostActions, _ghostPageNames, page => ShowPage(page, true), 116f, 56f, 22f);
+            _practiceGhostTabs = new HomePageTabs(_ghostActions, _practiceGhostPageNames, page => ShowPage(page, true), 116f, 56f, 22f);
+            Vector2 left = new Vector2(0f, 0.5f);
+            LibraryWidgets.Place(_ghostTabs.Root, left, left, Vector2.zero, _ghostTabs.Root.sizeDelta);
+            LibraryWidgets.Place(_practiceGhostTabs.Root, left, left, Vector2.zero, _practiceGhostTabs.Root.sizeDelta);
+            ghost.SetAsFirstSibling();
         }
 
         /// <summary>A new run starts on 总评, with the timing page bound and its bars down.</summary>
         private void BindPages(PlayResult result)
         {
             bool hasMistakes = _mistakes != null && result.Mistakes != null && !string.IsNullOrEmpty(result.MistakeChartHash);
+            bool hasGhost = _ghostResults != null && result.GhostOpponent is { } opponent &&
+                result.GhostReplay?.Matches(opponent.ChartKey, opponent.RulesVersion) == true;
             _lastPage = hasMistakes ? MISTAKES_PAGE : result.HasScore && !result.IsAuto ? TIMING_PAGE : SUMMARY_PAGE;
+            _ghostPage = hasGhost ? ++_lastPage : -1;
+            if (hasGhost && _ghostView == null) BuildGhostReport();
             _paged = _lastPage > SUMMARY_PAGE;
             _pageTabs.Root.gameObject.SetActive(_lastPage == TIMING_PAGE);
-            _practiceTabs?.Root.gameObject.SetActive(hasMistakes);
+            _practiceTabs?.Root.gameObject.SetActive(hasMistakes && !hasGhost);
+            _ghostTabs?.Root.gameObject.SetActive(hasGhost && !hasMistakes);
+            _practiceGhostTabs?.Root.gameObject.SetActive(hasGhost && hasMistakes);
             _timing.Bind(result);
             if (hasMistakes) _mistakes.Bind(result);
+            if (hasGhost) _ghostView.Bind(result);
             EndSwipe();
             _pageMotion.Stop();
-            _page = hasMistakes && result.LastMistakePractice != null ? MISTAKES_PAGE : SUMMARY_PAGE;
+            _page = result.LastMistakePractice switch
+            {
+                { GhostSectionIndex: not null } when hasGhost => _ghostPage,
+                not null when hasMistakes => MISTAKES_PAGE,
+                _ => SUMMARY_PAGE
+            };
             _pageProgress = -1f;
             ApplyPage(_page);
         }
@@ -130,9 +171,19 @@ namespace OpenSekai.App.UI
             float shown = Mathf.Clamp(progress, SUMMARY_PAGE, _lastPage);
             PlacePage(_summaryGroup, _summaryHome, SUMMARY_PAGE, progress, shown);
             PlacePage(_timingGroup, _timingHome, TIMING_PAGE, progress, shown);
-            if (_mistakesGroup != null) PlacePage(_mistakesGroup, _mistakesHome, MISTAKES_PAGE, progress, shown);
+            if (_mistakesGroup != null)
+            {
+                if (_ghostPage == MISTAKES_PAGE) _mistakesGroup.gameObject.SetActive(false);
+                else PlacePage(_mistakesGroup, _mistakesHome, MISTAKES_PAGE, progress, shown);
+            }
+            if (_ghostPage >= 0)
+            {
+                PlacePage(_ghostGroup, _ghostHome, _ghostPage, progress, shown);
+                (_ghostPage == MISTAKES_PAGE ? _ghostTabs : _practiceGhostTabs).Apply(progress);
+            }
+            else _ghostGroup?.gameObject.SetActive(false);
             _pageTabs.Apply(progress);
-            if (_lastPage == MISTAKES_PAGE) _practiceTabs.Apply(progress);
+            if (_lastPage == MISTAKES_PAGE && _ghostPage < 0) _practiceTabs.Apply(progress);
             if (Mathf.Abs(shown - TIMING_PAGE) < 0.6f) _timing.Reveal();
         }
 

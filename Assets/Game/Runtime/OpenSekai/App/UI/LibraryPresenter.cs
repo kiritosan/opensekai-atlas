@@ -616,7 +616,7 @@ namespace OpenSekai.App.UI
                     _view.SetStatus(result.Message);
                     if (result.Status == PlayStartStatus.Failed)
                     {
-                        if (practice?.Review is { QueueIndex: not null } review)
+                        if (practice?.Review is { } review && (review.QueueIndex.HasValue || review.GhostSectionIndex.HasValue))
                             _view.ShowPracticeError(review.Original, result.Message);
                         else
                             _view.ShowResult(PlayResult.FromLoadError(title, isAuto, packageDirectory, result.Message));

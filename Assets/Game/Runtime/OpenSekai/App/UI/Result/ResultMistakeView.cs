@@ -144,7 +144,7 @@ namespace OpenSekai.App.UI
 
         private string Comparison(MistakePracticeReview review)
         {
-            if (review?.Practice is not MistakeStats after)
+            if (review?.GhostSectionIndex != null || review?.Practice is not MistakeStats after)
                 return _timeline.Sections.Count == 0 ? string.Empty : "每个难段依次练习 0.8×、0.9×、1.0×。";
 
             if (review.PracticeTitle != null)
