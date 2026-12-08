@@ -6,6 +6,7 @@ namespace Sekai.Live
     public abstract class LiveCompanionModel : MonoBehaviour
     {
         public abstract bool Supported { get; }
+        public virtual Vector2 FramingSize => Vector2.zero;
         public abstract bool AttachCamera(Camera camera);
         public abstract float ReactionDuration(LiveCompanionPose pose);
         public abstract void Sample(LiveCompanionPose pose, float elapsed, float alpha, bool entered);

@@ -82,6 +82,9 @@ long revision = store.SaveSelection(state.Audio, state.Revision);
 | `trace`、`traceCritical` | 同一 WAV 单次使用全长，保持时使用循环区间 |
 | `countdown` | 倒数 |
 | `clear`、`fullCombo`、`allPerfect` | 三种成功结果 |
+| `companionCombo`、`companionComboAlt`、`companionBreak` | 角色可见时，每跨过 50 连击播放连击语音，两段可交替。至少 10 连击后断连可播放断连语音。 |
+
+陪玩语音可单独放在一个 `audio` 组内，与打击音混搭。任意两句语音至少间隔 5 秒，已有一句正在播放时跳过新请求。暂停、重试、练习回跳及结算会停止这句语音。未提供槽位时该事件静音。
 
 ## 已核对的图像入口
 

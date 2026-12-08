@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using CriWare;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
 using NUnit.Framework;
@@ -136,7 +137,7 @@ namespace OpenSekai.Tests.PlayMode
             var store = new MaterialPackStore(root);
             var boot = new FreeLiveBootData(1, "master", 0);
             var view = Object.Instantiate(Resources.Load<GameObject>("live/view/FrontUIView")).GetComponent<LiveFrontView>();
-            var target = new RenderTexture(640, 360, 24, RenderTextureFormat.ARGB32);
+            var target = new RenderTexture(720, 480, 24, RenderTextureFormat.ARGB32);
             try
             {
                 var pack = await store.ImportAsync(zip);
@@ -151,32 +152,70 @@ namespace OpenSekai.Tests.PlayMode
 
                 const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
                 view.enabled = false;
-                view.SetupHud(boot.HudSkin, null);
+                view.SetupHud(boot.HudSkin, null, boot.MaterialAudio);
                 var companion = (LiveCompanionView)typeof(LiveFrontView).GetField("_companion", fields).GetValue(view);
                 var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", fields).GetValue(view);
+                var lane = (LaneView)typeof(LiveFrontView).GetField("laneView", fields).GetValue(view);
                 camera.targetTexture = target;
-                companion.Place(camera, new Rect(0, 0, target.width, target.height), null);
+                camera.aspect = (float)target.width / target.height;
+                companion.Place(camera, new Rect(0, 0, target.width, target.height), lane?.JudgeLineBounds, lane?.LaneBounds);
                 var model = view.GetComponentInChildren<LiveCompanionModel>();
                 Assert.That(model, Is.Not.Null);
                 Assert.That(model.transform.parent.GetComponent<SpriteRenderer>().enabled, Is.False);
                 Assert.That(model.gameObject.layer, Is.EqualTo(view.transform.Find("LiveUI").gameObject.layer));
+                Vector3 placement = camera.WorldToViewportPoint(model.transform.position);
+                Assert.That(placement.x, Is.InRange(.80f, .92f), "Cake sits inside the right HUD area on a 3:2 display");
+                Assert.That(placement.y, Is.InRange(.48f, .75f));
+                bool hasVoices = boot.MaterialAudio.Contains(MaterialPackAudio.Cue(MaterialPackAudio.COMPANION_COMBO));
+                var voiceField = typeof(LiveCompanionView).GetField("_voicePlayback", fields);
+                CriAtomExPlayback Voice() => (CriAtomExPlayback)voiceField.GetValue(companion);
 
+                string idleCapture = Environment.GetEnvironmentVariable("ATLAS_CAKE_LIVE2D_IDLE_CAPTURE");
+                if (!string.IsNullOrEmpty(idleCapture))
+                {
+                    await UniTask.DelayFrame(2);
+                    CaptureCompanion(camera, target, idleCapture);
+                }
+
+                view.SetupScore(new LiveScore { combo = 49, life = 1000 });
+                view.UpdateCombo(new LiveScore { combo = 50 });
+                var comboVoice = Voice();
+                if (hasVoices) Assert.That(comboVoice.id, Is.Not.Zero, "The Cake pack supplies a real combo voice");
+                companion.Draw(0f);
+                companion.Draw(.8f);
                 companion.SetAlpha(0f);
                 companion.Draw(0f);
                 await UniTask.DelayFrame(2);
                 var transparent = CaptureCompanion(camera, target);
                 companion.SetAlpha(1f);
-                view.SetupScore(new LiveScore { combo = 49, life = 1000 });
-                view.UpdateCombo(new LiveScore { combo = 50 });
                 companion.Draw(0f);
-                companion.Draw(.8f);
                 await UniTask.DelayFrame(2);
                 Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Celebrate));
                 var celebrate = CaptureCompanion(camera, target,
                     Environment.GetEnvironmentVariable("ATLAS_CAKE_LIVE2D_CAPTURE"));
                 Assert.That(ChangedPixels(transparent, celebrate), Is.GreaterThan(100));
+                int[] visibleRows = Enumerable.Range(0, target.height).Where(row =>
+                    Enumerable.Range((int)(target.width * .72f), target.width - (int)(target.width * .72f))
+                        .Any(x => PixelChanged(transparent[row * target.width + x], celebrate[row * target.width + x])))
+                    .ToArray();
+                Assert.That(visibleRows, Is.Not.Empty);
+                Assert.That(visibleRows.Last() - visibleRows.First() + 1, Is.GreaterThan(target.height * .25f),
+                    "Cake should occupy more than a quarter of the screen height on a 3:2 display");
+
+                // This fixed camera and motion frame put the eyelids and mouth inside this patch of the face.
+                // The skin layer alone is light and almost uniform when drawn over the features.
+                int facialPixels = 0;
+                for (int y = 176; y < 188; y++)
+                for (int x = 643; x < 659; x++)
+                {
+                    Color32 pixel = celebrate[(target.height - 1 - y) * target.width + x];
+                    if (pixel.r is > 30 and < 144 && pixel.g is > 20 and < 135 && pixel.r - pixel.g > 7 && pixel.b > 40)
+                        facialPixels++;
+                }
+                Assert.That(facialPixels, Is.GreaterThan(8), "The HUD must draw Cake's expression above the face base");
 
                 view.UpdateCombo(new LiveScore { combo = 0 });
+                if (hasVoices) Assert.That(Voice().id, Is.EqualTo(comboVoice.id), "A voice already playing is not interrupted");
                 companion.Draw(0f);
                 companion.Draw(.5f);
                 await UniTask.DelayFrame(2);
@@ -186,6 +225,14 @@ namespace OpenSekai.Tests.PlayMode
                 view.ClearPracticeFrame();
                 companion.Draw(0f);
                 Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Idle));
+                Assert.That(Voice().id, Is.Zero);
+                if (hasVoices)
+                {
+                    Assert.That(comboVoice.GetStatus(), Is.EqualTo(CriAtomExPlayback.Status.Stop));
+                    view.SetupScore(new LiveScore { combo = 20, life = 1000 });
+                    view.UpdateCombo(new LiveScore { combo = 0 });
+                    Assert.That(Voice().id, Is.Not.Zero, "A new take can play the original break voice");
+                }
                 camera.targetTexture = null;
             }
             finally
@@ -210,7 +257,7 @@ namespace OpenSekai.Tests.PlayMode
                 image.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
                 image.Apply();
                 if (!string.IsNullOrEmpty(output)) File.WriteAllBytes(output, image.EncodeToPNG());
-                return image.GetPixels32().Where((_, index) => index % texture.width > texture.width * .78f).ToArray();
+                return image.GetPixels32();
             }
             finally
             {
@@ -219,8 +266,11 @@ namespace OpenSekai.Tests.PlayMode
             }
         }
 
-        private static int ChangedPixels(Color32[] before, Color32[] after) => before.Zip(after,
-            (a, b) => Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b)).Count(change => change > 36);
+        private static bool PixelChanged(Color32 a, Color32 b) =>
+            Math.Abs(a.r - b.r) + Math.Abs(a.g - b.g) + Math.Abs(a.b - b.b) > 36;
+
+        private static int ChangedPixels(Color32[] before, Color32[] after) =>
+            before.Zip(after, PixelChanged).Count(changed => changed);
 
         private static IEnumerator Exercise(bool upstream) => UniTask.ToCoroutine(async () =>
         {

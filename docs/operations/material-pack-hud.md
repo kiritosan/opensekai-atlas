@@ -84,6 +84,10 @@
 
 需要 Live2D 的整合包可在同一个 `extensions` 对象里填写 `"opensekai.companionModel": { "id": "cake-sweet" }`。这个 ID 选择应用内 `Resources/live/companions/cake-sweet.prefab` 的本地模型，仍需配置 `hud.companion.idle`。模型及其 SDK 由本机构建提供。没有相应预制体或平台运行库时，Atlas 显示资源包里的 PNG 角色。
 
+Live2D 以屏幕安全区高度为基准，独立于 PNG 尺寸排版。角色位于判定线上方和谱面右侧，空间不足时会缩小。模型可用 `FramingSize` 声明包含动作的本地尺寸，以便游戏预留边距。
+
+本地 Cubism 适配器接入打歌相机时，把 `CubismRenderController.SortingMode` 设为 `CubismSortingMode.BackToFrontOrder`。这样按模型自带的网格顺序绘制，避免相机深度排序让脸底盖住五官。
+
 ## 本地上游样包与对照
 
 `LocalPacks/upstream-hud/32c91d9/` 中保存 `upstream-hud.zip`、可独立阅读的 `pack.json`、生成脚本、源文件清单和 `comparison.png`。生成器读取 `FrontUIView.prefab` 的序列化引用、精灵切片、九宫格和变换，从分数计算与颜色脚本读取评级阈值和标签颜色。样包的 119 个槽共用 9 张 PNG，包括原始 HUD 图集、倒计时贴图和按上游颜色生成的评级用图。[上游固定版本](https://github.com/cubeww/OpenSekai/tree/32c91d90c7e18135fef1a214144cce3fb756b3e5)

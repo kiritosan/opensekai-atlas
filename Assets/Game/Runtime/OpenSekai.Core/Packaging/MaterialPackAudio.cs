@@ -7,6 +7,10 @@ namespace OpenSekai.MaterialPacks
 {
     public static class MaterialPackAudio
     {
+        public const string COMPANION_COMBO = "audio.companionCombo";
+        public const string COMPANION_COMBO_ALT = "audio.companionComboAlt";
+        public const string COMPANION_BREAK = "audio.companionBreak";
+
         // Slot IDs describe live uses. In particular, an empty tap and a Perfect hit are distinct.
         private static readonly Dictionary<string, string> _cues = new(StringComparer.Ordinal)
         {
@@ -26,7 +30,10 @@ namespace OpenSekai.MaterialPacks
             ["audio.countdown"] = "SE_LIVE_COUNT_DOWN",
             ["audio.clear"] = "se_live_clear",
             ["audio.fullCombo"] = "se_live_full_combo",
-            ["audio.allPerfect"] = "se_live_all_perfect"
+            ["audio.allPerfect"] = "se_live_all_perfect",
+            [COMPANION_COMBO] = "se_live_companion_combo",
+            [COMPANION_COMBO_ALT] = "se_live_companion_combo_alt",
+            [COMPANION_BREAK] = "se_live_companion_break"
         };
 
         public static IEnumerable<string> Slots => _cues.Keys;

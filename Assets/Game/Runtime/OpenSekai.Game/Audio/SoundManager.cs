@@ -289,6 +289,14 @@ namespace Sekai
 
 		internal uint PlayHoldLoop(string cueName) => PlayLiveCue(cueName, loop: true);
 
+		internal CriAtomExPlayback PlayCompanionVoice(LiveMaterialAudio audio, string cueName)
+		{
+			var demo = Sekai.Core.Live.LiveDemoController.Current;
+			if (demo != null && !demo.Audible) return CriAtomExPlayback.Invalid;
+			audio.TryPlay(cueName, false, _volume.SoundEffect * .75f, 0, UI_PRIORITY, 0, out uint playback);
+			return new CriAtomExPlayback(playback);
+		}
+
 		private uint PlayLiveCue(string cueName, int sequence = 0, bool loop = false, double dspTime = 0)
 		{
 			var demo = Sekai.Core.Live.LiveDemoController.Current;

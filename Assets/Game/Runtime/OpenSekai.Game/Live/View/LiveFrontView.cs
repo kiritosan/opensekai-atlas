@@ -144,11 +144,11 @@ namespace Sekai.Live
 
 		private readonly HudViewBindings _hudBindings = new HudViewBindings();
 
-		internal void SetupHud(LiveHudSkin skin, LiveMusicData musicData)
+		internal void SetupHud(LiveHudSkin skin, LiveMusicData musicData, LiveMaterialAudio audio = null)
 		{
 			_hudBindings.Setup(transform, skin);
 			RemoveCompanion();
-			_companion = LiveCompanionView.Create(liveRoot, skin);
+			_companion = LiveCompanionView.Create(liveRoot, skin, audio);
 			var dan = (_baseController?.BootData as FreeLiveBootData)?.DanSong;
 			lifeView?.Setup(dan?.AllowPause == false ? null : OnPause, dan?.InitialLife);
 			scoreView?.Setup(musicData, skin);
@@ -169,7 +169,7 @@ namespace Sekai.Live
 			using (FrameSpans.Measure("front.begin")) BeginSetup(controller);
 			yield return null;
 			var boot = controller?.BootData as FreeLiveBootData;
-			using (FrameSpans.Measure("front.hud")) SetupHud(boot?.HudSkin, controller?.BootData?.MusicData);
+			using (FrameSpans.Measure("front.hud")) SetupHud(boot?.HudSkin, controller?.BootData?.MusicData, boot?.MaterialAudio);
 			yield return null;
 			using (FrameSpans.Measure("front.judgment"))
 			{
@@ -509,14 +509,14 @@ namespace Sekai.Live
 		{
 			cutinManager?.UpdateCombo(score);
 			comboView?.Excute(score);
-			_companion?.State.Combo(score.combo);
+			_companion?.Combo(score.combo);
 			ReapplySpriteFade();
 		}
 
 		public override void SetupScore(LiveScore score)
 		{
 			scoreView?.SetupScore(score);
-			_companion?.State.Reset(score.combo);
+			_companion?.Reset(score.combo);
 			UpdateLife(score);
 			ReapplySpriteFade();
 		}
@@ -542,6 +542,7 @@ namespace Sekai.Live
 		public override void Result(int result)
 		{
 			var type = (LiveResultAnimationType)result;
+			_companion?.StopVoice();
 			_companion?.State.Result(type);
 			liveResultView?.Execute(type);
 		}
@@ -553,6 +554,7 @@ namespace Sekai.Live
 		public override void Pause()
 		{
 			CriWare.CriAtomAudioRuntime.StopNotes();
+			_companion?.StopVoice();
 			_hitFxSkin?.SetPaused(true);
 			if (_companion != null) _companion.State.Paused = true;
 			GetComponentsInChildren(false, _pausedEffects);
@@ -584,7 +586,7 @@ namespace Sekai.Live
 		{
 			CriWare.CriAtomAudioRuntime.StopNotes();
 			_accuracyBar?.ClearSamples();
-			_companion?.State.Reset();
+			_companion?.Reset();
 			ReleasePausedEffects();
 			_hitFxSkin?.ResetPlayback();
 			comboView?.Clear();
@@ -719,7 +721,7 @@ namespace Sekai.Live
 				_accuracyBar.PlaceBelowLine(screen, Screen.safeArea, _baseController.Settings.AccuracyBarHeight);
 			}
 			screenEffectView?.RefreshScreenSize();
-			_companion?.Place(frontViewCamera, Screen.safeArea, laneView?.JudgeLineBounds);
+			_companion?.Place(frontViewCamera, Screen.safeArea, laneView?.JudgeLineBounds, laneView?.LaneBounds);
 			lifeView?.CalculateButtonBounds(frontViewCamera);
 			consecutiveAutoLiveView?.CalculateButtonBounds(frontViewCamera);
 		}

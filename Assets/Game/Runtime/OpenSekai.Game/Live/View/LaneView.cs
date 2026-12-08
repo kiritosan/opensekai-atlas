@@ -24,6 +24,7 @@ namespace Sekai
 
 		internal Bounds? JudgeLineBounds => defaultJudgeLine != null && defaultJudgeLine.enabled
 			? defaultJudgeLine.bounds : (Bounds?)null;
+		internal Bounds? LaneBounds => defaultLaneBase != null ? defaultLaneBase.bounds : (Bounds?)null;
 
 		public void Setup(LiveSettingData liveSetting, LiveSpriteSkin skin = null)
 		{
