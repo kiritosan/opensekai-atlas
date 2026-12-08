@@ -103,6 +103,7 @@ namespace Sekai.Live
         private readonly SpriteRenderer _renderer;
         private readonly LiveCompanionModel _model;
         private readonly LiveMaterialAudio _voiceAudio;
+        private readonly LiveSettingData _settings;
         private readonly MaterialGlyph[] _poses;
         private readonly float _maxWidth;
         private readonly float _maxHeight;
@@ -118,8 +119,10 @@ namespace Sekai.Live
 
         internal LiveCompanionState State { get; }
 
-        private LiveCompanionView(Transform root, MaterialGlyph[] poses, string modelId, LiveMaterialAudio audio)
+        private LiveCompanionView(Transform root, MaterialGlyph[] poses, string modelId, LiveMaterialAudio audio,
+            LiveSettingData settings)
         {
+            _settings = settings ?? new LiveSettingData();
             _voiceAudio = audio;
             _poses = poses;
             foreach (var pose in poses)
@@ -144,7 +147,8 @@ namespace Sekai.Live
             Draw(0f);
         }
 
-        internal static LiveCompanionView Create(Transform root, LiveHudSkin skin, LiveMaterialAudio audio = null)
+        internal static LiveCompanionView Create(Transform root, LiveHudSkin skin, LiveMaterialAudio audio = null,
+            LiveSettingData settings = null)
         {
             if (root == null || skin?.Resolve(MaterialHudSlots.COMPANION_IDLE, null) is not MaterialGlyph idle) return null;
             return new LiveCompanionView(root, new[]
@@ -157,13 +161,14 @@ namespace Sekai.Live
                 skin.Resolve(MaterialHudSlots.COMPANION_FULL_COMBO, null),
                 skin.Resolve(MaterialHudSlots.COMPANION_ALL_PERFECT, null),
                 skin.Resolve(MaterialHudSlots.COMPANION_FAILURE, null)
-            }, skin.CompanionModel, audio);
+            }, skin.CompanionModel, audio, settings);
         }
 
         internal void Combo(int value)
         {
             var reaction = State.Combo(value);
-            if (reaction == null || _voiceAudio == null || (!_showModel && !_renderer.enabled) || State.Time < _voiceReadyAt
+            if (reaction == null || _voiceAudio == null || !_settings.CompanionVoiceEnabled || _settings.CompanionVoiceVolume <= 0f
+                || (!_showModel && !_renderer.enabled) || State.Time < _voiceReadyAt
                 || _voicePlayback.GetStatus() is CriAtomExPlayback.Status.Prep or CriAtomExPlayback.Status.Playing) return;
 
             string slot = reaction == LiveCompanionPose.Break ? MaterialPackAudio.COMPANION_BREAK
@@ -175,7 +180,7 @@ namespace Sekai.Live
             }
             if (!_voiceAudio.Contains(cue)) return;
 
-            _voicePlayback = SoundManager.Instance.PlayCompanionVoice(_voiceAudio, cue);
+            _voicePlayback = SoundManager.Instance.PlayCompanionVoice(_voiceAudio, cue, _settings.CompanionVoiceVolume);
             if (_voicePlayback.id == 0) return;
             _voiceReadyAt = State.Time + VOICE_INTERVAL;
             if (reaction == LiveCompanionPose.Celebrate) _preferAlternateVoice = !_preferAlternateVoice;
@@ -217,35 +222,16 @@ namespace Sekai.Live
             if (size.x <= 0f || size.y <= 0f)
                 size = new Vector2(_maxWidth, _maxHeight);
 
-            float inset = Mathf.Max(6f, safeArea.height * .025f);
-            float bottom = safeArea.yMin + safeArea.height * .38f;
-            float left = safeArea.xMin + safeArea.width * .73f;
-            if (judgeLine is Bounds line)
-            {
-                Vector3 lineCenter = camera.WorldToScreenPoint(line.center);
-                float lineRight = camera.WorldToScreenPoint(line.max).x;
-                bottom = Mathf.Max(bottom, lineCenter.y + inset);
-                if (lane is Bounds field)
-                {
-                    Vector3 top = camera.WorldToScreenPoint(new Vector3(field.center.x, field.max.y, field.center.z));
-                    // The approach narrows above the line. Leave a margin for effects outside its edge.
-                    float taper = Mathf.InverseLerp(lineCenter.y, top.y, bottom) * .8f;
-                    lineRight = Mathf.Lerp(lineRight, top.x, taper);
-                }
-                left = Mathf.Max(left, lineRight + inset);
-            }
+            Vector2? judgeRight = judgeLine is Bounds line
+                ? new Vector2(camera.WorldToScreenPoint(line.max).x, camera.WorldToScreenPoint(line.center).y) : null;
+            Vector2? laneTop = lane is Bounds field
+                ? (Vector2)camera.WorldToScreenPoint(new Vector3(field.center.x, field.max.y, field.center.z)) : null;
+            Rect frame = LiveCompanionLayout.ModelFrame(safeArea, size, _settings, judgeRight, laneTop);
+            if (frame.height <= 0f) return false;
 
-            float right = safeArea.xMax - inset;
-            float height = Mathf.Min(safeArea.height * .33f, safeArea.yMin + safeArea.height * .82f - bottom);
-            height = Mathf.Min(height, (right - left) * size.y / size.x);
-            if (height < safeArea.height * .12f) return false;
-
-            float halfWidth = height * size.x / size.y * .5f;
-            float x = Mathf.Clamp(safeArea.xMin + safeArea.width * .865f, left + halfWidth, right - halfWidth);
-            Vector3 center = camera.ScreenToWorldPoint(new Vector3(x, bottom + height * .5f, z));
-            Vector3 feet = camera.ScreenToWorldPoint(new Vector3(x, bottom, z));
-            _scale = (center - feet).magnitude * 2f / size.y;
-            _anchor = center;
+            _anchor = camera.ScreenToWorldPoint(new Vector3(frame.center.x, frame.center.y, z));
+            Vector3 feet = camera.ScreenToWorldPoint(new Vector3(frame.center.x, frame.yMin, z));
+            _scale = (_anchor - feet).magnitude * 2f / size.y;
             return true;
         }
 
@@ -260,15 +246,22 @@ namespace Sekai.Live
             }
             float right = safeArea.xMax - PAD;
             left += PAD;
-            float width = Mathf.Max(0f, right - left);
-            float screenY = safeArea.yMin + safeArea.height * .43f;
+            float width = right - left;
+            if (width < safeArea.height * .072f) return false;
+            float screenY = safeArea.yMin + safeArea.height * (.43f + _settings.CompanionOffsetY);
             Vector3 a = camera.ScreenToWorldPoint(new Vector3(left, screenY, z));
             Vector3 b = camera.ScreenToWorldPoint(new Vector3(right, screenY, z));
             Vector3 top = camera.ScreenToWorldPoint(new Vector3(right, screenY + safeArea.height * .29f, z));
             float widest = _maxWidth + _maxHeight * Mathf.Sin(8f * Mathf.Deg2Rad);
-            _scale = Mathf.Min(1f, (b - a).magnitude / widest * .86f, (top - b).magnitude / _maxHeight * .86f);
-            _anchor = b - (b - a).normalized * (_scale * widest * .58f);
-            return width >= safeArea.height * .072f && _scale >= .33f;
+            float worldWidth = (b - a).magnitude;
+            float availableScale = Mathf.Min(worldWidth / widest * .86f, (top - b).magnitude / _maxHeight * .86f);
+            if (availableScale < .33f) return false;
+            _scale = Mathf.Min(availableScale, Mathf.Min(1f, availableScale) * _settings.CompanionScale);
+            float halfWidth = _scale * widest * .58f;
+            float offset = _settings.CompanionOffsetX * safeArea.width * worldWidth / width;
+            float anchor = Mathf.Clamp(worldWidth - halfWidth + offset, halfWidth, worldWidth - halfWidth);
+            _anchor = a + (b - a).normalized * anchor;
+            return true;
         }
 
         internal void Draw(float seconds)

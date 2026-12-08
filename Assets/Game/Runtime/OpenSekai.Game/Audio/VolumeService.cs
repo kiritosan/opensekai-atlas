@@ -11,6 +11,7 @@ namespace Sekai
 		internal float Bgm => _master * _bgm;
 		internal float SoundEffect => _master * _se;
 		internal float Note => SoundEffect * SoundManager.NOTE_GAIN; // Applied after note limiting.
+		internal float CompanionVoice(float volume) => _master * Mathf.Clamp01(volume) * .75f;
 
 		internal void Set(float master, float bgm, float se)
 		{

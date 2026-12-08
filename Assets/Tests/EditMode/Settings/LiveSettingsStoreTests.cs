@@ -3,6 +3,8 @@ using System.IO;
 using NUnit.Framework;
 using OpenSekai.Shared.Settings;
 using Sekai;
+using Sekai.Live;
+using UnityEngine;
 
 namespace OpenSekai.Tests.EditMode.Settings
 {
@@ -117,6 +119,73 @@ namespace OpenSekai.Tests.EditMode.Settings
             Assert.That(nextPlay.UsesCustomMusicScore2DMVBackground, Is.False);
             Assert.That(OpenSekai.App.Playback.LegacyLiveBootAdapter.ResolveCategory(nextPlay), Is.EqualTo(MusicCategory.image),
                 "without the 2D MV category the background never starts the chart's movie");
+        }
+
+        [Test]
+        public void CompanionSettingsKeepLegacyDefaultsAndSurviveThePlaybackSnapshot()
+        {
+            File.WriteAllText(_path, "{}");
+            var store = new LiveSettingsStore(_path);
+            LiveSettingData settings = store.Load();
+            Assert.That(settings.CompanionVoiceEnabled, Is.True);
+            Assert.That(settings.CompanionVoiceVolume, Is.EqualTo(1f));
+            Assert.That(settings.CompanionScale, Is.EqualTo(1f));
+            Assert.That(settings.CompanionOffsetX, Is.Zero);
+            Assert.That(settings.CompanionOffsetY, Is.Zero);
+
+            settings.CompanionVoiceEnabled = false;
+            settings.CompanionVoiceVolume = .3f;
+            settings.CompanionScale = 1.25f;
+            settings.CompanionOffsetX = -.05f;
+            settings.CompanionOffsetY = .5f;
+            Assert.That(store.Save(settings), Is.True);
+            var snapshot = new LiveSettingsStore(_path).CaptureSnapshot().ToLegacyData();
+            Assert.That(snapshot.CompanionVoiceEnabled, Is.False);
+            Assert.That(snapshot.CompanionVoiceVolume, Is.EqualTo(.3f));
+            Assert.That(snapshot.CompanionScale, Is.EqualTo(1.25f));
+            Assert.That(snapshot.CompanionOffsetX, Is.EqualTo(-.05f));
+            Assert.That(snapshot.CompanionOffsetY, Is.EqualTo(LiveSettingData.MAX_COMPANION_OFFSET));
+        }
+
+        [Test]
+        public void CompanionPositionAndSizeStayInsideTheHudBesideTheLane()
+        {
+            var safe = new Rect(40f, 20f, 1440f, 960f);
+            var size = new Vector2(.6f, 1f);
+            var judge = new Vector2(1135f, 245f);
+            var laneTop = new Vector2(760f, 850f);
+            var settings = new LiveSettingData();
+            Rect standard = LiveCompanionLayout.ModelFrame(safe, size, settings, judge, laneTop);
+
+            settings.CompanionScale = .5f;
+            settings.CompanionOffsetX = -.15f;
+            settings.CompanionOffsetY = .1f;
+            Rect moved = LiveCompanionLayout.ModelFrame(safe, size, settings, judge, laneTop);
+            Assert.That(moved.height, Is.LessThan(standard.height));
+            Assert.That(moved.center.x, Is.LessThan(standard.center.x));
+            Assert.That(moved.yMin, Is.GreaterThan(standard.yMin));
+
+            settings.CompanionScale = 1.5f;
+            settings.CompanionOffsetX = .15f;
+            settings.CompanionOffsetY = -.15f;
+            Rect large = LiveCompanionLayout.ModelFrame(safe, size, settings, judge, laneTop);
+            Assert.That(large.height, Is.GreaterThan(0f));
+            Assert.That(large.xMax, Is.LessThan(safe.xMax));
+            Assert.That(large.yMin, Is.GreaterThan(judge.y));
+            Assert.That(large.yMax, Is.LessThan(safe.yMax));
+        }
+
+        [Test]
+        public void CompanionVoiceFollowsItsOwnVolumeAndMasterGain()
+        {
+            var volume = new VolumeService();
+            volume.Set(.8f, .5f, 0f);
+            Assert.That(volume.Note, Is.Zero);
+            Assert.That(volume.CompanionVoice(.5f), Is.EqualTo(.3f).Within(.001f));
+
+            volume.Set(.8f, 1f, 1f);
+            Assert.That(volume.CompanionVoice(.5f), Is.EqualTo(.3f).Within(.001f));
+            Assert.That(volume.CompanionVoice(0f), Is.Zero);
         }
 
         [Test]

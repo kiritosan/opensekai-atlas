@@ -474,8 +474,8 @@ namespace OpenSekai.Tests.EditMode
         public void SettingsTabsShowOneModuleAtATimeAndReopenOnTheLastOne()
         {
             var panel = LibrarySettingsPanel.Create(_canvas.transform, null);
-            string[] tabs = { "游玩", "判定", "画面", "声音", "开发" };
-            string[] rows = { "Row-长条条身不透明度", "Row-音频延迟", "Row-帧率上限", "Row-音乐音量", "Row-测试模式" };
+            string[] tabs = { "游玩", "判定", "画面", "声音", "陪玩", "开发" };
+            string[] rows = { "Row-长条条身不透明度", "Row-音频延迟", "Row-帧率上限", "Row-音乐音量", "Row-播放语音", "Row-测试模式" };
             try
             {
                 panel.SelectTab(default);

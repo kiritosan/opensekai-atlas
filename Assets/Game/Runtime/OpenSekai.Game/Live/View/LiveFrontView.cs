@@ -148,7 +148,7 @@ namespace Sekai.Live
 		{
 			_hudBindings.Setup(transform, skin);
 			RemoveCompanion();
-			_companion = LiveCompanionView.Create(liveRoot, skin, audio);
+			_companion = LiveCompanionView.Create(liveRoot, skin, audio, _baseController?.Settings);
 			var dan = (_baseController?.BootData as FreeLiveBootData)?.DanSong;
 			lifeView?.Setup(dan?.AllowPause == false ? null : OnPause, dan?.InitialLife);
 			scoreView?.Setup(musicData, skin);

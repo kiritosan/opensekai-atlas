@@ -71,6 +71,45 @@ namespace Sekai
 		/// <summary>False holds a moving stage on one frame.</summary>
 		public bool LiveBackgroundMotion { get; set; } = true;
 
+		public const float MIN_COMPANION_SCALE = 0.5f;
+		public const float MAX_COMPANION_SCALE = 1.5f;
+		public const float MAX_COMPANION_OFFSET = 0.15f;
+
+		private float _companionScale = 1f;
+		private float _companionOffsetX;
+		private float _companionOffsetY;
+		private float _companionVoiceVolume = 1f;
+
+		public bool CompanionVoiceEnabled { get; set; } = true;
+
+		public float CompanionVoiceVolume
+		{
+			get => _companionVoiceVolume;
+			set => _companionVoiceVolume = float.IsFinite(value) ? System.Math.Clamp(value, 0f, 1f) : 1f;
+		}
+
+		public float CompanionScale
+		{
+			get => _companionScale;
+			set => _companionScale = float.IsFinite(value)
+				? System.Math.Clamp(value, MIN_COMPANION_SCALE, MAX_COMPANION_SCALE) : 1f;
+		}
+
+		public float CompanionOffsetX
+		{
+			get => _companionOffsetX;
+			set => _companionOffsetX = ClampCompanionOffset(value);
+		}
+
+		public float CompanionOffsetY
+		{
+			get => _companionOffsetY;
+			set => _companionOffsetY = ClampCompanionOffset(value);
+		}
+
+		private static float ClampCompanionOffset(float value) =>
+			float.IsFinite(value) ? System.Math.Clamp(value, -MAX_COMPANION_OFFSET, MAX_COMPANION_OFFSET) : 0f;
+
 		public float LaneTransparent { get; set; }
 
 		public bool UseCutIn { get; set; }
