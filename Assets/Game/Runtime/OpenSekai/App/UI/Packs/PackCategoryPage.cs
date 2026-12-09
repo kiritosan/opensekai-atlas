@@ -191,8 +191,8 @@ namespace OpenSekai.App.UI
                 for (int i = 0; i < companions.Count; i++)
                 {
                     Candidate candidate = companions[i];
-                    string detail = PackWidgets.GroupName(candidate.Group) + "  ·  " + PackWidgets.Revision(candidate.Pack);
-                    AddCompanionOption(panel.rectTransform, i + 3, PackWidgets.PackName(candidate.Pack), detail,
+                    string detail = PackWidgets.PackName(candidate.Pack) + "  ·  " + PackWidgets.Revision(candidate.Pack);
+                    AddCompanionOption(panel.rectTransform, i + 3, PackWidgets.GroupName(candidate.Group), detail,
                         pinned && reference == candidate.Reference, candidate.Reference, true, candidate);
                 }
             }

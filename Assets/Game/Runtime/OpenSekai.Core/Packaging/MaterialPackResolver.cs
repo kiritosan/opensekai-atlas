@@ -117,12 +117,14 @@ namespace OpenSekai.MaterialPacks
         internal static List<MaterialAudioBinding> Resolve(IEnumerable<InstalledMaterialPack> packs, MaterialAudioSelection selection,
             string installedRoot, MaterialSpriteBinding companion)
         {
-            if (companion?.Reason == MaterialSlotState.REASON_OVERRIDE)
+            if (UsesCompanionVoice(companion))
             {
                 // A pinned companion takes its reactions from the same installed revision as its art.
                 InstalledMaterialPack.TryParseReference(companion.Source, out string packId, out string digest, out _);
                 var pack = packs.FirstOrDefault(p => p.PackId == packId && p.Digest == digest);
-                var voices = pack?.Groups.Where(g => g.Category == MaterialCategories.AUDIO).ToArray();
+                string voiceGroup = companion.Media?.CompanionVoiceGroup;
+                var voices = pack?.Groups.Where(g => g.Category == MaterialCategories.AUDIO
+                    && (voiceGroup == null || g.Id == voiceGroup)).ToArray();
                 selection = MaterialGroupSelection.CopyAs<MaterialAudioSelection>(selection);
                 foreach (string slot in MaterialPackAudio.CompanionSlots)
                 {
@@ -144,6 +146,9 @@ namespace OpenSekai.MaterialPacks
             }
             return bindings;
         }
+
+        internal static bool UsesCompanionVoice(MaterialSpriteBinding companion) =>
+            companion?.Reason == MaterialSlotState.REASON_OVERRIDE || companion?.Media?.CompanionVoiceGroup != null;
 
         public static List<MaterialSpriteBinding> ResolveCombo(IEnumerable<InstalledMaterialPack> packs, MaterialGroupSelection selection, string installedRoot)
         {
@@ -294,7 +299,7 @@ namespace OpenSekai.MaterialPacks
             try
             {
                 Resolve(packs, configuration.Audio, installedRoot);
-                if (companion?.Reason == MaterialSlotState.REASON_OVERRIDE) Resolve(packs, configuration.Audio, installedRoot, companion);
+                if (UsesCompanionVoice(companion)) Resolve(packs, configuration.Audio, installedRoot, companion);
             }
             catch (InvalidDataException e) { throw new InvalidDataException(MaterialCategories.AUDIO + "：" + e.Message, e); }
             CheckTotalTextureBudget(sprites, background);

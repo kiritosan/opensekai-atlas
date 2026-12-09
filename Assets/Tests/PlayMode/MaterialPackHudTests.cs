@@ -263,6 +263,88 @@ namespace OpenSekai.Tests.PlayMode
             }
         });
 
+        [UnityTest]
+        public IEnumerator LocalCollectionBindsEachCharactersModelMotionAndVoice() => UniTask.ToCoroutine(async () =>
+        {
+            string zip = Environment.GetEnvironmentVariable("ATLAS_COMPANION_COLLECTION_ZIP");
+            if (string.IsNullOrEmpty(zip) || !File.Exists(zip)) Assert.Ignore("The LAB collection is a local fixture.");
+            string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            var store = new MaterialPackStore(root);
+            var view = Object.Instantiate(Resources.Load<GameObject>("live/view/FrontUIView")).GetComponent<LiveFrontView>();
+            var target = new RenderTexture(360, 240, 24, RenderTextureFormat.ARGB32);
+            const BindingFlags FIELDS = BindingFlags.Instance | BindingFlags.NonPublic;
+            var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", FIELDS).GetValue(view);
+            var companionField = typeof(LiveFrontView).GetField("_companion", FIELDS);
+            var voiceField = typeof(LiveCompanionView).GetField("_voicePlayback", FIELDS);
+            try
+            {
+                var pack = await store.ImportAsync(zip);
+                var groups = pack.Groups.Where(g => g.Provides(MaterialHudSlots.COMPANION_IDLE)).ToArray();
+                Assert.That(groups, Has.Length.EqualTo(16));
+                view.enabled = false;
+                camera.targetTexture = target;
+                camera.aspect = (float)target.width / target.height;
+                foreach (var group in groups)
+                {
+                    string id = group.Id.Substring("companion-".Length);
+                    var selection = new MaterialPackConfiguration();
+                    selection.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = pack.GroupReference(group.Id);
+                    var bindings = store.Bind(selection);
+                    var voices = bindings.Audio.Where(b => b.Source != null).ToArray();
+                    Assert.That(voices, Has.Length.EqualTo(3), id);
+                    Assert.That(voices.Select(b => b.Source), Has.All.EqualTo(pack.GroupReference("voice-" + id)), id);
+                    var prep = new MaterialAudioPreparation(bindings, null);
+                    try
+                    {
+                        var diagnostics = new List<string>();
+                        await prep.PrepareAsync(diagnostics, CancellationToken.None);
+                        Assert.That(diagnostics, Is.Empty, id);
+                        Assert.That(prep.Hud.CompanionModel, Is.EqualTo(id));
+                        view.SetupHud(prep.Hud, null, prep.Audio);
+                        var companion = (LiveCompanionView)companionField.GetValue(view);
+                        companion.Place(camera, new Rect(0f, 0f, target.width, target.height));
+                        var model = view.GetComponentInChildren<LiveCompanionModel>();
+                        Assert.That(model, Is.Not.Null, id);
+                        Assert.That(model.ReactionDuration(LiveCompanionPose.Celebrate), Is.GreaterThan(0f), id);
+                        Assert.That(model.ReactionDuration(LiveCompanionPose.Break), Is.GreaterThan(0f), id);
+                        companion.Draw(.15f);
+                        await UniTask.DelayFrame(2);
+                        var idle = CaptureCompanion(camera, target);
+
+                        view.SetupScore(new LiveScore { combo = 49, life = 1000 });
+                        view.UpdateCombo(new LiveScore { combo = 50, life = 1000 });
+                        Assert.That(((CriAtomExPlayback)voiceField.GetValue(companion)).id, Is.Not.Zero, id);
+                        companion.Draw(0f);
+                        companion.Draw(Mathf.Min(.55f, model.ReactionDuration(LiveCompanionPose.Celebrate) * .5f));
+                        await UniTask.DelayFrame(2);
+                        Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Celebrate), id);
+                        Assert.That(ChangedPixels(idle, CaptureCompanion(camera, target)), Is.GreaterThan(8), id);
+
+                        view.ClearPracticeFrame();
+                        view.SetupScore(new LiveScore { combo = 20, life = 1000 });
+                        view.UpdateCombo(new LiveScore { life = 1000 });
+                        Assert.That(((CriAtomExPlayback)voiceField.GetValue(companion)).id, Is.Not.Zero, id + " break voice");
+                        Debug.Log("ATLAS_COLLECTION_VERIFIED " + id);
+                    }
+                    finally
+                    {
+                        view.SetupHud(null, null);
+                        prep.Hud?.Dispose();
+                        prep.Audio.Dispose();
+                    }
+                    await UniTask.NextFrame();
+                }
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                Object.Destroy(target);
+                Object.Destroy(view.gameObject);
+                Directory.Delete(root, true);
+            }
+        });
+
         private static Color32[] CaptureCompanion(Camera camera, RenderTexture texture, string output = null)
         {
             var request = new RenderPipeline.StandardRequest { destination = texture };

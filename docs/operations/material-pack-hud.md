@@ -86,6 +86,8 @@
 
 需要 Live2D 的整合包可在同一个 `extensions` 对象里填写 `"opensekai.companionModel": { "id": "cake-sweet" }`。这个 ID 选择应用内 `Resources/live/companions/cake-sweet.prefab` 的本地模型，仍需配置 `hud.companion.idle`。模型及其 SDK 由本机构建提供。没有相应预制体或平台运行库时，Atlas 显示资源包里的 PNG 角色。
 
+同一包有多个角色时，可以在每个 `opensekai.companionModel` 对象中填写 `voiceGroup`。该字段指向同包提供陪伴语音槽的音效组。无论在混搭中单独指定角色，还是按 HUD 顺序选择，连击和断连语音都从指定组读取。
+
 在「设置 → 陪玩」可以拖动预览中的角色，分别调大小和横纵位置。横向 0% 到 100% 对应左侧到右侧，纵向对应底部到顶部。应用会将完整角色留在相机可见的屏幕安全区内。PNG 角色和 Live2D 共用这套排版。模型可用 `FramingSize` 声明包含动作的本地尺寸。
 
 「谱面后 / 谱面前」控制角色与轨道、音符的绘制顺序。Live2D 适配器通过 `AttachCamera(Camera, bool)` 接收层级选择，分别在相机绘制透明物件前后提交模型渲染。

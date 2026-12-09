@@ -50,6 +50,9 @@ namespace OpenSekai.MaterialPacks
         /// <summary>Optional app-local model for the companion's idle slot.</summary>
         public string CompanionModel { get; set; }
 
+        /// <summary>Optional audio group in the same revision for this companion's reactions.</summary>
+        public string CompanionVoiceGroup { get; set; }
+
         public int? TemplateSet { get; set; }
         public MaterialEffectLayer[] Layers { get; set; }
 
@@ -57,6 +60,7 @@ namespace OpenSekai.MaterialPacks
 
         internal bool IsValid(string slot)
         {
+            if (CompanionVoiceGroup != null && slot != MaterialHudSlots.COMPANION_IDLE) return false;
             if (DrawMode != null && (!MaterialHudSlots.HasSlot(slot) || MaterialHudSlots.IsLayout(slot) || MaterialHudSlots.IsRing(slot) || DrawMode is not ("stretch" or "tile"))) return false;
             if (IsLayout(slot))
                 return (Position != null || Scale != null) && PairInRange(Position, -8192, 8192) && PositivePair(Scale, 64)

@@ -191,14 +191,27 @@ namespace OpenSekai.MaterialPacks
                 {
                     if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))
                         throw Error(model, "陪玩模型需要待机图和模型对象");
-                    Fields(spec, "id");
+                    Fields(spec, "id", "voiceGroup");
                     idle.CompanionModel = Id(spec, "id");
+                    if (spec["voiceGroup"] != null) idle.CompanionVoiceGroup = Id(spec, "voiceGroup");
                 }
                 pack.Groups.Add(result);
             }
+            ValidateCompanionVoiceGroups(pack);
             ParseExtensions(root, pack, images);
             pack.MetadataVersion = InstalledMaterialPack.CURRENT_METADATA_VERSION;
             return pack;
+        }
+
+        internal static void ValidateCompanionVoiceGroups(InstalledMaterialPack pack)
+        {
+            foreach (var group in pack.Groups.Where(g => g.Category == MaterialCategories.HUD))
+            {
+                if (!group.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle) || idle.CompanionVoiceGroup == null) continue;
+                if (!pack.Groups.Any(g => g.Id == idle.CompanionVoiceGroup && g.Category == MaterialCategories.AUDIO
+                    && MaterialPackAudio.CompanionSlots.Any(g.Provides)))
+                    throw new InvalidDataException("陪伴角色语音组无效：" + idle.CompanionVoiceGroup);
+            }
         }
 
         /// <summary>

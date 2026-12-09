@@ -438,6 +438,7 @@ namespace OpenSekai.Infrastructure.Packages
                         MaterialPackManifest.CheckPath(media.File);
                     }
                 }
+                MaterialPackManifest.ValidateCompanionVoiceGroups(pack);
                 MaterialPresets.Validate(pack);
             }
             Resolve(state, state.Audio);
@@ -1021,11 +1022,9 @@ namespace OpenSekai.Infrastructure.Packages
             if (!Empty(configuration.Notes)) bindings.Notes = MaterialPackResolver.ResolveNotes(installed, configuration.Notes, root);
             if (!Empty(configuration.ResultFx)) bindings.ResultFx = MaterialPackResolver.ResolveResultFx(installed, configuration.ResultFx, root);
             if (!Empty(configuration.Hud)) bindings.Hud = MaterialPackResolver.ResolveHud(installed, configuration.Hud, root);
-            if (!Empty(configuration.Audio) || configuration.Hud.Overrides.ContainsKey(MaterialHudSlots.COMPANION_IDLE))
-            {
-                var companion = bindings.Hud.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
+            var companion = bindings.Hud.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
+            if (!Empty(configuration.Audio) || MaterialPackResolver.UsesCompanionVoice(companion))
                 bindings.Audio = MaterialPackResolver.Resolve(installed, configuration.Audio, root, companion);
-            }
             if (!Empty(configuration.Lane)) bindings.Lane = MaterialPackResolver.ResolveLane(installed, configuration.Lane, root);
             if (!Empty(configuration.Background)) bindings.Background = MaterialPackResolver.ResolveBackground(installed, configuration.Background, root);
             MaterialPackResolver.CheckTotalTextureBudget(new[] { bindings.Combo, bindings.Judgment, bindings.HitFx, bindings.Notes,

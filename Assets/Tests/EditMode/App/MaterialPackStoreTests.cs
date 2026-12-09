@@ -116,8 +116,14 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(Hud(MaterialHudSlots.COMPANION_CELEBRATE).Source, Is.EqualTo(guestHud));
             Assert.That(Hud(MaterialHudSlots.COMPANION_BREAK).Source, Is.Null);
             Assert.That(Audio("audio.tap"), Is.EqualTo(mainAudio));
-            Assert.That(Audio(MaterialPackAudio.COMPANION_COMBO), Is.EqualTo(guest.GroupReference("clicks")));
+            string guestVoice = guest.GroupReference("guest-voice");
+            Assert.That(Audio(MaterialPackAudio.COMPANION_COMBO), Is.EqualTo(guestVoice));
             Assert.That(Audio(MaterialPackAudio.COMPANION_BREAK), Is.Null);
+
+            var followHud = new MaterialPackConfiguration();
+            followHud.Hud.Groups.Add(guestHud);
+            bindings = _store.Bind(followHud);
+            Assert.That(Audio(MaterialPackAudio.COMPANION_COMBO), Is.EqualTo(guestVoice));
 
             mix.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = null;
             bindings = _store.Bind(mix);
@@ -149,7 +155,20 @@ namespace OpenSekai.Tests.EditMode
                 },
                 ["opensekai.companionModel"] = new JObject { ["id"] = id }
             };
-            groups.First(group => (string)group["id"] == "clicks")["slots"][voice] = new JObject { ["file"] = "sound/click.wav" };
+            var voiceClip = new JObject { ["file"] = "sound/click.wav" };
+            var defaultAudio = groups.First(group => (string)group["id"] == "clicks")["slots"];
+            defaultAudio[voice] = voiceClip;
+            if (id == "guest")
+            {
+                defaultAudio[MaterialPackAudio.COMPANION_BREAK] = voiceClip.DeepClone();
+                hud["extensions"]["opensekai.companionModel"]["voiceGroup"] = "guest-voice";
+                groups.Add(new JObject
+                {
+                    ["id"] = "guest-voice",
+                    ["category"] = MaterialCategories.AUDIO,
+                    ["slots"] = new JObject { [voice] = voiceClip.DeepClone() }
+                });
+            }
         });
 
         [Test]
