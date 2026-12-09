@@ -721,7 +721,7 @@ namespace Sekai.Live
 				_accuracyBar.PlaceBelowLine(screen, Screen.safeArea, _baseController.Settings.AccuracyBarHeight);
 			}
 			screenEffectView?.RefreshScreenSize();
-			_companion?.Place(frontViewCamera, Screen.safeArea, laneView?.JudgeLineBounds, laneView?.LaneBounds);
+			_companion?.Place(frontViewCamera, Screen.safeArea);
 			lifeView?.CalculateButtonBounds(frontViewCamera);
 			consecutiveAutoLiveView?.CalculateButtonBounds(frontViewCamera);
 		}

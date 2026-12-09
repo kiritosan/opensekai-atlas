@@ -145,10 +145,10 @@ namespace OpenSekai.MaterialPacks
                         DigitsPosition = Pair(obj, "digitsPosition"), BurstPosition = Pair(obj, "burstPosition"), GlowPosition = Pair(obj, "glowPosition") };
                     if (!result.Layout.IsValid()) throw Error(layout, "连击布局数值越界");
                 }
-                // A combo group may carry only a layout, with no "slots" key at all (X-C8).
+                var companion = result.Category == MaterialCategories.HUD ? group["extensions"]?["opensekai.companion"] : null;
                 var slots = group["slots"] as JObject;
-                if (group["slots"] != null && slots == null || slots?.HasValues != true && result.Layout == null)
-                    throw Error(group, "需要槽位或 连击布局");
+                if (group["slots"] != null && slots == null || slots?.HasValues != true && result.Layout == null && companion == null)
+                    throw Error(group, "需要槽位、连击布局或陪伴角色");
                 foreach (var property in slots?.Properties() ?? Enumerable.Empty<JProperty>())
                 {
                     if (result.Category != "audio")
@@ -176,7 +176,7 @@ namespace OpenSekai.MaterialPacks
                     result.Slots.Add(property.Name, new MaterialAudioSlot { File = name, Hash = info.hash,
                         Channels = info.wave.Channels, Frames = info.wave.Frames, Start = start, End = end });
                 }
-                if (result.Category == "hud" && group["extensions"]?["opensekai.companion"] is JToken companion)
+                if (companion != null)
                 {
                     if (companion is not JObject poses || poses[MaterialHudSlots.COMPANION_IDLE] == null)
                         throw Error(companion, "陪玩角色需要待机图");

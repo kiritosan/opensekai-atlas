@@ -140,6 +140,7 @@ namespace OpenSekai.App.UI
         internal SettingsTab CurrentTab => _tab;
 
         private RectTransform _companionPreviewMarker;
+        private RectTransform _companionPreviewLane;
         private int _refreshLogsFrame = -1;
 
         private void Update()
@@ -528,17 +529,19 @@ namespace OpenSekai.App.UI
                 0f, 1f, .1f, "0.0", Percent);
 
             float layoutTop = LibrarySettingRows.SectionHeight(2) + LibraryTheme.Layout.SECTION_GAP;
-            var layout = _rows.AddSection(content, "角色布局", 3, 0f, RightColumn, layoutTop);
+            var layout = _rows.AddSection(content, "角色布局", 4, 0f, RightColumn, layoutTop);
             _rows.AddStepper(layout, "大小", () => _settings.CompanionScale,
                 value => { _settings.CompanionScale = value; SaveSettings(); RefreshCompanionPreview(); },
                 LiveSettingData.MIN_COMPANION_SCALE, LiveSettingData.MAX_COMPANION_SCALE, .1f, "0.0", Percent);
-            const float OFFSET = LiveSettingData.MAX_COMPANION_OFFSET;
-            _rows.AddStepper(layout, "左右位置", () => _settings.CompanionOffsetX,
-                value => { _settings.CompanionOffsetX = value; SaveSettings(); RefreshCompanionPreview(); },
-                -OFFSET, OFFSET, .05f, "0.00", SignedPercent);
-            _rows.AddStepper(layout, "上下位置", () => _settings.CompanionOffsetY,
-                value => { _settings.CompanionOffsetY = value; SaveSettings(); RefreshCompanionPreview(); },
-                -OFFSET, OFFSET, .05f, "0.00", SignedPercent);
+            _rows.AddStepper(layout, "左右位置", () => _settings.CompanionPositionX,
+                value => { _settings.CompanionPositionX = value; SaveSettings(); RefreshCompanionPreview(); },
+                0f, 1f, .05f, "0.00", Percent);
+            _rows.AddStepper(layout, "上下位置", () => _settings.CompanionPositionY,
+                value => { _settings.CompanionPositionY = value; SaveSettings(); RefreshCompanionPreview(); },
+                0f, 1f, .05f, "0.00", Percent);
+            _rows.AddSegmented(layout, "显示层级", new[] { "谱面后", "谱面前" }, () => (int)_settings.CompanionLayer,
+                index => { _settings.CompanionLayer = (LiveSettingData.CompanionLayerType)index; SaveSettings(); RefreshCompanionPreview(); },
+                segmentWidth: 112f);
 
             var preview = _rows.AddSection(content, "布局示意 · 3:2 横屏", 0, RightColumn, 0f, 0f);
             RectTransform block = preview.AddBlock("CompanionPreview", 350f);
@@ -547,16 +550,41 @@ namespace OpenSekai.App.UI
                 Vector2.zero, _companionPreviewFrame.size);
             LibraryWidgets.Outline(screen, LibraryTheme.Radius.ROW);
 
+            _companionPreviewLane = LibraryUi.CreateRect("PreviewLane", screen.transform);
+            LibraryUi.Stretch(_companionPreviewLane);
             Vector2 judgeLeft = new Vector2(_companionPreviewFrame.width - _companionPreviewJudge.x, _companionPreviewJudge.y);
-            DrawCompanionPreviewLine(screen.rectTransform, judgeLeft, _companionPreviewLaneTop);
-            DrawCompanionPreviewLine(screen.rectTransform, _companionPreviewJudge, _companionPreviewLaneTop);
-            DrawCompanionPreviewLine(screen.rectTransform, judgeLeft, _companionPreviewJudge);
+            DrawCompanionPreviewLine(_companionPreviewLane, judgeLeft, _companionPreviewLaneTop);
+            DrawCompanionPreviewLine(_companionPreviewLane, _companionPreviewJudge, _companionPreviewLaneTop);
+            DrawCompanionPreviewLine(_companionPreviewLane, judgeLeft, _companionPreviewJudge);
+            var note = LibraryWidgets.Panel("PreviewNote", _companionPreviewLane, 5f, LibraryTheme.Colors.TextMuted);
+            note.raycastTarget = false;
+            LibraryWidgets.Place(note.rectTransform, Vector2.zero, new Vector2(.5f, .5f),
+                new Vector2(_companionPreviewFrame.center.x, 150f), new Vector2(64f, 12f));
             Image marker = LibraryWidgets.Panel("CompanionMarker", screen.transform, LibraryTheme.Radius.ROW, LibraryTheme.Colors.ControlActive);
             _companionPreviewMarker = marker.rectTransform;
             var label = LibraryWidgets.Label("Label", marker.transform, "角色", 19f, LibraryTheme.Colors.TextPrimary,
                 FontStyles.Bold, TextAlignmentOptions.Center);
             LibraryUi.Stretch(label.rectTransform);
-            content.sizeDelta = new Vector2(0f, layoutTop + LibrarySettingRows.SectionHeight(3) + 8f);
+            label.raycastTarget = false;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 9f;
+            label.fontSizeMax = 19f;
+            screen.raycastTarget = true;
+            screen.gameObject.AddComponent<CompanionPreviewDrag>()
+                .Bind(screen.rectTransform, MoveCompanionPreview, SaveSettings);
+            var hint = LibraryWidgets.Label("DragHint", content, "拖动预览框内的角色调整位置", 19f,
+                LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.Center);
+            LibraryWidgets.TopStrip(hint.rectTransform, RightColumn, 0f, 397f, 32f);
+            content.sizeDelta = new Vector2(0f, layoutTop + LibrarySettingRows.SectionHeight(4) + 8f);
+        }
+
+        private void MoveCompanionPreview(Vector2 center)
+        {
+            Vector2 position = LiveCompanionLayout.PositionAt(_companionPreviewFrame, _companionPreviewMarker.sizeDelta, center);
+            _settings.CompanionPositionX = position.x;
+            _settings.CompanionPositionY = position.y;
+            RefreshCompanionPreview();
+            _rows.Refresh();
         }
 
         private static void DrawCompanionPreviewLine(RectTransform screen, Vector2 from, Vector2 to)
@@ -570,9 +598,12 @@ namespace OpenSekai.App.UI
 
         private void RefreshCompanionPreview()
         {
-            Rect frame = LiveCompanionLayout.ModelFrame(_companionPreviewFrame, new Vector2(.9f, 1f), _settings,
-                _companionPreviewJudge, _companionPreviewLaneTop);
+            Rect frame = LiveCompanionLayout.Frame(_companionPreviewFrame, new Vector2(.9f, 1f), _settings);
             LibraryWidgets.Place(_companionPreviewMarker, Vector2.zero, Vector2.zero, frame.position, frame.size);
+            if (_settings.CompanionLayer == LiveSettingData.CompanionLayerType.InFrontOfLane)
+                _companionPreviewMarker.SetAsLastSibling();
+            else
+                _companionPreviewLane.SetAsLastSibling();
         }
 
         private void BuildDeveloperPage(RectTransform content, RectTransform root)

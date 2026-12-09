@@ -111,8 +111,25 @@ namespace OpenSekai.MaterialPacks
         /// </summary>
         public const int MAX_TOTAL_TEXTURE_BYTES = 96 * 1024 * 1024;
 
-        public static List<MaterialAudioBinding> Resolve(IEnumerable<InstalledMaterialPack> packs, MaterialAudioSelection selection, string installedRoot)
+        public static List<MaterialAudioBinding> Resolve(IEnumerable<InstalledMaterialPack> packs, MaterialAudioSelection selection, string installedRoot) =>
+            Resolve(packs, selection, installedRoot, null);
+
+        internal static List<MaterialAudioBinding> Resolve(IEnumerable<InstalledMaterialPack> packs, MaterialAudioSelection selection,
+            string installedRoot, MaterialSpriteBinding companion)
         {
+            if (companion?.Reason == MaterialSlotState.REASON_OVERRIDE)
+            {
+                // A pinned companion takes its reactions from the same installed revision as its art.
+                InstalledMaterialPack.TryParseReference(companion.Source, out string packId, out string digest, out _);
+                var pack = packs.FirstOrDefault(p => p.PackId == packId && p.Digest == digest);
+                var voices = pack?.Groups.Where(g => g.Category == MaterialCategories.AUDIO).ToArray();
+                selection = MaterialGroupSelection.CopyAs<MaterialAudioSelection>(selection);
+                foreach (string slot in MaterialPackAudio.CompanionSlots)
+                {
+                    var group = voices?.FirstOrDefault(g => g.Provides(slot));
+                    selection.Overrides[slot] = group == null ? null : pack.GroupReference(group.Id);
+                }
+            }
             var bindings = ResolveSlots<MaterialAudioSlot, MaterialAudioBinding>(packs, selection, installedRoot,
                 "audio", MaterialPackAudio.Slots, group => group.Slots);
             var decoded = new HashSet<(string hash, int start, int end)>();
@@ -155,7 +172,11 @@ namespace OpenSekai.MaterialPacks
 
         public static List<MaterialSpriteBinding> ResolveHud(IEnumerable<InstalledMaterialPack> packs, MaterialGroupSelection selection, string installedRoot)
         {
-            return ResolveSprites(packs, selection, installedRoot, "hud", MaterialHudSlots.Slots);
+            var bindings = ResolveSlots<MaterialSpriteSlot, MaterialSpriteBinding>(packs, selection, installedRoot,
+                MaterialCategories.HUD, MaterialHudSlots.Slots, group => group.Sprites,
+                slot => MaterialHudSlots.IsCompanion(slot) ? MaterialHudSlots.COMPANION_IDLE : slot);
+            CheckTextureBudget(MaterialCategories.HUD, bindings.Where(b => b.Source != null).SelectMany(b => b.Images()));
+            return bindings;
         }
 
         public static List<MaterialSpriteBinding> ResolveResultFx(IEnumerable<InstalledMaterialPack> packs, MaterialGroupSelection selection, string installedRoot)
@@ -205,7 +226,7 @@ namespace OpenSekai.MaterialPacks
 
         private static List<TBinding> ResolveSlots<TMedia, TBinding>(IEnumerable<InstalledMaterialPack> packs,
             MaterialGroupSelection selection, string installedRoot, string category, IEnumerable<string> slots,
-            Func<MaterialPackGroup, Dictionary<string, TMedia>> entries)
+            Func<MaterialPackGroup, Dictionary<string, TMedia>> entries, Func<string, string> sourceSlot = null)
             where TMedia : class where TBinding : MaterialBinding<TMedia>, new()
         {
             if (selection?.Groups == null || selection.Overrides == null)
@@ -221,11 +242,14 @@ namespace OpenSekai.MaterialPacks
             var bindings = new List<TBinding>();
             foreach (string slot in slots)
             {
-                var candidates = selection.Groups.Where(id => entries(groups[id].group).ContainsKey(slot)).Distinct().ToArray();
-                bool assigned = selection.Overrides.TryGetValue(slot, out string source);
+                string sourceKey = sourceSlot?.Invoke(slot) ?? slot;
+                var candidates = selection.Groups.Where(id => entries(groups[id].group).ContainsKey(sourceKey)).Distinct().ToArray();
+                bool assigned = selection.Overrides.TryGetValue(sourceKey, out string source);
                 if (!assigned) source = candidates.FirstOrDefault();
+                if (source != null && sourceKey != slot && !entries(groups[source].group).ContainsKey(slot)) source = null;
                 var binding = new TBinding { Slot = slot, Candidates = candidates, Source = source,
-                    Reason = assigned ? "override" : source == null ? "builtin" : "priority" };
+                    Reason = assigned ? MaterialSlotState.REASON_OVERRIDE
+                        : source == null ? MaterialSlotState.REASON_BUILTIN : MaterialSlotState.REASON_PRIORITY };
                 if (source != null)
                 {
                     var (pack, group) = groups[source];
@@ -250,17 +274,29 @@ namespace OpenSekai.MaterialPacks
             if (configuration.Builtin?.IsValid() != true) throw new InvalidDataException("内置套装选择无效。");
             var sprites = new List<IReadOnlyList<MaterialSpriteBinding>>();
             MaterialBackgroundBinding background = null;
-            foreach (string category in MaterialCategories.All)
+            MaterialSpriteBinding companion = null;
+            foreach (string category in MaterialCategories.All.Where(c => c != MaterialCategories.AUDIO))
             {
                 try
                 {
                     var selection = configuration.Get(category);
-                    if (category == MaterialCategories.AUDIO) Resolve(packs, MaterialGroupSelection.CopyAs<MaterialAudioSelection>(selection), installedRoot);
-                    else if (category == MaterialCategories.BACKGROUND) background = ResolveBackground(packs, selection, installedRoot);
+                    if (category == MaterialCategories.BACKGROUND) background = ResolveBackground(packs, selection, installedRoot);
+                    else if (category == MaterialCategories.HUD)
+                    {
+                        var hud = ResolveHud(packs, selection, installedRoot);
+                        sprites.Add(hud);
+                        companion = hud.First(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
+                    }
                     else sprites.Add(ResolveSprites(packs, selection, installedRoot, category, MaterialCategories.Slots(category)));
                 }
                 catch (InvalidDataException e) { throw new InvalidDataException(category + "：" + e.Message, e); }
             }
+            try
+            {
+                Resolve(packs, configuration.Audio, installedRoot);
+                if (companion?.Reason == MaterialSlotState.REASON_OVERRIDE) Resolve(packs, configuration.Audio, installedRoot, companion);
+            }
+            catch (InvalidDataException e) { throw new InvalidDataException(MaterialCategories.AUDIO + "：" + e.Message, e); }
             CheckTotalTextureBudget(sprites, background);
         }
 
@@ -282,7 +318,9 @@ namespace OpenSekai.MaterialPacks
                         Background = background.Media } };
                 default:
                     if (!MaterialCategories.IsKnown(category)) throw new InvalidDataException("未知资源类别 " + category);
-                    return ResolveSprites(list, selection, installedRoot, category, MaterialCategories.Slots(category))
+                    var sprites = category == MaterialCategories.HUD ? ResolveHud(list, selection, installedRoot)
+                        : ResolveSprites(list, selection, installedRoot, category, MaterialCategories.Slots(category));
+                    return sprites
                         .Select(b => new MaterialSlotState { Slot = b.Slot, Source = b.Source, Reason = b.Reason,
                             Candidates = b.Candidates, Path = b.Path, PackRoot = b.PackRoot, Media = b.Media,
                             IsSequence = b.Media?.Layers != null, IsLayout = MaterialSpriteSlot.IsLayout(b.Slot) }).ToList();

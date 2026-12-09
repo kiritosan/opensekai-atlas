@@ -264,7 +264,7 @@ namespace OpenSekai.App.UI
             RectTransform heading = ServerWidgets.ListItem(_list, "OtherPacks", LibraryTheme.Layout.SECTION_CAPTION_HEIGHT);
             PackWidgets.Caption(heading, "其他资源包", 0f, 0f, 0f);
             _rows.Add(heading.gameObject);
-            var used = new HashSet<string>(MaterialCategories.All.SelectMany(c => active.Get(c).Groups));
+            var used = new HashSet<string>(MaterialCategories.All.SelectMany(c => active.Get(c).Groups.Concat(active.Get(c).Overrides.Values)));
             foreach (InstalledMaterialPack pack in standalone)
             {
                 var row = new PackRow(_list, pack, pack.Groups.Any(g => used.Contains(pack.GroupReference(g.Id))), () => Screen.OpenPack(pack));
@@ -582,6 +582,11 @@ namespace OpenSekai.App.UI
                     _source.text = hasBuiltinSets ? "内置 · " + builtin : "游戏默认";
                     _detail.text = "未选用资源包";
                     PackWidgets.SetTag(_tag, "内置", LibraryTheme.Colors.TextMuted);
+                }
+                if (_category == MaterialCategories.HUD && selection.Overrides.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out string companion))
+                {
+                    _detail.text = companion == null ? "陪伴角色 · 不显示" : "陪伴角色 · 已单独指定";
+                    if (companion != null) PackWidgets.SetTag(_tag, "资源包", MaterialSlotCatalog.Category(_category).Tint, filled: true);
                 }
             }
         }

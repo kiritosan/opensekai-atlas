@@ -8,6 +8,9 @@ namespace Sekai.Live
         public abstract bool Supported { get; }
         public virtual Vector2 FramingSize => Vector2.zero;
         public abstract bool AttachCamera(Camera camera);
+
+        /// <summary>Attaches the model before or after the lane's transparent sprites.</summary>
+        public virtual bool AttachCamera(Camera camera, bool foreground) => AttachCamera(camera);
         public abstract float ReactionDuration(LiveCompanionPose pose);
         public abstract void Sample(LiveCompanionPose pose, float elapsed, float alpha, bool entered);
 

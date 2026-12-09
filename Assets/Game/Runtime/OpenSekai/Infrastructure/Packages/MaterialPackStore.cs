@@ -836,7 +836,8 @@ namespace OpenSekai.Infrastructure.Packages
             // Each category may be within its own budget and the images still go past the total one together
             // (recheck of R-C-g5). The categories the removal changed start over from the built-in set, the
             // last first, until the whole configuration passes; the others are as the player left them.
-            var changed = impact.Categories.Where(c => !impact.ResetCategories.Contains(c)).ToList();
+            var changed = impact.Categories.Concat(impact.Overrides.Select(o => o.Category)).Distinct()
+                .Where(c => !impact.ResetCategories.Contains(c)).ToList();
             while (true)
             {
                 try
@@ -1014,13 +1015,17 @@ namespace OpenSekai.Infrastructure.Packages
             string root = InstalledRoot;
             static bool Empty(MaterialGroupSelection selection) => selection.Groups.Count == 0 && selection.Overrides.Count == 0;
             var bindings = new MaterialPackBindings { Builtin = (configuration.Builtin ?? new MaterialBuiltinSelection()).Copy() };
-            if (!Empty(configuration.Audio)) bindings.Audio = MaterialPackResolver.Resolve(installed, configuration.Audio, root);
             if (!Empty(configuration.Combo)) bindings.Combo = MaterialPackResolver.ResolveCombo(installed, configuration.Combo, root);
             if (!Empty(configuration.Judgment)) bindings.Judgment = MaterialPackResolver.ResolveJudgment(installed, configuration.Judgment, root);
             if (!Empty(configuration.HitFx)) bindings.HitFx = MaterialPackResolver.ResolveHitFx(installed, configuration.HitFx, root);
             if (!Empty(configuration.Notes)) bindings.Notes = MaterialPackResolver.ResolveNotes(installed, configuration.Notes, root);
             if (!Empty(configuration.ResultFx)) bindings.ResultFx = MaterialPackResolver.ResolveResultFx(installed, configuration.ResultFx, root);
             if (!Empty(configuration.Hud)) bindings.Hud = MaterialPackResolver.ResolveHud(installed, configuration.Hud, root);
+            if (!Empty(configuration.Audio) || configuration.Hud.Overrides.ContainsKey(MaterialHudSlots.COMPANION_IDLE))
+            {
+                var companion = bindings.Hud.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
+                bindings.Audio = MaterialPackResolver.Resolve(installed, configuration.Audio, root, companion);
+            }
             if (!Empty(configuration.Lane)) bindings.Lane = MaterialPackResolver.ResolveLane(installed, configuration.Lane, root);
             if (!Empty(configuration.Background)) bindings.Background = MaterialPackResolver.ResolveBackground(installed, configuration.Background, root);
             MaterialPackResolver.CheckTotalTextureBudget(new[] { bindings.Combo, bindings.Judgment, bindings.HitFx, bindings.Notes,

@@ -122,57 +122,64 @@ namespace OpenSekai.Tests.EditMode.Settings
         }
 
         [Test]
-        public void CompanionSettingsKeepLegacyDefaultsAndSurviveThePlaybackSnapshot()
+        public void CompanionLayoutMigratesOffsetsAndKeepsAnExplicitPlacement()
         {
-            File.WriteAllText(_path, "{}");
+            File.WriteAllText(_path, "{\"CompanionOffsetX\":-0.1,\"CompanionOffsetY\":0.15}");
             var store = new LiveSettingsStore(_path);
             LiveSettingData settings = store.Load();
             Assert.That(settings.CompanionVoiceEnabled, Is.True);
             Assert.That(settings.CompanionVoiceVolume, Is.EqualTo(1f));
             Assert.That(settings.CompanionScale, Is.EqualTo(1f));
-            Assert.That(settings.CompanionOffsetX, Is.Zero);
-            Assert.That(settings.CompanionOffsetY, Is.Zero);
+            Assert.That(settings.CompanionPositionX, Is.EqualTo(.83f).Within(.001f));
+            Assert.That(settings.CompanionPositionY, Is.EqualTo(.72f).Within(.001f));
+            Assert.That(settings.CompanionLayer, Is.EqualTo(LiveSettingData.CompanionLayerType.BehindLane));
 
             settings.CompanionVoiceEnabled = false;
             settings.CompanionVoiceVolume = .3f;
-            settings.CompanionScale = 1.25f;
-            settings.CompanionOffsetX = -.05f;
-            settings.CompanionOffsetY = .5f;
+            settings.CompanionScale = 2.5f;
+            settings.CompanionPositionX = 0f;
+            settings.CompanionPositionY = 1.5f;
+            settings.CompanionLayer = LiveSettingData.CompanionLayerType.InFrontOfLane;
             Assert.That(store.Save(settings), Is.True);
             var snapshot = new LiveSettingsStore(_path).CaptureSnapshot().ToLegacyData();
             Assert.That(snapshot.CompanionVoiceEnabled, Is.False);
             Assert.That(snapshot.CompanionVoiceVolume, Is.EqualTo(.3f));
-            Assert.That(snapshot.CompanionScale, Is.EqualTo(1.25f));
-            Assert.That(snapshot.CompanionOffsetX, Is.EqualTo(-.05f));
-            Assert.That(snapshot.CompanionOffsetY, Is.EqualTo(LiveSettingData.MAX_COMPANION_OFFSET));
+            Assert.That(snapshot.CompanionScale, Is.EqualTo(2.5f));
+            Assert.That(snapshot.CompanionPositionX, Is.Zero);
+            Assert.That(snapshot.CompanionPositionY, Is.EqualTo(1f));
+            Assert.That(snapshot.CompanionLayer, Is.EqualTo(LiveSettingData.CompanionLayerType.InFrontOfLane));
         }
 
         [Test]
-        public void CompanionPositionAndSizeStayInsideTheHudBesideTheLane()
+        public void CompanionMovesAcrossTheScreenAndKeepsGrowingAtTheEdges()
         {
             var safe = new Rect(40f, 20f, 1440f, 960f);
-            var size = new Vector2(.6f, 1f);
-            var judge = new Vector2(1135f, 245f);
-            var laneTop = new Vector2(760f, 850f);
-            var settings = new LiveSettingData();
-            Rect standard = LiveCompanionLayout.ModelFrame(safe, size, settings, judge, laneTop);
+            var size = new Vector2(.9f, 1f);
+            var settings = new LiveSettingData { CompanionPositionX = 0f, CompanionPositionY = 0f };
+            Rect left = LiveCompanionLayout.Frame(safe, size, settings);
 
-            settings.CompanionScale = .5f;
-            settings.CompanionOffsetX = -.15f;
-            settings.CompanionOffsetY = .1f;
-            Rect moved = LiveCompanionLayout.ModelFrame(safe, size, settings, judge, laneTop);
-            Assert.That(moved.height, Is.LessThan(standard.height));
-            Assert.That(moved.center.x, Is.LessThan(standard.center.x));
-            Assert.That(moved.yMin, Is.GreaterThan(standard.yMin));
+            settings.CompanionPositionX = .5f;
+            settings.CompanionPositionY = .5f;
+            Rect center = LiveCompanionLayout.Frame(safe, size, settings);
+            Assert.That(center.center.x, Is.EqualTo(safe.center.x).Within(.001f));
+            Assert.That(center.center.y, Is.EqualTo(safe.center.y).Within(.001f));
+            Assert.That(center.size, Is.EqualTo(left.size));
 
+            settings.CompanionPositionX = 1f;
+            settings.CompanionPositionY = 1f;
+            Rect right = LiveCompanionLayout.Frame(safe, size, settings);
             settings.CompanionScale = 1.5f;
-            settings.CompanionOffsetX = .15f;
-            settings.CompanionOffsetY = -.15f;
-            Rect large = LiveCompanionLayout.ModelFrame(safe, size, settings, judge, laneTop);
-            Assert.That(large.height, Is.GreaterThan(0f));
-            Assert.That(large.xMax, Is.LessThan(safe.xMax));
-            Assert.That(large.yMin, Is.GreaterThan(judge.y));
-            Assert.That(large.yMax, Is.LessThan(safe.yMax));
+            Rect big = LiveCompanionLayout.Frame(safe, size, settings);
+            settings.CompanionScale = 2.8f;
+            Rect maximum = LiveCompanionLayout.Frame(safe, size, settings);
+            Assert.That(big.height, Is.GreaterThan(right.height));
+            Assert.That(maximum.height, Is.GreaterThan(big.height));
+            Assert.That(maximum.xMax, Is.LessThan(safe.xMax));
+            Assert.That(maximum.yMax, Is.LessThan(safe.yMax));
+
+            Vector2 placement = LiveCompanionLayout.PositionAt(safe, maximum.size, maximum.center);
+            Assert.That(placement.x, Is.EqualTo(1f).Within(.001f));
+            Assert.That(placement.y, Is.EqualTo(1f).Within(.001f));
         }
 
         [Test]

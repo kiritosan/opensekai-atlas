@@ -201,66 +201,53 @@ namespace Sekai.Live
             _voicePlayback = CriAtomExPlayback.Invalid;
         }
 
-        internal void Place(Camera camera, Rect safeArea, Bounds? judgeLine, Bounds? lane = null)
+        internal void Place(Camera camera, Rect safeArea)
         {
-            if (camera == null || camera.pixelWidth <= 0 || camera.pixelHeight <= 0
-                || safeArea.width <= 0 || safeArea.height <= 0) return;
+            if (camera == null || camera.pixelWidth <= 0 || camera.pixelHeight <= 0) return;
+            Rect viewport = camera.pixelRect;
+            safeArea = Rect.MinMaxRect(Mathf.Max(safeArea.xMin, viewport.xMin), Mathf.Max(safeArea.yMin, viewport.yMin),
+                Mathf.Min(safeArea.xMax, viewport.xMax), Mathf.Min(safeArea.yMax, viewport.yMax));
+            if (safeArea.width <= 0 || safeArea.height <= 0) return;
+
             // Draw on the same plane as the other HUD sprites.
             float z = camera.WorldToScreenPoint(_renderer.transform.parent.position).z;
             bool hadModel = _showModel;
-            _showModel = _model != null && PlaceModel(camera, safeArea, judgeLine, lane, z) && _model.AttachCamera(camera);
+            bool foreground = _settings.CompanionLayer == LiveSettingData.CompanionLayerType.InFrontOfLane;
+            _showModel = _model != null && PlaceModel(camera, safeArea, z) && _model.AttachCamera(camera, foreground);
+            _renderer.sortingOrder = foreground ? short.MaxValue : short.MinValue;
             if (hadModel && !_showModel) _renderer.sprite = null;
             if (_showModel && !hadModel) _renderer.transform.localRotation = Quaternion.identity;
             if (_model != null) _model.gameObject.SetActive(_showModel);
-            _renderer.enabled = !_showModel && PlaceSprite(camera, safeArea, judgeLine, z);
+            _renderer.enabled = !_showModel && PlaceSprite(camera, safeArea, z);
             Draw(0f);
         }
 
-        private bool PlaceModel(Camera camera, Rect safeArea, Bounds? judgeLine, Bounds? lane, float z)
+        private bool PlaceModel(Camera camera, Rect safeArea, float z)
         {
             Vector2 size = _model.FramingSize;
             if (size.x <= 0f || size.y <= 0f)
                 size = new Vector2(_maxWidth, _maxHeight);
 
-            Vector2? judgeRight = judgeLine is Bounds line
-                ? new Vector2(camera.WorldToScreenPoint(line.max).x, camera.WorldToScreenPoint(line.center).y) : null;
-            Vector2? laneTop = lane is Bounds field
-                ? (Vector2)camera.WorldToScreenPoint(new Vector3(field.center.x, field.max.y, field.center.z)) : null;
-            Rect frame = LiveCompanionLayout.ModelFrame(safeArea, size, _settings, judgeRight, laneTop);
+            return ApplyFrame(camera, safeArea, z, size);
+        }
+
+        private bool PlaceSprite(Camera camera, Rect safeArea, float z)
+        {
+            // Reserve the lean and pulse so a sprite can animate at the edge of the screen.
+            float turn = Mathf.Sin(8f * Mathf.Deg2Rad);
+            var size = new Vector2(_maxWidth + _maxHeight * turn, _maxHeight + _maxWidth * turn) * 1.15f;
+            size.y += .47f;
+            return ApplyFrame(camera, safeArea, z, size);
+        }
+
+        private bool ApplyFrame(Camera camera, Rect safeArea, float z, Vector2 size)
+        {
+            Rect frame = LiveCompanionLayout.Frame(safeArea, size, _settings);
             if (frame.height <= 0f) return false;
 
             _anchor = camera.ScreenToWorldPoint(new Vector3(frame.center.x, frame.center.y, z));
             Vector3 feet = camera.ScreenToWorldPoint(new Vector3(frame.center.x, frame.yMin, z));
             _scale = (_anchor - feet).magnitude * 2f / size.y;
-            return true;
-        }
-
-        private bool PlaceSprite(Camera camera, Rect safeArea, Bounds? judgeLine, float z)
-        {
-            const float PAD = 12f;
-            float left = safeArea.xMin + safeArea.width * .78f;
-            if (judgeLine.HasValue)
-            {
-                Vector3 rightOfLine = camera.WorldToScreenPoint(judgeLine.Value.max);
-                left = Mathf.Max(left, rightOfLine.x);
-            }
-            float right = safeArea.xMax - PAD;
-            left += PAD;
-            float width = right - left;
-            if (width < safeArea.height * .072f) return false;
-            float screenY = safeArea.yMin + safeArea.height * (.43f + _settings.CompanionOffsetY);
-            Vector3 a = camera.ScreenToWorldPoint(new Vector3(left, screenY, z));
-            Vector3 b = camera.ScreenToWorldPoint(new Vector3(right, screenY, z));
-            Vector3 top = camera.ScreenToWorldPoint(new Vector3(right, screenY + safeArea.height * .29f, z));
-            float widest = _maxWidth + _maxHeight * Mathf.Sin(8f * Mathf.Deg2Rad);
-            float worldWidth = (b - a).magnitude;
-            float availableScale = Mathf.Min(worldWidth / widest * .86f, (top - b).magnitude / _maxHeight * .86f);
-            if (availableScale < .33f) return false;
-            _scale = Mathf.Min(availableScale, Mathf.Min(1f, availableScale) * _settings.CompanionScale);
-            float halfWidth = _scale * widest * .58f;
-            float offset = _settings.CompanionOffsetX * safeArea.width * worldWidth / width;
-            float anchor = Mathf.Clamp(worldWidth - halfWidth + offset, halfWidth, worldWidth - halfWidth);
-            _anchor = a + (b - a).normalized * anchor;
             return true;
         }
 
@@ -300,7 +287,11 @@ namespace Sekai.Live
             _renderer.transform.localScale = Vector3.one * (_scale * (1f + (upbeat ? .15f * pulse : 0f)));
         }
 
-        internal void SetAlpha(float alpha) => _alpha = alpha;
+        internal void SetAlpha(float alpha)
+        {
+            _alpha = alpha;
+            _renderer.color = new Color(1f, 1f, 1f, alpha);
+        }
 
         public void Dispose()
         {

@@ -2,38 +2,37 @@ using UnityEngine;
 
 namespace Sekai.Live
 {
-    /// <summary>Screen-space bounds for a model beside the lane, shared by live and the settings preview.</summary>
+    /// <summary>The live companion and its preview share the same screen-space layout.</summary>
     public static class LiveCompanionLayout
     {
-        public static Rect ModelFrame(Rect safeArea, Vector2 size, LiveSettingData settings,
-            Vector2? judgeRight, Vector2? laneTop)
+        private const float STANDARD_HEIGHT = .33f;
+        private const float INSET_RATIO = .025f;
+
+        public static Rect Frame(Rect safeArea, Vector2 size, LiveSettingData settings)
         {
-            if (size.x <= 0f || size.y <= 0f) return default;
-            float inset = Mathf.Max(6f, safeArea.height * .025f);
-            float bottom = safeArea.yMin + safeArea.height * (.38f + settings.CompanionOffsetY);
-            float left = safeArea.xMin + safeArea.width * .73f;
-            if (judgeRight is Vector2 judge)
-            {
-                bottom = Mathf.Max(bottom, judge.y + inset);
-                float lineRight = judge.x;
-                if (laneTop is Vector2 top)
-                {
-                    // The approach narrows above the line. Leave room for effects outside its edge.
-                    float taper = Mathf.InverseLerp(judge.y, top.y, bottom) * .8f;
-                    lineRight = Mathf.Lerp(lineRight, top.x, taper);
-                }
-                left = Mathf.Max(left, lineRight + inset);
-            }
+            if (size.x <= 0f || size.y <= 0f || safeArea.width <= 0f || safeArea.height <= 0f) return default;
 
-            float right = safeArea.xMax - inset;
-            float availableHeight = Mathf.Min(safeArea.yMin + safeArea.height * .82f - bottom, (right - left) * size.y / size.x);
-            if (availableHeight < safeArea.height * .12f) return default;
-            float height = Mathf.Min(availableHeight, Mathf.Min(availableHeight, safeArea.height * .33f) * settings.CompanionScale);
+            Rect area = Inset(safeArea);
+            float aspect = size.x / size.y;
+            float requestedHeight = safeArea.height * STANDARD_HEIGHT * settings.CompanionScale;
+            float height = Mathf.Min(requestedHeight, Mathf.Min(area.height, area.width / aspect));
+            float width = height * aspect;
+            return new Rect(Mathf.Lerp(area.xMin, area.xMax - width, settings.CompanionPositionX),
+                Mathf.Lerp(area.yMin, area.yMax - height, settings.CompanionPositionY), width, height);
+        }
 
-            float width = height * size.x / size.y;
-            float targetX = safeArea.xMin + safeArea.width * (.865f + settings.CompanionOffsetX);
-            float x = Mathf.Clamp(targetX - width * .5f, left, right - width);
-            return new Rect(x, bottom, width, height);
+        public static Vector2 PositionAt(Rect safeArea, Vector2 frameSize, Vector2 center)
+        {
+            Rect area = Inset(safeArea);
+            Vector2 half = frameSize * .5f;
+            return new Vector2(Mathf.InverseLerp(area.xMin + half.x, area.xMax - half.x, center.x),
+                Mathf.InverseLerp(area.yMin + half.y, area.yMax - half.y, center.y));
+        }
+
+        private static Rect Inset(Rect area)
+        {
+            float inset = Mathf.Min(area.width, area.height) * INSET_RATIO;
+            return Rect.MinMaxRect(area.xMin + inset, area.yMin + inset, area.xMax - inset, area.yMax - inset);
         }
     }
 }

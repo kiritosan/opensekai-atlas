@@ -88,6 +88,71 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public async Task CompanionSlotSurvivesRestartAndSwapsOnlyCompanionAssets()
+        {
+            Directory.CreateDirectory(_root);
+            var main = await _store.ImportAsync(CompanionPack("main", MaterialHudSlots.COMPANION_BREAK, MaterialPackAudio.COMPANION_BREAK));
+            var guest = await _store.ImportAsync(CompanionPack("guest", MaterialHudSlots.COMPANION_CELEBRATE, MaterialPackAudio.COMPANION_COMBO));
+            var state = _store.List();
+            var mix = state.MixConfiguration();
+            string mainHud = main.GroupReference("overlay");
+            string guestHud = guest.GroupReference("overlay");
+            string mainAudio = main.GroupReference("clicks");
+            mix.Hud.Groups.Add(mainHud);
+            mix.Audio.Groups.Add(mainAudio);
+            mix.Hud.Overrides.Add(MaterialHudSlots.COMPANION_IDLE, guestHud);
+            _store.SaveConfiguration(mix, state.Revision);
+
+            _store = new MaterialPackStore(_root);
+            state = _store.List();
+            mix = state.MixConfiguration();
+            Assert.That(mix.Hud.Groups, Is.EqualTo(new[] { mainHud }));
+            Assert.That(mix.Audio.Groups, Is.EqualTo(new[] { mainAudio }));
+            var bindings = _store.Bind(state.ActiveConfiguration());
+            MaterialSpriteBinding Hud(string slot) => bindings.Hud.Single(x => x.Slot == slot);
+            string Audio(string slot) => bindings.Audio.Single(x => x.Slot == slot).Source;
+            Assert.That(Hud("hud.life.pause").Source, Is.EqualTo(mainHud));
+            Assert.That(Hud(MaterialHudSlots.COMPANION_IDLE).Media.CompanionModel, Is.EqualTo("guest"));
+            Assert.That(Hud(MaterialHudSlots.COMPANION_CELEBRATE).Source, Is.EqualTo(guestHud));
+            Assert.That(Hud(MaterialHudSlots.COMPANION_BREAK).Source, Is.Null);
+            Assert.That(Audio("audio.tap"), Is.EqualTo(mainAudio));
+            Assert.That(Audio(MaterialPackAudio.COMPANION_COMBO), Is.EqualTo(guest.GroupReference("clicks")));
+            Assert.That(Audio(MaterialPackAudio.COMPANION_BREAK), Is.Null);
+
+            mix.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = null;
+            bindings = _store.Bind(mix);
+            Assert.That(bindings.Hud.Where(b => MaterialHudSlots.IsCompanion(b.Slot)), Has.All.Property("Source").Null);
+            Assert.That(Audio(MaterialPackAudio.COMPANION_BREAK), Is.Null);
+            Assert.That(Audio("audio.tap"), Is.EqualTo(mainAudio));
+
+            _store.Uninstall(guest.PackId, guest.Digest, state.Revision);
+            state = _store.List();
+            Assert.That(state.Hud.Overrides, Does.Not.ContainKey(MaterialHudSlots.COMPANION_IDLE));
+            bindings = _store.Bind(state.ActiveConfiguration());
+            Assert.That(Hud(MaterialHudSlots.COMPANION_IDLE).Source, Is.EqualTo(mainHud));
+            Assert.That(Hud(MaterialHudSlots.COMPANION_BREAK).Source, Is.EqualTo(mainHud));
+            Assert.That(Audio(MaterialPackAudio.COMPANION_BREAK), Is.EqualTo(mainAudio));
+        }
+
+        private string CompanionPack(string id, string pose, string voice) => MixedPack(edit: manifest =>
+        {
+            manifest["packId"] = id;
+            var groups = (JArray)manifest["groups"];
+            var hud = (JObject)groups.First(group => (string)group["id"] == "overlay");
+            if (id == "guest") hud.Remove("slots");
+            hud["extensions"] = new JObject
+            {
+                ["opensekai.companion"] = new JObject
+                {
+                    [MaterialHudSlots.COMPANION_IDLE] = new JObject { ["file"] = "glyph.png" },
+                    [pose] = new JObject { ["file"] = "glyph.png" }
+                },
+                ["opensekai.companionModel"] = new JObject { ["id"] = id }
+            };
+            groups.First(group => (string)group["id"] == "clicks")["slots"][voice] = new JObject { ["file"] = "sound/click.wav" };
+        });
+
+        [Test]
         public async Task UninstallDeletesTheRevisionsFilesRightAwayAndKeepsTheIndexReadable()
         {
             var kept = await _store.ImportAsync(SAMPLE);
@@ -414,7 +479,7 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(_store.List().Installed.Single().Digest, Is.EqualTo(good.Digest));
         }
 
-        private string MixedPack(string fault = null)
+        private string MixedPack(string fault = null, Action<JObject> edit = null)
         {
             string path = Repack(json =>
             {
@@ -468,6 +533,7 @@ namespace OpenSekai.Tests.EditMode
                     ["size"] = new JArray(1080, fault == "backgroundSize" ? 0 : 720) };
                 ((JArray)manifest["groups"]).Add(new JObject { ["id"] = "backdrop", ["category"] = "background",
                     ["layers"] = new JArray(bg, new JObject { ["type"] = "jacket" }) });
+                edit?.Invoke(manifest);
                 return manifest.ToString();
             });
             var tex = new UnityEngine.Texture2D(2, 2, UnityEngine.TextureFormat.RGBA32, false);

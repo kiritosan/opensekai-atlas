@@ -61,7 +61,9 @@
 
 ## 陪玩角色
 
-在已有 `hud` 组的 `slots` 旁加入以下扩展。只有选中的 HUD 提供并成功加载待机图时，角色才会出现在谱面右侧。窗口较窄时，游戏会根据判定线和屏幕安全区缩小或隐藏角色。旧版本仍可导入 ZIP 并应用普通 HUD 槽位。
+在「资源包 → 混搭 → 界面（HUD）→ 陪伴角色」点「更换」，可以从所有已安装且提供角色的包中选用。单独指定会一起切换该角色的动作图、模型和同一包版本自带的反应语音。选「跟随 HUD」按已启用的 HUD 顺序取角色，选「不显示」关闭角色和语音。
+
+在已有 `hud` 组的 `slots` 旁加入以下扩展。只提供角色的 `hud` 组可以省略 `slots`。加载待机图后，角色会出现在打歌画面，默认位置在右侧。
 
 ```json
 "extensions": {
@@ -84,7 +86,9 @@
 
 需要 Live2D 的整合包可在同一个 `extensions` 对象里填写 `"opensekai.companionModel": { "id": "cake-sweet" }`。这个 ID 选择应用内 `Resources/live/companions/cake-sweet.prefab` 的本地模型，仍需配置 `hud.companion.idle`。模型及其 SDK 由本机构建提供。没有相应预制体或平台运行库时，Atlas 显示资源包里的 PNG 角色。
 
-Live2D 以屏幕安全区高度为基准，独立于 PNG 尺寸排版。角色位于判定线上方和谱面右侧，空间不足时会缩小。模型可用 `FramingSize` 声明包含动作的本地尺寸，以便游戏预留边距。
+在「设置 → 陪玩」可以拖动预览中的角色，分别调大小和横纵位置。横向 0% 到 100% 对应左侧到右侧，纵向对应底部到顶部。应用会将完整角色留在相机可见的屏幕安全区内。PNG 角色和 Live2D 共用这套排版。模型可用 `FramingSize` 声明包含动作的本地尺寸。
+
+「谱面后 / 谱面前」控制角色与轨道、音符的绘制顺序。Live2D 适配器通过 `AttachCamera(Camera, bool)` 接收层级选择，分别在相机绘制透明物件前后提交模型渲染。
 
 本地 Cubism 适配器接入打歌相机时，把 `CubismRenderController.SortingMode` 设为 `CubismSortingMode.BackToFrontOrder`。这样按模型自带的网格顺序绘制，避免相机深度排序让脸底盖住五官。
 

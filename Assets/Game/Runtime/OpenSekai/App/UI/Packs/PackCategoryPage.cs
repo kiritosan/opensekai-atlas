@@ -13,8 +13,7 @@ namespace OpenSekai.App.UI
     /// One category of 混搭. The left side lists every installed group of the category: the
     /// enabled ones on top in priority order (a group covers the ones below it; what none of them
     /// provides comes from the built-in bundle), the others below, a tap away from being enabled.
-    /// A category is chosen as a whole, not slot by slot. The demo beside it plays the whole
-    /// 混搭, so a change shows in play as soon as it is saved.
+    /// The demo beside it plays the whole 混搭. The HUD page also offers a companion choice.
     /// </summary>
     internal sealed class PackCategoryPage : PackPage
     {
@@ -31,6 +30,7 @@ namespace OpenSekai.App.UI
         private readonly List<GameObject> _leftItems = new List<GameObject>();
         private readonly PackDemoView _demo;
         private readonly ServerStatusView _status;
+        private bool _choosingCompanion;
 
         internal PackCategoryPage(PackScreen screen, string category) : base(screen, "PackCategory-" + category)
         {
@@ -96,7 +96,7 @@ namespace OpenSekai.App.UI
         private string DemoFooter(MaterialPackState state, MaterialGroupSelection selection)
         {
             string current = selection.Groups.Count == 0
-                ? "本类未启用资源组，使用" + BuiltinText(state)
+                ? _category == MaterialCategories.HUD ? "未启用 HUD 资源组" : "本类未启用资源组，使用" + BuiltinText(state)
                 : "最上方 " + Screen.DescribeGroup(selection.Groups[0])
                     + (selection.Groups.Count > 1 ? "，共启用 " + selection.Groups.Count + " 个" : string.Empty);
             string note = state.IsPresetMode ? "现在用的是预设：这里的改动保存后切换到混搭。" : "演示播放混搭的全部九类，改动保存后重新演示。";
@@ -108,6 +108,7 @@ namespace OpenSekai.App.UI
             foreach (GameObject item in _leftItems) UnityEngine.Object.Destroy(item);
             _leftItems.Clear();
             float top = 0f;
+            if (_category == MaterialCategories.HUD) top = AddCompanionSlot(state, selection, top);
 
             // Enabled, in priority order: each one covers the ones below it.
             top = AddSectionCaption("已启用", selection.Groups.Count, top);
@@ -116,7 +117,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(enabled.rectTransform, 0f, 0f, top, enabledRows * GROUP_ROW);
             _leftItems.Add(enabled.gameObject);
             if (selection.Groups.Count == 0)
-                AddEmptyRow(enabled.rectTransform, "未启用资源组，本类全部使用" + BuiltinText(state) + "。");
+                AddEmptyRow(enabled.rectTransform, _category == MaterialCategories.HUD
+                    ? "未启用 HUD 资源组。" : "未启用资源组，本类全部使用" + BuiltinText(state) + "。");
             for (int i = 0; i < selection.Groups.Count; i++) AddEnabledRow(enabled.rectTransform, state, selection, i);
             top += enabledRows * GROUP_ROW + 10f;
 
@@ -158,6 +160,77 @@ namespace OpenSekai.App.UI
             }
 
             _left.sizeDelta = new Vector2(0f, top);
+        }
+
+        private float AddCompanionSlot(MaterialPackState state, MaterialGroupSelection selection, float top)
+        {
+            List<Candidate> companions = Candidates(state).Where(c => c.Group.Provides(MaterialHudSlots.COMPANION_IDLE)).ToList();
+            bool pinned = selection.Overrides.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out string reference);
+            string source = pinned ? reference : selection.Groups.FirstOrDefault(id => companions.Any(c => c.Reference == id));
+            string current = source == null ? "不显示" : Screen.DescribeGroup(source);
+
+            _leftItems.Add(PackWidgets.Caption(_left, "陪伴角色", 0f, 0f, top).gameObject);
+            top += LibraryTheme.Layout.SECTION_CAPTION_HEIGHT;
+            Image panel = PackWidgets.Group(_left, "CompanionSlot");
+            _leftItems.Add(panel.gameObject);
+            int rows = _choosingCompanion ? companions.Count + 3 : 1;
+            LibraryWidgets.TopStrip(panel.rectTransform, 0f, 0f, top, rows * GROUP_ROW);
+
+            RectTransform summary = Row(panel.rectTransform, "CurrentCompanion", 0);
+            AddCompanionLabels(summary, current, pinned ? "单独指定" : "跟随 HUD", 156f);
+            AddCompanionButton(summary, "ChooseCompanion", _choosingCompanion ? "收起" : "更换", _choosingCompanion ? LibraryIcon.Close : LibraryIcon.Forward, () =>
+            {
+                _choosingCompanion = !_choosingCompanion;
+                RebuildLeft(state, selection);
+            });
+
+            if (_choosingCompanion)
+            {
+                AddCompanionOption(panel.rectTransform, 1, "跟随 HUD", "按已启用的 HUD 顺序选择角色", !pinned, null, false);
+                AddCompanionOption(panel.rectTransform, 2, "不显示", "关闭陪伴角色和语音", pinned && reference == null, null, true);
+                for (int i = 0; i < companions.Count; i++)
+                {
+                    Candidate candidate = companions[i];
+                    string detail = PackWidgets.GroupName(candidate.Group) + "  ·  " + PackWidgets.Revision(candidate.Pack);
+                    AddCompanionOption(panel.rectTransform, i + 3, PackWidgets.PackName(candidate.Pack), detail,
+                        pinned && reference == candidate.Reference, candidate.Reference, true, candidate);
+                }
+            }
+            return top + rows * GROUP_ROW + 20f;
+        }
+
+        private void AddCompanionOption(RectTransform panel, int index, string title, string detail, bool selected, string reference,
+            bool pin, Candidate? candidate = null)
+        {
+            RectTransform row = Row(panel, "CompanionOption" + index, index);
+            AddCompanionLabels(row, title, detail, candidate.HasValue ? 214f : 156f);
+            if (candidate is Candidate preview) AddPreview(row, preview.Pack, preview.Group, 20f + ENABLE_WIDTH + BUTTON_GAP);
+            Button use = AddCompanionButton(row, "SelectCompanion", selected ? "已选择" : "选用", LibraryIcon.Check, () =>
+            {
+                var next = Screen.BeginEdit();
+                if (pin) next.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = reference;
+                else next.Hud.Overrides.Remove(MaterialHudSlots.COMPANION_IDLE);
+                _choosingCompanion = false;
+                Screen.Save(next, "已保存陪伴角色，下一次开局生效");
+            });
+            PackWidgets.SetEnabled(use, !selected || Screen.State.IsPresetMode);
+        }
+
+        private static void AddCompanionLabels(RectTransform row, string title, string detail, float right)
+        {
+            var name = PackWidgets.UserLabel("Name", row, title, 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            LibraryWidgets.TopStrip(name.rectTransform, 24f, right, 14f, 32f);
+            var meta = PackWidgets.UserLabel("Meta", row, detail, 16f, LibraryTheme.Colors.TextMuted);
+            LibraryWidgets.TopStrip(meta.rectTransform, 24f, right, 48f, 24f);
+        }
+
+        private static Button AddCompanionButton(RectTransform row, string name, string label, LibraryIcon icon, Action action)
+        {
+            Button button = ServerWidgets.LabelledButton(row, name, label, icon, () => action(), ENABLE_WIDTH, ICON_BUTTON,
+                LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.Select);
+            LibraryWidgets.Place((RectTransform)button.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, 0f),
+                new Vector2(ENABLE_WIDTH, ICON_BUTTON));
+            return button;
         }
 
         /// <summary>A section caption with its count on the right; returns the top below it.</summary>
@@ -302,8 +375,7 @@ namespace OpenSekai.App.UI
         // ------------------------------------------------------------------ edits
 
         /// <summary>
-        /// Changes this category of 混搭 and saves it. The category is chosen as a whole, so any
-        /// per-slot choice left in it from before goes too.
+        /// Changes the enabled groups of this category and saves it.
         /// </summary>
         private void Edit(Action<MaterialGroupSelection> change, string success)
         {
@@ -315,7 +387,8 @@ namespace OpenSekai.App.UI
             // turned off go with it, and the player is told (X-C5). They used to be cleared on any edit.
             var dropped = new List<string>();
             foreach (var pin in selection.Overrides)
-                if (pin.Value != null && enabled.Contains(pin.Value) && !selection.Groups.Contains(pin.Value)) dropped.Add(pin.Key);
+                if (pin.Key != MaterialHudSlots.COMPANION_IDLE && pin.Value != null && enabled.Contains(pin.Value)
+                    && !selection.Groups.Contains(pin.Value)) dropped.Add(pin.Key);
             foreach (string slot in dropped) selection.Overrides.Remove(slot);
             Screen.Save(next, success + (dropped.Count > 0 ? "，" + dropped.Count + " 项单独指定随该组移除" : string.Empty) + "，下一次开局生效");
         }

@@ -11,6 +11,11 @@ namespace OpenSekai.MaterialPacks
         public const string COMPANION_COMBO_ALT = "audio.companionComboAlt";
         public const string COMPANION_BREAK = "audio.companionBreak";
 
+        internal static IReadOnlyList<string> CompanionSlots { get; } = new[]
+        {
+            COMPANION_COMBO, COMPANION_COMBO_ALT, COMPANION_BREAK
+        };
+
         // Slot IDs describe live uses. In particular, an empty tap and a Perfect hit are distinct.
         private static readonly Dictionary<string, string> _cues = new(StringComparer.Ordinal)
         {

@@ -66,7 +66,7 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator CompanionPackBindsToLiveHudAndFallsBackToItsIdle() => UniTask.ToCoroutine(async () =>
+        public IEnumerator IndependentCompanionBindsToLiveHudAndFallsBackToItsIdle() => UniTask.ToCoroutine(async () =>
         {
             string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
@@ -75,9 +75,14 @@ namespace OpenSekai.Tests.PlayMode
             var view = Object.Instantiate(Resources.Load<GameObject>("live/view/FrontUIView")).GetComponent<LiveFrontView>();
             try
             {
-                var pack = await store.ImportAsync(Generate(root, companion: true));
-                var group = pack.Groups.Single();
-                store.SaveHudSelection(new MaterialGroupSelection { Groups = { pack.GroupReference(group.Id) } }, store.List().Revision);
+                var mainHud = await store.ImportAsync(Generate(root));
+                var companionPack = await store.ImportAsync(Generate(root, companion: true));
+                var selection = new MaterialGroupSelection
+                {
+                    Groups = { mainHud.GroupReference(mainHud.Groups.Single().Id) },
+                    Overrides = { [MaterialHudSlots.COMPANION_IDLE] = companionPack.GroupReference(companionPack.Groups.Single().Id) }
+                };
+                store.SaveHudSelection(selection, store.List().Revision);
                 var prep = new MaterialAudioPreparation(new MaterialPackStore(root));
                 boot.HudSkin = prep.Hud;
                 boot.MaterialAudio = prep.Audio;
@@ -86,16 +91,17 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(diagnostics, Is.Empty);
                 Assert.That(boot.HudSkin.CompanionModel, Is.EqualTo("missing-local-model"));
 
-                const BindingFlags instanceField = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public;
-                var field = typeof(LiveFrontView).GetField("_companion", instanceField);
+                const BindingFlags INSTANCE_FIELD = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public;
+                var field = typeof(LiveFrontView).GetField("_companion", INSTANCE_FIELD);
                 view.SetupHud(boot.HudSkin, null);
                 var companion = (LiveCompanionView)field.GetValue(view);
                 var renderer = view.transform.Find("LiveUI/Live companion").GetComponent<SpriteRenderer>();
-                var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", instanceField).GetValue(view);
+                var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", INSTANCE_FIELD).GetValue(view);
                 var area = camera.pixelRect;
-                companion.Place(camera, area, null);
+                companion.Place(camera, area);
                 Assert.That(renderer.enabled, Is.True);
-                Assert.That(camera.WorldToScreenPoint(renderer.bounds.min).x, Is.GreaterThan(area.xMin + area.width * .78f));
+                Assert.That(camera.WorldToViewportPoint(renderer.bounds.center).x, Is.GreaterThan(.75f));
+                Assert.That(camera.WorldToScreenPoint(renderer.bounds.min).x, Is.GreaterThan(area.xMin));
                 Assert.That(camera.WorldToScreenPoint(renderer.bounds.max).x, Is.LessThan(area.xMax));
 
                 view.SetupScore(new LiveScore { combo = 49, life = 1000 });
@@ -113,8 +119,22 @@ namespace OpenSekai.Tests.PlayMode
                 companion.State.Result(LiveResultAnimationType.FullCombo);
                 companion.Draw(0f);
                 Assert.That(renderer.sprite.name, Is.EqualTo(MaterialHudSlots.COMPANION_CLEAR));
-                companion.Place(camera, area, new Bounds(renderer.transform.position, Vector3.one * 100f));
-                Assert.That(renderer.enabled, Is.False);
+                Assert.That(renderer.sortingOrder, Is.EqualTo(short.MinValue));
+                var settings = new LiveSettingData
+                {
+                    CompanionPositionX = 0f,
+                    CompanionPositionY = 1f,
+                    CompanionLayer = LiveSettingData.CompanionLayerType.InFrontOfLane
+                };
+                using (var foreground = LiveCompanionView.Create(view.transform.Find("LiveUI"), boot.HudSkin, settings: settings))
+                {
+                    foreground.Place(camera, area);
+                    var sprite = view.transform.Find("LiveUI").GetComponentsInChildren<SpriteRenderer>()
+                        .Single(part => part.sortingOrder == short.MaxValue);
+                    Assert.That(sprite.enabled, Is.True);
+                    Assert.That(camera.WorldToViewportPoint(sprite.bounds.center).x, Is.LessThan(.5f));
+                    Assert.That(camera.WorldToViewportPoint(sprite.bounds.center).y, Is.GreaterThan(.5f));
+                }
                 view.SetupHud(null, null);
                 Assert.That(field.GetValue(view), Is.Null);
             }
@@ -150,15 +170,14 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(diagnostics, Is.Empty);
                 Assert.That(boot.HudSkin.CompanionModel, Is.EqualTo("cake-sweet"));
 
-                const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+                const BindingFlags FIELDS = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
                 view.enabled = false;
                 view.SetupHud(boot.HudSkin, null, boot.MaterialAudio);
-                var companion = (LiveCompanionView)typeof(LiveFrontView).GetField("_companion", fields).GetValue(view);
-                var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", fields).GetValue(view);
-                var lane = (LaneView)typeof(LiveFrontView).GetField("laneView", fields).GetValue(view);
+                var companion = (LiveCompanionView)typeof(LiveFrontView).GetField("_companion", FIELDS).GetValue(view);
+                var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", FIELDS).GetValue(view);
                 camera.targetTexture = target;
                 camera.aspect = (float)target.width / target.height;
-                companion.Place(camera, new Rect(0, 0, target.width, target.height), lane?.JudgeLineBounds, lane?.LaneBounds);
+                companion.Place(camera, new Rect(0, 0, target.width, target.height));
                 var model = view.GetComponentInChildren<LiveCompanionModel>();
                 Assert.That(model, Is.Not.Null);
                 Assert.That(model.transform.parent.GetComponent<SpriteRenderer>().enabled, Is.False);
@@ -167,7 +186,7 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(placement.x, Is.InRange(.80f, .92f), "Cake sits inside the right HUD area on a 3:2 display");
                 Assert.That(placement.y, Is.InRange(.48f, .75f));
                 bool hasVoices = boot.MaterialAudio.Contains(MaterialPackAudio.Cue(MaterialPackAudio.COMPANION_COMBO));
-                var voiceField = typeof(LiveCompanionView).GetField("_voicePlayback", fields);
+                var voiceField = typeof(LiveCompanionView).GetField("_voicePlayback", FIELDS);
                 CriAtomExPlayback Voice() => (CriAtomExPlayback)voiceField.GetValue(companion);
 
                 string idleCapture = Environment.GetEnvironmentVariable("ATLAS_CAKE_LIVE2D_IDLE_CAPTURE");
@@ -391,7 +410,7 @@ namespace OpenSekai.Tests.PlayMode
                 };
             }
             var manifest = new { schemaVersion = 1, packId = "test.hud", version = "1", groups = new[] { group } };
-            string path = Path.Combine(root, "hud.zip");
+            string path = Path.Combine(root, companion ? "companion.zip" : "hud.zip");
             using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
             using (var writer = new StreamWriter(zip.CreateEntry("pack.json").Open())) writer.Write(JsonConvert.SerializeObject(manifest));
             using var stream = zip.CreateEntry("hud.png").Open();

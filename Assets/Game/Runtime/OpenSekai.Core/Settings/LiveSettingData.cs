@@ -71,14 +71,27 @@ namespace Sekai
 		/// <summary>False holds a moving stage on one frame.</summary>
 		public bool LiveBackgroundMotion { get; set; } = true;
 
-		public const float MIN_COMPANION_SCALE = 0.5f;
-		public const float MAX_COMPANION_SCALE = 1.5f;
-		public const float MAX_COMPANION_OFFSET = 0.15f;
+		public const float MIN_COMPANION_SCALE = 0.2f;
+		public const float MAX_COMPANION_SCALE = 2.8f;
+		public const float DEFAULT_COMPANION_X = .93f;
+		public const float DEFAULT_COMPANION_Y = .57f;
+
+		public enum CompanionLayerType { BehindLane, InFrontOfLane }
 
 		private float _companionScale = 1f;
-		private float _companionOffsetX;
-		private float _companionOffsetY;
+		private float? _companionPositionX;
+		private float? _companionPositionY;
+		private float _legacyCompanionOffsetX;
+		private float _legacyCompanionOffsetY;
 		private float _companionVoiceVolume = 1f;
+
+		private CompanionLayerType _companionLayer;
+
+		public CompanionLayerType CompanionLayer
+		{
+			get => _companionLayer;
+			set => _companionLayer = value == CompanionLayerType.InFrontOfLane ? value : CompanionLayerType.BehindLane;
+		}
 
 		public bool CompanionVoiceEnabled { get; set; } = true;
 
@@ -95,20 +108,37 @@ namespace Sekai
 				? System.Math.Clamp(value, MIN_COMPANION_SCALE, MAX_COMPANION_SCALE) : 1f;
 		}
 
-		public float CompanionOffsetX
+		/// <summary>Horizontal travel within the screen's safe area. 0 is left, 1 is right.</summary>
+		public float CompanionPositionX
 		{
-			get => _companionOffsetX;
-			set => _companionOffsetX = ClampCompanionOffset(value);
+			get => _companionPositionX ?? System.Math.Clamp(DEFAULT_COMPANION_X + _legacyCompanionOffsetX, 0f, 1f);
+			set => _companionPositionX = ClampCompanionPosition(value, DEFAULT_COMPANION_X);
 		}
 
-		public float CompanionOffsetY
+		/// <summary>Vertical travel within the screen's safe area. 0 is bottom, 1 is top.</summary>
+		public float CompanionPositionY
 		{
-			get => _companionOffsetY;
-			set => _companionOffsetY = ClampCompanionOffset(value);
+			get => _companionPositionY ?? System.Math.Clamp(DEFAULT_COMPANION_Y + _legacyCompanionOffsetY, 0f, 1f);
+			set => _companionPositionY = ClampCompanionPosition(value, DEFAULT_COMPANION_Y);
 		}
 
-		private static float ClampCompanionOffset(float value) =>
-			float.IsFinite(value) ? System.Math.Clamp(value, -MAX_COMPANION_OFFSET, MAX_COMPANION_OFFSET) : 0f;
+		[JsonProperty("CompanionOffsetX")]
+		private float LegacyCompanionOffsetX
+		{
+			set => _legacyCompanionOffsetX = ClampLegacyCompanionOffset(value);
+		}
+
+		[JsonProperty("CompanionOffsetY")]
+		private float LegacyCompanionOffsetY
+		{
+			set => _legacyCompanionOffsetY = ClampLegacyCompanionOffset(value);
+		}
+
+		private static float ClampCompanionPosition(float value, float fallback) =>
+			float.IsFinite(value) ? System.Math.Clamp(value, 0f, 1f) : fallback;
+
+		private static float ClampLegacyCompanionOffset(float value) =>
+			float.IsFinite(value) ? System.Math.Clamp(value, -.15f, .15f) : 0f;
 
 		public float LaneTransparent { get; set; }
 

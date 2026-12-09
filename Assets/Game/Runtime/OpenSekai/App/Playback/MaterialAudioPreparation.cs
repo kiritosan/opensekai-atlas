@@ -75,10 +75,7 @@ namespace OpenSekai.App.Playback
             {
                 foreach (var binding in _hudSprites.Where(b => b.Source != null && MaterialHudSlots.IsLayout(b.Slot)))
                     Hud.BindLayout(binding.Slot, binding.Media);
-                // A missing pose falls back to this companion's idle art, even with several HUD groups selected.
-                string companionSource = _hudSprites.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE)?.Source;
-                var hudArt = _hudSprites.Where(b => !MaterialHudSlots.IsLayout(b.Slot)
-                    && (!MaterialHudSlots.IsCompanion(b.Slot) || b.Source == companionSource)).ToArray();
+                var hudArt = _hudSprites.Where(b => !MaterialHudSlots.IsLayout(b.Slot)).ToArray();
                 await PrepareSpritesAsync(hudArt, Hud, diagnostics, token);
             }
             if (Background != null) await PrepareSpritesAsync(_background.Images().ToArray(), Background, diagnostics, token);
