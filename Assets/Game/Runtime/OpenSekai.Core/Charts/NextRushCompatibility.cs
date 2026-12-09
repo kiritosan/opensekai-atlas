@@ -120,7 +120,7 @@ namespace OpenSekai.Charts
                 switch (status)
                 {
                     case NextRushEntityStatus.RuntimeOnly:
-                        invalid.Add(group.Key + " 是引擎内部实体");
+                        unsupported.Add(group.Key + " 是引擎内部实体");
                         break;
                     case NextRushEntityStatus.Unknown:
                         unsupported.Add("未知实体 " + group.Key);

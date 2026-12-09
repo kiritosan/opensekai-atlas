@@ -62,7 +62,7 @@ public static float ComputeInputMusicTime(double frameMusicTime, double frameGam
 - 连击清零规则：`effectiveResult < NoteResult.Great` 时 `combo = 0`
 - 百万制评级线为 C 900,000、B 950,000、A 975,000、S 990,000。左上角分数条在各线之间线性填充，到达评级线时分别填至 45%、60%、75%、90%，在 1,000,000 分填满。
 
-计分规则版本记在 `PlaySessionContext.RULES_VERSION`。版本 1 使用 `floor(1e6/n)`，版本 2 引入累积摊分，版本 3 将 Great 和 Bad 的得分比例调整为 85% 和 20%，版本 4 让抬手、尾划、擦滑的窗口随倍速缩放，画面延迟不再改变擦滑判定，并调整同拍候选归属与扣血缩放，版本 5 让旧格式谱面的长条自动连击点与上游一致（不避让本条节点、同一时刻的点各判各的），版本 6 让装饰条下的划键末端按长条尾划键判、中间点改为区间判定，并让装饰条上的真实点计分（见[装饰条判定对齐计划](../plans/decoration-bar-judgement-alignment.md)），当前版本 **7** 让谱面里 `isSkip` 的连接点（附着点）画出并判定、计连击（见[中间点的四种形态](interior-point-kinds.md)）。各版本的说明以 `PlaySessionContext.cs` 的注释为准。
+计分规则版本记在 `PlaySessionContext.RULES_VERSION`。版本 1 使用 `floor(1e6/n)`，版本 2 引入累积摊分，版本 3 将 Great 和 Bad 的得分比例调整为 85% 和 20%，版本 4 让抬手、尾划、擦滑的窗口随倍速缩放，画面延迟不再改变擦滑判定，并调整同拍候选归属与扣血缩放，版本 5 让旧格式谱面的长条自动连击点与上游一致（不避让本条节点、同一时刻的点各判各的），版本 6 让装饰条下的划键末端按长条尾划键判、中间点改为区间判定，并让装饰条上的真实点计分（见[装饰条判定对齐计划](../plans/decoration-bar-judgement-alignment.md)），版本 7 让谱面里 `isSkip` 的连接点（附着点）画出并判定、计连击（见[中间点的四种形态](interior-point-kinds.md)），当前版本 **8** 让 Next SEKAI 引擎局的口径与原生一致：局终仍未结算的计分音符记 Miss，评级按谱面自己的 S/A/B/C 阈值，自动演奏的 Auto 断连（伪 Perfect 模式除外）。各版本的说明以 `PlaySessionContext.cs` 的注释为准。
 
 ### 结算与返回
 

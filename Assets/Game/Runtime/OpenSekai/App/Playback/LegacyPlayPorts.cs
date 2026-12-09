@@ -92,8 +92,38 @@ namespace OpenSekai.App.Playback
 
         // As the live loading screen does: the library's loading screen comes along over the scene swap and fades
         // into the song's info page, with nothing blank in between.
-        public void EnterNextSekaiEngine() =>
-            LiveEntryCurtain.WhenCovered(() => SceneManager.Instance.RequestScene(SceneManager.Scene.NextSekaiLive));
+        public void EnterNextSekaiEngine(Action onAbandoned)
+        {
+            // Asked before anything waits on the curtain: Unity only logs an error for a scene missing from the build
+            // and loads nothing. Thrown here, inside the start, it rolls back at once and the library takes its loading
+            // screen down; found a frame later, under the curtain, the curtain would wait for its timeout.
+            if (!SceneManager.IsInBuild(SceneManager.Scene.NextSekaiLive))
+                throw new InvalidOperationException("The Next SEKAI live scene is not in the build.");
+
+            bool deferred = false;
+            LiveEntryCurtain.WhenCovered(() =>
+            {
+                if (!deferred)
+                {
+                    // No curtain: the request runs inside the start, which rolls back on a throw.
+                    SceneManager.Instance.RequestScene(SceneManager.Scene.NextSekaiLive);
+                    return;
+                }
+                try
+                {
+                    SceneManager.Instance.RequestScene(SceneManager.Scene.NextSekaiLive);
+                }
+                catch (Exception exception)
+                {
+                    // The start has returned by now: withdraw its hand-over and take the curtain down, rather than
+                    // leave the player under it until its timeout.
+                    UnityEngine.Debug.LogException(exception);
+                    onAbandoned?.Invoke();
+                    LiveEntryCurtain.Release();
+                }
+            }, onAbandoned);
+            deferred = true;
+        }
 
         public void PushLiveLoading()
         {

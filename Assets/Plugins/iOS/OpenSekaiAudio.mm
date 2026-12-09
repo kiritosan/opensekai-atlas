@@ -1,6 +1,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <Foundation/Foundation.h>
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 namespace {
@@ -35,9 +36,6 @@ extern "C" char *_OpenSekaiAudio_Query(int *outSampleRate, int *outBurstFrames, 
     @autoreleasepool {
         AVAudioSession *session = [AVAudioSession sharedInstance];
         double rate = session.sampleRate;
-        if (rate <= 0.0) {
-            rate = session.preferredSampleRate;
-        }
         double bufferDuration = session.IOBufferDuration;
 
         int sampleRate = rate > 0.0 ? (int)llround(rate) : 0;
@@ -64,4 +62,8 @@ extern "C" char *_OpenSekaiAudio_Query(int *outSampleRate, int *outBurstFrames, 
         const char *utf8 = joined.UTF8String ?: "none";
         return strdup(utf8);
     }
+}
+
+extern "C" void _OpenSekaiAudio_Free(char *outputs) {
+    free(outputs);
 }

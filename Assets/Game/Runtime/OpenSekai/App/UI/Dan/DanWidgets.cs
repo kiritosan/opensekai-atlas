@@ -185,7 +185,7 @@ namespace OpenSekai.App.UI
             _title.text = title ?? string.Empty;
             _meta.text = meta ?? string.Empty;
             _downloadPage = downloadPage;
-            bool showDownload = _download != null && _downloadPage != null && ServerChartDownloads.IsAvailable;
+            bool showDownload = _download != null && _downloadPage != null;
             if (_download != null) _download.gameObject.SetActive(showDownload);
             bool hasTag = !showDownload && !string.IsNullOrEmpty(tag);
             _tag.gameObject.SetActive(hasTag);

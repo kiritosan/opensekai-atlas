@@ -61,6 +61,7 @@ namespace OpenSekai.App.UI
         private PreviewLaneLook _laneLook;
         private CancellationTokenSource _lookLoad;
         private bool _listenerWasPaused;
+        private bool _ownsListenerPause;
         private Color32 _accent = LibraryTheme.Colors.DefaultAccent;
 
         private float _speed;
@@ -149,7 +150,8 @@ namespace OpenSekai.App.UI
             RefreshMeasure();
 
             // Menu music and song previews would play over the clicks; they carry on when the panel closes.
-            _listenerWasPaused = AudioListener.pause;
+            if (!_ownsListenerPause) _listenerWasPaused = AudioListener.pause;
+            _ownsListenerPause = true;
             AudioListener.pause = true;
             _modal.Open();
             _lane.Play(musicVolume, hitVolume);
@@ -174,6 +176,7 @@ namespace OpenSekai.App.UI
 
         public void Dispose()
         {
+            RestoreListenerPause();
             if (IsOpen) Close();
             if (_lane != null) _lane.Tapped -= OnTapped;
             _rows.Dispose();
@@ -194,8 +197,15 @@ namespace OpenSekai.App.UI
             _laneLook?.Dispose();
             _laneLook = null;
             _lane.Stop();
-            AudioListener.pause = _listenerWasPaused;
+            RestoreListenerPause();
             _modal.Close();
+        }
+
+        private void RestoreListenerPause()
+        {
+            if (!_ownsListenerPause) return;
+            _ownsListenerPause = false;
+            AudioListener.pause = _listenerWasPaused;
         }
 
         /// <summary>The packs may have changed since the last time: read their tap note each time the panel opens.</summary>
@@ -212,7 +222,7 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (Exception e) when (e is System.IO.IOException or InvalidOperationException or UnityException)
+            catch (Exception e) when (IsPreviewAssetError(e))
             {
                 Debug.LogWarning("[TimingPreview] " + e.Message);
                 look = PreviewNoteLook.Builtin(1);
@@ -228,7 +238,7 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (Exception e) when (e is System.IO.IOException or InvalidOperationException or UnityException)
+            catch (Exception e) when (IsPreviewAssetError(e))
             {
                 // The lane falls back to the preview's own drawing.
                 Debug.LogWarning("[TimingPreview] " + e.Message);
@@ -247,6 +257,10 @@ namespace OpenSekai.App.UI
             _laneLook = laneLook;
             _lane.SetLaneLook(laneLook);
         }
+
+        private static bool IsPreviewAssetError(Exception exception) =>
+            exception is System.IO.IOException or System.IO.InvalidDataException or UnauthorizedAccessException
+                or Newtonsoft.Json.JsonException or InvalidOperationException or UnityException;
 
         private void Confirm()
         {

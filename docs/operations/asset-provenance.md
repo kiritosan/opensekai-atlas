@@ -36,6 +36,7 @@
 | 示例封面 | `ArtSource/SampleCovers` | 22 | 2.4 MB | 自制，用几何图形画出（生成脚本不在仓库里）；只用于截图和宣传片，不进安装包 | 现行 |
 | 打歌素材 | `ArtSource` 下的五个打歌素材目录 | 220 | 15.83 MB | 自制，`ArtSource/Tools/render.ps1` 按界面风格绘制，两套皮肤各含紫色 Damage 键身和节点。字形取自 Barlow Condensed（OFL）。预览目录另存 3 张示例工作区截图和 3 张音符预览 | 现行 |
 | 文档截图 | `docs/images/ui-style` | 81 | 6.2 MB | 自制界面与示例封面的截图，不含第三方素材，见[截图工具](screenshot-tools.md#示例工作区) | 现行 |
+| README 宣传 GIF | `docs/images/promo` | 6 | 26.15 MB | 自制，剪自 Open Sekai Atlas 项目宣传片（提交 `40df8e53`、`c799eab7`），仅在项目文档中分发 | 现行 |
 | 应用图标 | `Assets/Graphics/Icons` | 3 | 0.95 MB | 程序生成（`BrandArt`，菜单 `OpenSekai/Brand/Export App Icons`；原 398 B 占位图已删） | 现行 |
 | 字体 | `Assets/Game/Resources/Fonts` | 5 | 32.07 MB | OFL（思源黑体 SC；Barlow Condensed SemiBold，许可见 `BarlowCondensed-OFL.txt`） | 保留 |
 | 补字字体 | `Assets/Graphics/Fonts` | 3 | 0.06 MB | OFL（Noto Sans Armenian Bold，取自 notofonts，许可见 `NotoSansArmenian-OFL.txt`）。只把 ֎ 烘进 128×128 的静态 SDF 图集，挂在 TMP Settings 的全局后备字体上，用作真·皆传第 13 级的文字等级；静态图集不引用 ttf，ttf 不进安装包 | 现行 |

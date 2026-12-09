@@ -83,6 +83,8 @@ namespace OpenSekai.App.UI
             dropdown._value = LibraryWidgets.Label(
                 "Value", background.transform, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary,
                 FontStyles.Bold);
+            // Options can be a server's leaderboard titles, shown as written (P3-23); no local option uses tags.
+            dropdown._value.richText = false;
             LibraryWidgets.Inset(dropdown._value.rectTransform, PADDING + captionWidth + 10f, 0f, 46f, 0f);
 
             Image chevron = LibraryUi.CreateImage("Chevron", background.transform, LibraryTheme.Colors.TextSecondary);
@@ -300,6 +302,7 @@ namespace OpenSekai.App.UI
 
             TextMeshProUGUI label = LibraryWidgets.Label(
                 "Label", background.transform, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary);
+            label.richText = false;
             LibraryWidgets.Inset(label.rectTransform, 16f, 0f, 40f, 0f);
 
             Image mark = LibraryWidgets.Icon(background.transform, LibraryIcon.Check, _accent, MARK_SIZE);

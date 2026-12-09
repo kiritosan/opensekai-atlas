@@ -119,12 +119,31 @@ namespace OpenSekai.EditorTools.Screenshots
                 // The grid too; the picker saves its layout, so the player's choice is put back after.
                 string savedView = PlayerPrefs.GetString("picker.view", null);
                 ILibraryBrowseHost picker = screen.Picker;
-                picker.SetViewMode(LibraryViewMode.Grid);
-                yield return new WaitForSecondsRealtime(0.6f);
-                yield return Capture(shot, stem + "-clips-picker-grid", "choosing the chart, three jackets a row", null);
-                picker.SetViewMode(LibraryViewMode.List);
-                if (savedView == null) PlayerPrefs.DeleteKey("picker.view");
-                else PlayerPrefs.SetString("picker.view", savedView);
+                try
+                {
+                    picker.SetViewMode(LibraryViewMode.Grid);
+                    yield return new WaitForSecondsRealtime(0.6f);
+                    yield return Capture(shot, stem + "-clips-picker-grid", "choosing the chart, three jackets a row", null);
+                }
+                finally
+                {
+                    // Also when the capture throws or is interrupted: SetViewMode saved Grid as the player's
+                    // choice. The picker goes back to the saved layout first (it saves again), then the
+                    // preference is put back exactly as it was, absent included.
+                    try
+                    {
+                        picker.SetViewMode(Enum.TryParse(savedView, out LibraryViewMode saved) ? saved : LibraryViewMode.List);
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogWarning("[Screenshots] could not put the picker layout back: " + e.Message);
+                    }
+
+                    if (savedView == null) PlayerPrefs.DeleteKey("picker.view");
+                    else PlayerPrefs.SetString("picker.view", savedView);
+                    PlayerPrefs.Save();
+                }
+
                 screen.TryHandleBack();
 
                 screen.Back();

@@ -18,6 +18,18 @@ namespace OpenSekai.Tests.Core
             Assert.That(error * 1000d, Is.EqualTo(errorMs).Within(1e-6d));
         }
 
+        [TestCase(0.15d)]
+        [TestCase(0.4d)]
+        [TestCase(0.5d)]
+        [TestCase(0.85d)]
+        [TestCase(-0.65d)]
+        public void SpacedCalibrationClicksKeepTheErrorAndItsSign(double delay)
+        {
+            Assert.That(TapCalibration.TryMatch(4d + delay, 2d, out long index, out double error, 0.9d), Is.True);
+            Assert.That(index, Is.EqualTo(2));
+            Assert.That(error, Is.EqualTo(delay).Within(1e-9d));
+        }
+
         [TestCase(0.25d)]
         [TestCase(1.13d)]
         [TestCase(-0.2d)]

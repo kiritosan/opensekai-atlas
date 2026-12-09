@@ -56,6 +56,7 @@ namespace OpenSekai.App.UI
         private RawImage _carriedCover;
         private RenderTexture _carriedTexture;
         private Action _onCovered;
+        private Action _onAbandoned;
         private bool _covered;
         private bool _carried;
         private bool _releasing;
@@ -239,7 +240,7 @@ namespace OpenSekai.App.UI
             LiveEntryCurtain.Drop(this);
             _busy = false;
             _covered = false;
-            _onCovered = null;
+            AbandonPending();
             _showMotion.TryCancel();
             _showMotion = default;
             if (_group != null)
@@ -252,6 +253,7 @@ namespace OpenSekai.App.UI
         private void OnDestroy()
         {
             LiveEntryCurtain.Drop(this);
+            AbandonPending();
             _showMotion.TryCancel();
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
             if (_carriedTexture != null)
@@ -294,7 +296,11 @@ namespace OpenSekai.App.UI
         /// <paramref name="onCovered"/> once the fade-in is done — a frame later at the earliest, so
         /// the scene swap never starts inside the screen push that asked for it.
         /// </summary>
-        public void WhenCovered(Action onCovered)
+        /// <param name="onAbandoned">
+        /// Runs instead when the overlay is released, hidden or destroyed before <paramref name="onCovered"/> ran
+        /// (the timeout below, or the library going away), so the start can withdraw its hand-over.
+        /// </param>
+        public void WhenCovered(Action onCovered, Action onAbandoned)
         {
             if (_releasing)
             {
@@ -304,6 +310,7 @@ namespace OpenSekai.App.UI
 
             Carry();
             _onCovered += onCovered;
+            _onAbandoned += onAbandoned;
             if (_covered)
             {
                 StartCoroutine(InvokeCovered());
@@ -315,7 +322,25 @@ namespace OpenSekai.App.UI
             yield return null;
             Action callback = _onCovered;
             _onCovered = null;
+            _onAbandoned = null;
             callback?.Invoke();
+        }
+
+        /// <summary>Drops a covered callback that will never run now, telling whoever was waiting for it.</summary>
+        private void AbandonPending()
+        {
+            Action abandoned = _onCovered != null ? _onAbandoned : null;
+            _onCovered = null;
+            _onAbandoned = null;
+            if (abandoned == null) return;
+            try
+            {
+                abandoned();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+            }
         }
 
         /// <summary>Fades out over whatever the live has put up by now, then removes itself.</summary>
@@ -329,7 +354,7 @@ namespace OpenSekai.App.UI
 
             _releasing = true;
             _busy = false;
-            _onCovered = null;
+            AbandonPending();
             _group.blocksRaycasts = false;
             _showMotion.TryCancel();
             float from = _group.alpha;

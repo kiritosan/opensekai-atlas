@@ -104,6 +104,8 @@ namespace OpenSekai.App.Playback
                 MVQualityType = settings.QualityType,
                 MusicCategory = category,
                 IsAuto = request.IsAuto,
+                Practice = request.Practice,
+                DanSong = request.DanSong,
                 IsCustomMusicScore = true,
                 IsOfficialMusicScore = false,
                 ReturnScene = request.ReturnScene,
@@ -125,8 +127,9 @@ namespace OpenSekai.App.Playback
             };
             boot.MusicData.IsUseCustomScore = true;
             boot.MusicData.CustomPlayLevel = entry.Manifest.playLevel;
-            // The song's info page, as before an ordinary live; the stage's run-in starts once it is gone.
-            boot.MusicData.PlayStartEffectEnabled = !settings.SkipsCustomMusicScoreMusicInfo;
+            // The song's info page, as before an ordinary live (except the clip range picker); the stage's run-in starts once it is gone.
+            boot.MusicData.PlayStartEffectEnabled = !settings.SkipsCustomMusicScoreMusicInfo &&
+                (request.Practice == null || request.Practice.Kind != PracticePlanKind.Pick);
             return boot;
         }
 

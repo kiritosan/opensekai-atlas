@@ -1,5 +1,6 @@
 using System;
 using OpenSekai.Shared.Live.Simulation;
+using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.UI;
 using Sekai;
 using Sekai.Core.Live;
@@ -81,6 +82,7 @@ namespace OpenSekai.NextSekai.Live
             ApplyBuiltinSets();
             // The controller keeps the clock and its compensation; the views draw on the time it gives them.
             timingCompensation = new TimingCompensation(0f, 0f, 0f);
+            LiveConfig.HasVisualLatency = false;
             LiveConfig.ViewLeadSeconds = 0f;
             EnsureBackgroundTextureSizeForCurrentScreen();
 
@@ -89,6 +91,10 @@ namespace OpenSekai.NextSekai.Live
             LiveViewExt.OnLoad(_views);
             _front = Array.Find(_views, view => view is LiveFrontView) as LiveFrontView;
             if (_front == null || BaseCamera == null) throw new InvalidOperationException("The live's front view could not be set up.");
+
+            // FrontCamera draws the full live frame; clear to black directly so the fallback scene camera can be disabled.
+            BaseCamera.clearFlags = CameraClearFlags.SolidColor;
+            BaseCamera.backgroundColor = Color.black;
 
             _judgment = _front.GetComponentInChildren<JudgmentView>(true);
             _description = _front.GetComponentInChildren<JudgmentDescriptionView>(true);
@@ -109,7 +115,8 @@ namespace OpenSekai.NextSekai.Live
 
         /// <summary>
         /// Puts the stage renderer's object in front of the views' camera, scaled from Sonolus screen units (y from
-        /// -1 to 1) to the camera's, between the views' lane and their score; its children (the particles) draw over it.
+        /// -1 to 1) to the camera's, between the views' lane and their score; its children (the particles) draw over
+        /// it, as they do without the views (<see cref="NextSekaiQuadRenderer.PARTICLE_SORTING_ORDER"/>).
         /// </summary>
         public void Attach(GameObject stage)
         {
@@ -214,7 +221,7 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>The music started: the chart's movie, if any, starts with it.</summary>
         public void MusicPlaybackStarted(double timeline) => LiveViewExt.MusicPlaybackStart(_views, (float)timeline);
 
-        /// <summary>The clock jumped (an intro skip): the background movie follows it.</summary>
+        /// <summary>The clock jumped (an intro skip, a practice seek): the background movie follows it, on the view clock.</summary>
         public void MusicSeek(double timeline) => LiveViewExt.MusicSeek(_views, (float)timeline);
 
         /// <summary>Shows the skip button in place of the pause button until pressed or <see cref="HideSkip"/>.</summary>
@@ -223,14 +230,25 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>Hides the skip button and restores the pause button.</summary>
         public void HideSkip() => LiveViewExt.HideSkip(_views);
 
-        /// <summary>A note was counted (<see cref="SonolusJudgmentTally.Judged"/>): the judgement text, score and combo.</summary>
+        /// <summary>A note was counted (<see cref="SonolusJudgmentTally.Judged"/>): the judgement text, score, combo and life.</summary>
         public void Judge(int judgment, int points, LiveScore score)
         {
             var info = (ToResult(judgment), NoteResultDescription.None);
             if (_judgment == null || _judgment.Excute(info)) _description?.Excute(info);
             _front.UpdateScore(ref score, points);
             LiveViewExt.UpdateCombo(_views, score);
+            LiveViewExt.UpdateLife(_views, score);
         }
+
+        public void UpdateLife(LiveScore score) => LiveViewExt.UpdateLife(_views, score);
+
+        public void ResetHud(LiveScore score)
+        {
+            LiveViewExt.SetupScore(_views, score);
+            LiveViewExt.UpdateCombo(_views, score);
+        }
+
+        public void ClearPracticeFrame() => _front?.ClearPracticeFrame();
 
         private NoteResult ToResult(int judgment)
         {
@@ -243,18 +261,34 @@ namespace OpenSekai.NextSekai.Live
             }
         }
 
-        /// <summary>Draws the views at <paramref name="timeline"/> (seconds on the audio file).</summary>
+        /// <summary>
+        /// Draws the views at <paramref name="timeline"/>: seconds on the audio file, on the view clock (the visual
+        /// latency already applied by the controller).
+        /// </summary>
         public void Draw(double timeline)
         {
+            DrawnTimelineSeconds = timeline;
             UpdateStageScale();
             LiveViewExt.OnUpdate(_views, (float)timeline);
         }
 
+        /// <summary>The time the views were last drawn at (<see cref="Draw"/>).</summary>
+        internal double DrawnTimelineSeconds { get; private set; } = double.NaN;
+
         /// <summary>The result effect for a completed run, as the original live chooses it; how long it plays.</summary>
-        public float PlayResultEffect(LiveScore score)
+        public float PlayResultEffect(LiveScore score) =>
+            PlayResultEffect(score, PlayResultKind.Completed, false, false, false);
+
+        /// <summary>The result effect for any ended run, matching <see cref="SoloLiveController"/>.</summary>
+        public float PlayResultEffect(LiveScore score, PlayResultKind kind, bool earlyFailure, bool isDan, bool retired)
         {
             state = LiveControllerState.Finish;
-            LiveResultAnimationType type = ResultOf(score);
+            LiveResultAnimationType type;
+            if (isDan) type = earlyFailure && !retired ? LiveResultAnimationType.Failure : LiveResultAnimationType.None;
+            else if (retired) type = LiveResultAnimationType.None;
+            else if (earlyFailure || kind == PlayResultKind.Failed) type = earlyFailure ? LiveResultAnimationType.Failure : LiveResultAnimationType.LifeZero;
+            else type = ResultOf(score);
+
             if (type == LiveResultAnimationType.None) return 0f;
             LiveViewExt.Result(_views, (int)type);
             return RESULT_EFFECT_HOLD_SECONDS;
@@ -305,10 +339,17 @@ namespace OpenSekai.NextSekai.Live
         {
         }
 
+        // Not base.OnExit: the rest of it belongs to the controller here (NextSekaiLiveController.ExitScene and
+        // OnDestroy), which locked the orientation, turned GC off and decides when the music stops; its own
+        // sound effects it stops itself, and the pack's sounds stop with ReleaseMaterialAudio below. The host
+        // also goes at once when Begin fails while the controller sets up, where the base's orientation, GC and
+        // resolution resets would undo the controller's. What the host shares with the original live, the live
+        // configuration's view clock flags, it puts back.
         protected override void OnExit()
         {
             state = LiveControllerState.None;
             if (_views != null) LiveViewExt.OnUnload(_views);
+            LiveConfig.HasVisualLatency = false;
             LiveConfig.ViewLeadSeconds = 0f;
             (BootData as FreeLiveBootData)?.ReleaseMaterialAudio();
             if (BackgroundTexture != null)

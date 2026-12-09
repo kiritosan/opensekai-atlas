@@ -2,7 +2,7 @@
 
 游戏内打开「设置」的「日志」标签页，可分别查看两类日志的占用空间、调整保留量或清空。系统日志默认保留最近 2000 行，保存在 `persistentDataPath/logs/system.log`，多行消息和异常堆栈按实际行数计算。游玩测试日志默认保留最近 10 局，测试模式开启后，每次开局及重试创建新的 `live-*.log`；暂停和恢复属于同一局，该局的 `latency-*.tsv` 采样随追踪文件一起清理。旧版文件缺少局标识，每个旧文件按一局计入。同一页右侧按局列出游玩日志，显示歌曲名和开局时间；旧版日志没有记录歌曲名，显示「未记录歌曲」。「导出系统日志」和每局的「导出」会把文件打成 zip（`OpenSekai-system-log-<时间>.zip`、`OpenSekai-play-log-<开局时间>.zip`，后者包含该局的 `live-*.log` 和全部 `latency-*.tsv`），再交给系统的保存对话框，不需要连接电脑。上述设置只管理游戏自身保存的文件。Android 的 Logcat 和 Unity 的 Editor.log、Player.log 由平台管理。
 
-在仓库根目录用 PowerShell 7 运行。用 USB 连接手机，开启 USB 调试并授权；也可以先按[无线 adb](android-wireless-adb.md)连上，用法不变。工具优先使用 Unity 自带的 ADB，也可以用 `-Adb` 或 `$env:ADB` 指定路径。多台设备连接时，用 `-Device` 或 `$env:ANDROID_SERIAL` 指定序列号；同一台手机同时插线又连着无线时，工具选无线那条。
+在仓库根目录用 PowerShell 7 运行。用 USB 连接手机，开启 USB 调试并授权；也可以走[无线 adb](android-wireless-adb.md)，用法不变。若手机已通过 KernelSU 模块等方式常驻监听无线 adb（如 `5555` 端口），并在环境变量 `OPENSEKAI_ANDROID_TARGET` 或本地忽略文件 `Tools/.android-wifi-target` 中写好了目标 `IP:端口`，直接运行 `Tools/read-android-logs.ps1` 即可自动连接（`offline` 时自动清理并重连），无需先手动 `adb connect`。工具优先使用 Unity 自带的 ADB，也可以用 `-Adb` 或 `$env:ADB` 指定路径。多台设备连接时，用 `-Device` 或 `$env:ANDROID_SERIAL` 指定序列号；同一台手机同时插线又连着无线时，工具选无线那条。
 
 ```powershell
 # 看到 Recording 提示后，在手机上复现
@@ -33,7 +33,7 @@ Logcat 按标签采集 Unity 和 Android 崩溃信息。快照可能包含历史
 
 ## 长帧日志
 
-测试模式和「性能 HUD」都打开时，每个不短于 25 ms 的帧在 Logcat 里有一行 `[LongFrame]`，在菜单里也写；局内还会写进该局的 `live-*.log`。正式包同样可用，不需要开发版。
+「帧耗时日志」开关打开时（默认开启，不受测试模式控制），每个超过自适应阈值（按当前刷新率帧预算的 1.35 倍，下限 10 ms、上限 25 ms）的帧在 Logcat 里有一行 `[LongFrame]`（含 GPU/RT/Main/Wait 帧计时与各阶段 Span），在菜单里也写；局内还会写进该局的 `live-*.log`。正式包同样可用，不需要开发版。
 
 ```text
 [LongFrame] ms=101.9 gc=1 | update=90.4 preLate=7.0 canvases=1.3 render=1.7 | dan.songs=52.9 present:DanScreen=74.0
@@ -43,7 +43,7 @@ Logcat 按标签采集 Unity 和 Android 崩溃信息。快照可能包含历史
 - 第一段是引擎各阶段的耗时，只列不短于 1 ms 的：`update` 是脚本的 Update 和协程，`lateUpdate` 是脚本的 LateUpdate（滚动列表在这里强制重建刚激活的画布），`canvases` 是界面布局和网格重建，`render` 是提交渲染，`afterRender` 到下一帧开始为止。
 - 第二段是代码自己报的片段，同名的累加，可以嵌套，所以相加可能超过 `ms`。`页面:stepN` 是该页面分步构建的第 N 步，`present:页面` 是呈现它的那次调用。`camera:相机名` 是这台相机在 `render` 里的渲染时间，由长帧日志自己计时，用来看出 `render` 里的停顿落在哪台相机上。`demo.*` 是资源包演示开局的各步：`demo.boot` 建开局数据，`demo.background`、`demo.setup`、`demo.load`、`demo.start` 是演示控制器的几步（`demo.start` 里建判定逻辑和音符池的部分另记为 `demo.logic`），`demo.effects` 是预建特效池的一个切片。
 
-要给一段代码加片段，用 `using (FrameSpans.Measure("名字")) { ... }`，只能在主线程用。两个开关任一关闭时不计时。
+要给一段代码加片段，用 `using (FrameSpans.Measure("名字")) { ... }`，只能在主线程用。「帧耗时日志」关闭时不计时。
 
 另外每 5 秒写一行 `[FrameWork]`，是这 5 秒里普通帧（不含已经单独写过的长帧）各阶段的平均耗时，精确到 0.01 ms。它看的是长帧看不出的常驻开销，例如隐藏着的页面每帧还在跑的脚本：
 

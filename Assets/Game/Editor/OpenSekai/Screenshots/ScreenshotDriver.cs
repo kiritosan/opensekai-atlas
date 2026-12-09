@@ -396,14 +396,29 @@ namespace OpenSekai.EditorTools.Screenshots
                 resultPage.PrepareCapture();
             }
             else yield return new WaitForSecondsRealtime(1.1f);
+            bool noTimingPage = false;
             if (panel == "result" && shot.result != null && shot.result.timing)
             {
-                // 延迟统计, as a swipe leaves it once its bars have grown.
-                resultPage.ShowPage(ResultPage.TIMING_PAGE, false);
-                yield return null;
-                yield return null;
+                if (resultPage.HasTimingPage)
+                {
+                    // 延迟统计, as a swipe leaves it once its bars have grown.
+                    resultPage.ShowPage(ResultPage.TIMING_PAGE, false);
+                    yield return null;
+                    yield return null;
+                }
+                else
+                {
+                    // Auto, load-error and sample-free results have no 延迟统计 page. Report the shot
+                    // instead of skipping silently, and still fall through to the cleanup below.
+                    noTimingPage = true;
+                    Fail(shot, "this result has no 延迟统计 page (auto, load error or no timing samples)");
+                }
             }
-            if (panel == "result" && shot.to.HasValue)
+            if (noTimingPage)
+            {
+                // Nothing to draw; the cleanup below still runs.
+            }
+            else if (panel == "result" && shot.to.HasValue)
             {
                 try { yield return DrawSequence(shot, resultPage.SeekCapture); }
                 finally { resultPage.ResumeCaptureBadge(); }

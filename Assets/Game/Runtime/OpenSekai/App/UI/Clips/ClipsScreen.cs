@@ -64,6 +64,9 @@ namespace OpenSekai.App.UI
     /// </summary>
     public sealed class ClipsScreen : HomePageScreen
     {
+        /// <summary>The picker's empty list when the library has packages but no chart a clip can take.</summary>
+        internal const string NO_CANDIDATES = "曲库中没有可用于剪辑的谱面";
+
         private readonly List<PracticeClip> _records = new List<PracticeClip>();
         private IReadOnlyList<PracticeTemplate> _templates = Array.Empty<PracticeTemplate>();
         private IReadOnlyList<SongPackageItem> _items = Array.Empty<SongPackageItem>();
@@ -248,8 +251,8 @@ namespace OpenSekai.App.UI
 
             if (_picker.IsOpen)
             {
-                _picker.Back();
-                UiSound.Play(UiCue.Close);
+                // Collapse for a dropdown list it closed, Close for the card.
+                UiSound.Play(_picker.Back());
                 return true;
             }
 
@@ -775,7 +778,7 @@ namespace OpenSekai.App.UI
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
             yield return null;
-            _picker = new DanLibraryPicker(ModalLayer, Pick, IsCandidate, stepwise: true);
+            _picker = new DanLibraryPicker(ModalLayer, Pick, IsCandidate, stepwise: true, noCandidates: NO_CANDIDATES);
             while (_picker.Steps.MoveNext()) yield return null;
             yield return null;
             _delete = new ClipDeletePanel(ModalLayer);

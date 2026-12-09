@@ -160,17 +160,7 @@ namespace Sekai
                 LayOut(target);
                 _laidOutFor = size;
             }
-            if (motionTime.HasValue)
-            {
-                foreach (var (plane, layout) in _movingPlanes)
-                {
-                    var motion = layout.Motion;
-                    float angle = 2f * Mathf.PI * (motionTime.Value % motion.Period / motion.Period + motion.Phase);
-                    SetPlacement(plane, layout, motion.Orbit == null ? Vector2.zero
-                        : Vector2.Scale(Vector(motion.Orbit), new Vector2(Mathf.Cos(angle), Mathf.Sin(angle))),
-                        motion.Roll * Mathf.Sin(angle));
-                }
-            }
+            if (motionTime.HasValue) ApplyMotion(motionTime.Value);
             if (_needsMaskWarmup)
             {
                 // A cold camera draw can miss the sprite stencil masks. Prime them before
@@ -179,6 +169,18 @@ namespace Sekai
                 _needsMaskWarmup = false;
             }
             _camera.Render();
+        }
+
+        internal void ApplyMotion(float time)
+        {
+            foreach (var (plane, layout) in _movingPlanes)
+            {
+                var motion = layout.Motion;
+                float angle = 2f * Mathf.PI * (time % motion.Period / motion.Period + motion.Phase);
+                SetPlacement(plane, layout, motion.Orbit == null ? Vector2.zero
+                    : Vector2.Scale(Vector(motion.Orbit), new Vector2(Mathf.Cos(angle), Mathf.Sin(angle))),
+                    motion.Roll * Mathf.Sin(angle));
+            }
         }
 
         /// <summary>Places the layers for <paramref name="target"/>'s size. A moving stage draws every frame, so this runs only when the size changes.</summary>

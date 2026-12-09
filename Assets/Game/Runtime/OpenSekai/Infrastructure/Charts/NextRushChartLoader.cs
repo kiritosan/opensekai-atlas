@@ -329,6 +329,14 @@ namespace OpenSekai.Infrastructure.Charts
 
             private sealed class TimingMap
             {
+                // Charts use BPMs far above any musical tempo to squeeze long attached-tick runs into a fraction
+                // of a second (a published chart runs 20000 BPM). Past this cap a beat lasts under 0.6 ms: notes
+                // collapse onto the same instant and the shared runtime's float times stop telling them apart
+                // over a long song (float steps are 0.12 ms past 1024 s). Such a chart is refused here, and with
+                // NextSekaiEngineSwitch on, PlayService hands it to the Next SEKAI engine, which times beats in
+                // double as upstream does.
+                private const double MAX_BPM = 100000;
+
                 private readonly List<(double beat, double time, double bpm)> _bpm = new List<(double, double, double)>();
                 internal MusicScoreInfo[] Points { get; }
 
@@ -340,10 +348,12 @@ namespace OpenSekai.Infrastructure.Charts
                         .GroupBy(Beat).Select(sameBeat => sameBeat.Last()).ToArray();
                     foreach (var entity in changes)
                     {
+                        // A change without #BEAT takes effect at beat 0 (Beat() reads a missing beat as 0, as
+                        // upstream imports it). Meter is not read at all: beats are timed by BPM alone (ADR 0007),
+                        // so a missing, zero or negative meter changes nothing and every bar is filed as 4/4.
                         double nextBpm = entity.Number("#BPM");
-                        // No upper cap beyond float storage: charts use BPMs far above any musical
-                        // tempo to squeeze long attached-tick runs into a fraction of a second.
-                        if (nextBpm <= 0 || nextBpm > float.MaxValue) throw Invalid("BPM 必须是单精度范围内的正数");
+                        if (!(nextBpm > 0) || nextBpm > MAX_BPM)
+                            throw Invalid(FormattableString.Invariant($"BPM 必须是不超过 {MAX_BPM} 的正数（第 {Beat(entity)} 拍为 {nextBpm}）"));
                         _bpm.Add((Beat(entity), 0, nextBpm));
                     }
                     if (_bpm.Count == 0) _bpm.Add((0, 0, 60));

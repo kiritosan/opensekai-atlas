@@ -133,20 +133,36 @@ foreach ($file in $markdown) {
 # Tracked files are never reported by check-ignore, so the evidence files under TestResults/review-* pass.
 # Paths go in as arguments, a batch at a time: piped to git on Windows each line would end in a carriage
 # return. core.quotePath=false keeps non-ASCII paths unescaped, so they come back as they went in.
-if ($linkedFiles.Count -gt 0 -and (Get-Command git -ErrorAction SilentlyContinue)) {
-    $outputEncoding = [Console]::OutputEncoding
-    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-    try {
-        $keys = @($linkedFiles.Keys)
-        for ($start = 0; $start -lt $keys.Count; $start += 100) {
-            $batch = $keys[$start..([Math]::Min($start + 99, $keys.Count - 1))]
-            foreach ($key in @(git -C $root -c core.quotePath=false check-ignore -- @batch 2>$null)) {
-                if ($linkedFiles.ContainsKey($key)) { foreach ($where in $linkedFiles[$key]) { $issues.Add($where) } }
+# Without git the check cannot run: CI (CI or GITHUB_ACTIONS set) fails, a local run warns. check-ignore exits 0
+# when something is ignored and 1 when nothing is; anything else (128: not a repository, dubious ownership) is a
+# failure of the check itself and is reported, not read as "nothing ignored".
+if ($linkedFiles.Count -gt 0) {
+    $inCi = [bool]$env:CI -or [bool]$env:GITHUB_ACTIONS
+    if (!(Get-Command git -ErrorAction SilentlyContinue)) {
+        $message = "git is not on PATH, so $($linkedFiles.Count) local link target(s) were not checked against .gitignore."
+        if ($inCi) { $issues.Add($message) } else { Write-Warning $message }
+    }
+    else {
+        $outputEncoding = [Console]::OutputEncoding
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+        try {
+            $keys = @($linkedFiles.Keys)
+            for ($start = 0; $start -lt $keys.Count; $start += 100) {
+                $batch = $keys[$start..([Math]::Min($start + 99, $keys.Count - 1))]
+                $ignored = @(git -C $root -c core.quotePath=false check-ignore -- @batch 2>$null)
+                $code = $LASTEXITCODE
+                if ($code -ne 0 -and $code -ne 1) {
+                    $issues.Add("git check-ignore failed (exit $code), so link targets were not checked against .gitignore; run 'git -C `"$root`" status' to see why.")
+                    break
+                }
+                foreach ($key in $ignored) {
+                    if ($linkedFiles.ContainsKey($key)) { foreach ($where in $linkedFiles[$key]) { $issues.Add($where) } }
+                }
             }
         }
-    }
-    finally {
-        [Console]::OutputEncoding = $outputEncoding
+        finally {
+            [Console]::OutputEncoding = $outputEncoding
+        }
     }
 }
 
@@ -336,5 +352,5 @@ if ($issues.Count -gt 0) {
     exit 1
 }
 # GitHub Actions ends a pwsh step with `exit $LASTEXITCODE`, and git check-ignore leaves 1 behind when
-# nothing is ignored.
+# nothing is ignored. Its real failures were turned into issues above, so nothing is masked here.
 exit 0

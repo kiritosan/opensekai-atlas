@@ -28,6 +28,8 @@ namespace OpenSekai.App.UI
         private ServerAddPanel _addPanel;
         private ServerActionsPanel _actions;
         private MotionHandle _enter;
+        private Coroutine _rebuild;
+        private int _generation;
 
         internal ServerListPage(ServerScreen screen) : base(screen, "ServerList") { }
 
@@ -103,6 +105,7 @@ namespace OpenSekai.App.UI
         protected override void OnDispose()
         {
             _enter.TryCancel();
+            StopRebuild();
             Screen.Registry.Changed -= OnRegistryChanged;
             _addPanel?.Dispose();
             _actions?.Dispose();
@@ -149,15 +152,39 @@ namespace OpenSekai.App.UI
 
         private void OnRegistryChanged() => Rebuild();
 
+        /// <summary>
+        /// Lays the cards out again after the list changed, a card a frame when the screen can run it (P3-18).
+        /// A change while a build is under way starts it over instead of building a second set beside it.
+        /// </summary>
         private void Rebuild()
         {
+            StopRebuild();
+            if (Screen != null && Screen.isActiveAndEnabled)
+            {
+                _rebuild = Screen.StartCoroutine(RebuildSteps().GetEnumerator());
+                return;
+            }
+
             foreach (object _ in RebuildSteps()) { }
         }
 
-        /// <summary>Lays the cards out again, one card a step.</summary>
+        private void StopRebuild()
+        {
+            if (_rebuild != null && Screen != null)
+            {
+                Screen.StopCoroutine(_rebuild);
+            }
+
+            _rebuild = null;
+        }
+
+        /// <summary>Lays the cards out again, one card a step; stops when a newer build has started.</summary>
         private IEnumerable<object> RebuildSteps()
         {
-            IReadOnlyList<ServerEntry> servers = Screen.Registry.Servers;
+            int generation = ++_generation;
+            // The cascade holds the cards about to go; it must not touch them once they are destroyed.
+            _enter.TryCancel();
+            var servers = new List<ServerEntry>(Screen.Registry.Servers);
             _count.text = servers.Count > 0 ? servers.Count + " 个服务器" : string.Empty;
             _empty.gameObject.SetActive(servers.Count == 0);
             foreach (Card card in _cards)
@@ -183,7 +210,11 @@ namespace OpenSekai.App.UI
                 rect.offsetMin = new Vector2(left, top - CARD_HEIGHT);
                 rect.offsetMax = new Vector2(-right, top);
                 _cards.Add(card);
-                if (i < servers.Count - 1) yield return null;
+                if (i < servers.Count - 1)
+                {
+                    yield return null;
+                    if (generation != _generation || IsDisposed) yield break;
+                }
             }
 
             int rows = (servers.Count + COLUMNS - 1) / COLUMNS;
@@ -216,13 +247,12 @@ namespace OpenSekai.App.UI
                 LibraryUi.UseSpacedCondensedFont(eyebrow, 26f);
                 LibraryWidgets.TopStrip(eyebrow.rectTransform, pad, pad + 120f, pad - 4f, 28f);
 
-                TextMeshProUGUI title = LibraryWidgets.Label("Title", content, entry.Name, 40f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+                TextMeshProUGUI title = ServerWidgets.ServerLabel("Title", content, entry.Name, 40f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
                 LibraryWidgets.TopStrip(title.rectTransform, pad, pad + 100f, pad + 34f, 54f);
-                TextMeshProUGUI address = LibraryWidgets.Label("Address", content, entry.DisplayAddress, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
+                TextMeshProUGUI address = ServerWidgets.ServerLabel("Address", content, entry.DisplayAddress, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
                 LibraryWidgets.TopStrip(address.rectTransform, pad, pad + 100f, pad + 94f, 30f);
 
                 string what = sonolus ? "游戏内浏览 · 高级搜索 · 下载"
-                    : !ServerChartDownloads.IsAvailable ? "当前平台不支持网页浏览"
                     : Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer
                         ? "曲包下载后自动导入"
                         : "网页浏览 · 曲包下载";
@@ -264,6 +294,9 @@ namespace OpenSekai.App.UI
             RectTransform root = LibraryUi.CreateRect("ServerActions", screen.ModalLayer);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(WIDTH, HeightFor(3)), string.Empty, Close, withSubtitle: true);
+            // The name can be a server's own title (P3-23).
+            _modal.Title.richText = false;
+            _modal.Subtitle.richText = false;
             float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
 
             Button open = ServerWidgets.LabelledButton(_modal.Body, "Open", "打开", LibraryIcon.Forward, () =>

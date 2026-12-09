@@ -18,6 +18,7 @@ namespace Sekai.EditorTools
 		private const string MENU_PATH = "OpenSekai/AssetBundles/Build Asset Bundles And Info";
 		private const string DEFAULT_CATEGORY = "StartApp";
 		private const string ASSET_BUNDLE_INFO_FILE_NAME = "AssetBundleInfo.bytes";
+		internal const string BUILD_TARGET_FILE_NAME = "AssetBundleTarget.txt";
 		private const string STREAMING_DATA_RELATIVE_PATH = "Assets/StreamingAssets/data";
 		private const string TEMP_OUTPUT_RELATIVE_PATH = "Library/OpenSekaiAssetBundles";
 
@@ -103,6 +104,7 @@ namespace Sekai.EditorTools
 			Directory.CreateDirectory(staged);
 			AssetBundleInfo info = CreateAssetBundleInfo(manifest, tempOutputPath, staged);
 			WriteAssetBundleInfo(SerializeAssetBundleInfo(info), staged);
+			File.WriteAllText(Path.Combine(staged, BUILD_TARGET_FILE_NAME), target.ToString());
 			if (info.bundles.Count != builds.Length) throw new BuildFailedException("Incomplete bundle catalog.");
 			PublishPackagedData(staged, streamingDataPath, backup, AssetDatabase.Refresh);
 			Debug.Log($"OpenSekai AssetBundles built. target={target}, bundles={info.bundles.Count}, output={STREAMING_DATA_RELATIVE_PATH}");

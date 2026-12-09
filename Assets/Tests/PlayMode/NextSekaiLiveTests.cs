@@ -263,6 +263,53 @@ namespace OpenSekai.Tests.PlayMode
             }
         }
 
+        // The visual latency moves the picture, all of it: the stage and the live's views (HUD, background, movie) run
+        // on one view clock, the audio timeline moved by the latency; judgement and music stay where they are.
+        [UnityTest]
+        public IEnumerator TheViewsDrawOnTheStagesViewClockWithAPositiveVisualLatency() => ViewsFollowVisualLatency(120f);
+
+        [UnityTest]
+        public IEnumerator TheViewsDrawOnTheStagesViewClockWithANegativeVisualLatency() => ViewsFollowVisualLatency(-120f);
+
+        private static IEnumerator ViewsFollowVisualLatency(float latencyMs)
+        {
+            SonolusLevel level = LoadArcTest();
+            PlayResultHandoff.Clear();
+            NextSekaiBoot.Publish(new NextSekaiBootData
+            {
+                Level = level, BgmOffset = level.BgmOffset, IsAuto = true, Title = LEVEL, Views = CreateViews(skipIntro: true),
+                ChartHash = "stage-latency-hash", ReturnScene = SceneManager.Scene.None, VisualLatencyMs = latencyMs,
+            });
+            UnitySceneManager.LoadScene("NextSekaiLive");
+            yield return null;
+
+            NextSekaiLiveController live = null;
+            int checkedFrames = 0;
+            float until = Time.realtimeSinceStartup + 90f;
+            while (PlayResultHandoff.Pending == null)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(until), "the level should end within a minute and a half");
+                if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
+                if (live != null && !live.IsInIntro && !live.IsPaused && !live.IsInOutro && !live.IsFinished
+                    && live.EngineTime >= 1.0 && checkedFrames < 60)
+                {
+                    double views = live.ViewsDrawnAtSeconds;
+                    Assert.That(views - live.TimelineSeconds, Is.EqualTo(latencyMs / 1000.0).Within(1e-6),
+                        "the views draw the audio timeline moved by the visual latency");
+                    Assert.That(views - live.BgmOffsetSeconds, Is.EqualTo(live.StageDrawChartSeconds).Within(1e-6),
+                        "the views and the stage draw the same moment");
+                    checkedFrames++;
+                }
+
+                yield return null;
+            }
+
+            Assert.That(checkedFrames, Is.EqualTo(60));
+            var result = PlayResultHandoff.Take();
+            Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed), result.Message);
+            Assert.That(result.Score, Is.EqualTo(1_000_000), "the latency moves the picture, not the judgement");
+        }
+
         private sealed class RecordingHistory : IPlayHistoryRecorder
         {
             internal readonly List<(FreeLiveBootData Boot, LiveScore Score, PlayResultKind Kind, long Length, string SessionId, string Hash, int Rules)> Calls = new();
@@ -337,6 +384,17 @@ namespace OpenSekai.Tests.PlayMode
                         Assert.That(live.PackSlotCount, Is.EqualTo(1), "the pack's tap note is drawn over the atlas");
                         Assert.That(live.PackEffectAtlasCount, Is.Zero);
                     }
+                    else
+                    {
+                        // Alone, the stage and its particles share the camera's distance and the transparent queue:
+                        // the order, not the engine's tie-break, puts the particles' light over the stage.
+                        Transform quads = live.transform.Find("NextSekaiQuads");
+                        Assert.That(quads, Is.Not.Null);
+                        Transform particles = quads.Find("NextSekaiParticles");
+                        Assert.That(particles, Is.Not.Null, "alone, the stage draws the particles");
+                        Assert.That(particles.GetComponent<Renderer>().sortingOrder,
+                            Is.GreaterThan(quads.GetComponent<Renderer>().sortingOrder), "the particles draw over the stage");
+                    }
 
                     Capture(live.StageCamera, Path.Combine(output, $"{LEVEL}{suffix}-{_snapshots[shot]:0.0}s.png"));
                     shot++;
@@ -406,10 +464,339 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(live.EngineTime, Is.LessThan(held + 0.5), "from where it stopped");
         }
 
-        /// <summary>The views' boot the library makes for a dynamic-stage live (LegacyLiveBootAdapter.CreateStageViews), without a package.</summary>
-        private static FreeLiveBootData CreateViews()
+        [UnityTest]
+        public IEnumerator DeathModeEndsEarlyAsFailed()
         {
-            var settings = new LiveSettingData { ShowAccuracyBar = false };
+            SonolusLevel level = ShortTapLevel(1.5, 4.0);
+            FreeLiveBootData views = CreateViews(skipIntro: true);
+            PlayResultHandoff.Clear();
+            NextSekaiBoot.Publish(new NextSekaiBootData
+            {
+                Level = level,
+                BgmOffset = 0.0,
+                IsAuto = false,
+                Death = true,
+                Title = "death-test",
+                Views = views,
+                ChartHash = "death-hash",
+                ReturnScene = SceneManager.Scene.None,
+            });
+            UnitySceneManager.LoadScene("NextSekaiLive");
+            yield return null;
+
+            float deadline = Time.realtimeSinceStartup + 30f;
+            NextSekaiLiveController live = null;
+            while (PlayResultHandoff.Pending == null)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "death mode should fail early");
+                if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
+                yield return null;
+            }
+
+            PlayResult result = PlayResultHandoff.Take();
+            Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Failed));
+            Assert.That(result.DeathMode, Is.True);
+            Assert.That(result.Miss, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator PerfectModeRetriesAutomaticallyOnNonPerfect()
+        {
+            var recorder = new RecordingHistory();
+            PlayHistoryRecorder.Current = recorder;
+            try
+            {
+                SonolusLevel level = ShortTapLevel(1.5, 3.0);
+                FreeLiveBootData views = CreateViews(skipIntro: true);
+                PlayResultHandoff.Clear();
+                NextSekaiBoot.Publish(new NextSekaiBootData
+                {
+                    Level = level,
+                    BgmOffset = 0.0,
+                    IsAuto = false,
+                    Perfect = true,
+                    Title = "perfect-test",
+                    Views = views,
+                    ChartHash = "perfect-hash",
+                    ReturnScene = SceneManager.Scene.None,
+                });
+                UnitySceneManager.LoadScene("NextSekaiLive");
+                yield return null;
+
+                float deadline = Time.realtimeSinceStartup + 30f;
+                NextSekaiLiveController live = null;
+                while (recorder.Calls.Count < 1)
+                {
+                    Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "perfect mode should retry on first miss");
+                    if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
+                    Assert.That(PlayResultHandoff.Pending, Is.Null);
+                    yield return null;
+                }
+
+                Assert.That(recorder.Calls[0].Kind, Is.EqualTo(PlayResultKind.Retired));
+                Assert.That(live.IsFinished, Is.False);
+                Assert.That(PlayResultHandoff.Pending, Is.Null);
+            }
+            finally
+            {
+                PlayHistoryRecorder.Current = null;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ConstantScrollModeCompletesToOneMillion()
+        {
+            SonolusLevel level = LoadArcTest();
+            FreeLiveBootData views = CreateViews(skipIntro: true);
+            views.ConstantScroll = true;
+            PlayResultHandoff.Clear();
+            NextSekaiBoot.Publish(new NextSekaiBootData
+            {
+                Level = level,
+                BgmOffset = level.BgmOffset,
+                IsAuto = true,
+                ConstantScroll = true,
+                Title = LEVEL,
+                Views = views,
+                ChartHash = "constant-hash",
+                ReturnScene = SceneManager.Scene.None,
+            });
+            UnitySceneManager.LoadScene("NextSekaiLive");
+            yield return null;
+
+            float deadline = Time.realtimeSinceStartup + 90f;
+            while (PlayResultHandoff.Pending == null)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "constant scroll level should finish");
+                yield return null;
+            }
+
+            PlayResult result = PlayResultHandoff.Take();
+            Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed), result.Message);
+            Assert.That(result.Score, Is.EqualTo(1_000_000));
+            Assert.That(result.ConstantScroll, Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator DanSongSupportsRateLifeDamageAndNoPause()
+        {
+            // Part A: autoplay Dan song at 1.5x completes and reports score to DanLiveSong callbacks.
+            bool finished = false;
+            PlayResultKind finishKind = default;
+            LiveScore finishScore = default;
+            bool exited = false;
+            bool exitRestart = true;
+            var autoDan = new DanLiveSong(100, 100, new DanDamage(0, 1, 3, 6, 10),
+                failOnZero: true, isLastSong: false, allowPause: true, rate: 1.5f,
+                finish: (kind, score, _) => { finished = true; finishKind = kind; finishScore = score; },
+                exit: restart => { exited = true; exitRestart = restart; },
+                lifeChanged: null);
+
+            SonolusLevel arcTest = LoadArcTest();
+            FreeLiveBootData autoViews = CreateViews(skipIntro: true);
+            autoViews.DanSong = autoDan;
+            PlayResultHandoff.Clear();
+            NextSekaiBoot.Publish(new NextSekaiBootData
+            {
+                Level = arcTest,
+                BgmOffset = arcTest.BgmOffset,
+                IsAuto = true,
+                DanSong = autoDan,
+                Title = LEVEL,
+                Views = autoViews,
+                ChartHash = "dan-auto-hash",
+                ReturnScene = SceneManager.Scene.None,
+            });
+            UnitySceneManager.LoadScene("NextSekaiLive");
+            yield return null;
+
+            float deadline = Time.realtimeSinceStartup + 90f;
+            while (!exited)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "dan autoplay should exit");
+                yield return null;
+            }
+
+            Assert.That(finished, Is.True);
+            Assert.That(finishKind, Is.EqualTo(PlayResultKind.Completed));
+            Assert.That(finishScore.totalScore, Is.EqualTo(1_000_000));
+            Assert.That(exitRestart, Is.False);
+            Assert.That(PlayResultHandoff.Pending, Is.Null);
+
+            // Part B: manual Dan song with AllowPause == false and FailOnZero == true drains custom damage to 0 and fails.
+            var lifeEvents = new List<int>();
+            bool failFinished = false;
+            PlayResultKind failKind = default;
+            bool failExited = false;
+            var failDan = new DanLiveSong(100, 30, new DanDamage(0, 0, 0, 0, 20),
+                failOnZero: true, isLastSong: false, allowPause: false, rate: 1f,
+                finish: (kind, _, _) => { failFinished = true; failKind = kind; },
+                exit: _ => failExited = true,
+                lifeChanged: lifeEvents.Add);
+
+            SonolusLevel shortLevel = ShortTapLevel(1.5, 3.0, 4.5);
+            FreeLiveBootData failViews = CreateViews(skipIntro: true);
+            failViews.DanSong = failDan;
+            NextSekaiBoot.Publish(new NextSekaiBootData
+            {
+                Level = shortLevel,
+                BgmOffset = 0.0,
+                IsAuto = false,
+                DanSong = failDan,
+                Title = "dan-fail-test",
+                Views = failViews,
+                ChartHash = "dan-fail-hash",
+                ReturnScene = SceneManager.Scene.None,
+            });
+            UnitySceneManager.LoadScene("NextSekaiLive");
+            yield return null;
+
+            NextSekaiLiveController live = null;
+            bool checkedPause = false;
+            deadline = Time.realtimeSinceStartup + 30f;
+            while (!failExited)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "dan fail song should exit");
+                if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
+                if (live != null && !checkedPause && live.EngineTime >= 0.5)
+                {
+                    live.Pause();
+                    Assert.That(live.IsPaused, Is.False, "no-pause Dan song must ignore Pause()");
+                    checkedPause = true;
+                }
+                yield return null;
+            }
+
+            Assert.That(checkedPause, Is.True);
+            Assert.That(failFinished, Is.True);
+            Assert.That(failKind, Is.EqualTo(PlayResultKind.Failed));
+            Assert.That(lifeEvents, Is.EqualTo(new[] { 10, 0 }));
+        }
+
+        [UnityTest]
+        public IEnumerator PracticeModeSupportsSeekAndMidRunRateChangesWithJudgmentFollows() =>
+            RunPracticeSeekAndRateTest(true);
+
+        [UnityTest]
+        public IEnumerator PracticeModeSupportsSeekAndMidRunRateChangesWithFixedJudgment() =>
+            RunPracticeSeekAndRateTest(false);
+
+        private IEnumerator RunPracticeSeekAndRateTest(bool judgmentFollows)
+        {
+            SonolusLevel level = LoadArcTest();
+            var template = new PracticeTemplate("test", new[] { PracticeStep.Play(1f) });
+            var plan = new PracticePlan(0.0, 9.5, template, (_, _) => { },
+                speedFollows: true, judgmentFollows: judgmentFollows, recordResult: true,
+                kind: PracticePlanKind.Practice);
+            FreeLiveBootData views = CreateViews(skipIntro: true);
+            views.Practice = plan;
+            PlayResultHandoff.Clear();
+            NextSekaiBoot.Publish(new NextSekaiBootData
+            {
+                Level = level,
+                BgmOffset = level.BgmOffset,
+                IsAuto = true,
+                Practice = plan,
+                Title = LEVEL,
+                Views = views,
+                ChartHash = "practice-hash",
+                ReturnScene = SceneManager.Scene.None,
+            });
+            UnitySceneManager.LoadScene("NextSekaiLive");
+            yield return null;
+
+            float deadline = Time.realtimeSinceStartup + 90f;
+            NextSekaiLiveController live = null;
+            bool changedMidRunRate = false;
+            bool verifiedSeek = false;
+            while (PlayResultHandoff.Pending == null)
+            {
+                Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "practice run should finish");
+                if (live == null) live = Object.FindFirstObjectByType<NextSekaiLiveController>();
+
+                // An autoplay Perfect breaks the combo as in ScoreLogic (no fake-Perfect mode here), so the first
+                // judged note is seen by the score, not the combo.
+                if (live?.PracticeControls != null && !changedMidRunRate && live.CurrentScore.autoCount >= 1)
+                {
+                    int scoreBefore = live.CurrentScore.totalScore;
+                    int autoBefore = live.CurrentScore.autoCount;
+                    int comboBefore = live.CurrentScore.combo;
+                    live.PracticeControls.SetRate(1.5);
+                    yield return null;
+                    Assert.That(live.CurrentScore.totalScore, Is.GreaterThanOrEqualTo(scoreBefore),
+                        "mid-run rate change must preserve score");
+                    Assert.That(live.CurrentScore.autoCount, Is.GreaterThanOrEqualTo(autoBefore),
+                        "mid-run rate change must keep the judged notes");
+                    Assert.That(live.CurrentScore.combo, Is.GreaterThanOrEqualTo(comboBefore),
+                        "mid-run rate change must preserve combo");
+                    changedMidRunRate = true;
+                }
+                else if (live?.PracticeControls != null && changedMidRunRate && !verifiedSeek && live.EngineTime >= 4.0)
+                {
+                    // Pause, seek backward to start, unpause, and play through at 1.25x to finish cleanly.
+                    live.PracticeControls.TogglePause();
+                    Assert.That(live.PracticeControls.Paused, Is.True);
+                    live.PracticeControls.Seek(0.0);
+                    live.PracticeControls.SetRate(1.25);
+                    live.PracticeControls.TogglePause();
+                    while (live.PracticeControls.PositionSeconds < 0.2)
+                    {
+                        Assert.That(Time.realtimeSinceStartup, Is.LessThan(deadline), "practice resume countdown should end");
+                        yield return null;
+                    }
+                    verifiedSeek = true;
+                }
+
+                yield return null;
+            }
+
+            Assert.That(changedMidRunRate, Is.True);
+            Assert.That(verifiedSeek, Is.True);
+            PlayResult result = PlayResultHandoff.Take();
+            Assert.That(result.Kind, Is.EqualTo(PlayResultKind.Completed), result.Message);
+            Assert.That(result.IsPractice, Is.True);
+            Assert.That(result.RateLow, Is.EqualTo(1.0).Within(1e-4));
+            Assert.That(result.RateHigh, Is.EqualTo(1.5).Within(1e-4));
+            Assert.That(result.JudgmentFollowsRate, Is.EqualTo(judgmentFollows));
+        }
+
+        private static SonolusLevel LoadArcTest()
+        {
+            using var stream = File.OpenRead(Path.Combine("Tools/fixtures/next-sekai-stage", LEVEL, "level-data.json.gz"));
+            return SonolusLevel.Load(stream);
+        }
+
+        private static SonolusLevel ShortTapLevel(params double[] beats)
+        {
+            SonolusLevel arcTest = LoadArcTest();
+            var entities = arcTest.Entities
+                .Where(e => !e.Archetype.EndsWith("Note", StringComparison.Ordinal) && e.Archetype != "Connector")
+                .ToList();
+            for (int i = 0; i < beats.Length; i++)
+            {
+                entities.Add(new SonolusLevelEntity("NormalTapNote", $"short_tap_{i}", new SonolusLevelValue[]
+                {
+                    new SonolusLevelValue("#BEAT", beats[i], null),
+                    new SonolusLevelValue("#TIMESCALE_GROUP", 0, "8_#TIMESCALE_GROUP"),
+                    new SonolusLevelValue("stage", 0, "1_Stage"),
+                    new SonolusLevelValue("lane", 0.0, null),
+                    new SonolusLevelValue("size", 1.0, null),
+                }));
+            }
+
+            return new SonolusLevel(0.0, entities);
+        }
+
+        /// <summary>The views' boot the library makes for a dynamic-stage live (LegacyLiveBootAdapter.CreateStageViews), without a package.</summary>
+        private static FreeLiveBootData CreateViews(bool skipIntro = false)
+        {
+            var settings = new LiveSettingData
+            {
+                ShowAccuracyBar = false,
+                CustomMusicScoreMusicInfoDisplayMode = skipIntro
+                    ? LiveSettingData.MUSIC_INFO_DISPLAY_MODE_SKIP
+                    : LiveSettingData.MUSIC_INFO_DISPLAY_MODE_CUSTOM_SCORE,
+            };
             var boot = new FreeLiveBootData(0, "master", 0, 0, LivePlayMode.Free, LiveMusicData.CollaborationModeState.Off, MusicCategory.image)
             {
                 LiveEventData = new LiveEventData(Array.Empty<IngameLotterySkill>(), Array.Empty<IngameComboCutin>(), 0, true),
@@ -424,7 +811,7 @@ namespace OpenSekai.Tests.PlayMode
             boot.MusicData.Music = new MasterMusic { id = 0, title = LEVEL };
             boot.MusicData.Difficulty = new MasterMusicDifficulty { id = MasterMusicDifficulty.INVALID_ID, musicDifficulty = "master" };
             boot.MusicData.Score = new MasterPlayLevelScore { liveType = LiveType.solo.ToString() };
-            boot.MusicData.PlayStartEffectEnabled = true;
+            boot.MusicData.PlayStartEffectEnabled = !skipIntro;
             boot.NoteSkin = PackNotes();
             boot.HitFxSkin = PackEffects();
             return boot;

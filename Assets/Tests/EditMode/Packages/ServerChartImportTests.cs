@@ -79,6 +79,27 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(requests, Is.EqualTo(2));
         }
 
+        // P2-17: a host paused a moment ago refuses here, unsent; that starts no ten-minute wait of its own.
+        [Test]
+        public void ARefusalByTheLocalPauseAllowsAnImmediateRankCheckRetry()
+        {
+            string key = "rank-check-test-" + Guid.NewGuid().ToString("N");
+            int requests = 0;
+            UniTask<ChartRankCache.Verdict> Paused(ChartRankCache.Verdict _)
+            {
+                requests++;
+                return UniTask.FromException<ChartRankCache.Verdict>(SonolusException.Paused(20));
+            }
+
+            for (int i = 0; i < 2; i++)
+            {
+                RankCheck result = ChartRankLookup.CheckRemoteAsync(key, "original", 30, Paused).GetAwaiter().GetResult();
+                Assert.That(result.Outcome, Is.EqualTo(RankCheckOutcome.RetryLater));
+                Assert.That(result.Reason, Does.Contain("20 秒后再试"));
+            }
+            Assert.That(requests, Is.EqualTo(2));
+        }
+
         [Test]
         public void AnUnreadableLocalChartAllowsAnImmediateRankCheckRetry()
         {
@@ -300,6 +321,25 @@ namespace OpenSekai.Tests.EditMode.Packages
             SonolusServerAddress.TryParse("https://untitledcharts.com/community", out server, out _, out _);
             Assert.That(ChartRankCache.UntitledKey(server, NAME), Is.Null);
         }
+        [TestCase("UnCh-1acf28f11b564a13a3d13bae634e92dc", true)]
+        [TestCase("UnCh-0123456789abcdef0123456789abcdef01234567", true)]
+        [TestCase("UnCh-1acf28f1-1b56-4a13-a3d1-3bae634e92dc", true)]
+        [TestCase("UnCh-abc_def", true)]
+        [TestCase("UnCh-ABC", false)]
+        [TestCase("UnCh-", false)]
+        [TestCase("UnCh--x", false)]
+        [TestCase("UnCh-a/b", false)]
+        [TestCase("UnCh-a.b", false)]
+        [TestCase("UnCh-a b", false)]
+        [TestCase("Other-1acf28f11b564a13a3d13bae634e92dc", false)]
+        public void AnUntitledChartsNameOfAnotherShapeStillHasASafeKey(string name, bool keyed)
+        {
+            SonolusServerAddress.TryParse("https://untitledcharts.com", out var server, out _, out _);
+            Assert.That(ChartRankCache.UntitledKey(server, name), keyed ? Is.EqualTo(name) : Is.Null);
+            Assert.That(ChartRankCache.UntitledKey(server, "UnCh-" + new string('a', 64)), Is.EqualTo("UnCh-" + new string('a', 64)));
+            Assert.That(ChartRankCache.UntitledKey(server, "UnCh-" + new string('a', 65)), Is.Null, "names stay short enough for a file name");
+        }
+
         [SetUp]
         public void SetUp()
         {

@@ -47,6 +47,8 @@ namespace OpenSekai.Tests.EditMode.Live
         private sealed class Replay
         {
             internal readonly List<Frame> Frames = new();
+            internal readonly Dictionary<int, NoteResult> DeviceResults = new();
+            internal readonly Dictionary<int, (int Touch, double Error)> DevicePresses = new();
             internal Vector2 Screen;
         }
 
@@ -111,6 +113,13 @@ namespace OpenSekai.Tests.EditMode.Live
                             Position = new Vector2(float.Parse(f[5], c), float.Parse(f[6], c)),
                             Delta = new Vector2(float.Parse(f[7], c), float.Parse(f[8], c)),
                         });
+                        break;
+                    case "J":
+                        replay.DeviceResults[int.Parse(f[1], c)] = f[2] == "JustPerfect"
+                            ? NoteResult.Perfect : Enum.Parse<NoteResult>(f[2]);
+                        break;
+                    case "P":
+                        replay.DevicePresses[int.Parse(f[1], c)] = (int.Parse(f[2], c), double.Parse(f[3], c));
                         break;
                 }
             }
@@ -306,6 +315,58 @@ namespace OpenSekai.Tests.EditMode.Live
 
         private static string Summary(Outcome o) => FormattableString.Invariant(
             $"score={o.Score.totalScore} maxCombo={o.Score.maxCombo} P={o.Score.perfectCount} Gr={o.Score.greatCount} Go={o.Score.goodCount} Bad={o.Score.badCount} Miss={o.Score.missCount} judged={o.Judged.Count} presses={o.PressErrors.Count}");
+
+        // The device build omitted the automatic points at grid positions occupied by authored points.
+        // Recover its IDs from chart positions before comparing with the captured judgments.
+        private static Dictionary<int, int> LegacyDeviceNoteIds(MusicScore score)
+        {
+            var ids = new Dictionary<int, int>();
+            int added = 0;
+            foreach (NoteBase root in score.NoteArray)
+            {
+                if (root.NoteList == null) continue;
+                var occupied = new HashSet<int>();
+                foreach (NoteBase note in root.NoteList)
+                {
+                    if (note is LongHoldCombo && note.IsSkip) continue;
+                    double grid = (note.MusicScoreInfo.bar + note.MusicScoreInfo.barProgress) * 8d;
+                    int index = (int)Math.Round(grid);
+                    if (Math.Abs(grid - index) <= 0.001d) occupied.Add(index);
+                }
+
+                foreach (NoteBase note in root.NoteList)
+                {
+                    double grid = (note.MusicScoreInfo.bar + note.MusicScoreInfo.barProgress) * 8d;
+                    if (note is LongHoldCombo && note.IsSkip && occupied.Contains((int)Math.Round(grid)))
+                        added++;
+                    else
+                        ids.Add(note.Id - added, note.Id);
+                }
+            }
+
+            return ids;
+        }
+
+        [Test]
+        public void TheDeviceReplayMatchesItsCapturedNotesAndPressTimes()
+        {
+            Replay replay = Load();
+            Outcome outcome = Baseline(replay, frameMatching: true);
+            var ids = LegacyDeviceNoteIds(AutoplayCompletionTests.LoadFixture(FIXTURE));
+            var judged = replay.DeviceResults.Where(pair => ids.TryGetValue(pair.Key, out int note) && outcome.Judged.ContainsKey(note))
+                .ToArray();
+            var different = judged.Where(pair => outcome.Judged[ids[pair.Key]].Result != pair.Value).ToArray();
+            int accuratePresses = replay.DevicePresses.Count(pair => ids.TryGetValue(pair.Key, out int note)
+                && outcome.PressErrors.TryGetValue(note, out double error) && Math.Abs(error - pair.Value.Error) < 0.05d
+                && outcome.PressTouches[note] == pair.Value.Touch);
+            TestContext.WriteLine($"Device judgments compared {judged.Length}/{replay.DeviceResults.Count}, different {different.Length}, " +
+                $"presses matching {accuratePresses}/{replay.DevicePresses.Count}");
+            foreach (var pair in different.Take(15))
+                TestContext.WriteLine($"device note {pair.Key}: {pair.Value}, replay {outcome.Judged[ids[pair.Key]]}");
+            Assert.That(judged.Length, Is.GreaterThan(1500));
+            Assert.That(different.Length, Is.LessThanOrEqualTo(15));
+            Assert.That(accuratePresses, Is.GreaterThanOrEqualTo(replay.DevicePresses.Count - 3));
+        }
 
         /// <summary>
         /// Up to 50 ms a stall may not cost a note, the combo, or a press its note. A late frame's presses

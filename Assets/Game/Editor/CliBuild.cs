@@ -31,26 +31,37 @@ namespace OpenSekai.EditorTools
 
         public static void PerformBuild()
         {
-            // The file carries its version, as the release asset does: OpenSekaiAtlas-v1.1.3.apk.
+            // The file carries its version, as the release asset does: OpenSekaiAtlas-v1.1.4.apk.
             string version = PlayerSettings.bundleVersion;
+            OpenSekaiAssetBundleBuildPipeline.BuildForTarget(BuildTarget.Android, true);
             Build(BuildTarget.Android, ResolveOutputPath($"Builds/{version}/OpenSekaiAtlas-v{version}.apk"));
+            EditorApplication.Exit(0);
         }
 
         /// <summary>
-        /// Exports the Xcode project. The bundles in StreamingAssets are built per platform, so they
-        /// are rebuilt for iOS first; an Android build afterwards needs them rebuilt again (the
-        /// editor's Build button does that by itself).
+        /// Exports the Xcode project with iOS bundles and restores the host project's player settings.
         /// </summary>
         public static void PerformIosBuild()
         {
-            if (string.IsNullOrEmpty(PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS)))
+            string identifier = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS);
+            string buildNumber = PlayerSettings.iOS.buildNumber;
+            try
             {
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, IOS_BUNDLE_IDENTIFIER);
+                if (string.IsNullOrEmpty(identifier))
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, IOS_BUNDLE_IDENTIFIER);
+
+                PlayerSettings.iOS.buildNumber = PlayerSettings.Android.bundleVersionCode.ToString();
+                OpenSekaiAssetBundleBuildPipeline.BuildForTarget(BuildTarget.iOS, true);
+                Build(BuildTarget.iOS, ResolveOutputPath(DEFAULT_IOS_OUTPUT_PATH));
+            }
+            finally
+            {
+                if (string.IsNullOrEmpty(identifier))
+                    PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, identifier);
+                PlayerSettings.iOS.buildNumber = buildNumber;
             }
 
-            PlayerSettings.iOS.buildNumber = PlayerSettings.Android.bundleVersionCode.ToString();
-            OpenSekaiAssetBundleBuildPipeline.BuildForTarget(BuildTarget.iOS, true);
-            Build(BuildTarget.iOS, ResolveOutputPath(DEFAULT_IOS_OUTPUT_PATH));
+            EditorApplication.Exit(0);
         }
 
         private static void Build(BuildTarget target, string outputPath)
@@ -85,13 +96,12 @@ namespace OpenSekai.EditorTools
 
             if (summary.result != BuildResult.Succeeded)
             {
-                EditorApplication.Exit(1);
+                throw new BuildFailedException("Player build failed for " + target + ".");
             }
 
             // game-ci's build validation fails a custom build method's run unless the log carries
             // this exact text (its own build method prints it on success).
             Debug.Log("[CliBuild] Build succeeded!");
-            EditorApplication.Exit(0);
         }
 
         private static string ResolveOutputPath(string fallback)

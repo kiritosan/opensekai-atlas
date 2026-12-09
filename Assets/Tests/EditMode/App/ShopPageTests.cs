@@ -425,7 +425,7 @@ namespace OpenSekai.Tests.EditMode
                 Find(panel.gameObject, "Tab-开发").GetComponent<Button>().onClick.Invoke();
                 var modal = Find(panel.gameObject, "Page-Developer");
                 Assert.That(modal.activeInHierarchy, Is.True);
-                Assert.That(Find(modal, "Row-追踪选项").activeSelf, Is.False);
+                Assert.That(Find(modal, "Row-进阶追踪选项").activeSelf, Is.False);
 
                 // Each round is listed with its song and when it was played, and exports on its own.
                 var round = Find(modal, "Round-20261128-100001");

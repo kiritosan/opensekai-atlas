@@ -18,6 +18,13 @@ order. `SusChartSnapshotTests` regenerates the same text and compares it line by
 line, so any drift in the importer shows up as a diff instead of a silent
 behaviour change.
 
+One exception to "line by line": `CHILD` lines of one root that share the same
+timing (for example a generated `LongHoldCombo` and the `ConnectionNote` on the
+same 8th, as in the `linked` cases) come out of a non-stable sort, so their
+order in `expected.txt` is a snapshot, not a rule. The test sorts each such
+same-instant run on both sides before comparing; the set of lines and the
+order of different instants, roots, frames and events are still exact.
+
 Regenerate it only when a behaviour change is intended:
 
 ```powershell

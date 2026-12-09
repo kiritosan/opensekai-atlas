@@ -9,6 +9,7 @@ using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Diagnostics;
 using UnityEngine;
 using UnityEngine.UI;
@@ -66,6 +67,7 @@ namespace OpenSekai.App.UI
         private DanEditorPanel _editor;
         private DanSharePanel _share;
         private DanPreparePanel _prepare;
+        private SonolusHashMismatchPanel _mismatch;
         private DanDeletePanel _delete;
         private DanResultPage _result;
         private CancellationTokenSource _starting;
@@ -263,6 +265,12 @@ namespace OpenSekai.App.UI
         internal bool TryHandleBack()
         {
             if (_curtainMotion.IsActive()) return true;
+            if (_mismatch?.IsOpen == true)
+            {
+                _mismatch.Decline();
+                return true;
+            }
+
             if (_starting != null)
             {
                 _starting.Cancel();
@@ -278,8 +286,7 @@ namespace OpenSekai.App.UI
 
             if (_editor.IsOpen)
             {
-                _editor.Back();
-                UiSound.Play(UiCue.Close);
+                UiSound.Play(_editor.Back());
                 return true;
             }
 
@@ -695,6 +702,12 @@ namespace OpenSekai.App.UI
 
         private void CancelStart() => _starting?.Cancel();
 
+        private UniTask<bool> ConfirmMismatchAsync(SonolusHashMismatch mismatch, CancellationToken token)
+        {
+            _mismatch ??= new SonolusHashMismatchPanel(ModalLayer);
+            return _mismatch.AskAsync(mismatch, token);
+        }
+
         private async UniTaskVoid RunStartAsync(DanDefinition definition)
         {
             var cancellation = new CancellationTokenSource();
@@ -707,7 +720,7 @@ namespace OpenSekai.App.UI
             bool started = false;
             try
             {
-                PlayStartResult result = await service.StartAsync(definition, cancellation.Token);
+                PlayStartResult result = await service.StartAsync(definition, cancellation.Token, ConfirmMismatchAsync);
                 started = result.Started;
                 if (this == null || started) return;
                 if (result.Status == PlayStartStatus.Cancelled)
@@ -893,6 +906,7 @@ namespace OpenSekai.App.UI
             _editor?.Dispose();
             _share?.Dispose();
             _prepare?.Dispose();
+            _mismatch?.Dispose();
             _delete?.Dispose();
             _result?.Dispose();
             if (_camera != null) Destroy(_camera.gameObject);

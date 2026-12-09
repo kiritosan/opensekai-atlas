@@ -192,6 +192,5 @@ jobs:
             echo "- SHA-256：\`$hash\`"
             echo "- 构建：提交 \`$commit\`，[Actions 运行]($RUN_URL)"
             echo "- 没有经过真机测试。请用 Sideloadly、AltStore 或 SideStore 以自己的 Apple ID 签名安装；免费账号每 7 天要续签一次。"
-            echo "- iOS 版已支持应用内 WKWebView 网页服务器与自动下载导入，详见 [iOS 构建](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/operations/ios-build.md)。"
           } >> new-notes.md
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file new-notes.md

@@ -81,6 +81,27 @@ namespace OpenSekai.Tests.Core
         }
 
         [Test]
+        public void SeekingSortsTheWholeScheduleAndSkipsEarlierClips()
+        {
+            var recorder = new Recorder();
+            var sounds = Create(recorder);
+            sounds.Play(2, 4.0, 0);
+            sounds.Play(0, 1.0, 0);
+            sounds.Play(1, 3.0, 0);
+
+            sounds.SeekScheduled(2.0);
+            sounds.Update(3.0);
+            Assert.That(recorder.Played.Select(p => p.clip), Is.EqualTo(new[] { 1 }));
+            sounds.Update(4.0);
+            Assert.That(recorder.Played.Select(p => p.clip), Is.EqualTo(new[] { 1, 2 }));
+
+            recorder.Played.Clear();
+            sounds.SeekScheduled(1.0);
+            sounds.Update(3.0);
+            Assert.That(recorder.Played.Select(p => p.clip), Is.EqualTo(new[] { 0, 1 }));
+        }
+
+        [Test]
         public void AScheduledLoopStartsAndStopsOnTime()
         {
             var recorder = new Recorder();

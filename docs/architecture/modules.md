@@ -7,7 +7,7 @@
 
 ## 概述
 
-运行时的依赖方向是 `OpenSekai.App → OpenSekai.Game → OpenSekai.Core`。编辑器程序集可调用两者，入口位于 `Assets/Game/Editor/`。
+运行时的依赖方向是 `OpenSekai.App → OpenSekai.NextSekai → OpenSekai.Game → OpenSekai.Core`；App 也直接引用 Game 和 Core，NextSekai 也直接引用 Core。编辑器程序集可调用它们，入口位于 `Assets/Game/Editor/`。
 
 | 程序集 | 路径 | 职责与入口 |
 | --- | --- | --- |
@@ -35,18 +35,25 @@
 | OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/Platform/` | 平台输入适配（`InputManager`、`NativeInput`）、ACB 解码器、CRI 音频 shim、`CP` 通用工具、序列化接口、`UiEffect`、`LetterSpacing` |
 | OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/Shared/` | 判定与触摸的纯移植逻辑、SUS 运行时转换、曲包模型与存储、播放会话上下文、设置存储、诊断 |
 | OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/Extensions/` | 通用 `GameObject` 扩展 |
-| OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/OpenSekai.Game.asmdef` | 程序集定义；`Runtime/` 下只有 App、Core、Game 三个程序集目录 |
+| OpenSekai.Game | `Assets/Game/Runtime/OpenSekai.Game/OpenSekai.Game.asmdef` | 程序集定义；`Runtime/` 下有 App、Core、Game、NextSekai 四个程序集目录 |
+| OpenSekai.NextSekai | `Assets/Game/Runtime/OpenSekai.NextSekai/` | Next SEKAI 场景控制器与宿主（`NextSekaiLiveController`、`NextSekaiViewHost`、`NextSekaiBoot` 交接槽），把 Core 里的 Sonolus 解释器接到 Game 的局内视图、音频与结算，见 [Next SEKAI 引擎](native-next-rush.md) |
 | OpenSekai.Editor | `Assets/Game/Editor/` | Android 构建、AssetBundle 构建、资源检查和场景校验 |
 
-构建场景在 `Assets/Game/Scenes/`。依次为 `Library.unity`、`TransitionBlank.unity` 和 `Core.unity`。
+构建场景在 `Assets/Game/Scenes/`。依次为 `Library.unity`、`TransitionBlank.unity`、`Core.unity` 和 `NextSekaiLive.unity`。
 
 固定资源走 `Sekai.ResourceCatalog`：字体、`LiveBundleBuildData`、几个固定 prefab 与音符线材质都以 `ResourceEntry<T>`（路径 + 可选大小写回退 + 类型）登记在那里，调用点写 `ResourceCatalog.LiveBundleConfig.Load()`，不再各自拼 `Resources` 路径。它是静态类，没有实例也没有初始化顺序问题，曲库与 Live 场景取到的是同一份条目。按数据取址的资源（按名字的页面 prefab、按配置选的视图 prefab、文案表）由 `Tools/verify-structure.ps1` 白名单里的几个文件直接调用 `Resources.Load`/`LoadAsync`，那是动态路径。`Tools/verify-resource-paths.ps1` 同时校验这两种写法的字面路径。
 
 `Assets/Game/Runtime/OpenSekai.Game/` 是 P3-1 目录收敛的结果，按职责分为 `Screens`、`Audio`、`Assets`、`UI`、`Animation`、`Data`、`Live/{Runtime,View,Notes}`、`Rendering`、`Platform`、`Shared`、`Extensions`。代码命名空间保持 `Sekai` 不变，所以搬目录不影响序列化引用，但 `.meta` 必须随文件一起移动（GUID 不变，场景与 prefab 才不会断）。
 
-`OpenSekai.Game.asmdef` 已随目录收敛搬进 `Assets/Game/Runtime/OpenSekai.Game/`（GUID `ba080aef…` 保留），所以它的作用范围就是该目录。`Runtime/` 下现在只有三个程序集目录：`OpenSekai/`（App）、`OpenSekai.Core/`、`OpenSekai.Game/`；新增 Game 侧代码必须落在 `OpenSekai.Game/` 内，落在 `Runtime/` 根下会被编进 `Assembly-CSharp` 并失去对 Core 与插件程序集的引用。
+`OpenSekai.Game.asmdef` 已随目录收敛搬进 `Assets/Game/Runtime/OpenSekai.Game/`（GUID `ba080aef…` 保留），所以它的作用范围就是该目录。`Runtime/` 下现在有四个程序集目录：`OpenSekai/`（App）、`OpenSekai.Core/`、`OpenSekai.Game/`、`OpenSekai.NextSekai/`；新增 Game 侧代码必须落在 `OpenSekai.Game/` 内，落在 `Runtime/` 根下会被编进 `Assembly-CSharp` 并失去对 Core 与插件程序集的引用。
 
 玩家曲库的存储住在 `App/Library/`。Game 侧只剩两件事：解析曲包里的文件路径（`Background2DView`、`MusicInfoView` 直接 `SongPackageStorage.LoadEntry(...)` 取 `JacketPath`/`VideoPath`），以及结算时写播放历史——后者走 Game 定义的 `IPlayHistoryRecorder`，实现在 App 的 `CustomScorePlayHistoryRecorder`，由 `PlayService` 在发布开局数据前写进 `PlayHistoryRecorder.Current`，再由 `LiveContext.FromRetainedBoot()` 读出来交给控制器。写槽-读槽与 `EntryPoint.PlayMode`、`PlaySessionContext` 是同一套边界约定：live 场景的 `LiveContext` 由 Game 的 `EntryPoint` 自己建，App 在切场景时没有传参通道，而 Game 不能引用 App。
+
+### 渲染器挂载的 Feature
+
+2026-12-06 的 Android 帧率优化（提交 `ac59b346`）有意摘掉了两个 Renderer 上的 3D 角色与 MV 用 Feature：`SceneSekaiRenderer` 现在不挂任何 Feature，`SekaiRendererUI` 只挂 `ScreenLayerUI`（曲库 UI 模糊与分层）。被摘掉的是 `OpaqueForward_*`、`OpaqueOutline`、`OpaqueToon_2`、`TransparentForward_*`、`MusicItem_*`、`OpaqueReflection*`、`TransparentReflection*`、`Eyelash_1`、`SekaiCharacterOutlineFeature_3`，对应 `SekaiOutline`、`SekaiReflection`、`SekaiTransparentBase`、`SekaiEyelash` 等 shader 标签的绘制。发行内容没有走这些标签的 3D 角色或 MV（`LiveConfig.TimelineBundleNames` 只有赋值没有读取，`Sekai*RendererFeature` 也没有测试以外的引用），所以画面不受影响。
+
+这些 Feature 资产和 `OpenSekai.Game/Rendering/` 下的代码暂时保留，`Tools/audit-dead-assets.ps1` 会把资产报成无引用。`RendererSettingsTests.RenderersUseAutoIntermediateTextureAndDropUnusedFeatures` 与 `NoRendererCarriesTheDetachedCharacterFeatures` 锁定当前挂载清单；`DetachedEyelashAndOutlineFeaturesKeepTheirSettingsForReattaching` 只证明资产里的设置还能读出来，不代表它们在绘制。以后要恢复 3D 内容，把 Feature 挂回 Renderer，同批修改这两个测试和本节；确定不再需要时，把 Feature 代码、资产和最后那个测试一起删掉。
 
 ### 已移出工程的部分（备份目录已于 2026-11-03 删除，源码见重构前的 git 提交）
 

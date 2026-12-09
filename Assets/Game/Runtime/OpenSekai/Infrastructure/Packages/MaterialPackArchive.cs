@@ -14,12 +14,13 @@ namespace OpenSekai.Infrastructure.Packages
         // Archive limits apply before decoding. Each selected category also has a decoded budget.
         internal const int MAX_FILE_BYTES = 8 * 1024 * 1024;
         private const int MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
+        internal const long MAX_ZIP_BYTES = MAX_ARCHIVE_BYTES + 1024 * 1024;
         private static readonly UTF8Encoding _utf8 = new(false, true);
 
         internal static InstalledMaterialPack Unpack(string zipPath, string stage, long? available, CancellationToken token)
         {
             using var file = File.OpenRead(zipPath);
-            if (file.Length > MAX_ARCHIVE_BYTES + 1024 * 1024) throw new InvalidDataException("资源包 ZIP 过大。");
+            if (file.Length > MAX_ZIP_BYTES) throw new InvalidDataException("资源包 ZIP 过大。");
             CheckDirectory(file);
             file.Position = 0;
             using var zip = new ZipArchive(file, ZipArchiveMode.Read);

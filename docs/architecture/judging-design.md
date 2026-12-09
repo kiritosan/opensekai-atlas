@@ -46,7 +46,7 @@ LiveLogic.OnInput()
                                          然后按本帧音乐时间结算已过晚界的单键与普通头
       2 抬起通道 ....................... JudgeLifts：只收 Ended / Canceled
                                          只判 ReleaseTail，一帧一指只了结一条
-      3 常驻通道 ....................... JudgeDueComboPoints → DriveIndependentNotes → RefreshSustainedHolds
+      3 常驻通道 ....................... DriveIndependentNotes → RefreshSustainedHolds → SettleTailLinkedComboPoints
                                          条内点、条身、划键尾、自判尾的输入、长条超时
       4 EndFrame() ..................... 忘掉结束的触摸，清空本帧输入
 
@@ -317,7 +317,7 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 | 职责 | 实现 |
 | --- | --- |
 | 条身是否被按住 | `HoldBody` + `RecordHoldingInput` |
-| 条内 combo 点结算 | `JudgeDueComboPoints`：已注册的点进入 `Last` 后，在有活动输入时记录父条 `HasFinger`、`Last` 或 `Release`，再检查点的车道。两条重叠的点各自结算；长条直接驱动点另有 6.4 的时间门 |
+| 条内 combo 点结算 | `DriveIndependentNotes` 和 `RefreshSustainedHolds` 驱动持条与可触摸点，长条直接驱动点另有 6.4 的时间门。依赖尾键的点由 `LiveNoteSession.SettleTailLinkedComboPoints` 随尾键结算 |
 | 长条结束（超时） | `LongNoteTail.ExpireTail` |
 | 自判定尾的输入 | `DriveIndependentNotes`。其时钟由更新阶段的 `LiveNoteSession.TickTails` 推进 |
 | 划键尾 | `JudgmentScheduler.DriveFlickTail` 把本帧每根手指交给 `FlickTailJudge.Offer`，再 `EndInputFrame` 收帧 |
@@ -402,7 +402,7 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 
 判据是 `LongNote.KeepsHeadOnTheLine`（= `IsOrdinaryHead`），只被条头键消费（`LongNoteView` → `NoteLineProgress.BarKey`）。身体走 `NoteLineProgress.Body`，**永远**夹在 1，不做类型判断。
 
-身体不能放行的原因不只是观感：`startProgress` 一旦超过 1，`splitCount = ceil((start - end) * 100)` 会超过网格缓冲 `SplitMeshBuffer` 的 `SplitMeshCount + 10 = 110` 格，循环在中途停住，**尾键之前那一截就画不出来**。
+若允许 `startProgress` 超过 1，`NoteLineView` 按进度跨度算出的采样数可能超过网格缓冲 `_meshSettingBuffer` 的容量。默认容量为 `_splitMeshCount + 10`，采样循环截断后会漏画尾键前的一截。
 
 回归用例 `Assets/Tests/EditMode/Live/NoteLineProgressTests.cs`（断言数值，不是断言意图）。
 
@@ -418,7 +418,7 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 
 ## 十二、追踪与现场排查
 
-曲库「设置 → 测试模式」是追踪总开关；「追踪选项」中分别选择类别。设置通过 `PlayerPrefs` 保存，立即生效；总开关默认关闭，首次无分类记录时默认只选 `Judge`。所有分类都关闭时不会自动变成全部开启。开启总开关后，`Invariant` 异常仍会写入，不受类别筛选。追踪写入 Unity 日志、内存中最近 4096 行的环形缓冲，以及 `persistentDataPath/logs/live-*.log`；文件采用自动刷新，暂停时也会显式刷新。开启高频项会增加 CPU、分配和日志 I/O，采集性能数据时应只开必要项。
+曲库「设置 → 开发」中，低开销日志（帧耗时日志、`Judge` 判定结果、`Audio` 音频同步）默认开启且不受「测试模式」控制，用户主动关闭后记忆。「测试模式」默认关闭，是进阶诊断总开关，开启后记录 `Invariant` 异常并显示「进阶追踪选项」，可在其中按需选择其余高频或专项类别。设置通过 `PlayerPrefs` 保存，立即生效。追踪写入 Unity 日志、内存中最近 4096 行的环形缓冲，以及 `persistentDataPath/logs/live-*.log`；文件采用自动刷新，暂停时也会显式刷新。开启高频项会增加 CPU、分配和日志 I/O，采集性能数据时应只开必要项。
 
 | 设置项／类别 | 主要内容 | 阅读时的限制 |
 | --- | --- | --- |
@@ -430,7 +430,7 @@ LiveLogic.OnView() → NoteFrame.TickViews()
 | 长条持握 `Hold`、长条尾键 `Tail`、划动 `Swipe` | 条身状态变化、尾窗／尾结算、划动方向与速度等专项信息 | 必要时组合开启；不自动包含按下或抬起候选。 |
 | 对象回收 `Pool`、画面表现 `View`、画面逐帧 `Frame` | 回收、几何／显示以及逐帧视图状态 | 画面状态不是判定结果；`Frame` 是高频项。 |
 
-「追踪选项」只在测试模式开启时显示，性能 HUD、显示触摸点、Last 长条标红、延迟采样和打击音混音采样也都受测试模式控制。显示触摸点由 `LiveInputRouter.TouchObserver` 接收每个判定样本的世界坐标和车道，只读不写，不影响判定。性能 HUD 显示 FPS、最差帧时、分辨率和当前 Tick；Tick 根据当前逻辑帧的小节与进度以及谱面时间签名换算，非活动打歌或缺少谱面时显示 `--`。标红只把 `State == Last` 的长条**条身**画成红色，不改变状态或判定；退出 Last 或关掉选项恢复原色。长条的 Last 是丢手宽限，内部 combo 点的 Last 是到点待判，普通音符的 Last 通常是超时流程中的状态；不要仅凭名称把三者混为一谈。日志提取方法见 [Android 日志](../operations/android-logs.md)。
+「进阶追踪选项」只在测试模式开启时显示，性能 HUD、显示触摸点、Last 长条标红、延迟采样和打击音混音采样也都受测试模式控制。显示触摸点由 `LiveInputRouter.TouchObserver` 接收每个判定样本的世界坐标和车道，只读不写，不影响判定。性能 HUD 显示 FPS、最差帧时、分辨率和当前 Tick；Tick 根据当前逻辑帧的小节与进度以及谱面时间签名换算，非活动打歌或缺少谱面时显示 `--`。标红只把 `State == Last` 的长条**条身**画成红色，不改变状态或判定；退出 Last 或关掉选项恢复原色。长条的 Last 是丢手宽限，内部 combo 点的 Last 是到点待判，普通音符的 Last 通常是超时流程中的状态；不要仅凭名称把三者混为一谈。日志提取方法见 [Android 日志](../operations/android-logs.md)。
 
 ---
 

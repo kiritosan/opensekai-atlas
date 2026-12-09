@@ -30,7 +30,11 @@ namespace OpenSekai.App.Playback
         void EnterCore();
 
         /// <summary>Enters the Next SEKAI engine's scene (NextSekaiLive).</summary>
-        void EnterNextSekaiEngine();
+        /// <param name="onAbandoned">
+        /// Runs when the scene change is given up after this call returned: the loading curtain went away before it
+        /// covered the screen, or the deferred scene request failed. A failure during the call itself throws instead.
+        /// </param>
+        void EnterNextSekaiEngine(Action onAbandoned);
 
         void SubscribeSceneExit(Action handler);
 

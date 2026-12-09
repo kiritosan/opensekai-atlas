@@ -25,16 +25,27 @@ namespace OpenSekai.App.UI
         // The built-in sprites' bounds: they outlive the panel, and reading them back stalls the GPU.
         private static readonly Dictionary<Sprite, Rect> _builtinBodies = new Dictionary<Sprite, Rect>();
 
+        // A pack's note is decoded again each time the panel opens, a new texture and sprite each time, so its
+        // bounds are kept by what the sprite was made from (PackKey): the same files give the same pixels. One
+        // entry: a pack switched or uninstalled gives another key, which drops the old bounds.
+        private static string _packBodyKey;
+        private static Rect _packBody;
+
         private LiveNoteSkin _skin;
 
-        private PreviewNoteLook(Sprite sprite, Vector2 size, Vector2 scale, Vector2 offset, LiveNoteSkin skin)
+        private PreviewNoteLook(Sprite sprite, Vector2 size, Vector2 scale, Vector2 offset, LiveNoteSkin skin, string packKey = null)
+            : this(sprite, size, scale, offset, skin, skin == null ? BuiltinBounds(sprite) : PackBounds(sprite, packKey))
+        {
+        }
+
+        private PreviewNoteLook(Sprite sprite, Vector2 size, Vector2 scale, Vector2 offset, LiveNoteSkin skin, Rect body)
         {
             Sprite = sprite;
             Size = size;
             Scale = scale;
             Offset = offset;
             _skin = skin;
-            Body = skin == null ? BuiltinBounds(sprite) : OpaqueBounds(sprite);
+            Body = body;
         }
 
         internal Sprite Sprite { get; }
@@ -78,6 +89,7 @@ namespace OpenSekai.App.UI
                 using (FrameSpans.Measure("preview.noteAsset")) reference = Reference(bindings.Builtin.Notes);
                 if (reference == null) return Builtin(1);
                 string key = "notes." + reference.name;
+                string packKey = null;
                 foreach (MaterialSpriteBinding binding in bindings.Notes)
                 {
                     if (binding.Source == null || binding.Slot != key) continue;
@@ -87,6 +99,7 @@ namespace OpenSekai.App.UI
                         token.ThrowIfCancellationRequested();
                         skin ??= new LiveNoteSkin();
                         skin.Bind(binding.Slot, MaterialPackTexture.Decode(bytes, binding.Media.File), binding.Media);
+                        packKey = PackKey(packKey, binding);
                     }
                     catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or UnityException)
                     {
@@ -97,7 +110,7 @@ namespace OpenSekai.App.UI
                 Vector2 size = LiveUtility.CalcSpriteRendererSize(NOTE_LANES - 1);
                 if (skin != null && skin.TryResolve(reference, out Sprite sprite, out Vector2 scale, out Vector2 offset))
                 {
-                    var look = new PreviewNoteLook(sprite, size, scale, offset, skin);
+                    var look = new PreviewNoteLook(sprite, size, scale, offset, skin, packKey);
                     skin = null;
                     return look;
                 }
@@ -117,11 +130,34 @@ namespace OpenSekai.App.UI
             _skin = null;
         }
 
+        /// <summary>A look whose body is already known, without reading any texture back; for tests.</summary>
+        internal static PreviewNoteLook WithBody(Sprite sprite, Rect body) =>
+            new PreviewNoteLook(sprite, LiveUtility.CalcSpriteRendererSize(NOTE_LANES - 1), Vector2.one, Vector2.zero, null, body);
+
+        /// <summary>What a pack note's pixels come from: each pack file bound to the slot, by its source and content hash.</summary>
+        private static string PackKey(string previous, MaterialSpriteBinding binding) =>
+            (previous == null ? string.Empty : previous + ";") + binding.Slot + "|" + binding.Source + "|" + binding.Media?.Hash;
+
         private static Rect BuiltinBounds(Sprite sprite)
         {
             if (_builtinBodies.TryGetValue(sprite, out Rect body)) return body;
             body = OpaqueBounds(sprite);
             _builtinBodies[sprite] = body;
+            return body;
+        }
+
+        /// <summary>
+        /// A pack note's bounds, read back once per pack: the key holds the files it was made from and where the
+        /// sprite sits in them, so the same files and slice give the same pixels.
+        /// </summary>
+        private static Rect PackBounds(Sprite sprite, string packKey)
+        {
+            if (packKey == null) return OpaqueBounds(sprite);
+            string key = packKey + "#" + sprite.textureRect + sprite.textureRectOffset + sprite.packingRotation;
+            if (key == _packBodyKey) return _packBody;
+            Rect body = OpaqueBounds(sprite);
+            _packBodyKey = key;
+            _packBody = body;
             return body;
         }
 

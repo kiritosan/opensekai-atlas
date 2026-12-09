@@ -30,7 +30,7 @@ namespace OpenSekai.App.UI
         private readonly ScrollRect _scroll;
         private readonly Dictionary<string, string> _values = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, bool[]> _flags = new Dictionary<string, bool[]>(StringComparer.Ordinal);
-        private LibrarySettingRows _rows = new LibrarySettingRows();
+        private LibrarySettingRows _rows = new LibrarySettingRows { PlainText = true };
         private SonolusSearch _search;
 
         /// <param name="run">Runs the search; the flag says whether any field differs from its default.</param>
@@ -43,6 +43,8 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_root);
             _modal = new LibraryModal(_root, new Vector2(WIDTH, HEIGHT), "高级搜索", Close, withSubtitle: true);
             _modal.Subtitle.text = "条件由服务器提供";
+            // The title is the server's name for the form (P3-23).
+            _modal.Title.richText = false;
 
             RectTransform area = LibraryUi.CreateRect("Fields", _modal.Body);
             LibraryWidgets.Inset(area, 0f, FOOTER, 0f, 0f);
@@ -149,7 +151,7 @@ namespace OpenSekai.App.UI
                     case "multi":
                         var chosen = new HashSet<string>(value.Split(','), StringComparer.Ordinal);
                         bool[] flags = _flags[option.Query];
-                        for (int i = 0; i < flags.Length; i++) flags[i] = chosen.Contains(option.Values[i].Name);
+                        for (int i = 0; i < Math.Min(flags.Length, option.Values.Count); i++) flags[i] = chosen.Contains(option.Values[i].Name);
                         break;
                 }
             }
@@ -178,7 +180,7 @@ namespace OpenSekai.App.UI
                 {
                     var chosen = new List<string>();
                     bool[] flags = _flags[option.Query];
-                    for (int i = 0; i < flags.Length; i++)
+                    for (int i = 0; i < Math.Min(flags.Length, option.Values.Count); i++)
                     {
                         if (flags[i])
                         {
@@ -224,7 +226,7 @@ namespace OpenSekai.App.UI
         private void Rebuild()
         {
             _rows.Dispose();
-            _rows = new LibrarySettingRows();
+            _rows = new LibrarySettingRows { PlainText = true };
             for (int i = _content.childCount - 1; i >= 0; i--)
             {
                 UnityEngine.Object.Destroy(_content.GetChild(i).gameObject);
@@ -313,7 +315,11 @@ namespace OpenSekai.App.UI
                         titles.Add(SonolusText.Localize(value.Title, _address));
                     }
 
-                    _rows.AddChips(section, label, titles, index => _flags[key][index], (index, on) => _flags[key][index] = on);
+                    // Bounded by the flags this option owns, whatever another option under the same query left.
+                    _rows.AddChips(section, label, titles, index => index < _flags[key].Length && _flags[key][index], (index, on) =>
+                    {
+                        if (index < _flags[key].Length) _flags[key][index] = on;
+                    });
                     break;
                 }
             }

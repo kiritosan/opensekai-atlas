@@ -309,39 +309,102 @@ namespace OpenSekai.App.Server
 
         private void Load()
         {
+            if (!File.Exists(_path))
+            {
+                return;
+            }
+
+            JToken parsed;
             try
             {
-                if (File.Exists(_path) && JToken.Parse(File.ReadAllText(_path)) is JObject root)
-                {
-                    if (root["servers"] is JArray servers)
-                    {
-                        foreach (JToken token in servers)
-                        {
-                            if (!(token is JObject value))
-                            {
-                                continue;
-                            }
-
-                            string id = (string)value["id"];
-                            string address = (string)value["address"];
-                            string name = (string)value["name"];
-                            ServerKind kind = string.Equals((string)value["kind"], "webview", StringComparison.OrdinalIgnoreCase)
-                                ? ServerKind.WebView
-                                : ServerKind.Sonolus;
-                            if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(address))
-                            {
-                                _servers.Add(new ServerEntry(id, kind, string.IsNullOrEmpty(name) ? HostOf(address) : name, address)
-                                {
-                                    AdvancedSearch = kind == ServerKind.Sonolus ? value["advancedSearch"] as JObject : null
-                                });
-                            }
-                        }
-                    }
-                }
+                parsed = JToken.Parse(File.ReadAllText(_path));
             }
             catch (Exception exception)
             {
-                Debug.LogWarning("[Servers] Saved server list unreadable, starting empty: " + exception.Message);
+                Quarantine("unreadable: " + exception.Message);
+                return;
+            }
+
+            if (!(parsed is JObject root))
+            {
+                Quarantine("not a JSON object");
+                return;
+            }
+
+            JToken list = root["servers"];
+            if (list == null)
+            {
+                return;
+            }
+
+            if (!(list is JArray servers))
+            {
+                Debug.LogWarning("[Servers] Saved server list has no array of servers (" + list.Type + "); starting empty.");
+                return;
+            }
+
+            foreach (JToken token in servers)
+            {
+                try
+                {
+                    ServerEntry entry = EntryOf(token);
+                    if (entry != null)
+                    {
+                        _servers.Add(entry);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    // One bad entry costs that server only (P2-16).
+                    Debug.LogWarning("[Servers] Skipped an unreadable saved server: " + exception.Message);
+                }
+            }
+        }
+
+        private static ServerEntry EntryOf(JToken token)
+        {
+            if (!(token is JObject value))
+            {
+                return null;
+            }
+
+            string id = (string)value["id"];
+            string address = (string)value["address"];
+            string name = (string)value["name"];
+            ServerKind kind = string.Equals((string)value["kind"], "webview", StringComparison.OrdinalIgnoreCase)
+                ? ServerKind.WebView
+                : ServerKind.Sonolus;
+            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(address))
+            {
+                return null;
+            }
+
+            return new ServerEntry(id, kind, string.IsNullOrEmpty(name) ? HostOf(address) : name, address)
+            {
+                AdvancedSearch = kind == ServerKind.Sonolus ? value["advancedSearch"] as JObject : null
+            };
+        }
+
+        /// <summary>
+        /// Moves a saved list that cannot be read aside, so the next save starts a new file instead of
+        /// overwriting the player's servers (P2-16). The file stays next to it for recovery by hand.
+        /// </summary>
+        private void Quarantine(string reason)
+        {
+            string aside = _path + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture);
+            try
+            {
+                if (File.Exists(aside))
+                {
+                    aside += "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                }
+
+                File.Move(_path, aside);
+                Debug.LogWarning("[Servers] Saved server list " + reason + "; moved it to " + Path.GetFileName(aside) + " and started empty.");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("[Servers] Saved server list " + reason + ", and it could not be moved aside: " + exception.Message);
             }
         }
 

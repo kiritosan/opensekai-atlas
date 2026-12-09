@@ -9,6 +9,10 @@ into .utmp/next-sekai/<commit>/build (about three minutes), publishes it to Asse
 its memory layout in Tools/fixtures/next-sekai-stage/engine-layout.json.gz) and exports the upstream test levels
 into .utmp/next-sekai/<commit>/levels. Run it once per upstream commit.
 
+-VerifyFixtures checks that the levels in Tools/fixtures/next-sekai-stage have the content the pinned upstream
+exports (compared decompressed: gzip bytes depend on the zlib build); -UpdateFixtures exports over them, leaving
+the files of unchanged levels as they are. Both need -Prepare first.
+
 Without -Prepare, runs one level through the compiled play mode and writes a baseline JSON (gzip when -Out
 ends in .gz). -Times and -Every pick the sampled moments; the other switches map to baseline.py options.
 
@@ -16,10 +20,15 @@ ends in .gz). -Times and -Every pick the sampled moments; the other switches map
 pwsh -NoProfile -File Tools/next-sekai-baseline.ps1 -Prepare
 
 .EXAMPLE
+pwsh -NoProfile -File Tools/next-sekai-baseline.ps1 -VerifyFixtures
+
+.EXAMPLE
 pwsh -NoProfile -File Tools/next-sekai-baseline.ps1 -Level Tools/fixtures/next-sekai-stage/arc-test/level-data.json.gz -Out Tools/fixtures/next-sekai-stage/arc-test/baseline.json.gz -Every 0.5
 #>
 param(
     [switch]$Prepare,
+    [switch]$VerifyFixtures,
+    [switch]$UpdateFixtures,
     [string]$Level,
     [string]$Out,
     [string]$Times,
@@ -66,6 +75,15 @@ if ($Prepare) {
     Invoke-Checked $python @('-I', '-B', (Join-Path $tool 'publish_engine.py'), $build,
         (Join-Path $root 'Assets/Game/Resources/NextSekai'), (Join-Path $root 'Tools/fixtures/next-sekai-stage/engine-layout.json.gz'))
     Write-Host "Prepared $cache"
+    return
+}
+
+if ($VerifyFixtures -or $UpdateFixtures) {
+    if (!(Test-Path -LiteralPath $python)) { throw 'Run with -Prepare first.' }
+    $fixtures = Join-Path $root 'Tools/fixtures/next-sekai-stage'
+    $arguments = @('-I', '-B', (Join-Path $tool 'export_levels.py'), $engine, $fixtures)
+    if ($VerifyFixtures) { $arguments += '--check' }
+    Invoke-Checked $python $arguments
     return
 }
 

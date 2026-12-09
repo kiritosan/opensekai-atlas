@@ -32,7 +32,7 @@ namespace OpenSekai.App.UI
 #if UNITY_ANDROID && !UNITY_EDITOR
             PickMobileZipAsync(onPicked).Forget(onError ?? Debug.LogException);
 #elif UNITY_IOS && !UNITY_EDITOR
-            if (NativeFilePicker.IsFilePickerBusy())
+            if (IosDocumentPicker.IsBusy)
             {
                 onPicked(null);
                 return;

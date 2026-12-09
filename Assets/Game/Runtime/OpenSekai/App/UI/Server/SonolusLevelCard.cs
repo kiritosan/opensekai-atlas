@@ -106,17 +106,17 @@ namespace OpenSekai.App.UI
             _installed = mark.gameObject;
 
             float textLeft = PADDING + COVER_SIZE + TEXT_GAP;
-            _author = LibraryWidgets.Label("Author", Body, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
-            _engine = LibraryWidgets.Label("Engine", Body, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted,
+            _author = ServerWidgets.ServerLabel("Author", Body, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
+            _engine = ServerWidgets.ServerLabel("Engine", Body, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.Right);
             _engine.overflowMode = TextOverflowModes.Overflow;
             _ranked = new LibraryRankedTag(Body, TOP_LINE_HEIGHT, 15f, LibraryTheme.Colors.RankedSurface);
             LibraryWidgets.Place(_ranked.Root, Vector2.one, Vector2.one, new Vector2(-TEXT_RIGHT, -TOP_LINE), _ranked.Root.sizeDelta);
 
-            _title = LibraryWidgets.Label("Title", Body, string.Empty, 34f, LibraryTheme.Colors.TextPrimary,
+            _title = ServerWidgets.ServerLabel("Title", Body, string.Empty, 34f, LibraryTheme.Colors.TextPrimary,
                 FontStyles.Bold, TextAlignmentOptions.Center);
             LibraryWidgets.TopStrip(_title.rectTransform, textLeft, TEXT_RIGHT, 56f, 46f);
-            _artists = LibraryWidgets.Label("Artists", Body, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary,
+            _artists = ServerWidgets.ServerLabel("Artists", Body, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary,
                 FontStyles.Normal, TextAlignmentOptions.Center);
             LibraryWidgets.TopStrip(_artists.rectTransform, textLeft, TEXT_RIGHT, 106f, 28f);
 
@@ -390,6 +390,17 @@ namespace OpenSekai.App.UI
             {
                 // Recycled, scrolled off screen, or closed before the cover arrived.
             }
+            catch (Exception exception)
+            {
+                // RemoteCovers turns a bad cover into a placeholder; this is a gap, so it is logged and
+                // the card keeps its placeholder rather than asking again.
+                Debug.LogException(exception);
+                if (ReferenceEquals(_shownCover, cover))
+                {
+                    _coverAttempted = true;
+                    DisposeCoverLoad();
+                }
+            }
         }
 
         private void ShowCover(JacketThumbnail thumbnail)
@@ -454,7 +465,7 @@ namespace OpenSekai.App.UI
                 _glyph = LibraryWidgets.Icon(Root, LibraryIcon.Tag, LibraryTheme.Colors.TextSecondary, ICON_SIZE);
                 LibraryWidgets.Place(_glyph.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(PAD - 2f, 0f),
                     new Vector2(ICON_SIZE, ICON_SIZE));
-                _label = LibraryWidgets.Label("Label", Root, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextSecondary,
+                _label = ServerWidgets.ServerLabel("Label", Root, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextSecondary,
                     FontStyles.Bold);
                 Root.gameObject.SetActive(false);
             }

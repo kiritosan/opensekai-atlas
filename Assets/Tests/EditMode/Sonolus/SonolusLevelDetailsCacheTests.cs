@@ -63,5 +63,64 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             await other.GetLevelAsync("alpha", CancellationToken.None);
             Assert.That(_asked, Has.Count.EqualTo(5), "each server session keeps its own");
         });
+
+        // review-check: each endpoint has its own JSON limit. 3 MiB of details is read (they are kept whole in the
+        // package); the same size from a list is refused before parsing.
+        [UnityTest]
+        public IEnumerator DetailsMayBeLargerThanAList() => UniTask.ToCoroutine(async () =>
+        {
+            string padding = new string('x', 3 * 1024 * 1024);
+            string details = Path.Combine(_root, "big-details.json");
+            File.WriteAllText(details, new JObject { ["item"] = new JObject { ["name"] = "big", ["title"] = "big" }, ["description"] = padding }.ToString());
+            string list = Path.Combine(_root, "big-list.json");
+            File.WriteAllText(list, new JObject { ["items"] = new JArray(), ["pad"] = padding }.ToString());
+            SonolusClient.CaptureResponder = url => new Uri(new Uri(url).AbsolutePath.EndsWith("/list") ? list : details).AbsoluteUri;
+            var client = new SonolusClient(SonolusServerAddress.Parse("https://charts.test"), () => _now);
+
+            Assert.That((await client.GetLevelAsync("big", CancellationToken.None)).Level.Name, Is.EqualTo("big"));
+            SonolusException refused = null;
+            try
+            {
+                await client.ListLevelsAsync(null, 0, null, CancellationToken.None);
+            }
+            catch (SonolusException exception)
+            {
+                refused = exception;
+            }
+
+            Assert.That(refused?.IsTooLarge, Is.True);
+        });
+
+        [UnityTest]
+        public IEnumerator AnExplicitRefreshReplacesFreshCachedDetails() => UniTask.ToCoroutine(async () =>
+        {
+            var client = new SonolusClient(SonolusServerAddress.Parse("https://charts.test"), () => _now);
+            SonolusLevelDetails first = await client.GetLevelAsync("alpha", CancellationToken.None);
+            SonolusLevelDetails refreshed = await client.RefreshLevelAsync("alpha", CancellationToken.None);
+
+            Assert.That(refreshed, Is.Not.SameAs(first));
+            Assert.That(await client.GetLevelAsync("alpha", CancellationToken.None), Is.SameAs(refreshed));
+            Assert.That(_asked, Is.EqualTo(new[] { "alpha", "alpha" }));
+        });
+
+        [UnityTest]
+        public IEnumerator AFullCacheLetsOnlyItsLeastRecentlyUsedGo() => UniTask.ToCoroutine(async () =>
+        {
+            var client = new SonolusClient(SonolusServerAddress.Parse("https://charts.test"), () => _now);
+            for (int i = 0; i < SonolusClient.MAX_KEPT_DETAILS; i++)
+            {
+                await client.GetLevelAsync("level" + i, CancellationToken.None);
+            }
+
+            SonolusLevelDetails first = await client.GetLevelAsync("level0", CancellationToken.None);
+            await client.GetLevelAsync("one-more", CancellationToken.None);
+            _asked.Clear();
+
+            Assert.That(await client.GetLevelAsync("level0", CancellationToken.None), Is.SameAs(first), "read just now, so kept");
+            await client.GetLevelAsync("level2", CancellationToken.None);
+            Assert.That(_asked, Is.Empty, "the rest stay too");
+            await client.GetLevelAsync("level1", CancellationToken.None);
+            Assert.That(_asked, Is.EqualTo(new[] { "level1" }), "only the least recently used was let go");
+        });
     }
 }

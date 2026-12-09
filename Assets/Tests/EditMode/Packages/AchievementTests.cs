@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
+using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 using Sekai.Core.Live;
 
@@ -38,6 +39,22 @@ namespace OpenSekai.Tests.EditMode.Packages
         private RankingSettlement Save(CustomMusicScorePlayHistoryRecord row) => _store.History.Submit(row, null, out _);
 
         private AchievementProgress Item(string id) => _store.ReadAchievements().Single(a => a.Id == id);
+
+        // P3-13: a level past the cap (history written before it existed) earns no points, coins or level goals.
+        [Test]
+        public void ALevelPastTheCapCountsForNothing()
+        {
+            var absurd = Save(Play(1, "absurd", level: int.MaxValue));
+            Assert.That(absurd.Eligibility, Is.EqualTo(RankingEligibility.InvalidChart));
+            Assert.That(absurd.Points, Is.Zero);
+            Assert.That(absurd.CoinReward, Is.Zero);
+            for (int n = 2; n <= 8; n++) Save(Play(n, "past-" + n, hits: 800, level: SongPackageManifest.MAX_PLAY_LEVEL + 1));
+            Assert.That(Item("FC-03").Current, Is.Zero, "Lv.28+ does not count a level past the cap");
+            Assert.That(_store.ReadCoins(), Is.Zero);
+
+            Save(Play(9, "at-cap", hits: 800, level: SongPackageManifest.MAX_PLAY_LEVEL));
+            Assert.That(Item("FC-03").Current, Is.EqualTo(1), "the cap itself is a level");
+        }
 
         [Test]
         public void CoinsCountEachRankedRunAndOnlyClaimedGoals()

@@ -31,5 +31,33 @@ namespace OpenSekai.Tests.PlayMode
                 LiveTrace.Enabled = trace;
             }
         }
+
+        [Test]
+        public void LongFrameLogFollowsOwnSwitchIndependentOfTestMode()
+        {
+            bool trace = LiveTrace.Enabled;
+            bool hudPref = PerformanceHud.Enabled;
+            bool frameLogPref = LongFrameLog.Enabled;
+            try
+            {
+                LiveTrace.Enabled = false;
+                PerformanceHud.Enabled = false;
+                LongFrameLog.Enabled = true;
+                Assert.That(LongFrameLog.IsInstalled, Is.True, "frame timing log should run even when test mode and HUD are off");
+
+                LongFrameLog.Enabled = false;
+                Assert.That(LongFrameLog.IsInstalled, Is.False, "turning off frame timing log should remove it");
+
+                LiveTrace.Enabled = true;
+                PerformanceHud.Enabled = true;
+                Assert.That(LongFrameLog.IsInstalled, Is.False, "test mode and HUD should not re-enable frame timing log once turned off");
+            }
+            finally
+            {
+                LongFrameLog.Enabled = frameLogPref;
+                PerformanceHud.Enabled = hudPref;
+                LiveTrace.Enabled = trace;
+            }
+        }
     }
 }

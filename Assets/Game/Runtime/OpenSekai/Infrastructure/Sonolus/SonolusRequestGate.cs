@@ -48,8 +48,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
                 if (blockedFor > 0)
                 {
-                    throw new SonolusException(
-                        "服务器要求暂停请求，请 " + Math.Ceiling(blockedFor).ToString(CultureInfo.InvariantCulture) + " 秒后再试（429）。", 429);
+                    throw SonolusException.Paused(blockedFor);
                 }
 
                 await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);

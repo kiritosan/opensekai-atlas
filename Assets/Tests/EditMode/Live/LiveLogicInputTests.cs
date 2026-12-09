@@ -101,6 +101,7 @@ namespace OpenSekai.Tests.EditMode.Live
             _logic.Session.Views = Array.Empty<LiveViewBase>();
             bool[] begun = new bool[2];
             float start = notes[0].MusicScoreInfo.time;
+            NoteBase[] preCut = Array.Empty<NoteBase>();
             if (practiceTicks > 0)
             {
                 // Both heads lie before the cut and nobody pressed them. A paused scrub has to draw each
@@ -114,6 +115,16 @@ namespace OpenSekai.Tests.EditMode.Live
                     Assert.That(n.LaneStartF, Is.EqualTo(body.x).Within(1e-4f), $"paused preview must place bar {n.Id} at its body");
                     Assert.That(n.LaneEndF, Is.EqualTo(body.y).Within(1e-4f), $"paused preview must place bar {n.Id} at its body");
                     Assert.That(n.Result, Is.Not.EqualTo(NoteResult.None), $"bar {n.Id} crossing the cut carries its skipped head");
+                }
+
+                // Points before the cut are closed silently: Done without a verdict, so they neither wait in
+                // the judgment list for input nor publish a Miss (LiveSessionState.SelectPracticeRange).
+                preCut = notes.SelectMany(n => n.NoteList).Where(child => child is LongHoldCombo && child.MusicScoreInfo.time < start).ToArray();
+                Assert.That(preCut, Is.Not.Empty, "the cut falls after some of the bars' points");
+                foreach (var child in preCut)
+                {
+                    Assert.That(child.State, Is.EqualTo(NoteState.Done), $"pre-cut tick={child.MusicScoreInfo.time} is closed");
+                    Assert.That(child.Result, Is.EqualTo(NoteResult.None), $"pre-cut tick={child.MusicScoreInfo.time} has no verdict");
                 }
             }
 
@@ -145,6 +156,13 @@ namespace OpenSekai.Tests.EditMode.Live
                     begun[i] = true;
                 }
                 _logic.OnInput();
+                foreach (var child in preCut)
+                {
+                    Assert.That(_logic.Input.JudgmentNotes, Has.No.Member(child), $"frame={frame} pre-cut tick={child.MusicScoreInfo.time} takes no input");
+                    Assert.That((child.State, child.Result), Is.EqualTo((NoteState.Done, NoteResult.None)),
+                        $"frame={frame} pre-cut tick={child.MusicScoreInfo.time} stays closed without a verdict");
+                }
+
                 for (int i = 0; i < notes.Length; i++)
                     if (begun[i])
                     {

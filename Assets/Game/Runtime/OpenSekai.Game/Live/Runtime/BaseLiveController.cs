@@ -195,8 +195,8 @@ namespace Sekai.Core.Live
 			LiveBootDataBase bootData = BootData;
 			if (bootData != null)
 			{
-				EnsureBackgroundTextureSizeForCurrentScreen();
 				ScreenConfig.ApplyLiveResolution(Settings?.RenderResolution ?? ScreenConfig.RESOLUTION_AUTO, ConvertQualityType(bootData.MVQualityType));
+				EnsureBackgroundTextureSizeForCurrentScreen();
 			}
 
 			ApplicationLocalSettings localSettings = ApplicationLocalSettings.LoadFromStorage();
@@ -243,19 +243,12 @@ namespace Sekai.Core.Live
 		private ScreenConfig.ScreenSize GetBackgroundRenderTextureSizeForCurrentScreen()
 		{
 			Sekai.Live.MVQualityType qualityType = ConvertQualityType(BootData.MVQualityType);
-			ScreenConfig.ScreenSize renderTextureSize = LiveConfig.GetRenderTextureSize(qualityType, BootData.LivePlayMode);
-			int screenWidth = Screen.width;
-			int screenHeight = Screen.height;
-			if (screenWidth <= 0 || screenHeight <= 0 || renderTextureSize.width <= 0 || renderTextureSize.height <= 0)
-			{
-				return renderTextureSize;
-			}
-
-			// OpenSekai: live background baking must keep the current display aspect.
-			// Otherwise a 16:9 baked jacket texture is stretched on wide or narrow screens.
-			float screenAspect = (float)screenWidth / screenHeight;
-			int width = Mathf.Max(1, Mathf.RoundToInt(renderTextureSize.height * screenAspect));
-			return new ScreenConfig.ScreenSize(width, renderTextureSize.height);
+			ScreenConfig.ScreenSize autoSize = LiveConfig.GetRenderTextureSize(qualityType, BootData.LivePlayMode);
+			int resolution = Settings?.RenderResolution ?? ScreenConfig.RESOLUTION_AUTO;
+			return ScreenConfig.ResolveBackgroundRenderTextureSize(
+				resolution,
+				autoSize,
+				new ScreenConfig.ScreenSize(Screen.width, Screen.height));
 		}
 
 		protected virtual void LoadSound()

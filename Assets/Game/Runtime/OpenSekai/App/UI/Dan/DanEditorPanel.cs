@@ -335,11 +335,16 @@ namespace OpenSekai.App.UI
             _modal.Close();
         }
 
-        internal void Back()
+        /// <summary>
+        /// The Android back key: the chart picker (its dropdown list first), the grade picker, then the editor.
+        /// The owner plays the sound it returns: Collapse for a dropdown list, Close for a card.
+        /// </summary>
+        internal UiCue Back()
         {
-            if (_libraryPicker.IsOpen) _libraryPicker.Back();
-            else if (_gradePicker.IsOpen) _gradePicker.Close();
+            if (_libraryPicker.IsOpen) return _libraryPicker.Back();
+            if (_gradePicker.IsOpen) _gradePicker.Close();
             else Close();
+            return UiCue.Close;
         }
 
         public void Dispose()

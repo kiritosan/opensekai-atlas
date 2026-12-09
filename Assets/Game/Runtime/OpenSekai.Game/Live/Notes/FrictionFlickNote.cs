@@ -18,7 +18,7 @@ namespace Sekai.Live
 		internal float FlickDistance => _flickDistance;
 		internal bool IsTraceTail { get; }
 
-		private FlickTailJudge _tailJudge;
+		private readonly FlickTailJudge _tailJudge;
 
 		/// <summary>
 		/// The friction flick ends a bar of an OpenSekai or SUS chart. The original game grades it by the
@@ -30,7 +30,7 @@ namespace Sekai.Live
 		internal bool JudgesAsFlickTail => ParentRole == NoteParentRole.Tail && !UsesNextRushJudgment
 			&& !IsTraceTail && !IsTraceFlickOwner && !IsTailTraceFlickOwner;
 
-		internal FlickTailJudge TailJudge => _tailJudge ??= new FlickTailJudge(this, this);
+		internal FlickTailJudge TailJudge => _tailJudge;
 
 		float IFlickTailNote.FlickDistance => _flickDistance;
 
@@ -97,6 +97,7 @@ namespace Sekai.Live
 		public FrictionFlickNote()
 		{
 			_inputResults = new (int id, bool distance, bool trueDirection)[8];
+			_tailJudge = new FlickTailJudge(this, this);
 			Category = NoteCategory.FrictionFlick;
 		}
 
@@ -106,6 +107,7 @@ namespace Sekai.Live
 			: base(info, id, laneStart, laneEnd, category, speedRatio, laneOffset, type)
 		{
 			_inputResults = new (int id, bool distance, bool trueDirection)[8];
+			_tailJudge = new FlickTailJudge(this, this);
 			_flickDistance = screenDpiToInch;
 			Direction = direction;
 			IsTraceFlickOwner = isTraceFlickOwner;
@@ -339,7 +341,7 @@ namespace Sekai.Live
 			_swipedThisFrame = false;
 			_lastSwipeTime = 0f;
 			HasCapturedPress = false;
-			_tailJudge?.Reset();
+			_tailJudge.Reset();
 		}
 	}
 }

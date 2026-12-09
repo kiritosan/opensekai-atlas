@@ -27,13 +27,14 @@ git status --porcelain          # 必须是空的
 #    否则覆盖安装会被系统拒绝（INSTALL_FAILED_VERSION_DOWNGRADE）
 # 3. 构建（编辑器打开本工程时走 Pipeline 命令；没人开编辑器时用 unity build）
 #    文件名带版本号：OpenSekaiAtlas-v<版本>.apk，GitHub 附件和网盘都用这个名字
-$version = "1.1.3"   # 与 bundleVersion 一致
+$version = "1.1.4"   # 与 bundleVersion 一致
 $apk = "Builds/$version/OpenSekaiAtlas-v$version.apk"
 unity command build run --target Android `
   --outputPath $apk --confirm true
 
 # 4. 校验签名与权限
 apksigner verify -v --print-certs --min-sdk-version 23 $apk   # v1 和 v2 都应为 true
+zipalign -c -P 16 4 $apk   # 检查其他条目的 4 字节对齐及未压缩原生库的 16 KiB 对齐
 jarsigner -verify $apk   # 不应报 internal inconsistencies（签名文件要在包的最前面）
 aapt2 dump badging $apk |
   Select-String "package:|sdkVersion|targetSdkVersion|native-code|uses-permission"
@@ -71,7 +72,7 @@ APK 同时带 v1（JAR）和 v2 签名。minSdk 26 时 Android Gradle 插件默�
 
 v1 签名文件还必须排在包的**最前面**。Gradle 插件把 `META-INF/MANIFEST.MF`、`CERT.SF`、`CERT.RSA` 写在所有条目之后，而按顺序读包的工具（`JarInputStream` 以及基于它的第三方安装器、文件管理器和部分 ROM 的安装前扫描）只在开头找清单，找不到就报「安装包没有签名文件」。1.0.1 就是这样：v1 签名有效，但在 Android 17 上有用户被这样拦下。`apksigner verify` 和 `jarsigner -verify` 都按 zip 末尾的目录随机读取，查不出这个问题。
 
-`Assets/Game/Editor/ReleaseSigningPostBuildStep.cs` 在 APK 生成后处理这件事：`ApkJarSignatureOrder` 把这三个文件原样挪到最前面（其他条目的字节和顺序不变），再用 Android SDK 里的 apksigner 加 `--append-signature` 重签 v2（同一把 key，apksigner 顺带做 16 KB 对齐），最后校验 v1、v2 都有效且签名文件仍在最前面，否则让构建失败。只签 v2 时不能省掉 `--append-signature`，否则 apksigner 会删掉已有的 v1 文件。
+`Assets/Game/Editor/ReleaseSigningPostBuildStep.cs` 在 APK 生成后处理这件事。`ApkJarSignatureOrder` 保留条目内容，把三个签名文件移到包首。接着用 `zipalign -P 16 4` 对齐，再用同一把密钥和 apksigner 的 `--append-signature` 重签 v2。构建会检查 v1、v2、条目顺序和 16 KiB 对齐，全部通过后才替换 APK。只签 v2 时需要保留 `--append-signature`，以便沿用已有的 v1 文件。对齐用例（`ApkJarSignatureOrderTests.ZipalignAfterReorderingAlignsStoredDataAndKeepsTheSignatureFirst`）和这几个类一样只在编辑器的构建目标是 Android 时编译，找不到 Android build-tools 时标为 Ignored；CI 的结构检查不跑 Unity，所以它绿不代表对齐验证过，改签名流程后要在 Android 目标的编辑器里跑一次 `-Filter ApkJarSignatureOrderTests`，确认这条是 Passed 而不是 Ignored。[Android SDK 的 zipalign 说明](https://developer.android.com/tools/zipalign)
 
 核对顺序时用 `jarsigner -verify`：输出里不应出现 `internal inconsistencies`（中文环境为「内部不一致」）和 `Manifest is missing when reading via JarInputStream`。也可以直接看第一个条目：
 
@@ -92,15 +93,15 @@ $zip.Dispose()
 
 - `bundleVersion`（`projectVersion`）用语义化版本 `MAJOR.MINOR.PATCH`；`AndroidBundleVersionCode` 是单调递增的整数，每次发布 +1，**不能重复**（Google 的要求不适用，但 Android 覆盖安装仍然要求它不小于已安装版本）。
 - tag 用 `v` + `bundleVersion`，例如 `v2.1.0`。tag 指向构建用的提交，或指向源码树完全一致的合并提交。发布前用 `git diff --exit-code <构建提交> <发布提交>` 核对。
-- 建议在 release notes 里写出构建用的提交短哈希，便于对照。
+- release notes 开头只写 tag 指向的提交短哈希，不写构建用的提交；两者源码树一致，发布前已用上面的命令核对过。
 
 ### 发布前检查
 
 1. 编辑器门禁：Play → 曲库 → 自动打歌 → `1,000,000 / S`。
-2. 真机门禁：见 [Android 构建](android-build.md) 的「真机门禁」小节（`Test` 谱总键数 221，`Unity:E` 除 AssetPackManager 外无日志）。
+2. 真机门禁：见 [Android 真机门禁与测试设备](android-device-gate.md)（`Test` 谱总键数 221，`Unity:E` 除 AssetPackManager 外无日志）。
 3. `apksigner verify -v --min-sdk-version 23` 显示 v1 和 v2 都已签名，证书 SHA-256 与上表一致。不加 `--min-sdk-version` 时 v1 总是显示 false，原因见[签名](#签名)。`jarsigner -verify` 不报内部不一致，第一个条目是 `META-INF/MANIFEST.MF`。
 4. `aapt2 dump badging` 里 `sdkVersion:'26'`、`targetSdkVersion:'36'`、`native-code:'arm64-v8a'`、权限只有 `INTERNET`。
-5. 用同构建配置的 APK 比较字节数。0.6.0 发布包为 95,176,430 字节（90.77 MiB）。 [Android 构建](android-build.md#060-发布包)
+5. 用同构建配置的 APK 比较字节数。0.6.0 发布包为 95,176,430 字节（90.77 MiB）。[Android 历史包体记录](../reference/android-apk-history.md#060-发布包)
 
 ### iOS 安装包
 
@@ -142,9 +143,9 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
 ## Open Sekai Atlas v2.1.0
 
 - 提交：<短哈希>
-- 引擎：Unity 6000.6.7f1 / URP 17.6.0
 - 包体：<bytes> 字节（<MiB> MiB）
 - SHA-256：<hash>
+- 适用：Android 8.0 及以上，arm64-v8a，仅申请 `INTERNET` 权限
 
 ### 变更
 - …
@@ -158,14 +159,14 @@ GitHub 在国内下载慢，所以 APK 另外放一份到网盘。网盘只是�
 - …
 ```
 
-「网盘下载」和 iOS 两节由 Actions 追加，不用写进模板。
+「网盘下载」和 iOS 两节由 Actions 追加，不用写进模板。引擎版本、签名证书指纹、versionCode 和 minSdk / targetSdk 不写进 notes：它们在本文的[签名](#签名)和发布前检查里，每个版本都一样或能从包里读出。
 
 ## 示例
 
 本地验证一个已经下发的包是不是这次构建出来的：
 
 ```powershell
-$apk = "Builds/1.1.3/OpenSekaiAtlas-v1.1.3.apk"
+$apk = "Builds/1.1.4/OpenSekaiAtlas-v1.1.4.apk"
 (Get-FileHash $apk -Algorithm SHA256).Hash.ToLower()
 # 与 release notes 里的 SHA-256 逐字符对照
 ```

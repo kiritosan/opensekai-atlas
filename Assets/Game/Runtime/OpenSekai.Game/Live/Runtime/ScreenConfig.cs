@@ -112,6 +112,35 @@ namespace Sekai.Live
 			return new ScreenSize(Mathf.RoundToInt(native.width * scale), Mathf.RoundToInt(native.height * scale));
 		}
 
+		/// <summary>
+		/// Resolves the live background RenderTexture size for the current screen and the player's
+		/// RenderResolution setting. Auto keeps the DPI-based <paramref name="autoSize"/> fitted to the
+		/// screen aspect; Native or an explicit short-edge cap scales the texture to match the live
+		/// render resolution so both static and moving stages honor the setting.
+		/// </summary>
+		public static ScreenSize ResolveBackgroundRenderTextureSize(int resolution, ScreenSize autoSize, ScreenSize screenSize)
+		{
+			resolution = SanitizeResolution(resolution);
+			if (screenSize.width <= 0 || screenSize.height <= 0)
+			{
+				return autoSize;
+			}
+
+			if (resolution != RESOLUTION_AUTO)
+			{
+				return CapShortEdge(screenSize, resolution);
+			}
+
+			if (autoSize.width <= 0 || autoSize.height <= 0)
+			{
+				return autoSize;
+			}
+
+			float screenAspect = (float)screenSize.width / screenSize.height;
+			int width = Mathf.Max(1, Mathf.RoundToInt(autoSize.height * screenAspect));
+			return new ScreenSize(width, autoSize.height);
+		}
+
 		public static void DownResolution(MVQualityType qualityType)
 		{
 			DownResolution(ToResolutionQuality(qualityType));

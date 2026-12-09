@@ -5,6 +5,7 @@ using Sekai;
 using Sekai.Core.Live;
 using Sekai.Live;
 using UnityEngine;
+using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 
 namespace OpenSekai.Tests.EditMode.Live
 {
@@ -65,6 +66,112 @@ namespace OpenSekai.Tests.EditMode.Live
 			Assert.That(scoreLogic.Score.totalComboCount, Is.EqualTo(LiveUtility.CalculateTotalComboCount(score)));
 			Assert.That(scoreLogic.Score.autoCount, Is.EqualTo(scoreLogic.Score.totalComboCount));
 			Assert.That(scoreLogic.Score.totalScore, Is.EqualTo(1000000));
+		}
+
+		// The normal bar of attach-points: 0.5 s to 1 s, attach points at 0.625 s and 0.875 s.
+		private static LongNote AttachBar(MusicScore score) =>
+			score.NoteArray.OfType<LongNote>().Single(bar => bar.MusicScoreInfo.time < 0.75f);
+
+		[Test]
+		public void AnAttachPointIsHitByHoldingTheBar()
+		{
+			MusicScore score = AutoplayCompletionTests.LoadFixture(ATTACH_FIXTURE);
+			LongNote bar = AttachBar(score);
+			ConnectionNote[] points = AttachPoints(score).Where(point => point.ParentNote == bar).OrderBy(point => point.MusicScoreInfo.time).ToArray();
+			Assert.That(points, Has.Length.EqualTo(2));
+			Assert.That(points.All(point => point.UsesHoldPointJudgment), Is.True, "an attach point is judged like any visible point on the bar");
+
+			ScoreLogic scoreLogic = HoldBar(score, bar, releaseAt: float.PositiveInfinity);
+
+			foreach (ConnectionNote point in points)
+				Assert.That(point.Result, Is.EqualTo(NoteResult.Perfect), $"holding the bar answers the attach point at {point.MusicScoreInfo.time:F3}s");
+			Assert.That(scoreLogic.Score.missCount, Is.Zero);
+		}
+
+		[Test]
+		public void AnAttachPointLeftByAnEarlyReleaseIsAMiss()
+		{
+			MusicScore score = AutoplayCompletionTests.LoadFixture(ATTACH_FIXTURE);
+			LongNote bar = AttachBar(score);
+			ConnectionNote[] points = AttachPoints(score).Where(point => point.ParentNote == bar).OrderBy(point => point.MusicScoreInfo.time).ToArray();
+
+			// Let go between the two points. The bar's hold grace (LongNote.HoldGraceSeconds, 50 ms) runs out at
+			// 0.75 s, before the second point's contact window opens (0.875 s - 5 frames), so the bar was never
+			// held inside that window and the point closes it as a Miss.
+			HoldBar(score, bar, releaseAt: 0.70f);
+
+			Assert.That(points[0].Result, Is.EqualTo(NoteResult.Perfect), "the point passed while held is hit");
+			Assert.That(points[1].Result, Is.EqualTo(NoteResult.Miss), "the point after the release is missed");
+		}
+
+		[Test]
+		public void AReleaseWhoseGraceReachesTheContactWindowStillHitsTheAttachPoint()
+		{
+			MusicScore score = AutoplayCompletionTests.LoadFixture(ATTACH_FIXTURE);
+			LongNote bar = AttachBar(score);
+			ConnectionNote second = AttachPoints(score).Where(point => point.ParentNote == bar).OrderBy(point => point.MusicScoreInfo.time).Last();
+
+			// Lifted on the 0.783 s frame: the 50 ms grace keeps the bar held until ~0.833 s, which overlaps the
+			// point's early contact (from 0.792 s). An early contact is kept (HoldPointNote.ObserveBarContact), so
+			// the point is hit even though the finger is gone by the time it arrives; the tail is still missed.
+			HoldBar(score, bar, releaseAt: 0.78f);
+
+			Assert.That(second.Result, Is.EqualTo(NoteResult.Perfect));
+			Assert.That(bar.NoteList[bar.NoteList.Count - 1].Result, Is.EqualTo(NoteResult.Miss), "the released tail is not answered");
+		}
+
+		[Test]
+		public void AnAttachPointOfABarNeverHeldIsAMiss()
+		{
+			MusicScore score = AutoplayCompletionTests.LoadFixture(ATTACH_FIXTURE);
+			LongNote bar = AttachBar(score);
+			ConnectionNote[] points = AttachPoints(score).Where(point => point.ParentNote == bar).OrderBy(point => point.MusicScoreInfo.time).ToArray();
+
+			// A visible point is hit by the bar being held (HoldPointNote.ObserveBarContact), not by where the finger
+			// is; a bar nobody presses holds nothing, so each attach point closes its window as a Miss.
+			ScoreLogic scoreLogic = HoldBar(score, bar, releaseAt: float.PositiveInfinity, press: false);
+
+			foreach (ConnectionNote point in points)
+				Assert.That(point.Result, Is.EqualTo(NoteResult.Miss), $"the attach point at {point.MusicScoreInfo.time:F3}s is missed");
+			Assert.That(scoreLogic.Score.missCount, Is.GreaterThanOrEqualTo(points.Length));
+		}
+
+		/// <summary>
+		/// Presses <paramref name="bar"/>'s head on time and keeps one finger on the middle of its body as the
+		/// body moves, lifting it at <paramref name="releaseAt"/> or at the end; the clock only moves forward.
+		/// </summary>
+		private static ScoreLogic HoldBar(MusicScore score, LongNote bar, float releaseAt, bool press = true)
+		{
+			var bundle = Resources.Load<LiveBundleBuildData>("live/config/LiveBundleBuildData");
+			using var harness = new LiveHarness();
+			var scoreLogic = new ScoreLogic(bundle);
+			harness.Arrange(score, new NoteBase[] { bar });
+			harness.Logic.scoreLogic = scoreLogic;
+			scoreLogic.Setup(null, score);
+			harness.BindViews();
+
+			float head = bar.MusicScoreInfo.time;
+			float tail = bar.NoteList[bar.NoteList.Count - 1].MusicScoreInfo.time;
+			float lift = Mathf.Min(releaseAt, tail);
+			bool lifted = false;
+			int first = Mathf.FloorToInt((head - 0.1f) * 60f);
+			int last = Mathf.CeilToInt((tail + 0.5f) * 60f);
+			for (int frame = first; frame <= last; frame++)
+			{
+				float now = frame / 60f;
+				double input = 10d + now;
+				Vector3 position = LiveConfig.NativeLanePosition((bar.BodyLaneStart + bar.BodyLaneEnd) * 0.5f);
+				if (!press || now < head - 0.5f / 60f || lifted) harness.Step(now, input);
+				else if (now < head + 0.5f / 60f) harness.Step(now, input, LiveHarness.Touch(1, position, input, TouchPhase.Began));
+				else if (now < lift - 0.5f / 60f) harness.Step(now, input, LiveHarness.Touch(1, position, input, TouchPhase.Moved));
+				else
+				{
+					harness.Step(now, input, LiveHarness.Touch(1, position, input, TouchPhase.Ended));
+					lifted = true;
+				}
+			}
+
+			return scoreLogic;
 		}
 
 		[Test]

@@ -966,15 +966,15 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(CanGoNext(), Is.False);
                 panel.Close();
 
-                const int rules = PlaySessionContext.RULES_VERSION;
+                const int RULES = PlaySessionContext.RULES_VERSION;
                 void WriteReplay(int fileIndex, int replayIndex, int version)
                 {
                     var replay = new GhostReplay(items[replayIndex].ScoreKey, version, new[] { 0, 200 }, new[] { 0, 1 });
                     File.WriteAllText(Path.Combine(ghosts, items[fileIndex].ScoreKey + ".txt"), GhostReplayStore.Export(replay));
                 }
-                for (int index = 0; index < 5; index++) WriteReplay(index, index, rules);
-                WriteReplay(5, 5, rules + 1);
-                WriteReplay(6, 0, rules);
+                for (int index = 0; index < 5; index++) WriteReplay(index, index, RULES);
+                WriteReplay(5, 5, RULES + 1);
+                WriteReplay(6, 0, RULES);
                 File.WriteAllText(Path.Combine(ghosts, items[7].ScoreKey + ".txt"), "invalid replay");
                 panel.Open(items, false);
                 yield return WaitFor(CanGoNext, BOOT_TIMEOUT_SECONDS, "loading only the compatible replays");
@@ -1538,6 +1538,64 @@ namespace OpenSekai.Tests.PlayMode
                 return destination;
             }
         }
+
+        // P2-2: playing a server chart without installing asks for its music once, not once for the header and again
+        // for the whole file, and decodes it from the downloaded file.
+        [UnityTest]
+        public IEnumerator TemporaryPlayRequestsTheMusicOnce() => UniTask.ToCoroutine(async () =>
+        {
+            string root = Path.Combine(Path.GetTempPath(), "OpenSekai-TemporaryMusic-" + System.Guid.NewGuid().ToString("N"));
+            string source = Directory.CreateDirectory(Path.Combine(root, "source")).FullName;
+            var previous = SonolusClient.CaptureResponder;
+            AudioClip clip = null;
+            try
+            {
+                WriteNextRushTimingPackage(source);
+                string chartPath = Path.Combine(source, "level-data.json");
+                string musicPath = Path.Combine(source, "audio-resource-hash");
+                File.Move(Path.Combine(source, "audio.wav"), musicPath);
+                int musicRequests = 0;
+                SonolusClient.CaptureResponder = url =>
+                {
+                    if (url.EndsWith("/music", System.StringComparison.Ordinal))
+                    {
+                        musicRequests++;
+                        return new System.Uri(musicPath).AbsoluteUri;
+                    }
+
+                    return url.EndsWith("/chart", System.StringComparison.Ordinal) ? new System.Uri(chartPath).AbsoluteUri
+                        : throw new AssertionException("unexpected request " + url);
+                };
+                var address = SonolusServerAddress.Parse("https://example.invalid");
+                var details = SonolusLevelDetails.From(new JObject
+                {
+                    ["item"] = new JObject
+                    {
+                        ["name"] = "music-once-" + System.Guid.NewGuid().ToString("N"),
+                        ["engine"] = new JObject { ["name"] = SonolusLevelInstaller.SUPPORTED_ENGINE },
+                        ["data"] = new JObject { ["url"] = "/chart" },
+                        ["bgm"] = new JObject { ["url"] = "/music" }
+                    }
+                });
+                string staging = Path.Combine(root, "staging");
+                var installer = new SonolusLevelInstaller(new SongPackageManager(Path.Combine(root, "library")),
+                    Path.Combine(root, "index"), staging);
+
+                TemporarySongPackage package = await installer.LoadTemporaryAsync(new SonolusClient(address), details, null,
+                    CancellationToken.None);
+                clip = package.Audio;
+                Assert.That(musicRequests, Is.EqualTo(1));
+                Assert.That(clip, Is.Not.Null);
+                Assert.That(package.AudioData, Is.EqualTo(File.ReadAllBytes(musicPath)));
+                Assert.That(Directory.GetFiles(staging, "*", SearchOption.AllDirectories), Is.Empty, "the downloaded file is removed");
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+                if (clip != null) Object.Destroy(clip);
+                if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+            }
+        });
 
         [UnityTest]
         public IEnumerator TemporaryServerChartPlaysThenInstallsFromMemoryAndReleasesCache()

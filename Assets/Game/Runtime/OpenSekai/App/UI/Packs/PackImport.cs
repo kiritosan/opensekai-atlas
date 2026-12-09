@@ -20,7 +20,7 @@ namespace OpenSekai.App.UI
     internal static class PackImport
     {
         /// <summary>
-        /// Hands the picked ZIP to <paramref name="onPicked"/>. On Android the path is a cache copy the caller
+        /// Hands the picked ZIP to <paramref name="onPicked"/>. On Android and iOS the path is a copy the caller
         /// removes with <see cref="DiscardPicked"/> once it is done with it.
         /// </summary>
         internal static void PickZip(Action<string> onPicked, Action<Exception> onError = null)
@@ -31,26 +31,16 @@ namespace OpenSekai.App.UI
             }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-            PickAndroidAsync(onPicked, onError).Forget();
+            PickMobileAsync(OpenSekai.App.Library.AndroidDocumentPicker.OpenResourcePackAsync, onPicked, onError).Forget();
 #elif UNITY_IOS && !UNITY_EDITOR
-            if (NativeFilePicker.IsFilePickerBusy())
+            if (OpenSekai.App.Library.IosDocumentPicker.IsBusy)
             {
                 onPicked(null);
                 return;
             }
 
-            try
-            {
-                // iOS filters by type identifier, not MIME type.
-                NativeFilePicker.PickFile(path => onPicked(string.IsNullOrEmpty(path) ? null : path),
-                    OpenSekai.App.Library.IosDocumentPicker.ZIP_TYPE);
-            }
-            catch (Exception e)
-            {
-                // The plugin could not open the picker: report a cancelled pick rather than stay busy (X-C10).
-                Debug.LogWarning("[PackImport] " + e);
-                onPicked(null);
-            }
+            // iOS filters by type identifier, not MIME type; the picker gives up on an answer that never comes.
+            PickMobileAsync(OpenSekai.App.Library.IosDocumentPicker.OpenZipAsync, onPicked, onError).Forget();
 #elif UNITY_EDITOR
             string path = EditorUtility.OpenFilePanelWithFilters(
                 "选择资源包（.zip）", string.Empty, new[] { "资源包", "zip", "所有文件", "*" });
@@ -60,19 +50,29 @@ namespace OpenSekai.App.UI
 #endif
         }
 
-#if UNITY_ANDROID && !UNITY_EDITOR
-        private static async UniTaskVoid PickAndroidAsync(Action<string> onPicked, Action<Exception> onError)
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        private static async UniTaskVoid PickMobileAsync(Func<System.Threading.Tasks.Task<string>> open, Action<string> onPicked,
+            Action<Exception> onError)
         {
-            string path;
+            string path = null;
+            Exception failure = null;
             try
             {
-                path = await OpenSekai.App.Library.AndroidDocumentPicker.OpenResourcePackAsync();
+                path = await open();
             }
             catch (Exception e)
             {
-                // A picker that failed is not a cancelled pick: the page says why (and is not left busy).
-                Debug.LogWarning("[PackImport] " + e);
-                if (onError != null) onError(e);
+                failure = e;
+            }
+
+            // Both callbacks touch the page: they run on the main thread whichever thread the picker answered on.
+            await UniTask.SwitchToMainThread();
+            if (failure != null)
+            {
+                // A picker that failed is not a cancelled pick: the page says why (and is not left busy), on
+                // Android and iOS alike (X-C10).
+                Debug.LogWarning("[PackImport] " + failure);
+                if (onError != null) onError(failure);
                 else onPicked(null);
                 return;
             }
@@ -81,14 +81,26 @@ namespace OpenSekai.App.UI
         }
 #endif
 
-        /// <summary>Removes the cache copy a mobile pick made; a file the editor dialog picked is the developer's and stays.</summary>
+        /// <summary>
+        /// Removes the copy a mobile pick made: Android's cache copy, or the copy iOS's picker made in the app's
+        /// temporary folders. A file the editor dialog picked is the developer's and stays, and so does any path
+        /// iOS did not copy (<see cref="OpenSekai.App.Library.IosDocumentPicker.IsPickedCopy(string)"/>).
+        /// </summary>
         internal static void DiscardPicked(string path)
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             if (string.IsNullOrEmpty(path))
             {
                 return;
             }
+
+#if UNITY_IOS
+            if (!OpenSekai.App.Library.IosDocumentPicker.IsPickedCopy(path))
+            {
+                Debug.LogWarning("[PackImport] Not the picker's copy, left in place: " + path);
+                return;
+            }
+#endif
 
             try { File.Delete(path); }
             catch (IOException e) { Debug.LogWarning("[PackImport] " + e); }
@@ -104,7 +116,7 @@ namespace OpenSekai.App.UI
 #if UNITY_ANDROID && !UNITY_EDITOR
                 return OpenSekai.App.Library.AndroidDocumentPicker.IsBusy;
 #elif UNITY_IOS && !UNITY_EDITOR
-                return NativeFilePicker.IsFilePickerBusy();
+                return OpenSekai.App.Library.IosDocumentPicker.IsBusy;
 #else
                 return false;
 #endif

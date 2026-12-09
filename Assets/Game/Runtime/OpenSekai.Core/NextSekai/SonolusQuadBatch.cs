@@ -6,7 +6,7 @@ namespace OpenSekai.NextSekai
     /// <summary>What a quad is, for ordering quads of the same depth (<see cref="SonolusSkinMap.LayerOf"/>).</summary>
     public enum SonolusDrawLayer : byte
     {
-        /// <summary>Effects, covers and the rest: kept where the engine's calls put them.</summary>
+        /// <summary>Effects and the rest: kept where the engine's calls put them.</summary>
         Other,
 
         /// <summary>
@@ -14,6 +14,12 @@ namespace OpenSekai.NextSekai
         /// its depth is drawn over.
         /// </summary>
         Stage,
+
+        /// <summary>
+        /// The top-of-stage cover (<c>#STAGE_COVER</c>), drawn over the stage and under the appearance line, ribbons
+        /// and notes (matching upstream's <c>layers.cover</c> between <c>layers.stage</c> and connectors/notes).
+        /// </summary>
+        Cover,
 
         /// <summary>The body of a hold, a guide or a simultaneous line, which the notes on it are drawn over.</summary>
         Ribbon,
@@ -77,6 +83,7 @@ namespace OpenSekai.NextSekai
         private double[] _depths = new double[INITIAL_QUADS];
         private SonolusDrawLayer[] _layers = new SonolusDrawLayer[INITIAL_QUADS];
         private bool[] _flat = new bool[INITIAL_QUADS];
+        private bool[] _recolor = new bool[INITIAL_QUADS];
         private int[] _order = new int[INITIAL_QUADS];
         private int[] _merge = new int[INITIAL_QUADS];
 
@@ -132,6 +139,9 @@ namespace OpenSekai.NextSekai
         /// stand on the judgement line, and on the node beside it, a tenth of the body's height off from them.
         /// </summary>
         public bool[] Flat => _flat;
+
+        /// <summary>Per quad: whether the shader replaces hue from luminance (<see cref="SonolusSpriteStyle.Recolor"/>).</summary>
+        public bool[] Recolor => _recolor;
 
         /// <summary>
         /// The quads in drawing order after <see cref="Sort"/>: ascending z, equal z in call order, except that the
@@ -218,11 +228,11 @@ namespace OpenSekai.NextSekai
         }
 
         /// <summary>
-        /// Within each run of equal z, moves the stage pieces to its start, in their own order, as the live view draws
-        /// its lane and judgement line under the notes; then moves the ribbons that come after the run's first note up
-        /// to just before it, in their own order, so the notes (and their arrows and nodes) are drawn over every
-        /// ribbon of that depth. Everything else keeps the order the calls left it in. Writes the result to
-        /// <paramref name="to"/>.
+        /// Within each run of equal z, moves the stage pieces to its start, followed by stage covers, in their own
+        /// order, as the live view draws its lane and cover under the appearance line and notes; then moves the
+        /// ribbons that come after the run's first note up to just before it, in their own order, so the notes (and
+        /// their arrows and nodes) are drawn over every ribbon of that depth. Everything else keeps the order the
+        /// calls left it in. Writes the result to <paramref name="to"/>.
         /// </summary>
         private void Seat(int[] from, int[] to, int count)
         {
@@ -241,9 +251,15 @@ namespace OpenSekai.NextSekai
                     else if (layer == SonolusDrawLayer.Note && firstNote == end) firstNote = k;
                 }
 
+                for (int k = start; k < end; k++)
+                {
+                    if (_layers[from[k]] == SonolusDrawLayer.Cover) to[w++] = from[k];
+                }
+
                 for (int k = start; k < firstNote; k++)
                 {
-                    if (_layers[from[k]] != SonolusDrawLayer.Stage) to[w++] = from[k];
+                    SonolusDrawLayer layer = _layers[from[k]];
+                    if (layer != SonolusDrawLayer.Stage && layer != SonolusDrawLayer.Cover) to[w++] = from[k];
                 }
 
                 for (int k = firstNote; k < end; k++)
@@ -254,7 +270,10 @@ namespace OpenSekai.NextSekai
                 for (int k = firstNote; k < end; k++)
                 {
                     SonolusDrawLayer layer = _layers[from[k]];
-                    if (layer != SonolusDrawLayer.Ribbon && layer != SonolusDrawLayer.Stage) to[w++] = from[k];
+                    if (layer != SonolusDrawLayer.Ribbon && layer != SonolusDrawLayer.Stage && layer != SonolusDrawLayer.Cover)
+                    {
+                        to[w++] = from[k];
+                    }
                 }
 
                 start = end;
@@ -353,9 +372,18 @@ namespace OpenSekai.NextSekai
             _pending = slot + 1;
         }
 
-        /// <summary>The same note: the same cell of the atlas at the same depth.</summary>
-        private bool Matches(int slot, int spriteId, double z) =>
-            _pendingDepths[slot] == z && _styles[_pendingSprites[slot]].Region == _styles[spriteId].Region;
+        /// <summary>The same note: the same cell and colour styling at the same depth.</summary>
+        private bool Matches(int slot, int spriteId, double z)
+        {
+            if (_pendingDepths[slot] != z) return false;
+            int pendingSprite = _pendingSprites[slot];
+            ref readonly SonolusSpriteStyle a = ref _styles[pendingSprite];
+            ref readonly SonolusSpriteStyle b = ref _styles[spriteId];
+            return a.Region == b.Region && a.Recolor == b.Recolor
+                && _spriteColors[pendingSprite * 4] == _spriteColors[spriteId * 4]
+                && _spriteColors[pendingSprite * 4 + 1] == _spriteColors[spriteId * 4 + 1]
+                && _spriteColors[pendingSprite * 4 + 2] == _spriteColors[spriteId * 4 + 2];
+        }
 
         private void AddBody(int rightSprite, double[] right, double z, double alpha)
         {
@@ -476,6 +504,13 @@ namespace OpenSekai.NextSekai
             int band = (int)style.Y0 / RIBBON_BAND_ROWS;
             ref readonly SonolusSpriteStyle last = ref _styles[_lastSprite];
             if (band % 2 != 0 || last.Region != (int)SkinPiece.HoldLine || (int)last.Y0 / RIBBON_BAND_ROWS != band + 1) return false;
+            if (last.Recolor != style.Recolor
+                || _spriteColors[_lastSprite * 4] != _spriteColors[spriteId * 4]
+                || _spriteColors[_lastSprite * 4 + 1] != _spriteColors[spriteId * 4 + 1]
+                || _spriteColors[_lastSprite * 4 + 2] != _spriteColors[spriteId * 4 + 2])
+            {
+                return false;
+            }
 
             int quad = Count - 1;
             if (_depths[quad] != z) return false;
@@ -522,6 +557,7 @@ namespace OpenSekai.NextSekai
             _depths[i] = z;
             _layers[i] = _spriteLayers[spriteId];
             _flat[i] = flat;
+            _recolor[i] = _styles[spriteId].Recolor;
         }
 
         private void Grow()
@@ -529,6 +565,7 @@ namespace OpenSekai.NextSekai
             int size = _depths.Length * 2;
             Array.Resize(ref _layers, size);
             Array.Resize(ref _flat, size);
+            Array.Resize(ref _recolor, size);
             Array.Resize(ref _corners, size * 8);
             Array.Resize(ref _texture, size * 4);
             Array.Resize(ref _colors, size * 4);

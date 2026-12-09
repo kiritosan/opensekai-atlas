@@ -54,6 +54,12 @@ def parse_args(argv):
     return parser.parse_args(argv)
 
 
+def level_json_bytes(path: Path) -> bytes:
+    """The level data's JSON bytes: a .gz (or any gzip-magic) file is decompressed first."""
+    raw = path.read_bytes()
+    return gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+
+
 def sample_frames(args, last_target_time: float) -> list[int]:
     """Frame numbers to record. Frame n runs at time n / fps."""
     times = [float(t) for t in args.times.split(",") if t.strip()]
@@ -126,7 +132,9 @@ def run(args) -> None:
     result = {
         "upstream": upstream,
         "engineSha1": hashlib.sha1((args.build / "play.json").read_bytes()).hexdigest(),
-        "levelSha1": hashlib.sha1(args.level.read_bytes()).hexdigest(),
+        # Like engineSha1 (taken over play.json, not the gzip EnginePlay.bytes), levelSha1 is over the decompressed
+        # level JSON, so it names the level content whatever gzip header or compression level the file carries.
+        "levelSha1": hashlib.sha1(level_json_bytes(args.level)).hexdigest(),
         "fps": args.fps,
         "aspectRatio": args.aspect,
         "options": options,

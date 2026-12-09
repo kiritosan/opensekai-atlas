@@ -6,6 +6,8 @@ using System.Threading;
 using NUnit.Framework;
 using Newtonsoft.Json.Linq;
 using OpenSekai.App.Playback;
+using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Settings;
 using Sekai;
@@ -395,7 +397,7 @@ namespace OpenSekai.Tests.EditMode
 
         [TestCase(false, false, PlayStartStatus.Started)]
         [TestCase(true, false, PlayStartStatus.Started)]
-        [TestCase(false, true, PlayStartStatus.Failed)]
+        [TestCase(false, true, PlayStartStatus.Started)]
         public async System.Threading.Tasks.Task DynamicStageChartsStartTheNextSekaiEngine(bool auto, bool death,
             PlayStartStatus expected)
         {
@@ -415,11 +417,13 @@ namespace OpenSekai.Tests.EditMode
                 if (expected == PlayStartStatus.Started)
                 {
                     Assert.That(boot.IsAuto, Is.EqualTo(auto));
+                    Assert.That(boot.Death, Is.EqualTo(death));
                     Assert.That(boot.Level.Entities, Is.Not.Empty);
                     Assert.That(boot.MusicCueName, Is.Not.Empty);
                     Assert.That(boot.PackageDirectory, Is.EqualTo(directory));
                     Assert.That(boot.Views, Is.Not.Null, "the stage is drawn among the original live's views");
                     Assert.That(boot.Views.IsAuto, Is.EqualTo(auto));
+                    Assert.That(boot.Views.Death, Is.EqualTo(death));
                     Assert.That(boot.Views.MusicData.PlayStartEffectEnabled,
                         Is.EqualTo(!boot.Views.LiveSettingData.SkipsCustomMusicScoreMusicInfo), "the song's info page, as the settings say");
                     Assert.That(boot.Views.LiveSettingData.ShowAccuracyBar, Is.False);
@@ -435,6 +439,252 @@ namespace OpenSekai.Tests.EditMode
                 NextSekaiEngineSwitch.Enabled = enabled;
                 OpenSekai.NextSekai.Live.NextSekaiBoot.Take()?.Views?.ReleaseMaterialAudio();
                 Directory.Delete(directory, true);
+            }
+        }
+
+        // P3-11: inside the library the scene changes a frame or more after the start returned Started, once the
+        // loading curtain is in. A change given up then withdraws the hand-over instead of leaving it in the slot.
+        [Test]
+        public async System.Threading.Tasks.Task AbandonedNextSekaiEntryWithdrawsTheHandOver()
+        {
+            string directory = WriteDynamicStagePackage();
+            bool enabled = NextSekaiEngineSwitch.Enabled;
+            NextSekaiEngineSwitch.Enabled = true;
+            var earlier = new OpenSekai.NextSekai.Live.NextSekaiBootData();
+            OpenSekai.NextSekai.Live.NextSekaiBoot.Publish(earlier);
+            try
+            {
+                var result = await _service.StartAsync(new PlayRequest(directory, false, SceneManager.Scene.Library),
+                    CancellationToken.None);
+                Assert.That(result.Status, Is.EqualTo(PlayStartStatus.Started), result.Message);
+                Assert.That(_service.IsStarting, Is.True, "the lock is held until the scene goes");
+                Assert.That(PlayHistoryRecorder.Current, Is.SameAs(_playHistory));
+                var boot = OpenSekai.NextSekai.Live.NextSekaiBoot.Peek();
+                Assert.That(boot, Is.Not.SameAs(earlier));
+                Assert.That(boot.Views, Is.Not.Null);
+                int released = _audio.ReleaseCount;
+
+                _surface.AbandonNextSekaiEntry();
+
+                Assert.That(OpenSekai.NextSekai.Live.NextSekaiBoot.Peek(), Is.SameAs(earlier), "the earlier hand-over comes back");
+                Assert.That(boot.Views, Is.Null, "the views' skins are released with the withdrawn boot");
+                Assert.That(PlayHistoryRecorder.Current, Is.SameAs(_previousRecorder));
+                Assert.That(_audio.ReleaseCount, Is.EqualTo(released + 1));
+                Assert.That(_service.IsStarting, Is.False, "another start can begin");
+                Assert.That(_surface.SceneExitHandlers, Is.Zero);
+
+                // Once the scene has taken a boot, a late abandon leaves everything to the live.
+                var second = await _service.StartAsync(new PlayRequest(directory, false, SceneManager.Scene.Library),
+                    CancellationToken.None);
+                Assert.That(second.Status, Is.EqualTo(PlayStartStatus.Started), second.Message);
+                var taken = OpenSekai.NextSekai.Live.NextSekaiBoot.Take();
+                released = _audio.ReleaseCount;
+                _surface.AbandonNextSekaiEntry();
+                Assert.That(taken.Views, Is.Not.Null);
+                Assert.That(_audio.ReleaseCount, Is.EqualTo(released));
+                Assert.That(_service.IsStarting, Is.True);
+                taken.Views.ReleaseMaterialAudio();
+                _surface.RaiseSceneExit();
+            }
+            finally
+            {
+                NextSekaiEngineSwitch.Enabled = enabled;
+                OpenSekai.NextSekai.Live.NextSekaiBoot.Clear();
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [Test]
+        public async System.Threading.Tasks.Task DynamicStageChartsSupportConstantScrollAndPerfect()
+        {
+            string directory = WriteDynamicStagePackage();
+            bool enabled = NextSekaiEngineSwitch.Enabled;
+            NextSekaiEngineSwitch.Enabled = true;
+            try
+            {
+                var constantResult = await _service.StartAsync(
+                    new PlayRequest(directory, false, SceneManager.Scene.Library) { ConstantScroll = true },
+                    CancellationToken.None);
+                Assert.That(constantResult.Status, Is.EqualTo(PlayStartStatus.Started), constantResult.Message);
+                var constantBoot = OpenSekai.NextSekai.Live.NextSekaiBoot.Take();
+                try
+                {
+                    Assert.That(constantBoot.ConstantScroll, Is.True);
+                    Assert.That(constantBoot.Views.ConstantScroll, Is.True);
+                    Assert.That(constantBoot.Views.CustomMusicScoreRanked, Is.False);
+                }
+                finally
+                {
+                    constantBoot.Views?.ReleaseMaterialAudio();
+                    _surface.RaiseSceneExit();
+                }
+
+                var perfectResult = await _service.StartAsync(
+                    new PlayRequest(directory, false, SceneManager.Scene.Library) { Perfect = true },
+                    CancellationToken.None);
+                Assert.That(perfectResult.Status, Is.EqualTo(PlayStartStatus.Started), perfectResult.Message);
+                var perfectBoot = OpenSekai.NextSekai.Live.NextSekaiBoot.Take();
+                try
+                {
+                    Assert.That(perfectBoot.Perfect, Is.True);
+                    Assert.That(perfectBoot.Views.Perfect, Is.True);
+                }
+                finally
+                {
+                    perfectBoot.Views?.ReleaseMaterialAudio();
+                }
+            }
+            finally
+            {
+                NextSekaiEngineSwitch.Enabled = enabled;
+                OpenSekai.NextSekai.Live.NextSekaiBoot.Take()?.Views?.ReleaseMaterialAudio();
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [Test]
+        public async System.Threading.Tasks.Task DynamicStageChartsSupportPracticeAndPickAndRejectOutOfRange()
+        {
+            string directory = WriteDynamicStagePackage();
+            bool enabled = NextSekaiEngineSwitch.Enabled;
+            NextSekaiEngineSwitch.Enabled = true;
+            try
+            {
+                var template = new PracticeTemplate("test", new[] { PracticeStep.Play(1f) });
+                var practicePlan = new PracticePlan(1.0, 5.0, template, (_, _) => { },
+                    kind: PracticePlanKind.Practice);
+                var practiceResult = await _service.StartAsync(
+                    new PlayRequest(directory, false, SceneManager.Scene.Library) { Practice = practicePlan },
+                    CancellationToken.None);
+                Assert.That(practiceResult.Status, Is.EqualTo(PlayStartStatus.Started), practiceResult.Message);
+                var practiceBoot = OpenSekai.NextSekai.Live.NextSekaiBoot.Take();
+                try
+                {
+                    Assert.That(practiceBoot.Practice, Is.SameAs(practicePlan));
+                    Assert.That(practiceBoot.Views.Practice, Is.SameAs(practicePlan));
+                    Assert.That(practiceBoot.Views.MusicData.PlayStartEffectEnabled,
+                        Is.EqualTo(!practiceBoot.Views.LiveSettingData.SkipsCustomMusicScoreMusicInfo));
+                }
+                finally
+                {
+                    practiceBoot.Views?.ReleaseMaterialAudio();
+                    _surface.RaiseSceneExit();
+                }
+
+                var pickPlan = new PracticePlan(1.0, 5.0, template, (_, _) => { },
+                    kind: PracticePlanKind.Pick);
+                var pickResult = await _service.StartAsync(
+                    new PlayRequest(directory, false, SceneManager.Scene.Library) { Practice = pickPlan },
+                    CancellationToken.None);
+                Assert.That(pickResult.Status, Is.EqualTo(PlayStartStatus.Started), pickResult.Message);
+                var pickBoot = OpenSekai.NextSekai.Live.NextSekaiBoot.Take();
+                try
+                {
+                    Assert.That(pickBoot.Practice, Is.SameAs(pickPlan));
+                    Assert.That(pickBoot.Views.MusicData.PlayStartEffectEnabled, Is.False);
+                }
+                finally
+                {
+                    pickBoot.Views?.ReleaseMaterialAudio();
+                    _surface.RaiseSceneExit();
+                }
+
+                int enteredBefore = _surface.EnteredNextSekaiEngine;
+                var invalidPlan = new PracticePlan(100.0, 105.0, template, (_, _) => { },
+                    kind: PracticePlanKind.Practice);
+                var invalidResult = await _service.StartAsync(
+                    new PlayRequest(directory, false, SceneManager.Scene.Library) { Practice = invalidPlan },
+                    CancellationToken.None);
+                Assert.That(invalidResult.Status, Is.EqualTo(PlayStartStatus.Failed));
+                Assert.That(OpenSekai.NextSekai.Live.NextSekaiBoot.Peek(), Is.Null);
+                Assert.That(_surface.EnteredNextSekaiEngine, Is.EqualTo(enteredBefore));
+            }
+            finally
+            {
+                NextSekaiEngineSwitch.Enabled = enabled;
+                OpenSekai.NextSekai.Live.NextSekaiBoot.Take()?.Views?.ReleaseMaterialAudio();
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [Test]
+        public async System.Threading.Tasks.Task DynamicStageChartsAttachDanSong()
+        {
+            string directory = WriteDynamicStagePackage();
+            bool enabled = NextSekaiEngineSwitch.Enabled;
+            NextSekaiEngineSwitch.Enabled = true;
+            try
+            {
+                var danSong = new DanLiveSong(100, 80, new DanDamage(0, 1, 3, 6, 10),
+                    failOnZero: true, isLastSong: false, allowPause: false,
+                    rate: 1.25f, finish: null, exit: null, lifeChanged: null);
+                var result = await _service.StartAsync(
+                    new PlayRequest(directory, danSong, SceneManager.Scene.Library),
+                    CancellationToken.None);
+                Assert.That(result.Status, Is.EqualTo(PlayStartStatus.Started), result.Message);
+                var boot = OpenSekai.NextSekai.Live.NextSekaiBoot.Take();
+                try
+                {
+                    Assert.That(boot.DanSong, Is.SameAs(danSong));
+                    Assert.That(boot.Views.DanSong, Is.SameAs(danSong));
+                }
+                finally
+                {
+                    boot.Views?.ReleaseMaterialAudio();
+                }
+            }
+            finally
+            {
+                NextSekaiEngineSwitch.Enabled = enabled;
+                OpenSekai.NextSekai.Live.NextSekaiBoot.Take()?.Views?.ReleaseMaterialAudio();
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [Test]
+        public void DanSongPreparationAcceptsScoredDynamicStageAndRejectsDecorationOnlyChart()
+        {
+            string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),
+                "OpenSekai-dan-prep-" + Guid.NewGuid().ToString("N"))).FullName;
+            bool enabled = NextSekaiEngineSwitch.Enabled;
+            NextSekaiEngineSwitch.Enabled = true;
+            try
+            {
+                var packages = new SongPackageManager(Path.Combine(root, "packages"));
+                var scored = packages.CreateNewEntry();
+                var scoredManifest = JObject.Parse(File.ReadAllText(Path.Combine(_fixtureDirectory, "manifest.json")));
+                scoredManifest["chartFormat"] = "next-rush";
+                File.WriteAllText(scored.ManifestPath, scoredManifest.ToString());
+                File.Copy(Path.Combine(_fixtureDirectory, "audio.wav"), Path.Combine(scored.RootDirectory, "audio.wav"), overwrite: true);
+                File.Copy(Path.GetFullPath("Tools/fixtures/next-sekai-stage/arc-test/level-data.json.gz"),
+                    Path.Combine(scored.RootDirectory, "score.json"), overwrite: true);
+
+                var decoration = packages.CreateNewEntry();
+                var decorManifest = JObject.Parse(File.ReadAllText(Path.Combine(_fixtureDirectory, "manifest.json")));
+                decorManifest["chartFormat"] = "next-rush";
+                File.WriteAllText(decoration.ManifestPath, decorManifest.ToString());
+                File.Copy(Path.Combine(_fixtureDirectory, "audio.wav"), Path.Combine(decoration.RootDirectory, "audio.wav"), overwrite: true);
+                File.WriteAllText(Path.Combine(decoration.RootDirectory, "score.json"), @"{'bgmOffset':0,'entities':[
+                    {'archetype':'Initialization','data':[{'name':'revision','value':2}]},
+                    {'archetype':'Stage','name':'stage','data':[]},
+                    {'archetype':'#BPM_CHANGE','data':[{'name':'#BEAT','value':0},{'name':'#BPM','value':120}]},
+                    {'archetype':'FakeNormalTapNote','data':[{'name':'#BEAT','value':2},{'name':'lane','value':0},{'name':'size','value':1}]}]}"
+                    .Replace('\'', '"'));
+
+                var items = packages.RescanItems();
+                SongPackageItem scoredItem = System.Linq.Enumerable.Single(items, i => i.Entry.RootDirectory == scored.RootDirectory);
+                SongPackageItem decorItem = System.Linq.Enumerable.Single(items, i => i.Entry.RootDirectory == decoration.RootDirectory);
+
+                var installer = new SonolusLevelInstaller(packages, Path.Combine(root, "index"), Path.Combine(root, "staging"));
+                using var preparation = new DanSongPreparation(installer, Path.Combine(root, "pinned"));
+
+                Assert.That(preparation.HasPlayableNotes(scoredItem.Entry), Is.True);
+                Assert.That(preparation.HasPlayableNotes(decorItem.Entry), Is.False);
+            }
+            finally
+            {
+                NextSekaiEngineSwitch.Enabled = enabled;
+                Directory.Delete(root, true);
             }
         }
 
@@ -614,9 +864,16 @@ namespace OpenSekai.Tests.EditMode
 
             public void EnterCore() => PushLiveLoading();
 
-            public void EnterNextSekaiEngine() => EnteredNextSekaiEngine++;
+            public void EnterNextSekaiEngine(Action onAbandoned)
+            {
+                EnteredNextSekaiEngine++;
+                AbandonNextSekaiEntry = onAbandoned;
+            }
 
             public int EnteredNextSekaiEngine { get; private set; }
+
+            /// <summary>What the curtain calls when the deferred scene change is given up.</summary>
+            public Action AbandonNextSekaiEntry { get; private set; }
             public void PushLiveLoading()
             {
                 if (FailOnPush)

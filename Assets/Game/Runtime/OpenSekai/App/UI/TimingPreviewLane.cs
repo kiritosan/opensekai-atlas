@@ -26,9 +26,15 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal sealed class TimingPreviewLane : MonoBehaviour
     {
-        /// <summary>Seconds between notes: 120 BPM.</summary>
-        internal const double BEAT = 0.5d;
-        private const int BEATS_PER_LOOP = 8;
+        // Sparse clicks let calibration distinguish a late tap from an early tap on the next beat.
+        internal const double BEAT = 2d;
+
+        /// <summary>
+        /// How far from a note a tap still counts for it. A passed note stays on the line this long, so a tap
+        /// that counts always has a note drawn to count against, and its outline lands on the lane.
+        /// </summary>
+        internal const double CALIBRATION_MATCH_SECONDS = 0.9d;
+        private const int BEATS_PER_LOOP = 4;
         private const int BEATS_PER_BAR = 4;
 
         // The part of the live's space the lane shows: the vanishing point at the top, some lane under the line.
@@ -38,7 +44,7 @@ namespace OpenSekai.App.UI
         private const int NOTE_FIRST_LANE = 4;
         private const int NOTE_LANES = 4;
 
-        /// <summary>Notes in view at once: the slowest speed shows 4 s, eight beats, plus the ones passing the line.</summary>
+        /// <summary>Notes in view at once, including those passing the line.</summary>
         private const int NOTE_POOL = 12;
         private const int MARKERS = 4;
         private const float MARKER_SECONDS = 0.6f;
@@ -205,6 +211,10 @@ namespace OpenSekai.App.UI
 
         private async UniTaskVoid LoadHitSoundsAsync(int load)
         {
+            // Not in the opening frame: finding the sounds opens the pack store. A close straight after the open
+            // drops the load before it starts.
+            await UniTask.Yield(PlayerLoopTiming.Update);
+            if (load != _hitLoad) return;
             for (int i = 0; i < _hitClips.Length; i++)
             {
                 AudioClip clip = await LiveHitClip.LoadAsync(_hitSlots[i], _hitCues[i], "[TimingPreview]", () => load != _hitLoad);
@@ -334,11 +344,12 @@ namespace OpenSekai.App.UI
             if (!_running) return;
             double now = Time.realtimeSinceStartupAsDouble;
             Reconcile(now);
-            float view = _compensation.ViewTime(Timeline(ClockAt(now)));
+            float timeline = Timeline(ClockAt(now));
+            float view = _compensation.ViewTime(timeline);
             if (!_covered && Time.frameCount > _uncoveredFrame) ReadTaps(now);
             float scale = Scale();
             if (!Mathf.Approximately(scale, _layoutScale)) Layout(scale);
-            PlaceNotes(view, scale);
+            PlaceNotes(view, _compensation.LogicTime(timeline), scale);
             UpdateMarkers(scale);
         }
 
@@ -432,15 +443,22 @@ namespace OpenSekai.App.UI
             if (!_synced) return;
             float timeline = Timeline(ClockAt(inputTime));
             float logic = _compensation.LogicTime(timeline);
-            if (!TapCalibration.TryMatch(logic, BEAT, out long note, out double error) || note < 1 || WasHit(note)) return;
+            if (!TapCalibration.TryMatch(logic, BEAT, out long note, out double error, CALIBRATION_MATCH_SECONDS)
+                || note < 1 || WasHit(note)) return;
+
+            // A note not on screen yet (a fast flow brings it in later than the match window opens, and the cover
+            // hides its top) is not what the finger was aimed at: such a tap is a tap on an empty lane. Without a
+            // note look nothing is drawn and the click track alone is the target.
+            float view = _compensation.ViewTime(timeline);
+            if (_look != null && !IsShown(note, view, _offsetTime, CoverY)) return;
 
             _hits[_nextHit] = note;
             _nextHit = (_nextHit + 1) % HIT_MEMORY;
             int grade = TapCalibration.GradeOf(error);
             if (grade < _hitClips.Length && _hitClips[grade] != null) _hitSource.PlayOneShot(_hitClips[grade]);
 
-            // Where the note was drawn when the finger came down: above the line early, below it late.
-            if (_look != null && NotePlace(note, _compensation.ViewTime(timeline), out float y, out float progress))
+            // Where the note was drawn when the finger came down: above the line early, on it late.
+            if (_look != null && NotePlace(note, view, out float y, out float progress))
             {
                 ref Marker marker = ref _markers[_nextMarker];
                 _nextMarker = (_nextMarker + 1) % MARKERS;
@@ -515,30 +533,60 @@ namespace OpenSekai.App.UI
             return start * pixel + (at - start) / middle * (size - (start + end) * pixel);
         }
 
-        /// <summary>Where note <paramref name="index"/> is drawn at <paramref name="view"/>, as a live draws it.</summary>
-        private bool NotePlace(long index, float view, out float y, out float progress)
+        private bool NotePlace(long index, float view, out float y, out float progress) =>
+            NotePlace(index, view, _offsetTime, out y, out progress);
+
+        /// <summary>
+        /// Where note <paramref name="index"/> is drawn at <paramref name="view"/>, as a live draws it on its way
+        /// to the line, <paramref name="offsetTime"/> seconds in view. Once past the line it waits on it: a live
+        /// would have dropped it after its Bad window, but here a tap still counts for it until
+        /// <see cref="CALIBRATION_MATCH_SECONDS"/> (<see cref="IsPending"/>).
+        /// </summary>
+        internal static bool NotePlace(long index, float view, float offsetTime, out float y, out float progress)
         {
-            float linear = (view + _offsetTime - (float)(index * BEAT)) / _offsetTime;
-            progress = LiveConfig.GetNoteViewProgress(linear);
+            float linear = (view + offsetTime - (float)(index * BEAT)) / offsetTime;
+            progress = Mathf.Min(LiveConfig.GetNoteViewProgress(linear), 1f);
             y = Mathf.LerpUnclamped(LiveConfig.SpawnPosition.y, JudgeY, progress);
             return progress > 0f;
         }
 
+        /// <summary>
+        /// Whether note <paramref name="index"/>, not yet hit, is still pending: until a tap can no longer count for
+        /// it (it is drawn while pending and on screen, <c>IsPending &amp;&amp; IsShown</c>). Not only while a live would show it: a tap counted against a note no longer drawn would be a tap on
+        /// an empty lane, and a note still drawn that no tap can count for would be a target nothing hits. So the
+        /// question is asked on the clock taps are matched on (<paramref name="logic"/>, the judge clock
+        /// <see cref="Tap"/> passes to <see cref="TapCalibration.TryMatch"/>), not on the view clock, which leads it
+        /// by the visual latency and the judge offset.
+        /// </summary>
+        internal static bool IsPending(long index, float logic) => logic - index * BEAT <= CALIBRATION_MATCH_SECONDS;
+
+        /// <summary>
+        /// Whether note <paramref name="index"/> is on screen at <paramref name="view"/>: come in from the top and
+        /// below the cover at <paramref name="coverY"/> (live units). Before that a tap does not count for it; after
+        /// it reaches the line it waits there (<see cref="NotePlace(long, float, float, out float, out float)"/>) for
+        /// as long as <see cref="IsPending"/> says.
+        /// </summary>
+        internal static bool IsShown(long index, float view, float offsetTime, float coverY) =>
+            NotePlace(index, view, offsetTime, out float y, out _) && y <= coverY + 1e-4f;
+
+        /// <summary>The y of the judgement line, in live units.</summary>
+        internal static float LineY => JudgeY;
+
         private float CoverY => LiveUtility.CalcNoteShowRatePosition(_showRate, LiveConfig.SpawnPosition, new Vector2(0f, JudgeY)).y;
 
-        private void PlaceNotes(float view, float scale)
+        private void PlaceNotes(float view, float logic, float scale)
         {
             int used = 0;
             if (_synced && _look != null)
             {
                 float coverY = CoverY;
-                long first = Math.Max(1L, (long)Math.Floor((view - 0.2d) / BEAT));
+                long first = Math.Max(1L, (long)Math.Floor((Math.Min(view, logic) - CALIBRATION_MATCH_SECONDS) / BEAT));
                 long last = (long)Math.Ceiling((view + _offsetTime) / BEAT);
                 for (long note = first; note <= last && used < NOTE_POOL; note++)
                 {
-                    // A live drops a note the moment it is hit, and a missed one after its Bad window.
-                    if (WasHit(note) || view - note * BEAT > TapCalibration.MATCH_WINDOW_SECONDS) continue;
-                    if (!NotePlace(note, view, out float y, out float progress) || y > coverY + 1e-4f) continue;
+                    // A note goes the moment it is hit, and a missed one once a tap can no longer count for it.
+                    if (WasHit(note) || !IsPending(note, logic) || !IsShown(note, view, _offsetTime, coverY)) continue;
+                    NotePlace(note, view, out float y, out float progress);
                     Pose(used, y, progress, scale);
                     _notes[used++].enabled = true;
                 }

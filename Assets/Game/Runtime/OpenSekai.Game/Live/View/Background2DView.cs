@@ -1,4 +1,5 @@
 using System.IO;
+using OpenSekai.Shared.Diagnostics;
 using Sekai.Core.Live;
 using OpenSekai.Shared.Packages;
 using UnityEngine;
@@ -17,8 +18,13 @@ namespace Sekai.Live
 		private const string MOVIE_QUAD_NAME = "OpenSekaiMovieQuad";
 		private const int DEFAULT_MOVIE_TEXTURE_WIDTH = 1920;
 		private const int DEFAULT_MOVIE_TEXTURE_HEIGHT = 1080;
+		private const int STAGE_GLOW_TEXTURE_SIZE = 256;
+		private const float DEEP_SPACE_GLOW_REFRESH_SECONDS = 0.1f;
+		private const int STAGE_GLOW_BAKE_PASS = 1;
 		private static readonly int _stageModeId = Shader.PropertyToID("_StageMode");
 		private static readonly int _stageTimeId = Shader.PropertyToID("_StageTime");
+		private static readonly int _stageGlowTexId = Shader.PropertyToID("_StageGlowTex");
+		private static readonly int _useGlowTexId = Shader.PropertyToID("_UseGlowTex");
 
 		[UnityEngine.Serialization.FormerlySerializedAs("_movieCamera")]
 		[SerializeField]
@@ -70,6 +76,9 @@ namespace Sekai.Live
 		private string _moviePlaybackPath;
 		private Material _defaultBackgroundMaterial;
 		private Material _stageMaterial;
+		private RenderTexture _stageGlowTexture;
+		private bool _stageGlowIsDynamic;
+		private float _lastGlowBakeTime;
 		private bool _backgroundMoving;
 		private bool _backgroundPaused;
 		private float _backgroundClock;
@@ -140,7 +149,9 @@ namespace Sekai.Live
 			_stageMaterial.SetFloat(_stageModeId, stage.Mode);
 			_backgroundClock = LiveStages.STILL_TIME;
 			_backgroundPaused = false;
-			_stageMaterial?.SetFloat(_stageTimeId, _backgroundClock);
+			_stageMaterial.SetFloat(_stageTimeId, _backgroundClock);
+			_stageGlowIsDynamic = stage.Id == LiveStages.DEEP_SPACE;
+			BakeStageGlow();
 			_backgroundMoving = _baseController?.Settings?.LiveBackgroundMotion ?? true;
 			LiveStageFloor floor = LoadStageFloor();
 			if (floor == null || !TrySetupComposition(floor))
@@ -150,7 +161,58 @@ namespace Sekai.Live
 			}
 			RenderStage();
 			gameObject.SetActive(_backgroundMoving);
+			SetContinuousStageCameraEnabled(_backgroundMoving && !_backgroundPaused);
+			LogStageDiagnostics(stage.Id, stage.Mode);
 			return true;
+		}
+
+		private void BakeStageGlow()
+		{
+			if (_stageMaterial == null)
+			{
+				return;
+			}
+
+			using (FrameSpans.Measure("stage:glowBake"))
+			{
+				if (_stageGlowTexture == null)
+				{
+					_stageGlowTexture = new RenderTexture(STAGE_GLOW_TEXTURE_SIZE, STAGE_GLOW_TEXTURE_SIZE, 0, RenderTextureFormat.ARGB32)
+					{
+						name = "OpenSekai Stage Glow",
+						filterMode = FilterMode.Bilinear,
+						wrapMode = TextureWrapMode.Clamp
+					};
+					_stageGlowTexture.Create();
+				}
+
+				Graphics.Blit(null, _stageGlowTexture, _stageMaterial, STAGE_GLOW_BAKE_PASS);
+				_stageMaterial.SetTexture(_stageGlowTexId, _stageGlowTexture);
+				_stageMaterial.SetFloat(_useGlowTexId, 1f);
+				_lastGlowBakeTime = _backgroundClock;
+			}
+		}
+
+		private void SetContinuousStageCameraEnabled(bool active)
+		{
+			if (jacketCamera == null)
+			{
+				return;
+			}
+
+			if (active && _stageMaterial != null && _baseController?.BackgroundTexture != null)
+			{
+				jacketCamera.targetTexture = _baseController.BackgroundTexture;
+				if (jacketCamera.depth >= 0f)
+				{
+					jacketCamera.depth = -50f;
+				}
+				jacketCamera.enabled = true;
+			}
+			else
+			{
+				jacketCamera.enabled = false;
+			}
 		}
 
 		/// <summary>The stage on the default background's sprite and placement; null when that sprite cannot be read.</summary>
@@ -169,6 +231,14 @@ namespace Sekai.Live
 		private void ClearStage()
 		{
 			_backgroundMoving = false;
+			_stageGlowIsDynamic = false;
+			SetContinuousStageCameraEnabled(false);
+			if (_stageGlowTexture != null)
+			{
+				_stageGlowTexture.Release();
+				Destroy(_stageGlowTexture);
+				_stageGlowTexture = null;
+			}
 			if (_stageMaterial == null)
 			{
 				return;
@@ -193,11 +263,40 @@ namespace Sekai.Live
 				_backgroundMoving = _composition.HasMotion && (_baseController?.Settings?.LiveBackgroundMotion ?? true);
 				RenderComposition();
 				gameObject.SetActive(_backgroundMoving);
+				LogStageDiagnostics("pack", 0);
 				return;
 			}
 			SetupJacket();
 			RenderJacketBackground();
 			gameObject.SetActive(false);
+			LogStageDiagnostics("static", 0);
+		}
+
+		private void LogStageDiagnostics(string stageId, int stageMode)
+		{
+			if (!FrameSpans.Active)
+			{
+				return;
+			}
+
+			RenderTexture bg = _baseController?.BackgroundTexture;
+			string bgInfo = bg != null ? bg.width + "x" + bg.height + "(d" + bg.depth + ")" : "null";
+			string glowInfo = _stageGlowTexture != null ? _stageGlowTexture.width + "x" + _stageGlowTexture.height : "none";
+			int renderRes = _baseController?.Settings?.RenderResolution ?? -1;
+			bool camEnabled = jacketCamera != null && jacketCamera.enabled;
+			bool camHdr = jacketCamera != null && jacketCamera.allowHDR;
+			bool camMsaa = jacketCamera != null && jacketCamera.allowMSAA;
+			LiveTrace.WritePerformance("[StageDiag] stage=" + stageId
+				+ " mode=" + stageMode
+				+ " motion=" + (_backgroundMoving ? 1 : 0)
+				+ " glowDyn=" + (_stageGlowIsDynamic ? 1 : 0)
+				+ " glowRT=" + glowInfo
+				+ " bgRT=" + bgInfo
+				+ " screen=" + Screen.width + "x" + Screen.height
+				+ " renderRes=" + renderRes
+				+ " jacketCam=" + (camEnabled ? 1 : 0)
+				+ "(hdr=" + (camHdr ? 1 : 0) + ",msaa=" + (camMsaa ? 1 : 0) + ")"
+				+ " comp=" + (_composition != null ? 1 : 0));
 		}
 
 		/// <summary>
@@ -273,7 +372,6 @@ namespace Sekai.Live
 			}
 		}
 
-		/// <summary>Reads the default background's bundle ahead of <see cref="OnLoad"/>, which then finds it loaded.</summary>
 		/// <summary>Reads the default background sprite on Unity's loading thread, so the first live view does not read it in its frame.</summary>
 		internal static Awaitable WarmDefaultBackgroundAsync(System.Threading.CancellationToken token) =>
 			AssetBundleUtility.PreloadAssetsAsync<Sprite>(DEFAULT_BACKGROUND_BUNDLE_NAME, new[] { DEFAULT_BACKGROUND_ASSET_NAME }, token);
@@ -322,20 +420,51 @@ namespace Sekai.Live
 				return;
 			}
 
-			// Unscaled and capped: a hitch while the chart loads must not throw the stage forward.
+			// Unscaled and capped: a hitch while the chart loads must not throw the background forward.
 			_backgroundClock += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-			_stageMaterial?.SetFloat(_stageTimeId, _backgroundClock);
-			// Slow resource-pack motion only needs a 30 Hz backdrop. Keep the shop shader's redraw cadence.
+			bool resized = Screen.width != _lastRenderedScreenWidth || Screen.height != _lastRenderedScreenHeight;
 			if (_stageMaterial == null)
 			{
+				// Pack motion without a shop stage only needs a 30 Hz backdrop.
 				int frame = Mathf.FloorToInt(_backgroundClock * 30f);
-				if (frame == _lastPackMotionFrame) return;
-				_lastPackMotionFrame = frame;
+				if (frame != _lastPackMotionFrame || resized)
+				{
+					_lastPackMotionFrame = frame;
+					RenderComposition();
+				}
+				return;
 			}
-			// The jacket root and movie visibility were set when
-			// the scene was set up and do not change while it moves.
-			if (_composition != null) RenderComposition();
-			else RenderJacketBackground(prepared: true);
+
+			using (FrameSpans.Measure("stage:update"))
+			{
+				_stageMaterial.SetFloat(_stageTimeId, _backgroundClock);
+
+				// Static-glow stages reuse their baked 256x256 glow RT for the entire live; deepSpace's
+				// slow-drifting clouds only need a lazy refresh every 0.1s.
+				if (_stageGlowIsDynamic && _backgroundClock - _lastGlowBakeTime >= DEEP_SPACE_GLOW_REFRESH_SECONDS)
+				{
+					BakeStageGlow();
+				}
+
+				// Let URP render jacketCamera on its normal frame schedule instead of calling Camera.Render()
+				// inside Update(), which triggered a separate synchronous RenderGraph pass every frame.
+				if (resized)
+				{
+					if (_composition != null)
+					{
+						RenderComposition();
+					}
+					else
+					{
+						RenderJacketBackground(prepared: true);
+					}
+				}
+				else
+				{
+					_composition?.ApplyMotion(_backgroundClock);
+				}
+				SetContinuousStageCameraEnabled(true);
+			}
 		}
 
 		public override void MusicStart(float musicTime)
@@ -383,6 +512,11 @@ namespace Sekai.Live
 		public override void Pause()
 		{
 			_backgroundPaused = true;
+			if (_backgroundMoving)
+			{
+				// Reuse the already-rendered BackgroundTexture pixels while paused.
+				SetContinuousStageCameraEnabled(false);
+			}
 			if (_movieModeActive && _videoPlayer != null && _videoPlayer.isPlaying)
 			{
 				_videoPlayer.Pause();
@@ -392,6 +526,10 @@ namespace Sekai.Live
 		public override void Resume(float musicTime)
 		{
 			_backgroundPaused = false;
+			if (_backgroundMoving)
+			{
+				SetContinuousStageCameraEnabled(true);
+			}
 			// A pause before the music started (the run-in) must not start the movie early.
 			if (!_movieModeActive || !_movieStarted)
 			{
@@ -406,6 +544,10 @@ namespace Sekai.Live
 		public override void Retry()
 		{
 			_backgroundPaused = false;
+			if (_backgroundMoving)
+			{
+				SetContinuousStageCameraEnabled(true);
+			}
 			if (!_movieModeActive)
 			{
 				return;
@@ -423,6 +565,8 @@ namespace Sekai.Live
 
 		public override void Finish()
 		{
+			_backgroundPaused = true;
+			SetContinuousStageCameraEnabled(false);
 			StopMovie();
 		}
 

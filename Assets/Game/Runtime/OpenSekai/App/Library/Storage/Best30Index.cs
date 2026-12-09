@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 
 namespace OpenSekai.App.Library
@@ -79,7 +80,9 @@ namespace OpenSekai.App.Library
             if (play.AutoCount != 0) return RankingEligibility.Auto;
             if (play.EndReason != PlayResultKind.Completed || play.Life <= 0) return RankingEligibility.Incomplete;
             if (string.IsNullOrWhiteSpace(play.ScoreKey)) return RankingEligibility.MissingChart;
-            if (play.PlayLevel <= 0 || play.TotalComboCount <= 0 || play.TotalScore < 0)
+            // A level past the cap is history written before the cap existed: it never reaches the manifest now.
+            if (play.PlayLevel <= 0 || play.PlayLevel > SongPackageManifest.MAX_PLAY_LEVEL || play.TotalComboCount <= 0 ||
+                play.TotalScore < 0)
                 return RankingEligibility.InvalidChart;
             if (!play.Ranked) return RankingEligibility.Unranked;
             return RankingRules.ReachesRankC(play.TotalScore, play.MaximumScore)

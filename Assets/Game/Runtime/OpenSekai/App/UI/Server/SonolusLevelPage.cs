@@ -35,6 +35,7 @@ namespace OpenSekai.App.UI
 
         private readonly SonolusSession _session;
         private readonly Func<string, CancellationToken, UniTask<SonolusLevelDetails>> _getDetails;
+        private readonly Func<string, CancellationToken, UniTask<SonolusLevelDetails>> _refreshDetails;
         private SonolusLevel _level;
         private SonolusLevelDetails _details;
 
@@ -92,17 +93,23 @@ namespace OpenSekai.App.UI
         private bool _recordsMore;
         private Button _recordsMoreButton;
         private int _recordCount;
+        private bool _previewByHand;
+
+        /// <summary>Each leaderboard's first page as shown, for this level page's life.</summary>
+        private readonly Dictionary<string, KeptRecords> _firstRecords = new Dictionary<string, KeptRecords>(StringComparer.Ordinal);
 
         internal SonolusLevelPage(ServerScreen screen, SonolusSession session, SonolusLevel level,
             Func<string, CancellationToken, UniTask<SonolusLevelDetails>> getDetails = null) : base(screen, "SonolusLevel")
         {
             _session = session;
             _getDetails = getDetails ?? session.Client.GetLevelAsync;
+            _refreshDetails = getDetails ?? session.Client.RefreshLevelAsync;
             _level = level;
             RectTransform bar = ServerWidgets.TopBar(Root, "谱面详情", screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out float rightInset);
+            subtitle.richText = false;
             subtitle.text = session.Title;
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
-            Button refresh = ServerWidgets.IconButton(bar, "Refresh", LibraryIcon.Refresh, LoadDetails);
+            Button refresh = ServerWidgets.IconButton(bar, "Refresh", LibraryIcon.Refresh, RefreshDetails);
             LibraryWidgets.Place((RectTransform)refresh.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f), new Vector2(height, height));
             ServerWidgets.CopyLinkButton(bar, screen, () => _session.Address.LevelPage(_level.Name), rightInset + height + 16f);
 
@@ -155,6 +162,8 @@ namespace OpenSekai.App.UI
             _progressFill.rectTransform.offsetMax = Vector2.zero;
             _progressTrack.gameObject.SetActive(false);
             _state = LibraryWidgets.Label("State", left, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
+            // Its reasons quote the server's engine title (P3-23).
+            _state.richText = false;
             _state.textWrappingMode = TextWrappingModes.Normal;
             _state.overflowMode = TextOverflowModes.Ellipsis;
             _state.maxVisibleLines = 2;
@@ -169,6 +178,7 @@ namespace OpenSekai.App.UI
 
             _title = LibraryUi.CreateText("Title", right, string.Empty, LibraryTheme.FontSize.DETAIL_TITLE, FontStyles.Bold, TextAlignmentOptions.TopLeft);
             _title.color = LibraryTheme.Colors.TextPrimary;
+            _title.richText = false;
             _title.textWrappingMode = TextWrappingModes.Normal;
             _title.overflowMode = TextOverflowModes.Ellipsis;
             _title.maxVisibleLines = 2;
@@ -334,7 +344,7 @@ namespace OpenSekai.App.UI
             {
                 bool supported = SonolusLevelInstaller.IsSupported(_level, out _);
                 PlaceChip(_chips, ServerWidgets.Chip(_chips, engine, null, LibraryTheme.Colors.Hairline,
-                    supported ? LibraryTheme.Colors.TextSecondary : LibraryTheme.Colors.Warning, out float w2), x, w2);
+                    supported ? LibraryTheme.Colors.TextSecondary : LibraryTheme.Colors.Warning, out float w2, richText: false), x, w2);
             }
         }
 
@@ -360,7 +370,7 @@ namespace OpenSekai.App.UI
                 }
 
                 RectTransform chip = ServerWidgets.Chip(_tags, text ?? string.Empty, icon, LibraryTheme.Colors.Control,
-                    LibraryTheme.Colors.TextSecondary, out float width);
+                    LibraryTheme.Colors.TextSecondary, out float width, richText: false);
                 _tagChips.Add((chip, width));
             }
 
@@ -419,19 +429,24 @@ namespace OpenSekai.App.UI
         {
             TextMeshProUGUI name = LibraryWidgets.Label("Caption-" + caption, parent, caption, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(name.rectTransform, 0f, 0f, top, 34f);
-            TextMeshProUGUI value = LibraryWidgets.Label("Credit-" + caption, parent, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
+            TextMeshProUGUI value = ServerWidgets.ServerLabel("Credit-" + caption, parent, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.TopStrip(value.rectTransform, 92f, 0f, top, 34f);
             return value;
         }
 
-        private void LoadDetails()
+        private void LoadDetails() => LoadDetails(_getDetails);
+
+        private void RefreshDetails() => LoadDetails(_refreshDetails);
+
+        private void LoadDetails(Func<string, CancellationToken, UniTask<SonolusLevelDetails>> getDetails)
         {
             Cancel(ref _detailLoad);
             _detailLoad = new CancellationTokenSource();
-            LoadDetailsAsync(_detailLoad.Token).Forget();
+            LoadDetailsAsync(getDetails, _detailLoad.Token).Forget();
         }
 
-        private async UniTaskVoid LoadDetailsAsync(CancellationToken cancellationToken)
+        private async UniTaskVoid LoadDetailsAsync(Func<string, CancellationToken, UniTask<SonolusLevelDetails>> getDetails,
+            CancellationToken cancellationToken)
         {
             if (_details == null)
             {
@@ -441,12 +456,15 @@ namespace OpenSekai.App.UI
 
             try
             {
-                SonolusLevelDetails details = await _getDetails(_level.Name, cancellationToken);
+                SonolusLevelDetails details = await getDetails(_level.Name, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 await Screen.Installer.ObserveRankAsync(_session.Address, details.Level, cancellationToken);
+                await Screen.Installer.CheckLegacyInstallationAsync(_session.Address, details.Level, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 _details = details;
                 _detailStatus.Hide();
+                // Only a new address restarts the cover: a changed declaration alone would abort the
+                // download in flight and ask again for the same URL.
                 bool coverChanged = details.Level.Cover?.Url != _level.Cover?.Url;
                 ShowLevel(details.Level);
                 TryAutoPreview();
@@ -469,17 +487,18 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (SonolusException exception)
+            catch (Exception exception)
             {
+                string message = SonolusException.MessageOf(exception);
                 if (_details == null)
                 {
-                    _detailError = exception.Message;
+                    _detailError = message;
                     ShowDetailStatus();
                     UpdateActions();
                 }
                 else
                 {
-                    Screen.ShowToast(exception.Message);
+                    Screen.ShowToast(message);
                 }
             }
         }
@@ -508,7 +527,7 @@ namespace OpenSekai.App.UI
             RectTransform row = ServerWidgets.ListItem(_descriptionContent, "Meta-" + caption, 32f);
             TextMeshProUGUI name = LibraryWidgets.Label("Caption", row, caption, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.Inset(name.rectTransform, 0f, 0f, 0f, 0f);
-            TextMeshProUGUI text = LibraryWidgets.Label("Value", row, value, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextSecondary);
+            TextMeshProUGUI text = ServerWidgets.ServerLabel("Value", row, value, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.Inset(text.rectTransform, 120f, 0f, 0f, 0f);
         }
 
@@ -542,6 +561,11 @@ namespace OpenSekai.App.UI
             }
             catch (OperationCanceledException)
             {
+            }
+            catch (Exception exception)
+            {
+                // RemoteCovers turns a bad cover into a placeholder; anything else is a gap to log.
+                Debug.LogException(exception);
             }
         }
 
@@ -589,6 +613,10 @@ namespace OpenSekai.App.UI
             {
                 ServerWidgets.SetLabelledButton(_download, "更新", LibraryIcon.Refresh, LibraryTheme.Colors.Control, LibraryTheme.Colors.Warning);
             }
+            else if (state == SonolusInstallState.NeedsRepair)
+            {
+                ServerWidgets.SetLabelledButton(_download, "重新下载", LibraryIcon.Refresh, LibraryTheme.Colors.Control, LibraryTheme.Colors.Warning);
+            }
             else
             {
                 ServerWidgets.SetLabelledButton(_download, "下载", LibraryIcon.Download, LibraryTheme.Colors.Control,
@@ -622,6 +650,10 @@ namespace OpenSekai.App.UI
             else if (state == SonolusInstallState.Outdated)
             {
                 SetState("服务器上的谱面已更新。点「更新」替换曲库中的旧曲包。", LibraryTheme.Colors.Warning);
+            }
+            else if (state == SonolusInstallState.NeedsRepair)
+            {
+                SetState("上次保留的文件未通过校验。点「重新下载」检查服务器上的文件。", LibraryTheme.Colors.Warning);
             }
             else
             {
@@ -707,7 +739,12 @@ namespace OpenSekai.App.UI
 
         private void StartInstall(bool temporary)
         {
-            string action = temporary ? "临时游玩" : InstallState == SonolusInstallState.Outdated ? "更新" : "下载";
+            string action = temporary ? "临时游玩" : InstallState switch
+            {
+                SonolusInstallState.Outdated => "更新",
+                SonolusInstallState.NeedsRepair => "重新下载",
+                _ => "下载",
+            };
             _preparingPlay = temporary;
             _install = new CancellationTokenSource();
             UpdateActions();
@@ -823,6 +860,7 @@ namespace OpenSekai.App.UI
             if (preview.IsPlaying || preview.IsLoading)
             {
                 UiSound.Play(UiCue.Press);
+                _previewByHand = false;
                 preview.Stop();
                 OnPreviewState(false);
                 return;
@@ -836,12 +874,24 @@ namespace OpenSekai.App.UI
             }
 
             UiSound.Play(UiCue.Press);
+            _previewByHand = true;
             preview.Play(_session.Address, _level);
             ServerWidgets.SetLabelledButton(_preview, "加载试听…", LibraryIcon.Wave, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
         }
 
         private void OnPreviewState(bool playing)
         {
+            // A preview asked for by hand that could not start says why; the one that starts by itself stays quiet.
+            if (!playing && _previewByHand && _presented && Screen.Preview.LastFailure != null && !Screen.Preview.IsLoading)
+            {
+                Screen.ShowToast("无法试听：" + Screen.Preview.LastFailure);
+            }
+
+            if (!playing)
+            {
+                _previewByHand = false;
+            }
+
             if (playing)
             {
                 ServerWidgets.SetLabelledButton(_preview, "停止试听", LibraryIcon.Close, LibraryTheme.Colors.ControlActive, _accent);
@@ -872,7 +922,7 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                status.ShowError(_detailError, LoadDetails);
+                status.ShowError(_detailError, RefreshDetails);
             }
         }
 
@@ -955,7 +1005,10 @@ namespace OpenSekai.App.UI
                     AddComment(comment);
                 }
 
-                _commentsMore = page.Items.Count > 0 && page.HasMoreAfter(_commentPage);
+                // Each page is a tap, yet rows still end: at a cursor that does not move or past the row limit (P2-11).
+                _commentsMore = page.Items.Count > 0 && page.HasMoreAfter(_commentPage)
+                    && !(page.UsesCursor && string.Equals(page.Cursor, _commentCursor, StringComparison.Ordinal))
+                    && _commentsContent.childCount < SonolusLimits.DETAIL_ROWS;
                 _commentCursor = page.UsesCursor ? page.Cursor : null;
                 _commentPage++;
                 if (_commentsContent.childCount == 0)
@@ -975,13 +1028,14 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (SonolusException exception)
+            catch (Exception exception)
             {
                 _commentLoad?.Dispose();
                 _commentLoad = null;
+                string message = SonolusException.MessageOf(exception);
                 if (_commentsContent.childCount == 0)
                 {
-                    _commentsStatus.ShowError(exception.Message, () =>
+                    _commentsStatus.ShowError(message, () =>
                     {
                         _commentsStarted = false;
                         StartComments();
@@ -990,7 +1044,7 @@ namespace OpenSekai.App.UI
                 else
                 {
                     SetMoreButton(_commentsMoreButton, "重试", true);
-                    Screen.ShowToast(exception.Message);
+                    Screen.ShowToast(message);
                 }
             }
         }
@@ -1013,7 +1067,7 @@ namespace OpenSekai.App.UI
             RectTransform header = ServerWidgets.ListItem(item, "Header", 30f);
             Image avatar = LibraryWidgets.Icon(header, LibraryIcon.User, LibraryTheme.Colors.TextMuted, 24f);
             LibraryWidgets.Place(avatar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(24f, 24f));
-            TextMeshProUGUI author = LibraryWidgets.Label("Author", header, comment.Author, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            TextMeshProUGUI author = ServerWidgets.ServerLabel("Author", header, comment.Author, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.Inset(author.rectTransform, 34f, 0f, 200f, 0f);
             TextMeshProUGUI time = LibraryWidgets.Label("Time", header, ServerWidgets.DescribeTime(comment.Time), LibraryTheme.FontSize.CAPTION,
                 LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Right);
@@ -1043,16 +1097,19 @@ namespace OpenSekai.App.UI
                 _board = 0;
             }
 
-            _boardDropdown.SetOptions(titles, _board, index =>
-            {
-                if (index != _board)
-                {
-                    _board = index;
-                    SetupBoards();
-                    RestartRecords();
-                }
-            });
+            _boardDropdown.SetOptions(titles, _board, SelectBoard);
             _boardDropdown.SetAccent(_accent);
+        }
+
+        /// <summary>Shows another leaderboard, as picked from the 榜单 menu.</summary>
+        internal void SelectBoard(int index)
+        {
+            if (index != _board && _details != null && index >= 0 && index < _details.Leaderboards.Count)
+            {
+                _board = index;
+                SetupBoards();
+                RestartRecords();
+            }
         }
 
         private void StartRecords()
@@ -1096,12 +1153,28 @@ namespace OpenSekai.App.UI
             SetMoreButton(_recordsMoreButton, "加载中…", false);
             try
             {
-                SonolusPage<SonolusRecord> page = await _session.Client.ListRecordsAsync(_level.Name, board, _recordPage, _recordCursor, cancellationToken);
-                IReadOnlyList<SonolusRecord> records = page.Items;
-                if (records.Count == 0 && _recordPage == 0)
+                SonolusPage<SonolusRecord> page;
+                IReadOnlyList<SonolusRecord> records;
+                if (_recordPage == 0 && _firstRecords.TryGetValue(board, out KeptRecords kept))
                 {
-                    // Some servers only fill the leaderboard's top records.
-                    records = await _session.Client.GetTopRecordsAsync(_level.Name, board, cancellationToken);
+                    // Switching back to a leaderboard shows what it showed, empty or not, without asking again (P3-22).
+                    page = kept.Page;
+                    records = kept.Records;
+                }
+                else
+                {
+                    page = await _session.Client.ListRecordsAsync(_level.Name, board, _recordPage, _recordCursor, cancellationToken);
+                    records = page.Items;
+                    if (records.Count == 0 && _recordPage == 0)
+                    {
+                        // Some servers only fill the leaderboard's top records: for them this is the only source.
+                        records = await _session.Client.GetTopRecordsAsync(_level.Name, board, cancellationToken);
+                    }
+
+                    if (_recordPage == 0)
+                    {
+                        _firstRecords[board] = new KeptRecords(page, records);
+                    }
                 }
 
                 _recordLoad?.Dispose();
@@ -1117,7 +1190,9 @@ namespace OpenSekai.App.UI
                     AddRecord(record);
                 }
 
-                _recordsMore = page.Items.Count > 0 && page.HasMoreAfter(_recordPage);
+                _recordsMore = page.Items.Count > 0 && page.HasMoreAfter(_recordPage)
+                    && !(page.UsesCursor && string.Equals(page.Cursor, _recordCursor, StringComparison.Ordinal))
+                    && _recordCount < SonolusLimits.DETAIL_ROWS;
                 _recordCursor = page.UsesCursor ? page.Cursor : null;
                 _recordPage++;
                 _boardInfo.text = _recordCount > 0
@@ -1140,18 +1215,19 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (SonolusException exception)
+            catch (Exception exception)
             {
                 _recordLoad?.Dispose();
                 _recordLoad = null;
+                string message = SonolusException.MessageOf(exception);
                 if (_recordCount == 0)
                 {
-                    _recordsStatus.ShowError(exception.Message, RestartRecords);
+                    _recordsStatus.ShowError(message, RestartRecords);
                 }
                 else
                 {
                     SetMoreButton(_recordsMoreButton, "重试", true);
-                    Screen.ShowToast(exception.Message);
+                    Screen.ShowToast(message);
                 }
             }
         }
@@ -1166,13 +1242,13 @@ namespace OpenSekai.App.UI
 
             int position = _recordCount;
             Color32 rankColor = position == 1 ? _gold : position <= 3 ? _accent : LibraryTheme.Colors.TextSecondary;
-            TextMeshProUGUI rank = LibraryWidgets.Label("Rank", row, string.IsNullOrEmpty(record.Rank) ? "#" + position : record.Rank,
+            TextMeshProUGUI rank = ServerWidgets.ServerLabel("Rank", row, string.IsNullOrEmpty(record.Rank) ? "#" + position : record.Rank,
                 30f, rankColor, FontStyles.Bold, TextAlignmentOptions.Center);
             LibraryUi.UseCondensedFont(rank);
             LibraryWidgets.Place(rank.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(10f, 0f), new Vector2(96f, 64f));
-            TextMeshProUGUI player = LibraryWidgets.Label("Player", row, record.Player, 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            TextMeshProUGUI player = ServerWidgets.ServerLabel("Player", row, record.Player, 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.Inset(player.rectTransform, 120f, 0f, 380f, 0f);
-            TextMeshProUGUI value = LibraryWidgets.Label("Value", row, record.Value, 24f, LibraryTheme.Colors.TextSecondary,
+            TextMeshProUGUI value = ServerWidgets.ServerLabel("Value", row, record.Value, 24f, LibraryTheme.Colors.TextSecondary,
                 FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryUi.UseSpacedCondensedFont(value, 2f);
             LibraryWidgets.Place(value.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(360f, 64f));
@@ -1252,6 +1328,18 @@ namespace OpenSekai.App.UI
                 _label.color = current ? LibraryTheme.Colors.TextOnAccent : LibraryTheme.Colors.TextSecondary;
                 LibraryUi.ApplyCjkTextStyle(_label, current ? FontStyles.Bold : FontStyles.Normal);
             }
+        }
+
+        private sealed class KeptRecords
+        {
+            internal KeptRecords(SonolusPage<SonolusRecord> page, IReadOnlyList<SonolusRecord> records)
+            {
+                Page = page;
+                Records = records;
+            }
+
+            internal SonolusPage<SonolusRecord> Page { get; }
+            internal IReadOnlyList<SonolusRecord> Records { get; }
         }
     }
 }

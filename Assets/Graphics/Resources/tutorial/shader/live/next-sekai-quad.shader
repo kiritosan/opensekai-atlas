@@ -38,14 +38,14 @@ Shader "Sekai/NextSekai/Quad"
             {
                 float4 vertex : POSITION;
                 fixed4 color : COLOR;
-                float3 texcoord : TEXCOORD0;
+                float4 texcoord : TEXCOORD0;
             };
 
             struct v2f
             {
                 float4 vertex : SV_POSITION;
                 fixed4 color : COLOR;
-                float3 texcoord : TEXCOORD0;
+                float4 texcoord : TEXCOORD0;
             };
 
             sampler2D _MainTex;
@@ -61,7 +61,12 @@ Shader "Sekai/NextSekai/Quad"
 
             fixed4 frag(v2f i) : SV_Target
             {
-                return tex2D(_MainTex, i.texcoord.xy / i.texcoord.z) * i.color;
+                fixed4 tex = tex2D(_MainTex, i.texcoord.xy / i.texcoord.z);
+                fixed light = dot(tex.rgb, fixed3(0.299, 0.587, 0.114));
+                fixed3 styled = lerp(0, i.color.rgb, saturate(light * 2));
+                styled = lerp(styled, 1, saturate(light * 2 - 1));
+                fixed3 rgb = lerp(tex.rgb * i.color.rgb, styled, i.texcoord.w);
+                return fixed4(rgb, tex.a * i.color.a);
             }
             ENDCG
         }

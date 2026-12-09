@@ -47,7 +47,7 @@
 
 | 菜单 | 什么情况下用 | 输出 |
 | --- | --- | --- |
-| `Export App Icons` | 改了品牌标的几何或配色（`App/UI/Home/BrandArt.cs`）之后 | 重画 `Assets/Graphics/Icons/AppIcon*.png` 与 `docs/images/app-icon.png`，设为不压缩，并在 Player Settings 里指定桌面图标和 Android 自适应图标两层；命令行用 `-batchmode -executeMethod OpenSekai.EditorTools.BrandIconExporter.ExportFromCommandLine` |
+| `Export App Icons` | 改了品牌标的几何或配色（`App/UI/Home/BrandArt.cs`）之后 | 重画 `Assets/Graphics/Icons/AppIcon*.png` 与 `docs/images/app-icon.png`，设为不压缩，并在 Player Settings 里指定桌面图标和 Android 自适应图标两层；命令行用 `-batchmode -buildTarget Android -executeMethod OpenSekai.EditorTools.BrandIconExporter.ExportFromCommandLine`。活动目标不是 Android 时拒绝导出（弹窗并抛异常，命令行退出码 1），不写任何文件 |
 
 ### `OpenSekai/Dev/*`
 

@@ -21,6 +21,9 @@ namespace OpenSekai.App.UI
     internal sealed class SonolusBrowsePage : ServerPage
     {
         private const int COLUMNS = 2;
+
+        /// <summary>Cards a home section builds at most; the rest are a search away (P1-2).</summary>
+        internal const int HOME_CARDS_PER_SECTION = 20;
         private const float CARD_GAP_X = 24f;
         private const float CARD_GAP_Y = 20f;
         private const float SECTION_HEADER = 66f;
@@ -38,9 +41,11 @@ namespace OpenSekai.App.UI
         /// <summary>How long the scroll must stay stopped after a fast scroll before covers start loading.</summary>
         internal const float SCROLL_SETTLE_SECONDS = 0.15f;
 
+        /// <summary>After a later page fails, scrolling asks for it again only once this many seconds have passed.</summary>
+        internal const double LIST_RETRY_SECONDS = 10;
+
         private readonly SonolusSession _session;
         private readonly Func<IEnumerable<KeyValuePair<string, string>>, int, string, CancellationToken, UniTask<SonolusPage<SonolusLevel>>> _listLevels;
-        private readonly TextMeshProUGUI _title;
         private readonly TextMeshProUGUI _subtitle;
         private readonly TMP_InputField _search;
         private readonly Button _filter;
@@ -75,7 +80,11 @@ namespace OpenSekai.App.UI
         private string _cursor;
         private int _pageCount;
         private bool _hasMore;
+
+        /// <summary>Names already listed: a server that repeats levels across pages shows each once (P2-11).</summary>
+        private readonly HashSet<string> _listedNames = new HashSet<string>(StringComparer.Ordinal);
         private bool _loadingMore;
+        private double _retryListAfter;
         private bool _homeBuilt;
         private bool _advancedActive;
         private bool _shown = true;
@@ -100,7 +109,10 @@ namespace OpenSekai.App.UI
         {
             _session = session;
             _listLevels = listLevels ?? session.Client.ListLevelsAsync;
-            RectTransform bar = ServerWidgets.TopBar(Root, session.Title, screen.Back, screen.OpenSettings, out _title, out _subtitle, out float rightInset);
+            RectTransform bar = ServerWidgets.TopBar(Root, session.Title, screen.Back, screen.OpenSettings,
+                out TextMeshProUGUI title, out _subtitle, out float rightInset);
+            // The server's own title (P3-23).
+            title.richText = false;
             _subtitle.text = session.Address.Host + session.Address.Prefix;
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             Vector2 right = new Vector2(1f, 0.5f);
@@ -119,6 +131,8 @@ namespace OpenSekai.App.UI
             _filterDot.raycastTarget = false;
             LibraryWidgets.Place(_filterDot.rectTransform, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-18f, -16f), new Vector2(12f, 12f));
             _filterDot.enabled = false;
+            // Shown once the level home page names an advanced search; not after it failed to load.
+            _filter.gameObject.SetActive(FindAdvancedSearch() != null);
 
             _search = LibraryWidgets.TextField("Search", bar, height, "搜索谱面", LibraryIcon.Search);
             _search.characterLimit = 100;
@@ -127,15 +141,9 @@ namespace OpenSekai.App.UI
             searchRect.anchorMax = right;
             searchRect.offsetMin = new Vector2(16f, -height * 0.5f);
             searchRect.offsetMax = new Vector2(-(rightInset + height + 16f + FILTER_WIDTH + 16f), height * 0.5f);
+            // A phone keyboard's done key submits too (TMP_InputField calls OnSubmit on Status.Done);
+            // only that searches, not tapping elsewhere after typing.
             _search.onSubmit.AddListener(RunQuickSearch);
-            _search.onEndEdit.AddListener(text =>
-            {
-                // A phone keyboard's done key ends the edit without a submit event.
-                if (TouchScreenKeyboard.isSupported && _search.wasCanceled == false)
-                {
-                    RunQuickSearch(text);
-                }
-            });
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             float top = LibraryTheme.Layout.TOP_BAR_HEIGHT;
@@ -301,6 +309,7 @@ namespace OpenSekai.App.UI
             {
                 _session.LevelsInfo = null;
                 _homeBuilt = false;
+                _filter.gameObject.SetActive(false);
                 LoadInfo();
             }
             else
@@ -325,12 +334,7 @@ namespace OpenSekai.App.UI
 
             try
             {
-                if (_session.Info == null)
-                {
-                    _session.Info = await _session.Client.GetServerInfoAsync(cancellationToken);
-                    _title.text = _session.Title;
-                }
-
+                // No /sonolus/info here: adding the server already asked it, and its title is the entry's name.
                 _session.LevelsInfo = await _session.Client.GetLevelsInfoAsync(cancellationToken);
                 _infoLoad?.Dispose();
                 _infoLoad = null;
@@ -355,13 +359,19 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (SonolusException exception)
+            catch (Exception exception)
             {
                 _infoLoad?.Dispose();
                 _infoLoad = null;
+                // A half-built home (the levels read, the search form then threw) is not kept: the
+                // next visit or retry asks again instead of building on it.
+                _session.LevelsInfo = null;
+                _homeBuilt = false;
+                _filter.gameObject.SetActive(false);
+                string message = SonolusException.MessageOf(exception);
                 if (_mode == Mode.Home)
                 {
-                    _status.ShowError(exception.Message, LoadInfo);
+                    _status.ShowError(message, LoadInfo);
                 }
             }
         }
@@ -445,11 +455,13 @@ namespace OpenSekai.App.UI
             _query = query;
             _resultLabel = label;
             _results.Clear();
+            _listedNames.Clear();
             _nextPage = 0;
             _cursor = null;
             _pageCount = 0;
             _hasMore = true;
             _loadingMore = false;
+            _retryListAfter = 0;
             _mode = mode;
             ApplyMode();
             _grid.SetItemCount(0);
@@ -477,18 +489,27 @@ namespace OpenSekai.App.UI
         private async UniTaskVoid LoadPageAsync(CancellationToken cancellationToken)
         {
             int page = _nextPage;
+            string sentCursor = _cursor;
             try
             {
-                SonolusPage<SonolusLevel> result = await _listLevels(_query, page, _cursor, cancellationToken);
+                SonolusPage<SonolusLevel> result = await _listLevels(_query, page, sentCursor, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 _listLoad.Dispose();
                 _listLoad = null;
                 _loadingMore = false;
                 int before = _results.Count;
-                _results.AddRange(result.Items);
+                foreach (SonolusLevel level in result.Items)
+                {
+                    if (_results.Count == SonolusLimits.LIST_ITEMS) break;
+                    if (_listedNames.Add(level.Name)) _results.Add(level);
+                }
+
                 _pageCount = result.PageCount;
                 _cursor = result.UsesCursor ? result.Cursor : null;
-                _hasMore = result.Items.Count > 0 && result.HasMoreAfter(page);
+                // Paging ends with the server's last page, and also when a page adds nothing new, the cursor does not
+                // move, or the list is as long as it may get: none of those can be paged past without end (P2-11).
+                _hasMore = _results.Count > before && result.HasMoreAfter(page) && _results.Count < SonolusLimits.LIST_ITEMS
+                    && !(result.UsesCursor && string.Equals(result.Cursor, sentCursor, StringComparison.Ordinal));
                 _nextPage = page + 1;
                 _grid.SetItemCount(_results.Count, keepScrollPosition: before > 0);
                 if (before == 0)
@@ -514,32 +535,36 @@ namespace OpenSekai.App.UI
             catch (OperationCanceledException)
             {
             }
-            catch (SonolusException exception)
+            catch (Exception exception)
             {
                 if (cancellationToken.IsCancellationRequested)
                 {
                     return;
                 }
 
-                _listLoad.Dispose();
+                _listLoad?.Dispose();
                 _listLoad = null;
                 _loadingMore = false;
+                // Scrolling asks for the next page again only after a pause, not on every scroll event.
+                _retryListAfter = Time.realtimeSinceStartupAsDouble + LIST_RETRY_SECONDS;
+                string message = SonolusException.MessageOf(exception);
                 if (_results.Count == 0)
                 {
-                    _status.ShowError(exception.Message, () => StartList(_query, _resultLabel, _mode));
+                    _status.ShowError(message, () => StartList(_query, _resultLabel, _mode));
                 }
                 else
                 {
-                    Screen.ShowToast(exception.Message);
+                    Screen.ShowToast(message);
                 }
 
-                UpdatePageInfo(exception.Message);
+                UpdatePageInfo(message);
             }
         }
 
         private void MaybeLoadMore()
         {
-            if (_mode == Mode.Home || _loadingMore || !_hasMore || _results.Count == 0)
+            if (_mode == Mode.Home || _loadingMore || !_hasMore || _results.Count == 0
+                || Time.realtimeSinceStartupAsDouble < _retryListAfter)
             {
                 return;
             }
@@ -559,7 +584,10 @@ namespace OpenSekai.App.UI
             }
 
             string text = _results.Count + " 首";
-            if (_pageCount > 0)
+            // Paging that stopped before the server's last page (nothing new, a cursor that did not move, the list
+            // limit) shows no page count: "page 2 of 100000, all loaded" would contradict itself.
+            bool stoppedEarly = !_hasMore && _nextPage < _pageCount;
+            if (_pageCount > 0 && !stoppedEarly)
             {
                 text += "  ·  第 " + Mathf.Min(_nextPage, _pageCount) + " / " + _pageCount + " 页";
             }
@@ -570,7 +598,11 @@ namespace OpenSekai.App.UI
             }
             else if (error != null)
             {
-                text += "  ·  加载失败，滚动到底部重试";
+                text += "  ·  加载失败，稍后滚动到底部重试";
+            }
+            else if (!_hasMore && _results.Count >= SonolusLimits.LIST_ITEMS)
+            {
+                text += "  ·  只列出前 " + SonolusLimits.LIST_ITEMS + " 首，请用搜索缩小范围";
             }
             else if (!_hasMore && _results.Count > 0)
             {
@@ -691,7 +723,7 @@ namespace OpenSekai.App.UI
 
         private void BuildSection(SonolusSection section)
         {
-            int count = section.Levels.Count;
+            int count = Mathf.Min(section.Levels.Count, HOME_CARDS_PER_SECTION);
             int rows = (count + COLUMNS - 1) / COLUMNS;
             float cardsHeight = rows * SonolusLevelCard.HEIGHT + Mathf.Max(0, rows - 1) * CARD_GAP_Y;
             RectTransform block = ServerWidgets.ListItem(_homeContent, "Section-" + section.Title, SECTION_HEADER + cardsHeight + 12f);
@@ -705,14 +737,14 @@ namespace OpenSekai.App.UI
                 textLeft = 44f;
             }
 
-            TextMeshProUGUI title = LibraryWidgets.Label("Title", block, SonolusText.Localize(section.Title, _session.Address),
+            TextMeshProUGUI title = ServerWidgets.ServerLabel("Title", block, SonolusText.Localize(section.Title, _session.Address),
                 30f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             float titleWidth = Mathf.Ceil(title.GetPreferredValues(title.text).x) + 4f;
             LibraryWidgets.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 0.5f), new Vector2(textLeft, -24f), new Vector2(titleWidth, 44f));
             if (!string.IsNullOrWhiteSpace(section.Description))
             {
                 string text = SonolusText.Localize(section.Description, _session.Address).Replace('\n', ' ');
-                TextMeshProUGUI description = LibraryWidgets.Label("Description", block, text,
+                TextMeshProUGUI description = ServerWidgets.ServerLabel("Description", block, text,
                     LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
                 description.rectTransform.anchorMin = new Vector2(0f, 1f);
                 description.rectTransform.anchorMax = new Vector2(1f, 1f);
@@ -1125,6 +1157,8 @@ namespace OpenSekai.App.UI
                     LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 19f, sound: UiCue.Select);
                 _background = (Image)button.targetGraphic;
                 _label = button.GetComponentInChildren<TextMeshProUGUI>();
+                // The results chip names what was searched: keywords and a server's option titles (P3-23).
+                _label.richText = false;
                 Root = (RectTransform)button.transform;
                 Root.anchorMin = new Vector2(0f, 0.5f);
                 Root.anchorMax = new Vector2(0f, 0.5f);

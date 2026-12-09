@@ -18,14 +18,18 @@ namespace OpenSekai.NextSekai.Live
         private readonly GameObject _object;
 
         private Vector3[] _vertices = Array.Empty<Vector3>();
-        private Vector3[] _uvBuffer;
+        private Vector4[] _uvBuffer;
         private Color32[] _colorBuffer;
         private int[] _triangles;
 
         public Texture Texture => _material.mainTexture;
 
         /// <param name="additive">Adds the quads' light to what is under them instead of covering it.</param>
-        public NextSekaiQuadMesh(string name, Transform parent, Texture texture, bool additive, int capacity)
+        /// <param name="sortingOrder">
+        /// Where the mesh draws among the others at the camera's distance: the meshes share a distance and the
+        /// transparent queue, so without it their order is the engine's tie-break.
+        /// </param>
+        public NextSekaiQuadMesh(string name, Transform parent, Texture texture, bool additive, int capacity, int sortingOrder)
         {
             Resize(Math.Max(1, capacity));
             _mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
@@ -46,6 +50,7 @@ namespace OpenSekai.NextSekai.Live
             meshRenderer.sharedMaterial = _material;
             meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
             meshRenderer.receiveShadows = false;
+            meshRenderer.sortingOrder = sortingOrder;
         }
 
         public GameObject Object => _object;
@@ -54,7 +59,8 @@ namespace OpenSekai.NextSekai.Live
         /// Writes <paramref name="count"/> quads into the mesh, in <paramref name="order"/> (indices into the arrays)
         /// or as they are when it is null.
         /// </summary>
-        public void Upload(float[] corners, float[] rects, byte[] colors, int[] order, int count, bool[] flat = null)
+        public void Upload(float[] corners, float[] rects, byte[] colors, int[] order, int count, bool[] flat = null,
+            bool[] recolor = null)
         {
             if (_vertices.Length < count * 4) Resize(Math.Max(count, _vertices.Length / 2));
             for (int i = 0; i < count; i++)
@@ -71,11 +77,12 @@ namespace OpenSekai.NextSekai.Live
                 _vertices[v + 3] = new Vector3(x3, y3, 0);
                 float q0 = 1f, q1 = 1f, q2 = 1f, q3 = 1f;
                 if (flat == null || !flat[quad]) SonolusQuadBatch.Weights(x0, y0, x1, y1, x2, y2, x3, y3, out q0, out q1, out q2, out q3);
+                float mode = recolor != null && recolor[quad] ? 1f : 0f;
                 float left = rects[r], bottom = rects[r + 1], right = rects[r + 2], top = rects[r + 3];
-                _uvBuffer[v] = new Vector3(left * q0, bottom * q0, q0);
-                _uvBuffer[v + 1] = new Vector3(left * q1, top * q1, q1);
-                _uvBuffer[v + 2] = new Vector3(right * q2, top * q2, q2);
-                _uvBuffer[v + 3] = new Vector3(right * q3, bottom * q3, q3);
+                _uvBuffer[v] = new Vector4(left * q0, bottom * q0, q0, mode);
+                _uvBuffer[v + 1] = new Vector4(left * q1, top * q1, q1, mode);
+                _uvBuffer[v + 2] = new Vector4(right * q2, top * q2, q2, mode);
+                _uvBuffer[v + 3] = new Vector4(right * q3, bottom * q3, q3, mode);
                 var color = new Color32(colors[r], colors[r + 1], colors[r + 2], colors[r + 3]);
                 _colorBuffer[v] = color;
                 _colorBuffer[v + 1] = color;
@@ -101,7 +108,7 @@ namespace OpenSekai.NextSekai.Live
         private void Resize(int quads)
         {
             _vertices = new Vector3[quads * 4];
-            _uvBuffer = new Vector3[quads * 4];
+            _uvBuffer = new Vector4[quads * 4];
             _colorBuffer = new Color32[quads * 4];
             _triangles = new int[quads * 6];
             for (int q = 0; q < quads; q++)

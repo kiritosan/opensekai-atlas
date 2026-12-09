@@ -219,6 +219,7 @@ namespace OpenSekai.App.UI
             _timeline.TryCancel();
             _timeline = default;
             _pageMotion.Stop();
+            _timing?.Dispose();
             EndSwipe();
             _unlock.Hide();
             gameObject.SetActive(false);

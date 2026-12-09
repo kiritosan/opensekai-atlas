@@ -24,7 +24,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         }
 
         [Test]
-        public void AStoredPreviewIsFoundAgainByItsHashOrUrl()
+        public void AStoredPreviewUsesItsUrlEvenWhenTheDeclaredHashIsShared()
         {
             var cache = new SonolusPreviewCache(_root);
             var hashed = new SonolusSrl("ABCDEF0123", "/preview/a");
@@ -33,11 +33,102 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
             string first = cache.Store(_server, hashed, new byte[] { 1, 2, 3 }, ".mp3");
             string second = cache.Store(_server, unhashed, new byte[] { 4, 5 }, ".ogg");
-            Assert.That(Path.GetFileName(first), Is.EqualTo("abcdef0123.mp3"));
             Assert.That(cache.Find(_server, hashed), Is.EqualTo(first));
             Assert.That(cache.Find(_server, unhashed), Is.EqualTo(second));
             Assert.That(cache.Find(SonolusServerAddress.Parse("https://other.test"), unhashed), Is.Null, "the same path on another server is another file");
-            Assert.That(cache.Find(_server, new SonolusSrl("abcdef0123", "/elsewhere")), Is.EqualTo(first), "the hash names the clip, wherever it is served");
+            var other = new SonolusSrl("abcdef0123", "/elsewhere");
+            Assert.That(cache.Find(_server, other), Is.Null);
+            string otherPath = cache.Store(_server, other, new byte[] { 4, 5 }, ".mp3");
+            Assert.That(otherPath, Is.Not.EqualTo(first));
+            Assert.That(File.ReadAllBytes(first), Is.EqualTo(new byte[] { 1, 2, 3 }));
+            Assert.That(cache.Store(_server, new SonolusSrl(new string('a', 2048), "/long"), new byte[2], ".wav"),
+                Does.EndWith(".wav"));
+        }
+
+        [Test]
+        public void AClipThatMatchesItsSha1IsSharedByEveryUrlServingIt()
+        {
+            var cache = new SonolusPreviewCache(_root);
+            byte[] bytes = { 1, 2, 3 };
+            string sha1 = SonolusLevelInstaller.Sha1Hex(bytes);
+            string stored = cache.Store(_server, new SonolusSrl(sha1, "/preview?signature=1"), bytes, ".mp3");
+            Assert.That(cache.Find(SonolusServerAddress.Parse("https://mirror.test"), new SonolusSrl(sha1.ToUpperInvariant(), "/preview?signature=2")),
+                Is.EqualTo(stored));
+
+            var stale = new SonolusSrl(new string('0', 40), "/stale");
+            string other = cache.Store(_server, stale, bytes, ".mp3");
+            Assert.That(cache.Find(_server, new SonolusSrl(new string('0', 40), "/elsewhere")), Is.Null,
+                "bytes that do not match their SHA-1 stay scoped to their URL");
+            Assert.That(cache.Find(_server, stale), Is.EqualTo(other));
+        }
+
+        [Test]
+        public void AClipThe113CacheKeptIsCheckedAndTakenOver()
+        {
+            var cache = new SonolusPreviewCache(_root);
+            byte[] bytes = { 7, 8, 9 };
+            var kept = new SonolusSrl(SonolusLevelInstaller.Sha1Hex(bytes), "/kept");
+            var wrong = new SonolusSrl(SonolusLevelInstaller.Sha1Hex(new byte[] { 1 }), "/wrong");
+            Directory.CreateDirectory(_root);
+            File.WriteAllBytes(Path.Combine(_root, kept.Sha1 + ".ogg"), bytes);
+            File.WriteAllBytes(Path.Combine(_root, wrong.Sha1 + ".mp3"), bytes);
+
+            Assert.That(cache.Find(_server, kept), Is.Null);
+            Assert.That(cache.HasLegacy(_server, kept), Is.True);
+            string adopted = cache.AdoptLegacy(_server, kept);
+            Assert.That(adopted, Is.EqualTo(Path.Combine(_root, kept.VerifiedCacheKey + ".ogg")));
+            Assert.That(cache.Find(_server, kept), Is.EqualTo(adopted));
+
+            Assert.That(cache.AdoptLegacy(_server, wrong), Is.Null);
+            Assert.That(cache.HasLegacy(_server, wrong), Is.False, "a kept clip that is not the declared one is deleted");
+        }
+
+        // P3-6: 1.1.3 named a clip without a hex hash by its URL (url-<SHA-256 prefix>); that family is taken over too.
+        [Test]
+        public void AClipThe113CacheKeptUnderItsUrlIsTakenOver()
+        {
+            var cache = new SonolusPreviewCache(_root);
+            byte[] bytes = { 4, 5, 6 };
+            var unhashed = new SonolusSrl(null, "/clips/a.mp3");
+            var declared = new SonolusSrl("not-hex", "/clips/b.mp3");
+            Directory.CreateDirectory(_root);
+            string first = cache.LegacyUrlPathOf(_server, unhashed, ".mp3");
+            string second = cache.LegacyUrlPathOf(_server, declared, ".mp3");
+            Assert.That(Path.GetFileName(first), Does.Match("^url-[0-9a-f]{32}\\.mp3$"));
+            Assert.That(Path.GetFileName(cache.LegacyUrlPathOf(_server, new SonolusSrl(null, "https://cdn.test/试听.mp3"), ".mp3")),
+                Is.EqualTo("url-2f9280054371fd802c7b70e868eaa8f9.mp3"), "the name 1.1.3 wrote: SHA-256 of the URL's UTF-8 bytes");
+            Assert.That(cache.LegacyUrlPathOf(_server, new SonolusSrl("abcdef", "/clips/a.mp3"), ".mp3"), Is.Null,
+                "a clip with a hex hash was named by it");
+            File.WriteAllBytes(first, bytes);
+            File.WriteAllBytes(second, bytes);
+
+            Assert.That(cache.HasLegacy(_server, unhashed), Is.True);
+            string adopted = cache.AdoptLegacy(_server, unhashed);
+            Assert.That(adopted, Is.EqualTo(Path.Combine(_root, SonolusPreviewCache.NameOf(_server, unhashed) + ".mp3")));
+            Assert.That(File.Exists(first), Is.False);
+            Assert.That(cache.Find(_server, unhashed), Is.EqualTo(adopted));
+            Assert.That(cache.AdoptLegacy(_server, declared), Is.Not.Null);
+            Assert.That(cache.HasLegacy(_server, declared), Is.False);
+        }
+
+        // P3-6: a clip 1.1.3 kept under a hex hash that is not a SHA-1 (any length) moves to the clip's own name.
+        [Test]
+        public void AClipThe113CacheKeptUnderAHashThatIsNotASha1IsTakenOver()
+        {
+            var cache = new SonolusPreviewCache(_root);
+            byte[] bytes = { 3, 1, 4 };
+            var clip = new SonolusSrl("ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789", "/clips/c.ogg");
+            Assert.That(clip.Sha1, Is.Null);
+            Directory.CreateDirectory(_root);
+            string legacy = Path.Combine(_root, clip.Hash.ToLowerInvariant() + ".ogg");
+            File.WriteAllBytes(legacy, bytes);
+
+            Assert.That(cache.HasLegacy(_server, clip), Is.True);
+            string adopted = cache.AdoptLegacy(_server, clip);
+            Assert.That(adopted, Is.EqualTo(Path.Combine(_root, SonolusPreviewCache.NameOf(_server, clip) + ".ogg")));
+            Assert.That(File.ReadAllBytes(adopted), Is.EqualTo(bytes));
+            Assert.That(File.Exists(legacy), Is.False);
+            Assert.That(cache.Find(_server, clip), Is.EqualTo(adopted));
         }
 
         [Test]

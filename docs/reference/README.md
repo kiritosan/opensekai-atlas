@@ -19,6 +19,7 @@
 | [成就规则](achievement-rules.md) | 145 个成就的系列、目标与判定口径（Ranked 资格、去重、连续局数） |
 | [音频署名](audio-credits.md) | 每个随包音频的来源、作者与许可 |
 | [构建宏](build-defines.md) | 编译宏的配置方式与已停用的宏 |
+| [Android 历史包体记录](android-apk-history.md) | 各历史版本与 Unity 2022.3 的 APK 体积、SHA-256 与构成对比 |
 | [术语表](glossary.md) | 曲包、谱面、AB、判定、规则版本等名词 |
 | [界面美术风格指南](ui-style-guide.md) | 打歌以外界面的配色、字号、部件、动效、文案与各界面截图 |
 | [成就奖牌绘制简报](medal-art-brief.md) | 画一个成就奖牌系列需要的全部：分级规则、预算、坐标、要写的成员与可用零件、出对照图 |

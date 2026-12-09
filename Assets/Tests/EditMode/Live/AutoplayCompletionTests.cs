@@ -62,7 +62,7 @@ namespace OpenSekai.Tests.EditMode.Live
 			// hold (2026-11-13 to 2026-12-04); upstream does not avoid them, and neither do we again.
 			MusicScore score = LoadFixture("baseline_tap");
 			Assert.That(Sekai.LiveUtility.CalculateTotalComboCount(score), Is.EqualTo(221),
-				"update AGENTS.md, docs/operations/android-build.md and Tools/push-device-test-chart.ps1 with it");
+				"Update the baseline count in docs/operations/android-device-gate.md and the references listed there.");
 		}
 
 		[Test]

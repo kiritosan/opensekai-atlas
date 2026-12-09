@@ -342,11 +342,52 @@ namespace OpenSekai.Tests.EditMode.Charts
 
         [TestCase(0d)]
         [TestCase(-120d)]
+        [TestCase(100000.5)]
+        [TestCase(1e38)]
         [TestCase(1e39)]
-        public void BpmMustBeAPositiveSinglePrecisionValue(double bpm)
+        public void BpmMustBePositiveAndWithinTheNativeCap(double bpm)
         {
+            // Past 100000 BPM a beat lasts under 0.6 ms and the chart would collapse onto one instant; the native
+            // loader refuses it (PlayService then offers it to the Next SEKAI engine).
             var chart = Chart(E("#BPM_CHANGE", null, V("#BEAT", 4), V("#BPM", bpm)), N("NormalTapNote", null, 8));
             Assert.That(() => Load(chart), Throws.TypeOf<InvalidDataException>().With.Message.Contains("BPM"));
+        }
+
+        [Test]
+        public void BpmAtTheNativeCapIsAccepted()
+        {
+            var chart = Chart(E("#BPM_CHANGE", null, V("#BEAT", 4), V("#BPM", 100000)), N("NormalTapNote", null, 8));
+            // Beats 0-4 at 120 BPM take 2 s, the next 4 beats at 100000 BPM take 2.4 ms.
+            Assert.That(Load(chart).Score.NoteArray.Single().MusicScoreInfo.time, Is.EqualTo(2 + 4 * 60d / 100000).Within(1e-5));
+        }
+
+        [Test]
+        public void ABpmChangeWithoutABeatTakesEffectAtBeatZero()
+        {
+            // Upstream imports a missing #BEAT as 0; the later change at beat 0 replaces the chart's 120 BPM one.
+            var chart = Chart(E("#BPM_CHANGE", null, V("#BPM", 60)), N("NormalTapNote", null, 2));
+            Assert.That(Load(chart).Score.NoteArray.Single().MusicScoreInfo.time, Is.EqualTo(2f));
+        }
+
+        [Test]
+        public void ANoteWithoutABeatSitsAtBeatZero()
+        {
+            var chart = Chart(E("NormalTapNote", null, V("lane", 0), V("size", 1)), N("NormalTapNote", null, 2));
+            var times = Load(chart).Score.NoteArray.Select(note => note.MusicScoreInfo.time).OrderBy(t => t).ToArray();
+            Assert.That(times, Is.EqualTo(new[] { 0f, 1f }));
+        }
+
+        [TestCase(0d)]
+        [TestCase(-3d)]
+        public void ANonPositiveMeterLeavesTimingAndBarsInFourFour(double meter)
+        {
+            // Meter is notation only (ADR 0007): it is never read, so no value of it can stall or rescale beats.
+            var chart = Chart(E("#BPM_CHANGE", null, V("#BEAT", 4), V("#BPM", 240), V("meter", meter)),
+                N("NormalTapNote", null, 2), N("NormalTapNote", null, 6));
+            var notes = Load(chart).Score.NoteArray.OrderBy(note => note.MusicScoreInfo.time).ToArray();
+            Assert.That(notes.Select(note => note.MusicScoreInfo.time), Is.EqualTo(new[] { 1f, 2.5f }));
+            Assert.That(notes.Select(note => note.MusicScoreInfo.bar), Is.EqualTo(new[] { 0, 1 }));
+            Assert.That(notes.Select(note => note.MusicScoreInfo.timeSignature), Is.All.EqualTo(4f));
         }
 
         private const int ULTRA_FAST_TICKS = 704;
@@ -917,8 +958,19 @@ namespace OpenSekai.Tests.EditMode.Charts
             Assert.That(report.Archetypes.Single(a => a.Archetype == "FeverStartV2").Status, Is.EqualTo(NextRushEntityStatus.Unknown));
             Assert.That(report.Archetypes.Single(a => a.Archetype == "CameraChange").Status, Is.EqualTo(NextRushEntityStatus.Unsupported));
             Assert.That(report.HasDynamicStage, Is.True);
-            Assert.That(report.IsDynamicStagePlayable, Is.False, "unknown and engine-only entities refuse it on either engine");
+            Assert.That(report.IsDynamicStagePlayable, Is.False, "the unknown entity prevents upstream playback");
             Assert.That(() => Load(Chart(E("FeverStartV2", null))), Throws.TypeOf<InvalidDataException>().With.Message.Contains("FeverStartV2"));
+        }
+
+        [Test]
+        public void ADeclaredInternalEntityDoesNotBlockUpstreamDynamicStagePlayback()
+        {
+            var json = Chart(E("Stage", null), E("StaticStage", null));
+            var report = NextRushCompatibility.Analyze(NextRushChart.Parse(json.ToString()));
+
+            Assert.That(report.PassesPreflight, Is.False);
+            Assert.That(report.InvalidData, Is.Empty);
+            Assert.That(report.IsDynamicStagePlayable, Is.True);
         }
 
         [TestCase("Stage")]
@@ -1752,10 +1804,12 @@ namespace OpenSekai.Tests.EditMode.Charts
                 var lane = LiveConfig.NativeLanePosition((key.LaneStartF + key.LaneEndF) * 0.5f);
                 harness.Step(0.8f, 10.8);
                 harness.Step(0.94f, 10.94, LiveHarness.Touch(1, lane, 10.94));
-                LiveUtility.FrameDeltaTimeOverride = 0.01f; // Replay advances from .94s to .95s.
+                // Swipe speed uses frame time. Use the replay's 0.01 s interval and the note's own distance.
+                LiveUtility.FrameDeltaTimeOverride = 0.01f;
                 var swipe = Vector2.up * (key is FrictionFlickNote flick ? 2f * flick.FlickDistance + 1f : 60f);
                 harness.Step(0.95f, 10.95, new LiveTouchSample(1, new Vector2(800, 600) + swipe, lane,
                     10.95, InputTouchPhase.Moved, swipe));
+                LiveUtility.FrameDeltaTimeOverride = previousFrameDelta;
                 Assert.That(key.Result, Is.EqualTo(compensate ? NoteResult.Perfect : NoteResult.None));
                 Assert.That(harness.Logic.Score.perfectCount, Is.EqualTo(compensate ? 1 : 0));
                 harness.Step(1f, 11);

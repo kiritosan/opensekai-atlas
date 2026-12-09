@@ -265,7 +265,11 @@ if ($Request) {
             if (-not $presets.ContainsKey($name)) { throw "Unknown -Result preset '$name'." }
             $shot = @{ kind = 'result'; name = "result-$name"; result = $presets[$name] }
             Add-TimedShot $shot $resultTimes
-            if ($ResultTiming) {
+            # Auto and load-error results have no 延迟统计 page (ResultPage.HasTimingPage), so there is
+            # nothing to capture for them; the editor reports any other sample without one as a failure.
+            if ($ResultTiming -and $name -in 'auto', 'loaderror') {
+                Write-Host "[shots] result-$name has no 延迟统计 page; skipping result-$name-timing"
+            } elseif ($ResultTiming) {
                 $timing = $presets[$name].Clone()
                 $timing.timing = $true
                 [void]$shots.Add(@{ kind = 'result'; name = "result-$name-timing"; result = $timing })

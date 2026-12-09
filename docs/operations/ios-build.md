@@ -56,6 +56,7 @@ ipa 没有签名，安装方式取决于手上的账号和机型：
   免费账号同时最多装 3 个自签 App。
 - **付费开发者账号**：同样的工具签名，证书有效期内不用重签。
 - **TrollStore 支持的机型和系统版本**：直接安装未签名的 ipa。
+- **LiveContainer**：需使用 v1.0.3 及之后的 ipa（v1.0.2 存在内嵌 framework 签名不一致问题）。默认请以普通模式启动；开启多任务模式（Multitask Mode）时，私有应用会直接退出并提示 `app returned from its main function with code 0`，可在应用设置里关闭多任务模式，或转换为共享应用（Shared App）后再试。
 
 Bundle ID 是 `io.github.opensekai`，和 Android 包名一致。Sideloadly 这类工具签名时可能会改掉它，不影响使用。
 版本号取 `bundleVersion`，Build 号取 `AndroidBundleVersionCode`。

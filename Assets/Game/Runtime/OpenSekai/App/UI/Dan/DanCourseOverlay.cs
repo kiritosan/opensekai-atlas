@@ -226,7 +226,7 @@ namespace OpenSekai.App.UI
         private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
         {
             if (_preview) return;
-            if (scene.name == "Core")
+            if (scene.name == "Core" || scene.name == "NextSekaiLive")
             {
                 if (_restShown && (_phase == DanPhase.Playing || _phase == DanPhase.StartingSong)) HideRest(true);
                 return;

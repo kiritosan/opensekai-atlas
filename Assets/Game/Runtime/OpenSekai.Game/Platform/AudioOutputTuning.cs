@@ -32,11 +32,13 @@ namespace Sekai
 		private const int TYPE_BLE_HEADSET = 26;
 		private const int TYPE_BLE_SPEAKER = 27;
 		private const int GET_DEVICES_OUTPUTS = 2;
-		private const int DEFAULT_IOS_SAMPLE_RATE = 48000;
 
 #if UNITY_IOS && !UNITY_EDITOR
 		[DllImport("__Internal")]
-		private static extern string _OpenSekaiAudio_Query(out int sampleRate, out int burstFrames, out int hasBluetooth);
+		private static extern IntPtr _OpenSekaiAudio_Query(out int sampleRate, out int burstFrames, out int hasBluetooth);
+
+		[DllImport("__Internal")]
+		private static extern void _OpenSekaiAudio_Free(IntPtr outputs);
 #endif
 
 		public static string Report { get; private set; } = "audio output not tuned";
@@ -153,12 +155,15 @@ namespace Sekai
 				outputs = builder.Length > 0 ? builder.ToString() : "none";
 			}
 #elif UNITY_IOS && !UNITY_EDITOR
-			string queriedOutputs = _OpenSekaiAudio_Query(out nativeRate, out nativeBurst, out int hasBluetooth);
-			HasBluetoothOutput = hasBluetooth != 0;
-			outputs = string.IsNullOrEmpty(queriedOutputs) ? "none" : queriedOutputs;
-			if (nativeRate <= 0)
+			IntPtr queriedOutputs = _OpenSekaiAudio_Query(out nativeRate, out nativeBurst, out int hasBluetooth);
+			try
 			{
-				nativeRate = DEFAULT_IOS_SAMPLE_RATE;
+				HasBluetoothOutput = hasBluetooth != 0;
+				outputs = Marshal.PtrToStringUTF8(queriedOutputs) ?? "unknown";
+			}
+			finally
+			{
+				_OpenSekaiAudio_Free(queriedOutputs);
 			}
 #endif
 		}

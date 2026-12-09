@@ -26,6 +26,12 @@ namespace OpenSekai.NextSekai
                 case SonolusOp.StreamGetPreviousKey:
                 case SonolusOp.StreamGetValue:
                 case SonolusOp.StreamHas:
+                // Need the time-scale segments, which this player does not model (it scales beats to time as a whole);
+                // the pinned engine never calls them, and a constant stand-in would judge and draw wrongly unnoticed.
+                case SonolusOp.TimeToScaledTime:
+                case SonolusOp.TimeToStartingScaledTime:
+                case SonolusOp.TimeToStartingTime:
+                case SonolusOp.TimeToTimeScale:
                     return false;
                 default:
                     return op < SonolusOp.StackEnter || op > SonolusOp.StackSetPointer;

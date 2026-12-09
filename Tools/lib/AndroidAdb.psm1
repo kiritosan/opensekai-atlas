@@ -233,8 +233,43 @@ function Select-AdbDeviceFromList {
     $candidates | Sort-Object { if ($_.Transport -eq 'wifi') { 0 } else { 1 } } | Select-Object -First 1
 }
 
+function Get-ConfiguredWifiTarget {
+    <# Reads the default wireless adb target from $env:OPENSEKAI_ANDROID_TARGET or Tools/.android-wifi-target. #>
+    [CmdletBinding()]
+    param()
+
+    if ($env:OPENSEKAI_ANDROID_TARGET) {
+        return $env:OPENSEKAI_ANDROID_TARGET.Trim()
+    }
+    $localFile = Join-Path $PSScriptRoot '../.android-wifi-target'
+    if (Test-Path -LiteralPath $localFile -PathType Leaf) {
+        $line = Get-Content -LiteralPath $localFile -Encoding UTF8 |
+            Where-Object { $_ -and $_ -notmatch '^\s*#' } |
+            Select-Object -First 1
+        if ($line) { return $line.Trim() }
+    }
+    $null
+}
+
+function Connect-ConfiguredWifiTarget {
+    <# Attempts a quick reconnect to an ip:port target, clearing stale offline entries first. #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Target,
+        [AllowEmptyCollection()][object[]]$Devices = @(),
+        [int]$TimeoutSeconds = 6
+    )
+
+    $existing = $Devices | Where-Object { $_.Serial -ceq $Target } | Select-Object -First 1
+    if ($existing -and $existing.State -eq 'offline') {
+        $null = Invoke-Adb @('disconnect', $Target) -TimeoutSeconds $TimeoutSeconds
+    }
+    $connect = Invoke-Adb @('connect', $Target) -TimeoutSeconds $TimeoutSeconds
+    $connect.Ok
+}
+
 function Select-AdbDevice {
-    <# Chooses the device a tool runs against. Warns when it is on Wi-Fi and PATH holds a different adb. #>
+    <# Chooses the device a tool runs against, auto-reconnecting to a configured Wi-Fi target when needed. #>
     [CmdletBinding()]
     param(
         [string]$Device,
@@ -247,7 +282,35 @@ function Select-AdbDevice {
         $result = Invoke-Adb @('-s', $Serial, 'shell', 'getprop', 'ro.serialno')
         if ($result.Ok) { $result.Output.Trim() }
     }
-    $selected = Select-AdbDeviceFromList -Devices (Get-AdbDevice) -Device $Device -Transport $Transport -GetPhysicalSerial $lookup
+
+    $devices = @(Get-AdbDevice)
+    $ready = @($devices | Where-Object State -eq 'device')
+    $requested = if ($Device) { $Device } elseif ($env:ANDROID_SERIAL) { $env:ANDROID_SERIAL } else { $null }
+
+    $reconnectTarget = $null
+    if ($requested) {
+        $isReady = [bool]($ready | Where-Object { $_.Serial -ceq $requested })
+        if (-not $isReady -and (Get-AdbTransportKind $requested) -eq 'tcp') {
+            $reconnectTarget = $requested
+        }
+    }
+    elseif ($Transport -ne 'Usb') {
+        $hasCandidate = [bool]($ready | Where-Object { $Transport -eq 'Any' -or $_.Transport -eq $Transport })
+        if (-not $hasCandidate) {
+            $configured = Get-ConfiguredWifiTarget
+            if ($configured -and (Get-AdbTransportKind $configured) -eq 'tcp') {
+                $reconnectTarget = $configured
+            }
+        }
+    }
+
+    if ($reconnectTarget) {
+        Write-Verbose "Auto-connecting to configured Wi-Fi target $reconnectTarget..."
+        $null = Connect-ConfiguredWifiTarget -Target $reconnectTarget -Devices $devices
+        $devices = @(Get-AdbDevice)
+    }
+
+    $selected = Select-AdbDeviceFromList -Devices $devices -Device $Device -Transport $Transport -GetPhysicalSerial $lookup
     if ($selected.Transport -eq 'wifi') { Write-AdbPathWarning }
     $selected
 }

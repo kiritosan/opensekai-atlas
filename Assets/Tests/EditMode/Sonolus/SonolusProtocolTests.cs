@@ -50,6 +50,68 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(error, Is.Not.Empty);
         }
 
+        // P3-13: a rating past the level cap, missing or not a number is no level, so it never reaches the manifest,
+        // the Ranked verdict or the player's points.
+        [TestCase("35", 35d)]
+        [TestCase("100", 100d)]
+        [TestCase("101", 0d)]
+        [TestCase("1e300", 0d)]
+        [TestCase("-3", 0d)]
+        [TestCase("\"NaN\"", 0d)]
+        [TestCase("null", 0d)]
+        public void ARatingPastTheLevelCapIsNoLevel(string rating, double expected)
+        {
+            SonolusLevel level = SonolusLevel.From(JObject.Parse("{\"name\":\"level\",\"rating\":" + rating + "}"));
+            Assert.That(level.Rating, Is.EqualTo(expected));
+
+            var manifest = new SongPackageManifest { playLevel = int.MaxValue };
+            manifest.Normalize();
+            Assert.That(manifest.playLevel, Is.Zero, "a package already on disk is read the same way");
+        }
+
+        // P2-15: each search query is sent once: a repeated one keeps its first declaration, and empty or reserved
+        // names (type, page, cursor, localization: the client sends those itself) are dropped.
+        [Test]
+        public void SearchFormsKeepTheFirstOfARepeatedQueryAndDropReservedOnes()
+        {
+            var searches = SonolusLevelsInfo.From(JObject.Parse(@"{
+                ""searches"": [{
+                    ""type"": ""advanced"",
+                    ""options"": [
+                        { ""query"": ""tags"", ""type"": ""multi"", ""name"": ""A"", ""values"": [{ ""name"": ""a"" }, { ""name"": ""b"" }, { ""name"": ""c"" }] },
+                        { ""query"": ""tags"", ""type"": ""multi"", ""name"": ""B"", ""values"": [{ ""name"": ""x"" }] },
+                        { ""query"": """", ""type"": ""text"", ""name"": ""empty"" },
+                        { ""query"": ""keywords"", ""type"": ""text"", ""name"": ""#KEYWORDS"" },
+                        { ""query"": ""page"", ""type"": ""text"", ""name"": ""reserved"" },
+                        { ""query"": ""localization"", ""type"": ""text"", ""name"": ""reserved"" },
+                        { ""query"": ""author"", ""type"": ""text"", ""name"": ""Author"" }
+                    ]
+                }]
+            }")).Searches;
+
+            Assert.That(searches.Single().Options.Select(option => option.Query), Is.EqualTo(new[] { "tags", "keywords", "author" }),
+                "keywords is the advanced form's own field; the client adds it only to a quick search");
+            Assert.That(searches.Single().Options[0].Values.Count, Is.EqualTo(3));
+        }
+
+        // P2-12: a preview that is the level's music under another name is no preview.
+        [TestCase("/music", null, "/music", null, false)]
+        [TestCase("/music?v=2", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "/music", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false)]
+        [TestCase("/preview", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "/music", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true)]
+        [TestCase("/preview", "v1", "/music", "v1", true)]
+        public void APreviewThatIsTheMusicIsNoPreview(string previewUrl, string previewHash, string bgmUrl, string bgmHash, bool kept)
+        {
+            SonolusLevel level = SonolusLevel.From(new JObject
+            {
+                ["name"] = "level",
+                ["bgm"] = new JObject { ["url"] = bgmUrl, ["hash"] = bgmHash },
+                ["preview"] = new JObject { ["url"] = previewUrl, ["hash"] = previewHash }
+            });
+
+            Assert.That(level.Preview != null, Is.EqualTo(kept));
+            Assert.That(level.Bgm.Url, Is.EqualTo(bgmUrl));
+        }
+
         [Test]
         public void EndpointsHangOffThePrefixAndEncodeTheQuery()
         {
@@ -155,8 +217,106 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
             var comments = SonolusComment.ListFrom(JToken.Parse(@"[ { ""name"": ""1"", ""author"": ""A#1"", ""time"": 1771199972192, ""content"": ""nice"" } ]"));
             Assert.That(comments[0].Time.Value.ToUnixTimeMilliseconds(), Is.EqualTo(1771199972192L));
+            // A time DateTimeOffset cannot hold (microseconds, 1e18, a huge float) reads as no time instead of throwing.
+            var odd = SonolusComment.ListFrom(JToken.Parse(
+                @"[ { ""name"": ""1"", ""time"": 1771199972192000 }, { ""name"": ""2"", ""time"": 1e18 }, { ""name"": ""3"", ""time"": 1e300 },
+                    { ""name"": ""4"", ""time"": -5 }, { ""name"": ""5"", ""time"": 253402300799999 } ]"));
+            Assert.That(odd.Select(comment => comment.Time.HasValue), Is.EqualTo(new[] { false, false, false, false, true }));
             var records = SonolusRecord.ListFrom(JToken.Parse(@"[ { ""rank"": ""#1"", ""player"": ""P#2"", ""value"": ""AP | 1000000"" } ]"));
             Assert.That(records[0].Value, Is.EqualTo("AP | 1000000"));
+        }
+
+        // P1-2: every count a server controls is cut to a limit, not an error.
+        [Test]
+        public void OversizedCountsAreCutToTheirLimits()
+        {
+            JArray Levels(int count) => new JArray(Enumerable.Range(0, count).Select(i => new JObject { ["name"] = "level-" + i }));
+
+            var level = new JObject
+            {
+                ["name"] = "tagged",
+                ["tags"] = new JArray(Enumerable.Range(0, 100).Select(i => new JObject { ["title"] = "tag " + i }))
+            };
+            Assert.That(SonolusLevel.From(level).Tags.Count, Is.EqualTo(SonolusLimits.TAGS));
+            Assert.That(SonolusLevel.ListFrom(Levels(300)).Count, Is.EqualTo(SonolusLimits.PAGE_ITEMS));
+
+            var sections = new JArray(Enumerable.Range(0, 40).Select(i => new JObject
+            {
+                ["title"] = "section " + i, ["itemType"] = "level", ["items"] = Levels(80)
+            }));
+            var values = new JArray(Enumerable.Range(0, 400).Select(i => new JObject { ["name"] = "v" + i, ["title"] = "V" + i }));
+            var options = new JArray(Enumerable.Range(0, 100).Select(i => new JObject
+            {
+                ["query"] = "q" + i, ["name"] = "Q" + i, ["type"] = "select", ["values"] = values
+            }));
+            var searches = new JArray(Enumerable.Range(0, 30).Select(i => new JObject
+            {
+                ["type"] = "advanced" + i, ["title"] = "S" + i, ["options"] = options
+            }));
+            SonolusLevelsInfo info = SonolusLevelsInfo.From(new JObject { ["sections"] = sections, ["searches"] = searches });
+            Assert.That(info.Sections.Count, Is.EqualTo(SonolusLimits.SECTIONS));
+            Assert.That(info.Sections.All(section => section.Levels.Count == SonolusLimits.SECTION_ITEMS));
+            Assert.That(info.Searches.Count, Is.EqualTo(SonolusLimits.SEARCHES));
+            Assert.That(info.Searches[0].Options.Count, Is.EqualTo(SonolusLimits.SEARCH_OPTIONS));
+            Assert.That(info.Searches[0].Options[0].Values.Count, Is.EqualTo(SonolusLimits.OPTION_VALUES));
+
+            var comments = new JArray(Enumerable.Range(0, 300).Select(i => new JObject { ["name"] = "c" + i, ["content"] = "hi" }));
+            Assert.That(SonolusComment.ListFrom(comments).Count, Is.EqualTo(SonolusLimits.PAGE_ITEMS));
+            var records = new JArray(Enumerable.Range(0, 300).Select(i => new JObject { ["name"] = "r" + i, ["player"] = "p" }));
+            Assert.That(SonolusRecord.ListFrom(records).Count, Is.EqualTo(SonolusLimits.PAGE_ITEMS));
+            var boards = new JArray(Enumerable.Range(0, 100).Select(i => new JObject { ["name"] = "b" + i }));
+            SonolusLevelDetails details = SonolusLevelDetails.From(new JObject { ["item"] = JObject.Parse(LEVEL_JSON), ["leaderboards"] = boards });
+            Assert.That(details.Leaderboards.Count, Is.EqualTo(SonolusLimits.LEADERBOARDS));
+        }
+
+        // P1-2 and P3-23: a long string is cut without splitting a surrogate pair; control characters go, line breaks stay.
+        [Test]
+        public void LongStringsAreCutAndControlCharactersDropped()
+        {
+            string longTitle = new string('a', SonolusLimits.STRING_LENGTH - 1) + "\U0001F3B5" + new string('b', 100);
+            SonolusLevel level = SonolusLevel.From(new JObject { ["name"] = "long", ["title"] = longTitle });
+            Assert.That(level.Title.Length, Is.EqualTo(SonolusLimits.STRING_LENGTH - 1), "the emoji's halves stay together or both go");
+            Assert.That(char.IsHighSurrogate(level.Title[level.Title.Length - 1]), Is.False);
+
+            SonolusLevelDetails details = SonolusLevelDetails.From(new JObject
+            {
+                ["item"] = new JObject { ["name"] = "x", ["title"] = "A\u0000B\u0007C\u009F" },
+                ["description"] = "one\r\ntwo\tthree\u001B[31m"
+            });
+            Assert.That(details.Level.Title, Is.EqualTo("ABC"));
+            Assert.That(details.Description, Is.EqualTo("one\ntwo\tthree[31m"));
+
+            string padded = new string('\u0001', 20) + new string('c', SonolusLimits.STRING_LENGTH + 5);
+            Assert.That(Json.Clean(padded), Is.EqualTo(new string('c', SonolusLimits.STRING_LENGTH)));
+            // review-check: the branch that drops control characters cuts at a pair the same way.
+            string pairAtTheLimit = "\u0001" + new string('c', SonolusLimits.STRING_LENGTH - 1) + "\U0001F3B5tail";
+            Assert.That(Json.Clean(pairAtTheLimit), Is.EqualTo(new string('c', SonolusLimits.STRING_LENGTH - 1)));
+            string plain = "<b>tags stay text</b>";
+            Assert.That(Json.Clean(plain), Is.SameAs(plain), "a clean string is not copied");
+        }
+
+        // review-check: a title that is empty or only spaces shows the level's name instead of a blank card.
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase("\u0007")]
+        public void ABlankTitleFallsBackToTheName(string title)
+        {
+            SonolusLevel level = SonolusLevel.From(new JObject { ["name"] = "level-name", ["title"] = title });
+            Assert.That(level.Title, Is.EqualTo("level-name"));
+        }
+
+        // P2-11: pageCount is clamped on the double, not cast past int on whatever the platform does.
+        [TestCase("1e300", SonolusLimits.PAGE_COUNT)]
+        [TestCase("3000000000", SonolusLimits.PAGE_COUNT)]
+        [TestCase("1577", 1577)]
+        [TestCase("2.9", 2)]
+        [TestCase("-5", -1)]
+        [TestCase("-1e300", -1)]
+        [TestCase("\"many\"", 0)]
+        [TestCase("\"NaN\"", 0)]
+        public void PageCountIsClampedBeforeItBecomesAnInt(string pageCount, int expected)
+        {
+            Assert.That(Json.PageCount(JObject.Parse("{\"pageCount\":" + pageCount + "}")), Is.EqualTo(expected));
         }
 
         [Test]
@@ -467,6 +627,61 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                 File.WriteAllText(Path.Combine(root, "servers.json"), @"{ ""version"": 1, ""hidden"": [ ""builtin-opensekai"" ],
                     ""servers"": [ { ""id"": ""user-1"", ""kind"": ""sonolus"", ""name"": ""Mine"", ""address"": ""https://example.com"" } ] }");
                 Assert.That(new ServerRegistry(root).Servers.Select(server => server.Id), Is.EqualTo(new[] { "user-1" }));
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, true);
+                }
+            }
+        }
+
+        [Test]
+        public void AnUnreadableSavedListIsMovedAsideNotOverwritten()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "servers-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(root);
+                string path = Path.Combine(root, "servers.json");
+                const string BROKEN = @"{ ""version"": 1, ""servers"": [ { ""id"": ""user-1"", ""address"": ""https://exa";
+                File.WriteAllText(path, BROKEN);
+
+                var registry = new ServerRegistry(root);
+                Assert.That(registry.Servers, Is.Empty);
+                string[] aside = Directory.GetFiles(root, "servers.json.corrupt-*");
+                Assert.That(aside, Has.Length.EqualTo(1), "the unreadable file is kept beside the new one");
+                Assert.That(File.ReadAllText(aside[0]), Is.EqualTo(BROKEN));
+
+                Assert.That(registry.TryAdd(ServerKind.Sonolus, "new", "https://example.org", out string error), Is.Not.Null, error);
+                Assert.That(File.ReadAllText(aside[0]), Is.EqualTo(BROKEN), "a save after it leaves the old file alone");
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, true);
+                }
+            }
+        }
+
+        [Test]
+        public void ABadSavedEntrySkipsOnlyItself()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "servers-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(root);
+                File.WriteAllText(Path.Combine(root, "servers.json"), @"{ ""version"": 1, ""servers"": [
+                    { ""id"": ""user-1"", ""kind"": ""sonolus"", ""name"": ""One"", ""address"": ""https://one.example"" },
+                    { ""id"": { ""nested"": true }, ""address"": ""https://bad.example"" },
+                    { ""id"": ""user-3"", ""kind"": [ 1 ], ""address"": ""https://bad.example"" },
+                    ""not an object"",
+                    { ""id"": ""user-5"", ""kind"": ""webview"", ""name"": ""Five"", ""address"": ""https://five.example"" } ] }");
+
+                Assert.That(new ServerRegistry(root).Servers.Select(server => server.Id), Is.EqualTo(new[] { "user-1", "user-5" }));
+                Assert.That(Directory.GetFiles(root, "servers.json.corrupt-*"), Is.Empty);
             }
             finally
             {

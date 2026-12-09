@@ -19,8 +19,6 @@ namespace OpenSekai.Infrastructure.Packages
         public string SonolusLevelUrl { get; }
         internal string SonolusLevelName { get; }
 
-        /// <summary>The publisher's version of the chart when it was downloaded (opensekai.com's <c>revision</c>); 0 when unknown.</summary>
-        internal int Revision { get; private set; }
         internal bool IsWeb => PageUrl != null || DownloadUrl != null;
 
         private SongPackageSource(string pageUrl, string downloadUrl, SonolusServerAddress server, string name)
@@ -45,21 +43,6 @@ namespace OpenSekai.Infrastructure.Packages
             string page = TryHttps(pageUrl, out _) ? pageUrl : null;
             string download = TryHttps(downloadUrl, out _) ? downloadUrl : null;
             return page != null || download != null ? new SongPackageSource(page, download, null, null) : null;
-        }
-
-        /// <summary>The same web source, recording the publisher's version of what was downloaded.</summary>
-        internal SongPackageSource WithRevision(int revision)
-        {
-            var copy = (SongPackageSource)MemberwiseClone();
-            copy.Revision = Math.Max(0, revision);
-            return copy;
-        }
-
-        /// <summary>The version recorded with a web download, or 0 when none was (a download from the website).</summary>
-        internal static int ReadRevision(SongPackage package)
-        {
-            JToken revision = package == null ? null : ReadRecord(package, WEB_FILE_NAME)?["revision"];
-            return revision?.Type == JTokenType.Integer && (long)revision is > 0 and <= int.MaxValue ? (int)(long)revision : 0;
         }
 
         internal static SongPackageSource FromSonolus(string serverUrl, string name)
@@ -152,7 +135,6 @@ namespace OpenSekai.Infrastructure.Packages
         internal void WriteWeb(string directory)
         {
             var record = new JObject { ["pageUrl"] = PageUrl, ["downloadUrl"] = DownloadUrl };
-            if (Revision > 0) record["revision"] = Revision;
             string path = Path.Combine(directory, WEB_FILE_NAME);
             SongPackageStorage.RejectReparsePoint(path);
             AtomicFile.WriteAllText(path, record.ToString(Formatting.Indented));

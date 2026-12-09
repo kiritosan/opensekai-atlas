@@ -136,6 +136,12 @@ NSString *DownloadsDirectory(void) {
     return [documents stringByAppendingPathComponent:@"Downloads"];
 }
 
+BOOL ExcludeFromBackup(NSString *path) {
+    if (path.length == 0) return NO;
+    NSURL *url = [NSURL fileURLWithPath:path];
+    return [url setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil];
+}
+
 NSString *SanitizeFilename(NSString *suggested) {
     NSString *raw = suggested.length > 0 ? suggested.lastPathComponent : @"chart.zip";
     NSMutableCharacterSet *allowed = [NSMutableCharacterSet alphanumericCharacterSet];
@@ -221,7 +227,7 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
 @property (nonatomic, assign) NSInteger chartLevel;
 @property (nonatomic, copy, nullable) NSString *fileName;
 @property (nonatomic, assign) BOOL awaitingMetadata;
-@property (nonatomic, copy, nullable) void (^pendingDestinationBlock)(void);
+@property (nonatomic, copy, nullable) void (^pendingDestinationBlock)(BOOL cancelled);
 @end
 
 @implementation OpenSekaiActiveDownload
@@ -270,6 +276,23 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
     if (self) {
         _activeById = [NSMutableDictionary dictionary];
         _activeByDownload = [NSMapTable strongToStrongObjectsMapTable];
+        NSString *directory = DownloadsDirectory();
+        if (directory.length > 0) {
+            NSFileManager *files = [NSFileManager defaultManager];
+            ExcludeFromBackup(directory);
+            NSMutableSet<NSString *> *recordedNames = [NSMutableSet set];
+            for (NSDictionary *saved in [self loadRecordsLocked].allValues) {
+                if (![saved isKindOfClass:[NSDictionary class]]) continue;
+                NSString *name = saved[@"fileName"];
+                if ([name isKindOfClass:[NSString class]]) [recordedNames addObject:name];
+            }
+            for (NSString *name in [files contentsOfDirectoryAtPath:directory error:nil]) {
+                // Old versions could acknowledge a record before removing its generated download.
+                if (name.length < 38 || [name characterAtIndex:36] != '_' || [recordedNames containsObject:name]) continue;
+                if ([[NSUUID alloc] initWithUUIDString:[name substringToIndex:36]] != nil)
+                    [files removeItemAtPath:[directory stringByAppendingPathComponent:name] error:nil];
+            }
+        }
     }
     return self;
 }
@@ -336,13 +359,43 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
         [self upsertRecordLockedForTask:task status:kDownloadStatusPending reason:nil];
     }
     download.delegate = self;
+    [self checkSizeForTaskId:task.taskId];
+    if (awaitingMetadata) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            [self finishMetadataForTask:task chartZone:nil chartLevel:0];
+        });
+    }
     return task;
+}
+
+- (void)checkSizeForTaskId:(NSString *)taskId {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        OpenSekaiActiveDownload *task;
+        NSString *name;
+        @synchronized (self) {
+            task = self->_activeById[taskId];
+            name = task.fileName;
+        }
+        if (!task) return;
+        NSString *directory = DownloadsDirectory();
+        NSString *path = directory.length > 0 && name.length > 0 ? [directory stringByAppendingPathComponent:name] : nil;
+        unsigned long long size = path ? [[[NSFileManager defaultManager] attributesOfItemAtPath:path error:nil] fileSize] : 0;
+        NSProgress *progress = task.download.progress;
+        if (size > (unsigned long long)kMaxDownloadBytes || progress.completedUnitCount > kMaxDownloadBytes ||
+            progress.totalUnitCount > kMaxDownloadBytes) {
+            [task.download cancel:^(__unused NSData *resumeData) {
+                [self failTask:task reason:@"曲包下载超过 2 GiB，已取消。"];
+            }];
+            return;
+        }
+        [self checkSizeForTaskId:taskId];
+    });
 }
 
 - (void)finishMetadataForTask:(OpenSekaiActiveDownload *)task
                     chartZone:(nullable NSString *)chartZone
                    chartLevel:(NSInteger)chartLevel {
-    void (^pendingBlock)(void) = nil;
+    void (^pendingBlock)(BOOL) = nil;
     @synchronized (self) {
         if (!task.awaitingMetadata) return;
         task.awaitingMetadata = NO;
@@ -357,7 +410,7 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
         task.pendingDestinationBlock = nil;
     }
     if (pendingBlock) {
-        pendingBlock();
+        pendingBlock(NO);
     }
 }
 
@@ -396,7 +449,7 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
     if (![[NSFileManager defaultManager] createDirectoryAtPath:downloadsDir
                                    withIntermediateDirectories:YES
                                                     attributes:nil
-                                                         error:&dirError]) {
+                                                         error:&dirError] || !ExcludeFromBackup(downloadsDir)) {
         [self failTask:task reason:@"无法创建曲包下载目录。"];
         completionHandler(nil);
         return;
@@ -422,15 +475,20 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
 - (void)failTask:(OpenSekaiActiveDownload *)task reason:(NSString *)reason {
     NSString *fileName = nil;
     OpenSekaiWebViewController *controller = nil;
+    void (^pendingBlock)(BOOL) = nil;
     @synchronized (self) {
         if (_activeById[task.taskId] == nil) return;
         fileName = task.fileName;
         controller = task.controller;
+        pendingBlock = task.pendingDestinationBlock;
+        task.pendingDestinationBlock = nil;
+        task.awaitingMetadata = NO;
         [self upsertRecordLockedForTask:task status:kDownloadStatusFailed reason:reason ?: @"下载失败"];
         [_activeById removeObjectForKey:task.taskId];
         [_activeByDownload removeObjectForKey:task.download];
         task.retainedWebView = nil;
     }
+    if (pendingBlock) pendingBlock(YES);
     if (fileName.length > 0) {
         NSString *downloadsDir = DownloadsDirectory();
         if (downloadsDir.length > 0) {
@@ -452,6 +510,7 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
                  completionHandler:(void (^)(NSURL * _Nullable destination))completionHandler {
     OpenSekaiActiveDownload *task = nil;
     BOOL defer = NO;
+    void (^previousBlock)(BOOL) = nil;
     @synchronized (self) {
         task = [_activeByDownload objectForKey:download];
         if (!task) {
@@ -460,8 +519,13 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
         }
         if (task.awaitingMetadata) {
             defer = YES;
+            previousBlock = task.pendingDestinationBlock;
             __weak typeof(self) weakSelf = self;
-            task.pendingDestinationBlock = ^{
+            task.pendingDestinationBlock = ^(BOOL cancelled) {
+                if (cancelled || !weakSelf) {
+                    completionHandler(nil);
+                    return;
+                }
                 [weakSelf completeDestinationForTask:task
                                             response:response
                                    suggestedFilename:suggestedFilename
@@ -469,6 +533,7 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
             };
         }
     }
+    if (previousBlock) previousBlock(YES);
     if (!defer) {
         [self completeDestinationForTask:task
                                 response:response
@@ -494,6 +559,9 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
     @synchronized (self) {
         task = [_activeByDownload objectForKey:download];
         if (!task) return;
+        NSString *directory = DownloadsDirectory();
+        if (directory.length > 0 && task.fileName.length > 0)
+            ExcludeFromBackup([directory stringByAppendingPathComponent:task.fileName]);
         controller = task.controller;
         [self upsertRecordLockedForTask:task status:kDownloadStatusSuccessful reason:nil];
         [_activeById removeObjectForKey:task.taskId];
@@ -601,12 +669,14 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
     if (taskId.length == 0) return;
     WKDownload *activeDownload = nil;
     NSString *fileName = nil;
+    void (^pendingBlock)(BOOL) = nil;
     @synchronized (self) {
         OpenSekaiActiveDownload *task = _activeById[taskId];
         if (task) {
             activeDownload = task.download;
             fileName = task.fileName;
             task.awaitingMetadata = NO;
+            pendingBlock = task.pendingDestinationBlock;
             task.pendingDestinationBlock = nil;
             [_activeById removeObjectForKey:taskId];
             [_activeByDownload removeObjectForKey:activeDownload];
@@ -619,16 +689,17 @@ UIImage *DrawBarIcon(NSInteger iconIndex, UIColor *color) {
         [records removeObjectForKey:taskId];
         [self saveRecordsLocked:records];
     }
-    if (activeDownload) {
+    NSString *downloadsDir = DownloadsDirectory();
+    NSString *path = downloadsDir.length > 0 && fileName.length > 0 ? [downloadsDir stringByAppendingPathComponent:fileName] : nil;
+    if (activeDownload || pendingBlock) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            [activeDownload cancel:nil];
+            if (pendingBlock) pendingBlock(YES);
+            [activeDownload cancel:^(__unused NSData *resumeData) {
+                if (path) [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+            }];
         });
-    }
-    if (fileName.length > 0) {
-        NSString *downloadsDir = DownloadsDirectory();
-        if (downloadsDir.length > 0) {
-            [[NSFileManager defaultManager] removeItemAtPath:[downloadsDir stringByAppendingPathComponent:fileName] error:nil];
-        }
+    } else if (path) {
+        [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
     }
 }
 
@@ -1190,6 +1261,10 @@ extern "C" char *_OpenSekaiWebView_Query(void) {
     NSString *json = [[OpenSekaiDownloadManager sharedManager] queryJson];
     const char *utf8 = json.UTF8String ?: "[]";
     return strdup(utf8);
+}
+
+extern "C" void _OpenSekaiWebView_Free(char *json) {
+    free(json);
 }
 
 extern "C" void _OpenSekaiWebView_Acknowledge(const char *taskId) {

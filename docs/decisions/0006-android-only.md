@@ -39,7 +39,7 @@
 每个 GitHub Release 自动附上这个 ipa，并注明没有经过真机测试。流程和功能差异见 [iOS 构建](../operations/ios-build.md)。
 
 - 发行平台、性能基线和真机验收清单仍然只有 Android，iOS 构建不作为门禁。
-- Android 内嵌浏览器（`MiniWebView`）在 iOS 上不实现，相关入口隐藏。
+- iOS 的网页服务器和曲包下载入口使用原生 `WKWebView`。下载由 `WKDownload` 接管，返回游戏后自动导入。
 - 文件选择和导出走 NativeFilePicker（`IosDocumentPicker`），`LibraryImport`、`ProfileBackupPicker`、
   `LocalLogExport` 各加了 iOS 分支。
 

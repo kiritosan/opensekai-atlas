@@ -925,7 +925,9 @@ namespace Sekai.Live
 			}
 
 			frontCameraData.renderType = CameraRenderType.Base;
+			frontCameraData.renderShadows = false;
 			effectCameraData.renderType = CameraRenderType.Overlay;
+			effectCameraData.renderShadows = false;
 
 			// The prefab is built for the legacy multi-camera path. In URP,
 			// leaving this camera as a standalone Base camera makes its transparent

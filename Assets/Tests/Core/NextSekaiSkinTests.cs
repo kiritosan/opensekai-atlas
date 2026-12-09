@@ -132,32 +132,63 @@ namespace OpenSekai.Tests.Core
             Assert.That(missing, Is.Empty);
         }
 
-        // A level's note styles (sekai/lib/note_style.py) recolour a note: the colour picks the art, the shape stays.
+        // A level's note styles (sekai/lib/note_style.py) recolour a note from its luminance while keeping its shape.
         [Test]
-        public void StyledNotesUseTheirColoursArt()
+        public void StyledNotesKeepTheirShapeAndRecolourInAllEightColours()
         {
-            Assert.That(Cell("Sekai Normal Note Left Red"), Is.EqualTo(SkinPiece.FlickNote));
-            Assert.That(Cell("Sekai Critical Flick Note Middle Green"), Is.EqualTo(SkinPiece.HoldNote));
-            Assert.That(Cell("Sekai Slide Note Right Yellow"), Is.EqualTo(SkinPiece.CriticalNote));
-            Assert.That(Cell("Sekai Normal Note Left Purple"), Is.EqualTo(SkinPiece.DamageNote));
-            Assert.That(Cell("Sekai Critical Note Left Cyan"), Is.EqualTo(SkinPiece.TapNote));
-            Assert.That(Cell("Sekai Normal Trace Note Middle Yellow"), Is.EqualTo(SkinPiece.CriticalTraceNote));
-            Assert.That(Cell("Sekai Critical Trace Note Middle Red"), Is.EqualTo(SkinPiece.FlickTraceNote));
-            Assert.That(Cell("Sekai Slide Note Left Neutral"), Is.EqualTo(SkinPiece.HoldNote), "neutral is the note's own");
-            Assert.That(SonolusSpriteStyle.For("Sekai Normal Note Left Red").Kind, Is.EqualTo(SonolusSpriteKind.BodyLeft));
-            Assert.That(SonolusSpriteStyle.For("Sekai Normal Trace Note Right Green").Slim, Is.True);
+            var red = SonolusSpriteStyle.For("Sekai Normal Note Left Red");
+            Assert.That((SkinPiece)red.Region, Is.EqualTo(SkinPiece.TapNote));
+            Assert.That(red.Kind, Is.EqualTo(SonolusSpriteKind.BodyLeft));
+            Assert.That(red.Recolor, Is.True);
+            Assert.That(red.R, Is.GreaterThan(0.9f));
+
+            var green = SonolusSpriteStyle.For("Sekai Critical Flick Note Middle Green");
+            Assert.That((SkinPiece)green.Region, Is.EqualTo(SkinPiece.CriticalNote));
+            Assert.That(green.Recolor, Is.True);
+            Assert.That(green.G, Is.GreaterThan(0.9f));
+
+            var neutral = SonolusSpriteStyle.For("Sekai Slide Note Left Neutral");
+            Assert.That((SkinPiece)neutral.Region, Is.EqualTo(SkinPiece.HoldNote));
+            Assert.That(neutral.Recolor, Is.True, "neutral is greyscale/white, not the note's default colour");
+            Assert.That((neutral.R, neutral.G, neutral.B), Is.EqualTo((0.5f, 0.5f, 0.5f)));
 
             var black = SonolusSpriteStyle.For("Sekai Flick Note Middle Black");
-            Assert.That(black.Region, Is.EqualTo((int)SkinPiece.TapNote));
-            Assert.That(black.R, Is.LessThan(0.5f), "darkened");
+            Assert.That((SkinPiece)black.Region, Is.EqualTo(SkinPiece.FlickNote));
+            Assert.That(black.Recolor, Is.True);
+            Assert.That((black.R, black.G, black.B), Is.EqualTo((0.16f, 0.16f, 0.16f)));
 
-            var arrow = SonolusSpriteStyle.For("Sekai Flick Arrow Up 3 Yellow");
-            Assert.That(arrow.IsDrawn, Is.True);
-            Assert.That(arrow.Region, Is.EqualTo(NextSekaiSkinLayout.ArrowIndex(3, false, true)));
-            Assert.That(SonolusSpriteStyle.For("Sekai Critical Flick Arrow Down Left 2 Red").Region,
-                Is.EqualTo(NextSekaiSkinLayout.ArrowIndex(2, true, false)));
-            Assert.That(SonolusSpriteStyle.For("Sekai Flick Arrow Up 4 Neutral").Region,
-                Is.EqualTo(NextSekaiSkinLayout.ArrowIndex(4, false, false)));
+            var plain = SonolusSpriteStyle.For("Sekai Normal Note Left");
+            Assert.That(plain.Recolor, Is.False);
+
+            var trace = SonolusSpriteStyle.For("Sekai Normal Trace Note Right Green");
+            Assert.That(trace.Slim, Is.True);
+            Assert.That(trace.Recolor, Is.True);
+
+            var arrowYellow = SonolusSpriteStyle.For("Sekai Flick Arrow Up 3 Yellow");
+            Assert.That(arrowYellow.IsDrawn, Is.True);
+            Assert.That(arrowYellow.Region, Is.EqualTo(NextSekaiSkinLayout.ArrowIndex(3, false, false)));
+            Assert.That(arrowYellow.Recolor, Is.True);
+            var arrowNeutral = SonolusSpriteStyle.For("Sekai Flick Arrow Up 4 Neutral");
+            Assert.That(arrowNeutral.Recolor, Is.True);
+            Assert.That((arrowNeutral.R, arrowNeutral.G, arrowNeutral.B), Is.EqualTo((0.5f, 0.5f, 0.5f)));
+
+            var diamondBlack = SonolusSpriteStyle.For("Sekai Critical Slide Diamond Black");
+            Assert.That((SkinPiece)diamondBlack.Region, Is.EqualTo(SkinPiece.CriticalNode));
+            Assert.That(diamondBlack.Recolor, Is.True);
+            Assert.That((diamondBlack.R, diamondBlack.G, diamondBlack.B), Is.EqualTo((0.16f, 0.16f, 0.16f)));
+            Assert.That(SonolusSpriteStyle.For("Sekai Diamond Green").Recolor, Is.False, "legacy default name stays untinted");
+
+            var connNormal = SonolusSpriteStyle.For("Sekai Normal Active Slide Connection Normal Black");
+            var connActive = SonolusSpriteStyle.For("Sekai Normal Active Slide Connection Active Black");
+            Assert.That(connNormal.Recolor, Is.True);
+            Assert.That(connActive.Recolor, Is.True);
+            Assert.That(connActive.Y0, Is.LessThan(connNormal.Y0), "styled active connection still selects the held band");
+
+            var guideNeutral = SonolusSpriteStyle.For("Sekai Guide Neutral");
+            var guideBlack = SonolusSpriteStyle.For("Sekai Guide Black");
+            Assert.That(guideNeutral.A, Is.EqualTo(1f), "guide alpha comes from the engine's draw call");
+            Assert.That(guideBlack.A, Is.EqualTo(1f));
+            Assert.That((guideBlack.R, guideBlack.G, guideBlack.B), Is.EqualTo((0f, 0f, 0f)));
 
             Assert.That(SonolusSkinMap.LayerOf("Sekai Normal Note Left Red"), Is.EqualTo(SonolusDrawLayer.Note));
             Assert.That(SonolusSkinMap.LayerOf("Sekai Slide Note Middle Neutral"), Is.EqualTo(SonolusDrawLayer.Note));
@@ -200,7 +231,7 @@ namespace OpenSekai.Tests.Core
             Assert.That(Cell("Sekai Normal Note Left"), Is.EqualTo(SkinPiece.TapNote));
             Assert.That(Cell("Sekai Critical Note Middle"), Is.EqualTo(SkinPiece.CriticalNote));
             Assert.That(Cell("Sekai Flick Note Right"), Is.EqualTo(SkinPiece.FlickNote));
-            Assert.That(Cell("Sekai Down Flick Note Left Neutral"), Is.EqualTo(SkinPiece.FlickNote));
+            Assert.That(Cell("Sekai Down Flick Note Left"), Is.EqualTo(SkinPiece.FlickNote));
             Assert.That(Cell("Sekai Slide Note Left"), Is.EqualTo(SkinPiece.HoldNote));
             Assert.That(Cell("Sekai Critical Slide Note Left"), Is.EqualTo(SkinPiece.CriticalNote));
             Assert.That(Cell("Sekai Normal Trace Note Left"), Is.EqualTo(SkinPiece.TraceNote));
@@ -301,7 +332,7 @@ namespace OpenSekai.Tests.Core
             Assert.That(batch.Count, Is.EqualTo(7));
             var order = batch.Order.Take(batch.Count).ToArray();
             Assert.That(order, Is.EqualTo(new[] { 6, 1, 3, 4, 5, 0, 2 }));
-            Assert.That(batch.Colors[2 * 4 + 3], Is.EqualTo(Math.Round(255 * 0.4f * 0.5)).Within(1));
+            Assert.That(batch.Colors[2 * 4 + 3], Is.EqualTo(Math.Round(255 * 0.5)).Within(1));
         }
 
         [Test]
@@ -394,7 +425,7 @@ namespace OpenSekai.Tests.Core
 
         // A level without stage entities has the engine draw its default stage after every note and hold body of the
         // same depth; as in the live view, the lane floor, the dividers, the borders and the judgement line lie under
-        // them, the simultaneous line lies under the notes, and the stage cover stays over everything drawn before it.
+        // the stage cover, which lies under the appearance line, ribbons and notes (matching upstream's layers.cover).
         [Test]
         public void BatchDrawsTheStageUnderTheNotesAndRibbonsOfTheSameDepth()
         {
@@ -421,8 +452,7 @@ namespace OpenSekai.Tests.Core
                 if (runs.Count == 0 || runs[runs.Count - 1] != layer) runs.Add(layer);
             }
 
-            Assert.That(runs, Is.EqualTo(new[] { SonolusDrawLayer.Stage, SonolusDrawLayer.Ribbon, SonolusDrawLayer.Note, SonolusDrawLayer.Other }));
-            Assert.That(batch.Order.Take(batch.Count).Last(), Is.EqualTo(batch.Count - 1), "the cover, last as it was called");
+            Assert.That(runs, Is.EqualTo(new[] { SonolusDrawLayer.Stage, SonolusDrawLayer.Cover, SonolusDrawLayer.Ribbon, SonolusDrawLayer.Note }));
         }
 
         // A level without stages draws the engine's default stage, whose judgement line is purple by fiat: it is the
@@ -503,7 +533,7 @@ namespace OpenSekai.Tests.Core
         [TestCase("Sekai Judgment Center Green", SonolusDrawLayer.Stage)]
         [TestCase("#SIMULTANEOUS_CONNECTION_NEUTRAL", SonolusDrawLayer.Ribbon)]
         [TestCase("#JUDGMENT_LINE", SonolusDrawLayer.Stage)]
-        [TestCase("#STAGE_COVER", SonolusDrawLayer.Other)]
+        [TestCase("#STAGE_COVER", SonolusDrawLayer.Cover)]
         public void SpritesBelongToTheLayerTheirNameSays(string name, SonolusDrawLayer layer)
         {
             Assert.That(SonolusSkinMap.LayerOf(name), Is.EqualTo(layer));
@@ -646,6 +676,108 @@ namespace OpenSekai.Tests.Core
             }
 
             Assert.That(quads, Is.GreaterThan(100));
+        }
+
+        [Test]
+        public void StageCoverIsOrderedBetweenStageAndRibbons()
+        {
+            Assert.That(SonolusSkinMap.LayerOf("#STAGE_COVER"), Is.EqualTo(SonolusDrawLayer.Cover));
+
+            // Default stage order: notes first, then the stage floor, the stage cover and its appearance line.
+            string[] names =
+            {
+                "Sekai Normal Note Left",
+                "Sekai Normal Note Middle",
+                "Sekai Normal Note Right",
+                "Sekai Lane Background",
+                "#STAGE_COVER",
+                "Sekai Guide Neutral",
+            };
+            var batch = new SonolusQuadBatch(names);
+            DrawBody(batch, 0, 2, 0.25, 16);
+            batch.Draw(3, -1, 0, -1, 1, 1, 1, 1, 0, 16, 1);
+            batch.Draw(4, -1, 0.5, -1, 1, 1, 1, 1, 0.5, 16, 0.6);
+            batch.Draw(5, -1, 0.49, -1, 0.5, 1, 0.5, 1, 0.49, 16, 0.75);
+            batch.Sort();
+
+            int lastStage = -1, firstCover = int.MaxValue, lastCover = -1, firstRibbon = int.MaxValue, firstNote = int.MaxValue;
+            for (int i = 0; i < batch.Count; i++)
+            {
+                SonolusDrawLayer layer = batch.LayerOfQuad(batch.Order[i]);
+                if (layer == SonolusDrawLayer.Stage) lastStage = i;
+                else if (layer == SonolusDrawLayer.Cover)
+                {
+                    if (firstCover == int.MaxValue) firstCover = i;
+                    lastCover = i;
+                }
+                else if (layer == SonolusDrawLayer.Ribbon && firstRibbon == int.MaxValue) firstRibbon = i;
+                else if (layer == SonolusDrawLayer.Note && firstNote == int.MaxValue) firstNote = i;
+            }
+
+            Assert.That(lastStage, Is.GreaterThanOrEqualTo(0));
+            Assert.That(firstCover, Is.GreaterThan(lastStage), "stage cover sits over the stage floor");
+            Assert.That(firstRibbon, Is.GreaterThan(lastCover), "appearance line and ribbons sit over the stage cover");
+            Assert.That(firstNote, Is.GreaterThan(firstRibbon), "notes sit over ribbons");
+        }
+
+        [Test]
+        public void StageCoverOptionDrawsCoverAndKeepsAutoplayFullScore()
+        {
+            SonolusLevel level;
+            using (var stream = File.OpenRead(Path.Combine(FIXTURE_DIRECTORY, "test", "level-data.json.gz")))
+            {
+                level = SonolusLevel.Load(stream);
+            }
+
+            var options = new Dictionary<string, double>
+            {
+                ["#STAGE_COVER_VERTICAL"] = 0.5,
+                ["Stage Cover Mode"] = 1.0,
+                ["#STAGE_COVER_ALPHA"] = 0.6,
+                ["Stage Cover Note Speed Compensation"] = 0.0,
+            };
+            var host = new BatchHost(_engine.SpriteNames);
+            var runtime = new SonolusPlayRuntime(_engine, level.PlayableBy(_engine), host, 16.0 / 9.0, options);
+            runtime.Prepare();
+            var autoplay = new SonolusAutoplay(runtime);
+            var tally = new SonolusJudgmentTally(runtime, auto: true);
+            double endTime = SonolusTimelineBounds.Compute(runtime).LastNote + 1.0;
+
+            bool sawCover = false;
+            const double STEP = 1 / 60.0;
+            for (double time = -1.0; time < endTime; time += STEP)
+            {
+                host.Batch.Clear();
+                host.Batch.SetStageDepths(runtime);
+                runtime.Step(time, STEP, autoplay.Touches(time, STEP));
+                host.Batch.Sort();
+                tally.Update();
+
+                int lastStage = -1, firstCover = int.MaxValue, lastCover = -1, firstNote = int.MaxValue;
+                for (int i = 0; i < host.Batch.Count; i++)
+                {
+                    int q = host.Batch.Order[i];
+                    SonolusDrawLayer layer = host.Batch.LayerOfQuad(q);
+                    if (layer == SonolusDrawLayer.Stage) lastStage = i;
+                    else if (layer == SonolusDrawLayer.Cover)
+                    {
+                        sawCover = true;
+                        if (firstCover == int.MaxValue) firstCover = i;
+                        lastCover = i;
+                    }
+                    else if (layer == SonolusDrawLayer.Note && firstNote == int.MaxValue) firstNote = i;
+                }
+
+                if (firstCover != int.MaxValue)
+                {
+                    Assert.That(firstCover, Is.GreaterThan(lastStage), $"t={time:0.00}");
+                    if (firstNote != int.MaxValue) Assert.That(firstNote, Is.GreaterThan(lastCover), $"t={time:0.00}");
+                }
+            }
+
+            Assert.That(sawCover, Is.True, "expected #STAGE_COVER quad when #STAGE_COVER_VERTICAL > 0");
+            Assert.That(tally.Remaining, Is.EqualTo(0));
+            Assert.That(tally.Score.totalScore, Is.EqualTo(1_000_000));
         }
 
         private static SkinPiece Cell(string name) => (SkinPiece)SonolusSpriteStyle.For(name).Region;

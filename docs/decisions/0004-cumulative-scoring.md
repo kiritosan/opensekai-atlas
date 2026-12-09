@@ -7,7 +7,7 @@
 
 ## 状态
 
-已生效（2026-11-02），口径版本 `RulesVersion = 2`。之后的计分与判定调整已把版本升到 7，见 `PlaySessionContext.RULES_VERSION` 的注释。
+已生效（2026-11-02），口径版本 `RulesVersion = 2`。之后的计分与判定调整已把版本升到 8，见 `PlaySessionContext.RULES_VERSION` 的注释。
 
 ## 背景
 

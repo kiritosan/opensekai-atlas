@@ -25,14 +25,8 @@ MonoBehaviour:
     probeSamplingDebugTexture: {fileID: 0}
     probeVolumeBlendStatesCS: {fileID: 0}
   m_RendererFeatures:
-  - {fileID: 11400000, guid: cfa187a13cae571429d5ffd49f78d49a, type: 2}
-  - {fileID: 11400000, guid: 8c03643e32bd6954b930e8e45b3e6e00, type: 2}
   - {fileID: 11400000, guid: ee5b54423e656f843b8fbe4eedc7a64e, type: 2}
-  - {fileID: 11400000, guid: a178f5dffb5605d41829e3ba5d0ce8f6, type: 2}
-  - {fileID: 11400000, guid: 154aca824c693354c89d0da9fabdbe80, type: 2}
-  - {fileID: 11400000, guid: b365224591e7461468e3969334ce7189, type: 2}
-  - {fileID: 11400000, guid: 8074bcb43ae154a4593931581f0f32bb, type: 2}
-  m_RendererFeatureMap: c2210d1f2dc2775f6b0d40ba96b849735ffba42b2eba33fa65b6e4f8b66846fb54174b261e03537f6bb00235008abc1b1d643dfa28968411l
+  m_RendererFeatureMap: 5ffba42b2eba33fa
   xrSystemData: {fileID: 11400000, guid: 60e1133243b97e347b653163a8c01b64, type: 2}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
@@ -59,5 +53,5 @@ MonoBehaviour:
   m_DepthAttachmentFormat: 0
   m_DepthTextureFormat: 0
   m_AccurateGbufferNormals: 0
-  m_IntermediateTextureMode: 1
+  m_IntermediateTextureMode: 0
   m_TileOnlyMode: 0

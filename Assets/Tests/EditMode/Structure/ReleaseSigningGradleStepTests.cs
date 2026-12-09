@@ -45,6 +45,21 @@ namespace OpenSekai.Tests.EditMode.Structure
         }
 
         [Test]
+        public void AV1LineInAnotherSigningConfigDoesNotCountForRelease()
+        {
+            string gradle = LAUNCHER.Replace("        }\n    }\n    buildTypes",
+                "        }\n        debug {\n            enableV1Signing false\n        }\n    }\n    buildTypes");
+
+            Assert.That(ReleaseSigningGradleStep.TryEnableV1AndV2(gradle, out string signed), Is.True);
+
+            Assert.That(signed, Is.Not.EqualTo(gradle));
+            StringAssert.Contains("            keyPassword 'opensekai'\n"
+                + "            enableV1Signing true\n"
+                + "            enableV2Signing true\n", signed);
+            StringAssert.Contains("        debug {\n            enableV1Signing false\n        }\n", signed);
+        }
+
+        [Test]
         public void KeepsWindowsLineEndings()
         {
             string crlf = LAUNCHER.Replace("\n", "\r\n");

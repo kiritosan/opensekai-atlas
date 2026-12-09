@@ -120,6 +120,12 @@ namespace OpenSekai.Shared.Packages
 
 		public static string GenerateShortId() => SongPackageManifest.GenerateShortId();
 
+		/// <summary>
+		/// The most UTF-8 bytes of a title kept in a folder name. Most file systems allow 255 bytes a name; a
+		/// title from a server or an imported package can be longer (P3-11), and the id still has to fit after it.
+		/// </summary>
+		public const int MAX_TITLE_BYTES = 120;
+
 		public static string CreateFolderName(SongPackageManifest manifest)
 		{
 			if (manifest == null)
@@ -129,7 +135,7 @@ namespace OpenSekai.Shared.Packages
 
 			manifest.Normalize();
 			ValidatePathComponent(manifest.id, nameof(manifest.id));
-			string title = SanitizeFileName(manifest.title);
+			string title = TruncateUtf8(SanitizeFileName(manifest.title), MAX_TITLE_BYTES).TrimEnd('_', '.');
 			if (string.IsNullOrEmpty(title))
 			{
 				title = "Untitled";
@@ -185,6 +191,29 @@ namespace OpenSekai.Shared.Packages
 			}
 			catch (FileNotFoundException) { }
 			catch (DirectoryNotFoundException) { }
+		}
+
+		/// <summary>The longest start of <paramref name="value"/> within <paramref name="maxBytes"/> UTF-8 bytes, never splitting a surrogate pair.</summary>
+		internal static string TruncateUtf8(string value, int maxBytes)
+		{
+			int bytes = 0;
+			for (int i = 0; i < value.Length; i++)
+			{
+				bool pair = char.IsHighSurrogate(value[i]) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]);
+				int size = pair ? 4 : value[i] < 0x80 ? 1 : value[i] < 0x800 ? 2 : 3;
+				if (bytes + size > maxBytes)
+				{
+					return value.Substring(0, i);
+				}
+
+				bytes += size;
+				if (pair)
+				{
+					i++;
+				}
+			}
+
+			return value;
 		}
 
 		private static string SanitizeFileName(string value)

@@ -44,6 +44,8 @@ namespace OpenSekai.NextSekai
         private bool _sorted = true;
         private int _nextHandle = 1;
         private double _now = double.NegativeInfinity;
+        private double _engineRate = 1.0;
+        private double _endExclusive = double.PositiveInfinity;
 
         private struct Loop
         {
@@ -81,6 +83,16 @@ namespace OpenSekai.NextSekai
 
         public bool IsPaused => _paused;
 
+        /// <summary>Engine seconds per wall-clock second (playbackRate / timeScale), used to keep minDistance in wall-clock seconds.</summary>
+        public double EngineRate
+        {
+            get => _engineRate;
+            set
+            {
+                if (value > 0.0 && !double.IsInfinity(value) && !double.IsNaN(value)) _engineRate = value;
+            }
+        }
+
         public bool Has(int clipId) => clipId >= 0 && clipId < _available.Length && _available[clipId];
 
         /// <summary>The engine time of the frame about to run: clips played now are played at it.</summary>
@@ -113,8 +125,10 @@ namespace OpenSekai.NextSekai
         {
             _now = now;
             if (!_sorted) Sort();
-            while (_next < _count && _events[_next].Time <= now)
+            double limit = Math.Min(now, _endExclusive);
+            while (_next < _count && _events[_next].Time <= limit)
             {
+                if (_events[_next].Time >= _endExclusive) break;
                 Event e = _events[_next++];
                 double at = e.Time;
                 switch (e.Kind)
@@ -139,6 +153,24 @@ namespace OpenSekai.NextSekai
             while (_next < _count && _events[_next].Time < time) _next++;
         }
 
+        /// <summary>
+        /// Stops any open loops and repositions the scheduled playback cursor to <paramref name="startTime"/>
+        /// without discarding the level's scheduled events (for practice seeking).
+        /// </summary>
+        public void SeekScheduled(double startTime, double endExclusiveTime = double.PositiveInfinity)
+        {
+            bool wasPaused = _paused;
+            StopAll();
+            _paused = wasPaused;
+            _endExclusive = endExclusiveTime;
+            _now = startTime;
+            for (int i = 0; i < _lastPlayed.Length; i++) _lastPlayed[i] = double.NegativeInfinity;
+            // Seeking can revisit consumed events, including runs where only the unplayed suffix was sorted.
+            _next = 0;
+            Sort();
+            while (_next < _count && _events[_next].Time < startTime) _next++;
+        }
+
         /// <summary>Stops every looped clip and drops what is still scheduled: the run is over.</summary>
         public void StopAll()
         {
@@ -159,6 +191,7 @@ namespace OpenSekai.NextSekai
             _next = 0;
             _sorted = true;
             _now = double.NegativeInfinity;
+            _endExclusive = double.PositiveInfinity;
             for (int i = 0; i < _lastPlayed.Length; i++) _lastPlayed[i] = double.NegativeInfinity;
         }
 
@@ -199,7 +232,7 @@ namespace OpenSekai.NextSekai
 
         private void PlayAt(int clipId, double at, double time, double minDistance)
         {
-            if (time - _lastPlayed[clipId] < minDistance) return;
+            if (time - _lastPlayed[clipId] < minDistance * _engineRate) return;
             _lastPlayed[clipId] = time;
             _output.Play(clipId, false, at);
         }

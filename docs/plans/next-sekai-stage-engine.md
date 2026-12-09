@@ -110,7 +110,7 @@
 
 - `PlayService.PrepareChart` 对 NextRUSH+ 谱面（服务器临时游玩和已入库的都算）先做兼容预检：报告里出现第 3.1 节任一实体，且没有无效数据和未知实体（`NextRushCompatibilityReport.IsDynamicStagePlayable`）时，直接把原始关卡数据读成 `SonolusLevel` 交给新引擎，不经 `NextRushChartLoader`；否则照旧编译。`NextRushChartLoader` 本身仍拒绝动态舞台。`SonolusLevelInstaller` 入库时对这类谱面跳过原引擎的编译检查。
 - 原生加载器拒绝的谱面在开关打开时同样走这条路径（`NextSekaiEngineSwitch.TakesRefused`，判断依据是 `NextRushCompatibilityReport.IsUpstreamPlayable`），服务器入库和临时游玩的检查也一样放行。
-- 动态舞台（及上一条的回退谱面）暂不支持练习、段位、无变速、死亡和完美模式，开局时直接拒绝。
+- 动态舞台（及上一条的回退谱面）已接入练习（含区间试听/挑段、进度条拖动及四象限调速与判定/流速跟随）、段位（含自定义扣血、归零判定、禁暂停、变速段位与跨场景衔接）、无变速、死亡和完美模式。
 - 开局时先加载引擎（`NextSekaiEngineCache`，节点图在线程池解析，一个进程只加载一次），准备资源包的贴图（与原引擎开局相同的 `MaterialAudioPreparation.PrepareAsync`），再把开局数据（`NextSekaiBootData`，其中 `Views` 是给局内视图用的 `FreeLiveBootData`，见第 4.7 节）写进 `NextSekaiBoot` 静态槽，切到 `NextSekaiLive` 场景（`SceneManager.Scene.NextSekaiLive`）。和 `Core` 一样从曲库直接进入，结束后经 `TransitionBlank` 回到曲库或服务器详情页。
 - 成绩经 `PlayResultHandoff` 返回，曲库和服务器页照常显示结算。**成绩和普通谱面一样写进游玩历史、Best 30 和 Ranking Score（1.1.0 起，第 7 节决策 3 已取消）**：开局时 `PlayService` 把 `PlayHistoryRecorder.Current` 和局内视图用的 `FreeLiveBootData`（带谱面哈希、是否 Ranked、重试来源）交给场景，`NextSekaiLiveController` 结束时调 `IPlayHistoryRecorder.Finish`，把返回的结算放进 `PlayResult`。计分规则版本用 `PlaySessionContext.RULES_VERSION`，不另设标识。结果仍带 `PlayResult.IsNextSekaiEngine` 标记；只有记录抛异常时结算页才按「未记录」显示（`RankingEligibility.NextSekaiEngine`）。自动演奏、没有谱面哈希等情形的资格判断由记录端统一处理。自动演奏的判定和原引擎一样计入「自动判定」（`autoCount`），不算 Perfect。
 
@@ -122,7 +122,7 @@
 4. 渲染缓冲按 z 排序后提交；本帧的打击按音符交给原引擎的打击特效播出（没有局内视图时，粒子按本帧时刻算出各自的画面，写进叠在舞台上的第二张网格）。
 5. `SonolusJudgmentTally` 统计本帧结束判定的音符，每计一个音符触发一次 `Judged`，局内视图据此更新判定字、分数和连击。全部判定完再过 2 秒结束；最后一个音符过后 10 秒仍未判定完也结束。暂停卡片里可以重试或退出（4.11 节）。有局内视图时，完成的一局先按原引擎的规则播结算特效（全 Perfect、Full Combo、Clear；自动演奏为 Clear），音乐照常播放，4 秒后再回到结算页。
 
-上游在同一次 `Step` 里既判定又绘制，画面延迟设置暂不生效。
+上游在同一次 `Step` 里既判定又绘制。外壳按原生局的口径拆开两条时钟：解释器的判定时间如上，绘制时间是谱面时间加画面延迟，两者之差经上游引擎的输入偏移告诉解释器；局内视图（HUD、背景、2DMV）也画在同一个画面时钟上（音频文件时间加画面延迟，`NextSekaiLiveController.ViewTimelineSeconds`）。练习暂停时舞台和视图都停在准确位置，不加画面延迟。
 
 ### 4.6 输入与判定
 
@@ -130,7 +130,7 @@
 
 上游判定窗口和项目的 [判定参考](../reference/judging.md) 逐帧相同（S0 已核对 `sekai/lib/buckets.py`），所以第 7 节决策 1 不需要改写判定，只需要计分走项目规则：`SonolusJudgmentTally` 遍历带输入的原型实体，按消失顺序把 `EntityInput` 的判定档（1 Perfect、2 Great、3 Good、0 Miss）累积摊分，Great 85%、Good 50%，Perfect 和 Great 保持连击。伤害音符和原引擎的 NextRUSH+ 路径一样算作计分音符：避开记 Perfect，碰到记 Miss。
 
-暂未实现：`accuracy` 进入延迟统计；生命值扣减与失败（目前生命值固定 1000，结算总是「完成」或「中途退出」）。
+生命值扣减与失败已与原引擎对齐（普通失误 `min(500, ceil(20 × 1000 / 总物量))`、伤害音符 40，段位自定义伤害、`FailOnZero` / `IsLastSong` 及无暂停退后台归零失败）；暂未实现：`accuracy` 进入延迟统计。
 
 **自动播放**（`SonolusAutoplay`）：Sonolus 的游玩模式没有自动播放（上游的自动播放是另一个观看模式）。预处理之后，每个计分音符的判定时刻和判定框都在内存里（`target_time` 在实体数据第 26 位，判定框在共享内存第 19 位起，`NextSekaiAutoplayTests` 用引擎布局核对这两个位置）。自动播放据此安排触点，走与手动演奏相同的输入路径，由引擎自己判定：
 
@@ -153,7 +153,8 @@
 - 按住中的长条身，上游每一段画两遍：先画普通带，再在同一四边形上画按下带，两层透明度轮流交叉淡入淡出（普通层从 0 升到 1 时按下层保持 1，随后按下层从 1 降到 0）。两层半透明叠起来比一层更不透明，和局内单层、颜色在两带间脉冲的效果不一样。`SonolusQuadBatch` 把紧跟在普通段后、四边形相同的按下段并进前一段：透明度取两层合成后的值 n + a − n·a，纹理取两带交界处的那一行，按下层所占比例 a / (n + a − n·a) 由双线性过滤插出来（图集里按下带紧挨在普通带上方，见 `SonolusQuadBatch.PulseLastRibbon`）。
 - 尺寸换算与局内一致：一个车道 1.19 单位，贴图 108 px 一单位；音符本体的第 50～133 行正好填满上游给音符的高度。上游把箭头摆成判定线上一块边长为「音符宽度的一半」的正方形，这里按局内比例把对应尺寸的箭头立在正方形底边中点；向下的箭头是同一张图上下翻转，向右的箭头由上游自己交换左右顶点。
 - 音符本体：上游画左中右三段，端头固定 0.25 车道（细板 0.125）。`notes.png` 的端头带标记，按上游宽度挤压会变形，所以 `SonolusSkinGeometry.Reslice` 把三段拼回整块，按皮肤的端头宽度（45 px，约 0.35 车道）重新切开；比两个端头还窄的音符只画两端，各取一部分。
-- `SonolusQuadBatch`（Core）收集一帧的绘制、合并本体切片、算出每块四边形的顶点、纹理矩形和颜色，再按 z 稳定排序（同 z 保持绘制顺序，与 Sonolus 一致），不分配内存。上游引擎给几乎所有精灵的 z 都是 16（基线里只有个别 Guide 是 2 和 23），所以谁盖住谁取决于谱面里实体的先后；编辑器导出的谱面把长条（`Connector`）排在全部音符之后，长条身会盖住它下面经过的单点、Flick 尾和节点。排序因此多做两步：同一 z 里，先把轨道底板、分道线、边线和判定线（`SonolusSkinMap.LayerOf` 归为 `Stage`；舞台顶端的黑色遮罩 `#STAGE_COVER` 不算）沉到最前面，与局内一样画在一切之下；再把长条身、Guide 和同时押线（归为 `Ribbon`）提到该 z 第一个音符、箭头或节点（`Note`）之前，其余的顺序不变。舞台要单独处理，是因为谱面没有 Stage 实体时，引擎的默认舞台在所有音符和长条身之后才画，半透明的深色底板会盖在它们上面，长条身明显发暗（2026-12-04 真机实测，茶汤谱面）。2026-12-04 用服务器上的 ENDYMION（`UnCh-d0d3d9917d5643d6a28a8b70963a40f6`）验证：改前 9000 帧里 4960 帧有长条身画在同 z 音符之后，改后为 0，非长条身的顺序与原来的稳定排序完全一致。`NextSekaiQuadRenderer` 只负责写进一张动态网格后一次绘制。上游的四边形是透视里的梯形，直接按两个三角形插值会沿对角线折开，所以每个顶点写 (u·q, v·q, q)，q 由对角线交点算出，着色器 `Sekai/NextSekai/Quad` 逐像素除回去。
+- `SonolusQuadBatch`（Core）收集一帧的绘制、合并本体切片、算出每块四边形的顶点、纹理矩形和颜色，再按 z 稳定排序（同 z 保持绘制顺序，与 Sonolus 一致），不分配内存。上游引擎给几乎所有精灵的 z 都是 16（基线里只有个别 Guide 是 2 和 23），所以谁盖住谁取决于谱面里实体的先后；编辑器导出的谱面把长条（`Connector`）排在全部音符之后，长条身会盖住它下面经过的单点、Flick 尾和节点。排序因此多做三步：同一 z 里，先把轨道底板、分道线、边线和判定线（`SonolusSkinMap.LayerOf` 归为 `Stage`）沉到最前面，与局内一样画在一切之下；紧接着排舞台顶端的遮罩 `#STAGE_COVER`（归为 `Cover`，对应上游 `layers.cover`，在舞台之上、出现位置线与音符之下）；再把长条身、Guide、出现位置线和同时押线（归为 `Ribbon`）提到该 z 第一个音符、箭头或节点（`Note`）之前，其余的顺序不变。舞台要单独处理，是因为谱面没有 Stage 实体时，引擎的默认舞台在所有音符和长条身之后才画，半透明的深色底板会盖在它们上面，长条身明显发暗（2026-12-04 真机实测，茶汤谱面）。2026-12-04 用服务器上的 ENDYMION（`UnCh-d0d3d9917d5643d6a28a8b70963a40f6`）验证：改前 9000 帧里 4960 帧有长条身画在同 z 音符之后，改后为 0，非长条身的顺序与原来的稳定排序完全一致。`NextSekaiQuadRenderer` 只负责写进一张动态网格后一次绘制。上游的四边形是透视里的梯形，直接按两个三角形插值会沿对角线折开，所以每个顶点写 (u·q, v·q, q)，q 由对角线交点算出，着色器 `Sekai/NextSekai/Quad` 逐像素除回去。
+- 音符出现位置（遮罩）：玩家设置里的 `NoteShowRate`（`NextSekaiBootData.NoteShowRate`）映射为上游的 `#STAGE_COVER_VERTICAL = 1 − NoteShowRate`，配合 `Stage Cover Mode = STAGE_AND_LINE`（同时绘制遮罩和底边出现位置线）、`#STAGE_COVER_ALPHA = 0.6`（与原引擎 `FrontUIView.prefab` 的 `HideArea` 一致）和 `Stage Cover Note Speed Compensation = OFF`（保持音符流速与动态舞台判定框不变）。含 `StageTransformChange` 的谱面按上游规则自动忽略遮罩。
 - 用哪套皮肤跟着设置里的音符皮肤走（`NextSekaiBoot.NoteSkinIndex`）。材质包替换的音符贴图也跟随：开局时 `NextSekaiSkinPatch` 把图集复制到一张渲染纹理，再把材质包换掉的每个音符槽位（`NextSekaiSkinSlots`）的图画到它在图集里的区域上，舞台改画这张纹理。槽位和区域一一对应：7 种音符本体和伤害音符（材质包图按 `NoteSlice` 取出的那块，放进单元格去掉首末空行后的 354 × 186）、5 种节点、24 个向上的箭头、长条条身和同时线；图按区域大小缩放，四周的留边写成边缘像素的颜色、透明度 0，与生成器一致。材质包里的 `Scale`、`Position` 不作用于动态舞台；向下的箭头仍用向上箭头翻转，伤害音符的摩擦节点没有槽位、引导线是染色的白色形状，这几样保持内置。槽位图取自局内视图开局数据里的 `NoteSkin`（只有局内视图建成时才用，建失败时皮肤已经释放）。舞台和判定线另有轨道类资源包的 5 个动态舞台槽位（`NextSekaiSkinSlots.Stage`：`lane.stage.floor`、`lane.stage.divider`、`lane.stage.border`、`lane.stage.judgeLine`、`lane.stage.judgeTick`），给的是已经摊平、按图集格子布局画好的图，同样整张缩放进对应区域，取自开局数据里的 `LaneSkin`。局内视图自己的三个轨道槽位（`lane.base`、`lane.dividers`、`lane.judgeLine`）是按局内透视画的整张图，对不上引擎的四边形，不作用于动态舞台；没有动态舞台槽位时保持内置的舞台和判定线。格子的尺寸和画法见 [轨道皮肤资源包](../operations/material-pack-lane.md#动态舞台槽位)。渲染纹理丢失（`IsCreated` 为假）时在下一帧开头重画，其余时候每帧不做事。
 - 离线核对：在 Core 里跑真实关卡、按同样的逻辑栅格化，看过上游测试关卡和服务器样本的若干帧，本体、箭头、节点、长条和透视都对得上。编辑器里的截图核对待做（`NextSekaiLiveTests` 会把画面写到 `TestResults/next-sekai/`）。
 

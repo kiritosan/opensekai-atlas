@@ -14,8 +14,8 @@ namespace OpenSekai.App.UI
 {
     /// <summary>
     /// The 服务器 part of the app: the list of saved servers, and for a Sonolus server its level
-    /// home page, searches and level pages, all drawn by the game. So is opensekai.com, through its
-    /// JSON API; any other website server opens in the system WebView instead. Like the home page
+    /// home page, searches and level pages, all drawn by the game. Website servers open in the mobile
+    /// browser overlay or in the system browser on desktop. Like the home page
     /// and the library it builds its own camera and canvas and shares the Library scene with them;
     /// only one of the three is drawn at a time.
     /// The home page decides when it comes and goes (<see cref="SetPresented"/>,
@@ -299,16 +299,7 @@ namespace OpenSekai.App.UI
             if (entry.Kind == ServerKind.WebView)
             {
                 UiSound.Play(UiCue.Forward);
-                if (ServerChartDownloads.IsAvailable)
-                {
-                    ServerChartDownloads.Open(entry.Address, entry.Name);
-                }
-                else
-                {
-                    ShowToast("当前平台不支持网页服务器。请在浏览器下载曲包后，从曲库导入。");
-                    UiSound.Play(UiCue.Error);
-                }
-
+                ServerChartDownloads.Open(entry.Address, entry.Name);
                 return;
             }
 
@@ -707,9 +698,8 @@ namespace OpenSekai.App.UI
         internal ServerEntry Entry { get; }
         internal SonolusServerAddress Address { get; }
         internal SonolusClient Client { get; }
-        internal SonolusServerInfo Info { get; set; }
         internal SonolusLevelsInfo LevelsInfo { get; set; }
 
-        internal string Title => !string.IsNullOrWhiteSpace(Info?.Title) ? Info.Title : Entry.Name;
+        internal string Title => Entry.Name;
     }
 }

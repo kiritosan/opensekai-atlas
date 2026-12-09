@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEngine;
@@ -44,6 +43,8 @@ namespace OpenSekai.Shared.Diagnostics
         public const string CATEGORY_PREF_KEY = "diagnostics.trace.categories";
         public const string HIGHLIGHT_LAST_PREF_KEY = "diagnostics.highlight_last";
         public const string SHOW_TOUCHES_PREF_KEY = "diagnostics.show_touches";
+        public const string JUDGE_LOG_PREF_KEY = "diagnostics.default_trace.judge";
+        public const string AUDIO_LOG_PREF_KEY = "diagnostics.default_trace.audio";
 
         private const int BUFFER_SIZE = 4096;
         private static readonly string[] _buffer = new string[BUFFER_SIZE];
@@ -54,8 +55,11 @@ namespace OpenSekai.Shared.Diagnostics
         private static bool _loaded;
         private static bool _highlightLast;
         private static bool _showTouches;
-        private static LiveTraceCategory _categories = LiveTraceCategory.Judge;
+        private static bool _judgeLogEnabled = true;
+        private static bool _audioLogEnabled = true;
+        private static LiveTraceCategory _categories = LiveTraceCategory.None;
         private static StreamWriter _sink;
+        private static bool _sinkFailedThisRound;
         private static string _logFilePath;
         private static bool _inRound;
         private static long _lastStamp;
@@ -91,6 +95,49 @@ namespace OpenSekai.Shared.Diagnostics
             }
         }
 
+        /// <summary>
+        /// Low-overhead judgement trace, on by default independent of test mode until the player turns it off.
+        /// </summary>
+        public static bool JudgeLogEnabled
+        {
+            get { EnsureLoaded(); return _judgeLogEnabled; }
+            set
+            {
+                EnsureLoaded();
+                if (_judgeLogEnabled == value) return;
+                _judgeLogEnabled = value;
+                PlayerPrefs.SetInt(JUDGE_LOG_PREF_KEY, value ? 1 : 0);
+                PlayerPrefs.Save();
+                RefreshRoundSink();
+            }
+        }
+
+        /// <summary>
+        /// Low-overhead audio sync trace, on by default independent of test mode until the player turns it off.
+        /// </summary>
+        public static bool AudioLogEnabled
+        {
+            get { EnsureLoaded(); return _audioLogEnabled; }
+            set
+            {
+                EnsureLoaded();
+                if (_audioLogEnabled == value) return;
+                _audioLogEnabled = value;
+                PlayerPrefs.SetInt(AUDIO_LOG_PREF_KEY, value ? 1 : 0);
+                PlayerPrefs.Save();
+                RefreshRoundSink();
+            }
+        }
+
+        private static bool AnyRoundLogEnabled => _enabled || _judgeLogEnabled || _audioLogEnabled;
+
+        private static void RefreshRoundSink()
+        {
+            if (!_inRound) return;
+            if (AnyRoundLogEnabled) OpenSink();
+            else CloseSink();
+        }
+
         public static bool Enabled
         {
             get
@@ -117,7 +164,7 @@ namespace OpenSekai.Shared.Diagnostics
                 }
                 else
                 {
-                    CloseSink();
+                    if (!AnyRoundLogEnabled) CloseSink();
                 }
 
                 EnabledChanged?.Invoke(value);
@@ -157,6 +204,9 @@ namespace OpenSekai.Shared.Diagnostics
             // switch was on disk.
             EnsureLoaded();
 
+            if ((category & LiveTraceCategory.Judge) != 0 && _judgeLogEnabled) return true;
+            if ((category & LiveTraceCategory.Audio) != 0 && _audioLogEnabled) return true;
+
             if (!_enabled)
             {
                 return false;
@@ -172,15 +222,10 @@ namespace OpenSekai.Shared.Diagnostics
                 return;
             }
 
-            EnsureSink();
-
             string line = string.Concat("[TL][", category.ToString(), "] ", message);
             Push(line);
             Debug.Log(line);
-            if (_sink != null)
-            {
-                _sink.WriteLine(line);
-            }
+            WriteToSink(line);
         }
 
         /// <summary>
@@ -195,15 +240,10 @@ namespace OpenSekai.Shared.Diagnostics
                 return;
             }
 
-            EnsureSink();
-
             string line = string.Concat("[TL][INVARIANT] ", message);
             Push(line);
             Debug.LogWarning(line);
-            if (_sink != null)
-            {
-                _sink.WriteLine(line);
-            }
+            WriteToSink(line);
         }
 
         public static void ClearBuffer()
@@ -238,7 +278,9 @@ namespace OpenSekai.Shared.Diagnostics
             _enabled = PlayerPrefs.GetInt(ENABLED_PREF_KEY, 0) != 0;
             _highlightLast = PlayerPrefs.GetInt(HIGHLIGHT_LAST_PREF_KEY, 0) != 0;
             _showTouches = PlayerPrefs.GetInt(SHOW_TOUCHES_PREF_KEY, 0) != 0;
-            _categories = (LiveTraceCategory)PlayerPrefs.GetInt(CATEGORY_PREF_KEY, (int)_categories);
+            _judgeLogEnabled = PlayerPrefs.GetInt(JUDGE_LOG_PREF_KEY, 1) != 0;
+            _audioLogEnabled = PlayerPrefs.GetInt(AUDIO_LOG_PREF_KEY, 1) != 0;
+            _categories = (LiveTraceCategory)PlayerPrefs.GetInt(CATEGORY_PREF_KEY, 0);
         }
 
         private static void Push(string line)
@@ -252,11 +294,22 @@ namespace OpenSekai.Shared.Diagnostics
             }
         }
 
-        private static void EnsureSink()
+        /// <summary>
+        /// Called from the judgement and the audio clock: whatever goes wrong with the file, nothing reaches
+        /// the caller. A failure of any kind stops the file for the round (<see cref="DisableSinkForRound"/>).
+        /// </summary>
+        private static void WriteToSink(string line)
         {
-            if (_inRound && _sink == null)
+            if (!_inRound || !AnyRoundLogEnabled) return;
+            OpenSink();
+            if (_sink == null) return;
+            try
             {
-                OpenSink();
+                _sink.WriteLine(line);
+            }
+            catch (Exception exception)
+            {
+                DisableSinkForRound(exception);
             }
         }
 
@@ -264,14 +317,15 @@ namespace OpenSekai.Shared.Diagnostics
 
         private static void OpenSink()
         {
-            if (_sink != null)
+            if (_sink != null || _sinkFailedThisRound)
             {
                 return;
             }
 
+            string directory;
             try
             {
-                string directory = LocalLogs.DirectoryPath;
+                directory = LocalLogs.DirectoryPath;
                 Directory.CreateDirectory(directory);
                 if (_logFilePath == null)
                 {
@@ -281,7 +335,8 @@ namespace OpenSekai.Shared.Diagnostics
                     _logFilePath = Path.Combine(directory, "live-" + RoundId + ".log");
                 }
                 var stream = new FileStream(_logFilePath, FileMode.Append, FileAccess.Write, FileShare.Read);
-                _sink = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
+                _sink = new StreamWriter(stream, new UTF8Encoding(false));
+                _sink.AutoFlush = true;
                 if (stream.Length == 0)
                 {
                     _sink.WriteLine("# Open Sekai Atlas live trace " + Application.version + " " + BuildStamp);
@@ -290,12 +345,30 @@ namespace OpenSekai.Shared.Diagnostics
                         _sink.WriteLine(LocalLogs.SONG_HEADER + _roundSong.Replace('\r', ' ').Replace('\n', ' ').Trim());
                 }
                 _sink.WriteLine(TraceBanner);
+            }
+            catch (Exception exception)
+            {
+                DisableSinkForRound(exception);
+                return;
+            }
+
+            TrimOldRounds(directory);
+        }
+
+        /// <summary>
+        /// Removes the rounds past the limit. Not the round's own file: one that cannot go (still open
+        /// elsewhere, or not ours to delete) is only reported, and this round goes on writing.
+        /// </summary>
+        private static void TrimOldRounds(string directory)
+        {
+            try
+            {
                 LocalLogs.TrimRounds(directory, LocalLogs.RoundLimit, RoundId);
             }
             catch (Exception exception)
             {
-                CloseSink();
-                Debug.LogWarning("LiveTrace could not open its log file: " + exception.Message);
+                Debug.LogWarning("LiveTrace could not trim old round logs: " + exception.Message);
+                if (!LocalLogs.IsStorageError(exception)) Debug.LogException(exception);
             }
         }
 
@@ -321,14 +394,30 @@ namespace OpenSekai.Shared.Diagnostics
 
         private static void CloseSink()
         {
-            if (_sink == null)
-            {
-                return;
-            }
-
-            _sink.Flush();
-            _sink.Dispose();
+            var sink = _sink;
             _sink = null;
+            try
+            {
+                sink?.Dispose();
+            }
+            catch (Exception exception)
+            {
+                DisableSinkForRound(exception);
+            }
+        }
+
+        /// <summary>
+        /// Stops writing the file until the next round; the lines stay in memory (<see cref="Recent"/>). A full
+        /// or unwritable disk is expected and only reported; anything else is a bug in the log itself, logged
+        /// once with its stack, but it is not let through to the judgement either.
+        /// </summary>
+        private static void DisableSinkForRound(Exception exception)
+        {
+            if (_sinkFailedThisRound) return;
+            _sinkFailedThisRound = true;
+            CloseSink();
+            Debug.LogWarning("LiveTrace stopped writing its log file for this round: " + exception.Message);
+            if (!LocalLogs.IsStorageError(exception)) Debug.LogException(exception);
         }
 
         /// <summary>
@@ -339,7 +428,14 @@ namespace OpenSekai.Shared.Diagnostics
         public static void Flush()
         {
             EnsureLoaded();
-            _sink?.Flush();
+            try
+            {
+                _sink?.Flush();
+            }
+            catch (Exception exception)
+            {
+                DisableSinkForRound(exception);
+            }
         }
 
         private static string _roundSong;
@@ -349,19 +445,17 @@ namespace OpenSekai.Shared.Diagnostics
         {
             Shutdown();
             ClearBuffer();
+            EnsureLoaded();
             _roundSong = song;
             _inRound = true;
-            if (Enabled) OpenSink();
+            _sinkFailedThisRound = false;
+            if (AnyRoundLogEnabled) OpenSink();
         }
 
         public static void WritePerformance(string line)
         {
             Debug.Log(line);
-            if (_inRound && Enabled)
-            {
-                EnsureSink();
-                _sink?.WriteLine(line);
-            }
+            WriteToSink(line);
         }
 
         public static void Shutdown()

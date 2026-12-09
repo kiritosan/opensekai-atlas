@@ -44,6 +44,33 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
+        public void ALongTitleIsCutToItsByteLimitBeforeTheId()
+        {
+            string folder = SongPackageStorage.CreateFolderName(Manifest(new string('曲', 200), "abc"));
+
+            Assert.That(folder, Is.EqualTo(new string('曲', 40) + "_abc"));
+            Assert.That(System.Text.Encoding.UTF8.GetByteCount(folder), Is.LessThanOrEqualTo(SongPackageStorage.MAX_TITLE_BYTES + 4));
+        }
+
+        [Test]
+        public void TheCutNeverSplitsASurrogatePair()
+        {
+            // 30 emoji are 120 bytes; one more ASCII byte in front pushes the last one out whole.
+            string emoji = string.Concat(System.Linq.Enumerable.Repeat("\U0001F3B5", 31));
+            string folder = SongPackageStorage.CreateFolderName(Manifest("a" + emoji, "abc"));
+
+            Assert.That(folder, Is.EqualTo("a" + string.Concat(System.Linq.Enumerable.Repeat("\U0001F3B5", 29)) + "_abc"));
+        }
+
+        [Test]
+        public void TheCutDropsAnUnderscoreOrDotItLeavesAtTheEnd()
+        {
+            string folder = SongPackageStorage.CreateFolderName(Manifest(new string('a', 119) + " b", "abc"));
+
+            Assert.That(folder, Is.EqualTo(new string('a', 119) + "_abc"));
+        }
+
+        [Test]
         public void BlankTitleFallsBackToUntitled()
         {
             Assert.That(SongPackageStorage.CreateFolderName(Manifest("   ", "abc")), Is.EqualTo("Untitled_abc"));

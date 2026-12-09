@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using OpenSekai.App.Server;
 using OpenSekai.Infrastructure.Sonolus;
@@ -31,17 +32,19 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
         [TestCase("https://opensekai.com/next/")]
         [TestCase("opensekai.com")]
+        [TestCase("www.opensekai.com")]
         public void OpenSekaiIsAWebsiteWithoutAsking(string input)
         {
             var result = ServerAddressClassifier.Classify(input);
             Assert.That(result.Guess, Is.EqualTo(ServerAddressGuess.Web));
-            Assert.That(result.Web, Does.StartWith("https://opensekai.com"));
+            Assert.That(result.Web, Does.StartWith("https://opensekai.com").Or.StartWith("https://www.opensekai.com"));
         }
 
         [TestCase("https://opensekai.com", true)]
         [TestCase("https://OpenSekai.com/chart?id=1", true)]
         [TestCase("https://opensekai.com:8443/", false)]
-        [TestCase("https://www.opensekai.com", false)]
+        [TestCase("https://www.opensekai.com", true)]
+        [TestCase("https://www.opensekai.com.example", false)]
         [TestCase("https://charts.example", false)]
         [TestCase("not a url", false)]
         public void OnlyTheSiteItselfSkipsTheSonolusProbe(string address, bool site)
@@ -60,12 +63,35 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(result.Error, Is.Not.Empty);
         }
 
+        // P2-1: only an answer that is not Sonolus data, or no such endpoint, makes a website. A busy, failing or
+        // rate-limited server, a timeout or an answer over the size limit is shown and nothing is saved.
         [Test]
-        public void OnlyANetworkFailureLeavesTheTypeUnknown()
+        public void OnlyAnAnswerThatIsNotSonolusMeansAWebsite()
         {
-            Assert.That(ServerAddressClassifier.MeansWebsite(SonolusException.ConnectionFailure("timeout")), Is.False);
-            Assert.That(ServerAddressClassifier.MeansWebsite(SonolusException.InvalidResponse("not Sonolus")), Is.True);
+            Assert.That(ServerAddressClassifier.MeansWebsite(SonolusException.NotSonolusData()), Is.True);
             Assert.That(ServerAddressClassifier.MeansWebsite(new SonolusException("404", 404)), Is.True);
+            Assert.That(ServerAddressClassifier.MeansWebsite(new SonolusException("405", 405)), Is.True);
+            Assert.That(ServerAddressClassifier.MeansWebsite(new SonolusException("410", 410)), Is.True);
+
+            Assert.That(ServerAddressClassifier.MeansWebsite(SonolusException.ConnectionFailure("timeout")), Is.False);
+            Assert.That(ServerAddressClassifier.MeansWebsite(new SonolusException("429", 429)), Is.False);
+            Assert.That(ServerAddressClassifier.MeansWebsite(new SonolusException("503", 503)), Is.False);
+            Assert.That(ServerAddressClassifier.MeansWebsite(new SonolusException("500", 500)), Is.False);
+            Assert.That(ServerAddressClassifier.MeansWebsite(new SonolusException("稍后再试")), Is.False, "the local rate limit");
+            Assert.That(ServerAddressClassifier.MeansWebsite(SonolusException.InvalidResponse("资源超过大小限制（8 MiB）。")), Is.False);
+        }
+
+        [TestCase("{\"title\":\"Charts\",\"buttons\":[{\"type\":\"level\"}]}", true, true)]
+        [TestCase("{\"buttons\":[{\"type\":\"post\"}]}", true, false)]
+        [TestCase("{\"title\":\"Empty\",\"buttons\":[]}", true, false)]
+        [TestCase("{\"title\":\"A website's JSON\"}", false, false)]
+        [TestCase("{\"title\":\"Charts\",\"buttons\":{}}", false, false)]
+        [TestCase("[]", false, false)]
+        public void OnlyInfoWithAButtonsArrayIsSonolus(string json, bool sonolus, bool hasLevels)
+        {
+            SonolusServerInfo info = SonolusServerInfo.From(JToken.Parse(json));
+            Assert.That(info != null, Is.EqualTo(sonolus));
+            if (info != null) Assert.That(info.HasLevels, Is.EqualTo(hasLevels));
         }
     }
 }

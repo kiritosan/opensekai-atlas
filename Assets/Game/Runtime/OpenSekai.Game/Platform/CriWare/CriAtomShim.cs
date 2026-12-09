@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Stopwatch = System.Diagnostics.Stopwatch;
 using System.IO;
@@ -627,12 +627,23 @@ namespace CriWare
 			public bool Suspended;
 			public float SuspendedTimeSeconds;
 			public AudioMixProbe MixProbe;
+
+			// The playback's layers: each source's share of the cue (CueAudioClip.VolumeScale), kept for SetVolume.
+			// Grown with the sources, never in a play.
+			public float[] LayerScales = Array.Empty<float>();
+			public int LayerCount;
+
+			// Volume past 100%, one filter per layer: Unity runs a script filter for one AudioSource only, so each
+			// layer's source sits on its own child object with its own. Attached when the layer is made (outside
+			// the run) and idle until a playback asks for more than 100%. Parallel to Sources.
+			public AudioSourceGain[] Gains = Array.Empty<AudioSourceGain>();
 		}
 
 		// On suspend, how far the clock has to be past the audio before the audio's own position is
 		// trusted as where the music stopped. AudioSource.time is reported in chunks on some Android
 		// devices, so this sits well above a chunk.
 		private const float SUSPEND_FREEZE_THRESHOLD_SECONDS = 0.15f;
+		private const int PREWARM_LAYERS = 4;
 
 		private static readonly Dictionary<uint, PlaybackState> _playbacks = new Dictionary<uint, PlaybackState>();
 		// Playing a sound used to build a GameObject and an AudioSource per hit, which costs setup time
@@ -661,8 +672,9 @@ namespace CriWare
 			}
 			if (_freeStates.Count == 0)
 			{
-				// Warm one playback so the first hit of a song does not pay for creating a source.
-				ReleasePlaybackState(RentPlaybackState(2, 0), 0);
+				// Warm one playback so the first hit of a song does not pay for creating a source. Four layers: each
+				// layer is an object with its source and gain, and a layered cue should not build them mid-song.
+				ReleasePlaybackState(RentPlaybackState(PREWARM_LAYERS, 0), 0);
 			}
 
 			UpdateAudioListener();
@@ -732,8 +744,8 @@ namespace CriWare
 				? LatencyCapture.ReserveMixProbe(requestSequence) : null;
 			PlaybackState state = RentPlaybackState(clipCount, id, mixTicket != null);
 			AudioSource[] sources = state.Sources;
-			// Above 100% the sources stay at their layer's share and the object's filter adds the rest.
-			float boost = AudioSourceGain.SetBoost(state.GameObject, _volume);
+			// Above 100% the sources stay at their layer's share and each layer's filter adds the rest.
+			float boost = FollowBoost(state, _volume);
 			float primaryStartTimeSeconds = 0f;
 			int sourceIndex = 0;
 			for (int i = 0; i < clips.Length; i++)
@@ -752,6 +764,7 @@ namespace CriWare
 				source.pitch = 1f;
 				source.spatialBlend = 0f;
 				source.clip = clip;
+				state.LayerScales[sourceIndex] = clips[i].VolumeScale;
 				source.volume = Mathf.Max(0f, _volume * clips[i].VolumeScale / boost);
 				bool canSeek = startTimeSeconds > 0f && startTimeSeconds < clip.length;
 				source.time = canSeek ? startTimeSeconds : 0f;
@@ -763,6 +776,7 @@ namespace CriWare
 				sourceIndex++;
 			}
 
+			state.LayerCount = sourceIndex;
 			state.PrimarySource = sources[0];
 			state.SourceStride = 1;
 			state.OriginalClip = null;
@@ -827,19 +841,32 @@ namespace CriWare
 			if (state.Sources.Length < clipCount)
 			{
 				AudioSource[] grown = new AudioSource[clipCount];
+				AudioSourceGain[] gains = new AudioSourceGain[clipCount];
 				Array.Copy(state.Sources, grown, state.Sources.Length);
+				Array.Copy(state.Gains, gains, state.Gains.Length);
 				for (int i = state.Sources.Length; i < clipCount; i++)
 				{
-					AudioSource source = state.GameObject.AddComponent<AudioSource>();
+					// A layer of its own: a script filter (the gain, the mix probe) serves one source only.
+					var layer = new GameObject("Layer" + i);
+					layer.transform.SetParent(state.GameObject.transform, false);
+					AudioSource source = layer.AddComponent<AudioSource>();
 					source.playOnAwake = false;
 					source.spatialBlend = 0f;
 					grown[i] = source;
+					// Made with the layer, so the run never adds it.
+					gains[i] = AudioSourceGain.Attach(layer);
 				}
 
 				state.Sources = grown;
+				state.Gains = gains;
+				float[] scales = new float[clipCount];
+				Array.Copy(state.LayerScales, scales, state.LayerScales.Length);
+				state.LayerScales = scales;
 			}
+
+			// The probe listens to the primary source, on that source's own object.
 			if (probeMix && state.MixProbe == null)
-				state.MixProbe = state.GameObject.AddComponent<AudioMixProbe>();
+				state.MixProbe = state.Sources[0].gameObject.AddComponent<AudioMixProbe>();
 
 			CriAtomPlaybackCleaner cleaner = state.GameObject.GetComponent<CriAtomPlaybackCleaner>();
 			if (cleaner != null)
@@ -848,6 +875,19 @@ namespace CriWare
 			}
 
 			return state;
+		}
+
+		/// <summary>Sets every layer's filter for <paramref name="volume"/> and returns the boost; allocates nothing.</summary>
+		private static float FollowBoost(PlaybackState state, float volume)
+		{
+			float boost = 1f;
+			AudioSourceGain[] gains = state.Gains;
+			for (int i = 0; i < gains.Length; i++)
+			{
+				if (gains[i] != null) boost = gains[i].Follow(volume);
+			}
+
+			return boost;
 		}
 
 		private static void ReleasePlaybackState(PlaybackState state, uint id)
@@ -1129,23 +1169,25 @@ namespace CriWare
 			return stopAt;
 		}
 
-		public static void SetVolume(uint id, float _volume)
+		/// <summary>
+		/// Sets a playback's volume as Play does: each layer keeps its share of the cue, and the boost past 100% is
+		/// the playback's own (its object holds no other playback's sources).
+		/// </summary>
+		public static void SetVolume(uint id, float volume)
 		{
-			if (id == 0 || !_playbacks.TryGetValue(id, out PlaybackState state))
+			if (id == 0 || !_playbacks.TryGetValue(id, out PlaybackState state) || state.Sources == null)
 			{
 				return;
 			}
 
-			if (state.Sources != null)
+			float boost = FollowBoost(state, volume);
+			int layers = Math.Min(state.LayerCount, Math.Min(state.Sources.Length, state.LayerScales.Length));
+			for (int i = 0; i < layers; i++)
 			{
-				float boost = AudioSourceGain.SetBoost(state.GameObject, _volume);
-				for (int i = 0; i < state.Sources.Length; i++)
+				AudioSource source = state.Sources[i];
+				if (source != null)
 				{
-					AudioSource source = state.Sources[i];
-					if (source != null)
-					{
-						source.volume = Mathf.Max(0f, _volume / boost);
-					}
+					source.volume = Mathf.Max(0f, volume * state.LayerScales[i] / boost);
 				}
 			}
 		}

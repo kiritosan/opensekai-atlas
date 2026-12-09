@@ -11,9 +11,15 @@ namespace OpenSekai.Tests.EditMode.Live
 	{
 		private static MusicScoreInfo Info(float time) => new MusicScoreInfo(0, time / 2, time, 120, 4, 1, 1);
 
+		private bool _previousJudgeLog;
+
 		[SetUp]
 		public void SetUp()
 		{
+			// The always-on round judge log lets Judge lines through whatever the categories say,
+			// so it has to be off for the category switch to be what these tests exercise.
+			_previousJudgeLog = LiveTrace.JudgeLogEnabled;
+			LiveTrace.JudgeLogEnabled = false;
 			LiveTrace.ClearBuffer();
 			LiveTrace.Categories = LiveTraceCategory.Judge;
 			LiveTrace.Enabled = true;
@@ -22,6 +28,7 @@ namespace OpenSekai.Tests.EditMode.Live
 		[TearDown]
 		public void TearDown()
 		{
+			LiveTrace.JudgeLogEnabled = _previousJudgeLog;
 			LiveTrace.Enabled = false;
 			LiveTrace.Categories = LiveTraceCategory.Hold | LiveTraceCategory.Tail;
 			LiveTrace.ClearBuffer();

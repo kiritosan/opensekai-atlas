@@ -162,6 +162,17 @@ namespace Sekai
 			}
 		}
 
+		/// <summary>
+		/// Whether <paramref name="scene"/> can be loaded: it has a scene file and that file is in the build. Unity
+		/// only logs an error for a scene missing from the build and loads nothing, so a caller that has to roll back
+		/// asks first.
+		/// </summary>
+		public static bool IsInBuild(Scene scene)
+		{
+			string name = GetSceneName(scene);
+			return !string.IsNullOrEmpty(name) && Application.CanStreamedLevelBeLoaded(name);
+		}
+
 		private static string GetSceneName(Scene scene)
 		{
 			switch (scene)

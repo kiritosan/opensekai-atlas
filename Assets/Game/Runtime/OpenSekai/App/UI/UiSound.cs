@@ -37,6 +37,12 @@ namespace OpenSekai.App.UI
     internal static class UiSound
     {
         private const string CLIP_FOLDER = "UiSound/Zen/";
+
+        /// <summary>
+        /// Make-up gain for the pack, mastered quietly (peaks near -11.5 dBFS): at 100% a cue peaks near -5.5 dBFS.
+        /// The setting scales it like the other channels (0-200%); the part above 1 is the source's
+        /// <see cref="AudioSourceGain"/> filter, not the one-shot's volume scale.
+        /// </summary>
         private const float UI_GAIN = 2f;
 
         /// <summary>The same cue again inside this window is dropped, so a double fire never doubles up.</summary>
@@ -81,8 +87,12 @@ namespace OpenSekai.App.UI
             }
 
             _lastPlayed[cue] = now;
-            source.PlayOneShot(clip, Volume * UI_GAIN);
+            AudioSourceGain.ApplyAmplitude(source, Amplitude(Volume));
+            source.PlayOneShot(clip);
         }
+
+        /// <summary>The linear level a cue plays at for the setting <paramref name="volume"/>, make-up gain included.</summary>
+        internal static float Amplitude(float volume) => Mathf.Clamp(volume, 0f, AudioSourceGain.MAX_VOLUME) * UI_GAIN;
 
         /// <summary>Plays <paramref name="cue"/> whenever <paramref name="button"/> is clicked, after its own listeners.</summary>
         internal static void Bind(UnityEngine.UI.Button button, UiCue cue)
@@ -124,6 +134,8 @@ namespace OpenSekai.App.UI
             _source.priority = SoundManager.UI_PRIORITY;
             _source.spatialBlend = 0f;
             _source.ignoreListenerPause = true;
+            // After the source, idle until a cue asks for more than 1.
+            AudioSourceGain.Attach(go);
             return _source;
         }
 

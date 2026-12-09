@@ -17,9 +17,36 @@ namespace CP
 		/// </summary>
 		public static readonly int[] SupportedLimits = { FOLLOW_DISPLAY, 90, 120, 144, 165, 185, 240 };
 
+		/// <summary>
+		/// Most recent full-speed target frame rate requested via <see cref="ApplyFrameRateLimit"/>
+		/// or <see cref="SetFrameRate"/>. Transient throttling (such as menu idle lowering) does not
+		/// overwrite this value so callers can always restore the user's configured cap.
+		/// </summary>
+		public static int ActiveTargetFrameRate { get; private set; } = DEFAULT_FRAME_RATE;
+
 		public static void SetFrameRate(int targetFrameRate = -1)
 		{
-			Application.targetFrameRate = targetFrameRate > 0 ? targetFrameRate : GetFeasibleFramerate();
+			int resolved = targetFrameRate > 0 ? targetFrameRate : GetFeasibleFramerate();
+			ActiveTargetFrameRate = resolved;
+			Application.targetFrameRate = resolved;
+		}
+
+		/// <summary>
+		/// Adjusts <see cref="Application.targetFrameRate"/> without touching the Android display
+		/// mode or forgetting <see cref="ActiveTargetFrameRate"/>. Used by menu idle throttling so
+		/// high-refresh panels do not flicker when stepping down to 60 FPS and back up.
+		/// </summary>
+		public static void SetTransientTargetFrameRate(int targetFrameRate)
+		{
+			if (targetFrameRate <= 0)
+			{
+				return;
+			}
+
+			if (Application.targetFrameRate != targetFrameRate)
+			{
+				Application.targetFrameRate = targetFrameRate;
+			}
 		}
 
 		public static bool IsSupportedLimit(int limit)
@@ -58,6 +85,7 @@ namespace CP
 				targetFrameRate = Mathf.Max(1, Mathf.RoundToInt(appliedDisplayRefreshRate));
 			}
 
+			ActiveTargetFrameRate = targetFrameRate;
 			Application.targetFrameRate = targetFrameRate;
 			Debug.Log($"[FramerateUtility] targetFrameRate={targetFrameRate} limit={(limit > 0 ? limit.ToString() : "follow")} display={GetDisplayRefreshRate():0.##}Hz appliedMode={appliedDisplayRefreshRate:0.##}Hz vSync={QualitySettings.vSyncCount}");
 			return targetFrameRate;

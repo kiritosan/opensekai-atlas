@@ -22,18 +22,44 @@ namespace OpenSekai.Tests.EditMode.Live
 			"LiveUtility.cs",
 		};
 
-		private static readonly string[] _frameCountUsers =
+		// Not a file allowlist: each entry is one source line (trimmed) allowed to read the frame counter,
+		// listed once per occurrence. Any other line in the same file that reads it fails the test, and an
+		// entry whose line is gone fails it too, so the list never allows more than the code needs.
+		// Comment lines are not code and are not checked.
+		private static readonly Dictionary<string, string[]> _frameCountLines = new Dictionary<string, string[]>
 		{
-			// ReferenceFrame documents the constant; the two views only use the frame number to dedupe
-			// feedback inside a single displayed frame, which is a rendering concern.
-			"ReferenceFrame.cs",
-			"JudgmentView.cs",
-			"TapEffectView.cs",
+			// Autoplay samples its DSP clock once per rendered frame: only the cache check and its stamp.
+			["BaseLiveController.cs"] = new[]
+			{
+				"if (_noteClockFrame != Time.frameCount)",
+				"_noteClockFrame = Time.frameCount;",
+			},
+			// The two views only use the frame number to dedupe feedback inside a single displayed frame,
+			// which is a rendering concern.
+			["JudgmentView.cs"] = new[]
+			{
+				"if (Time.frameCount != _frame)",
+				"_frame = Time.frameCount;",
+			},
+			["TapEffectView.cs"] = new[]
+			{
+				"if (_lastFrame < Time.frameCount - 1)",
+				"_lastFrame = Time.frameCount;",
+				"_lastFrame = Time.frameCount;",
+				"_lastFrame = Time.frameCount;",
+			},
 			// The capture exports the frame as a correlation key. Durations use realtime seconds.
-			"LatencyCapture.cs",
+			["LatencyCapture.cs"] = new[]
+			{
+				"Frame = Time.frameCount, Touch = touch, Finger = finger, Phase = phase,",
+			},
 			// BeginFrame only skips a second anchor update in the same rendered frame; the anchor is
 			// computed from the audio clock and the engine time it is given, not from the frame count.
-			"NextSekaiSoundOutput.cs",
+			["NextSekaiSoundOutput.cs"] = new[]
+			{
+				"if (_anchorFrame == UnityEngine.Time.frameCount) return;",
+				"_anchorFrame = UnityEngine.Time.frameCount;",
+			},
 		};
 
 		private static IEnumerable<FileInfo> RuntimeSources()
@@ -77,15 +103,16 @@ namespace OpenSekai.Tests.EditMode.Live
 		public void JudgingNeverCountsEngineFrames()
 		{
 			var offenders = new List<string>();
+			var unused = new Dictionary<string, List<string>>();
+			foreach (KeyValuePair<string, string[]> entry in _frameCountLines)
+			{
+				unused[entry.Key] = new List<string>(entry.Value);
+			}
+
 			string interfaceRoot = Path.GetFullPath(Path.Combine(Application_dataPath(), "Game", "Runtime", "OpenSekai", "App", "UI"))
 				+ Path.DirectorySeparatorChar;
 			foreach (FileInfo file in RuntimeSources())
 			{
-				if (Array.IndexOf(_frameCountUsers, file.Name) >= 0)
-				{
-					continue;
-				}
-
 				// Interface pages spread their building over rendered frames on purpose (one step per
 				// frame, so a tap stays under budget). They judge nothing, so the frame is the right unit.
 				if (Path.GetFullPath(file.FullName).StartsWith(interfaceRoot, StringComparison.OrdinalIgnoreCase))
@@ -93,23 +120,38 @@ namespace OpenSekai.Tests.EditMode.Live
 					continue;
 				}
 
-				string text = File.ReadAllText(file.FullName);
-				if (file.Name == "BaseLiveController.cs")
+				string[] lines = File.ReadAllLines(file.FullName);
+				unused.TryGetValue(file.Name, out List<string> allowed);
+				for (int i = 0; i < lines.Length; i++)
 				{
-					// Autoplay samples its DSP clock once per rendered frame. Only the cache check
-					// and stamp may read the frame counter; all timing calculations are still checked.
-					text = text.Replace("if (_noteClockFrame != Time.frameCount)", string.Empty)
-						.Replace("_noteClockFrame = Time.frameCount;", string.Empty);
+					string line = lines[i].Trim();
+					if (!line.Contains("Time.frameCount") || line.StartsWith("//", StringComparison.Ordinal))
+					{
+						continue;
+					}
+
+					// Each allowed line is used up by one occurrence, so a copy of it elsewhere in the file fails.
+					if (allowed == null || !allowed.Remove(line))
+					{
+						offenders.Add(file.Name + ":" + (i + 1) + ": " + line);
+					}
 				}
-				if (text.Contains("Time.frameCount"))
+			}
+
+			var stale = new List<string>();
+			foreach (KeyValuePair<string, List<string>> entry in unused)
+			{
+				foreach (string line in entry.Value)
 				{
-					offenders.Add(file.Name);
+					stale.Add(entry.Key + ": " + line);
 				}
 			}
 
 			Assert.That(offenders, Is.Empty,
-				"Engine frames are not a time base (1 frame is 6 ms at 165 Hz and 17 ms at 60). Use ReferenceFrame: " +
-				string.Join(", ", offenders));
+				"Engine frames are not a time base (1 frame is 6 ms at 165 Hz and 17 ms at 60). Use ReferenceFrame, or, for a "
+				+ "rendering-only dedupe, add the exact line to _frameCountLines with the reason:\n  " + string.Join("\n  ", offenders));
+			Assert.That(stale, Is.Empty,
+				"These allowed frame-counter lines are gone; remove them from _frameCountLines:\n  " + string.Join("\n  ", stale));
 		}
 	}
 }

@@ -92,6 +92,8 @@
 
 本地 Cubism 适配器接入打歌相机时，把 `CubismRenderController.SortingMode` 设为 `CubismSortingMode.BackToFrontOrder`。这样按模型自带的网格顺序绘制，避免相机深度排序让脸底盖住五官。
 
+从 1.1.4 起，URP 渲染器自动决定是否分配中间颜色纹理。本地 Cubism 适配器需要为谱面前和谱面后的两个绘制通道设定 `requiresIntermediateTexture = true`，它们只在对应的陪伴相机上提交。
+
 ## 本地上游样包与对照
 
 `LocalPacks/upstream-hud/32c91d9/` 中保存 `upstream-hud.zip`、可独立阅读的 `pack.json`、生成脚本、源文件清单和 `comparison.png`。生成器读取 `FrontUIView.prefab` 的序列化引用、精灵切片、九宫格和变换，从分数计算与颜色脚本读取评级阈值和标签颜色。样包的 119 个槽共用 9 张 PNG，包括原始 HUD 图集、倒计时贴图和按上游颜色生成的评级用图。[上游固定版本](https://github.com/cubeww/OpenSekai/tree/32c91d90c7e18135fef1a214144cce3fb756b3e5)

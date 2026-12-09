@@ -66,7 +66,12 @@ namespace Sekai
 		public LiveNoteSkin NoteSkin { get; set; }
 		public LiveHitEffectSkin HitFxSkin { get; set; }
 
-		public void ReleaseMaterialAudio()
+		/// <summary>
+		/// Disposes the resource pack's skins and sounds this boot holds and lets go of them; releasing twice is
+		/// harmless. Internal: the live controllers own the boot's lifetime (OpenSekai.NextSekai sees it through
+		/// the assembly's InternalsVisibleTo, see AssemblyInfo.cs).
+		/// </summary>
+		internal void ReleaseMaterialAudio()
 		{
 			BackgroundSkin?.Dispose();
 			BackgroundSkin = null;

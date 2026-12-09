@@ -7,11 +7,12 @@
 
 ## 概述
 
-运行时由三个程序集组成。
+运行时由四个程序集组成，依赖方向是 `OpenSekai.App → OpenSekai.NextSekai → OpenSekai.Game → OpenSekai.Core`。
 
-- `OpenSekai.Core` 位于 `Assets/Game/Runtime/OpenSekai.Core/`，存放不依赖 Unity 的纯逻辑。
+- `OpenSekai.Core` 位于 `Assets/Game/Runtime/OpenSekai.Core/`，是不依赖 Unity 的纯 C# 数据与规则层（含 Sonolus 解释器）。
+- `OpenSekai.Game` 位于 `Assets/Game/Runtime/OpenSekai.Game/`，负责页面栈、判定、音频、资源加载和共享数据。
+- `OpenSekai.NextSekai` 位于 `Assets/Game/Runtime/OpenSekai.NextSekai/`，是 Next SEKAI 引擎局的场景控制器与宿主，把 Core 的解释器接到 Game 的局内视图、音频与结算。
 - `OpenSekai.App` 位于 `Assets/Game/Runtime/OpenSekai/`，负责曲库入口、页面、开局和谱面载入。
-- `OpenSekai.Core`（`Assets/Game/Runtime/OpenSekai.Core/`）是纯 C# 的数据与规则层；`OpenSekai.Game`（`Assets/Game/Runtime/OpenSekai.Game/`）负责页面栈、判定、音频、资源加载和共享数据。
 - `OpenSekai.Editor` 位于 `Assets/Game/Editor/`，提供 AssetBundle 构建、场景校验和测试菜单。
 
 ## 详细说明

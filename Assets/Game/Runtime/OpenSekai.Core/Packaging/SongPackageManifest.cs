@@ -6,6 +6,12 @@ namespace OpenSekai.Shared.Packages
 {
 	public class SongPackageManifest
 	{
+		/// <summary>
+		/// The highest level a chart can have. It only stops absurd values: real charts reach the 40s. A level past it
+		/// is read as 0 (an invalid chart), not clamped, so it earns no points, coins or achievements.
+		/// </summary>
+		public const int MAX_PLAY_LEVEL = 100;
+
         /// <summary>Null/empty: existing JSON or SUS. next-rush: native NextRUSH+ LevelData.</summary>
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public string chartFormat { get; set; }
@@ -222,7 +228,7 @@ namespace OpenSekai.Shared.Packages
 			{
 				musicDifficultyType = "master";
 			}
-			if (playLevel < 0)
+			if (playLevel < 0 || playLevel > MAX_PLAY_LEVEL)
 			{
 				playLevel = 0;
 			}

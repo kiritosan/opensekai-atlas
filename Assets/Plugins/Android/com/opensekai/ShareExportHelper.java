@@ -34,8 +34,8 @@ public class ShareExportHelper {
         pick(REQUEST_CODE_SONG_PACKAGE, null, callbackObject, callbackMethod, Long.MAX_VALUE);
     }
 
-    public static void OpenResourcePack(String callbackObject, String callbackMethod) {
-        pick(REQUEST_CODE_RESOURCE_PACK, null, callbackObject, callbackMethod, Long.MAX_VALUE);
+    public static void OpenResourcePack(String callbackObject, String callbackMethod, long maxZipBytes) {
+        pick(REQUEST_CODE_RESOURCE_PACK, null, callbackObject, callbackMethod, maxZipBytes);
     }
 
     private static Request pending;
@@ -51,6 +51,12 @@ public class ShareExportHelper {
             this.object = object;
             this.method = method;
             this.limit = limit;
+        }
+
+        void checkCopyActive() throws java.io.IOException {
+            synchronized (STATES) {
+                if (STATES.get(object) == ABANDONED) throw new java.io.IOException("Document copy abandoned");
+            }
         }
 
         void finish(String result) {
@@ -169,14 +175,14 @@ public class ShareExportHelper {
                 if (code == REQUEST_CODE_SAVE) {
                     try (InputStream input = new FileInputStream(request.source);
                          OutputStream output = openForWriting(resolver, uri)) {
-                        copy(input, output, request.limit);
+                        copy(input, output, request);
                     }
                     request.finish("success");
                 } else {
                     temporary = File.createTempFile("opensekai-import-", ".zip", activity.getCacheDir());
                     try (InputStream input = resolver.openInputStream(uri);
                          OutputStream output = new FileOutputStream(temporary)) {
-                        copy(input, output, request.limit);
+                        copy(input, output, request);
                     }
                     request.finish("success:" + temporary.getAbsolutePath());
                 }
@@ -200,14 +206,17 @@ public class ShareExportHelper {
         }
     }
 
-    private static void copy(InputStream input, OutputStream output, long limit) throws java.io.IOException {
+    private static void copy(InputStream input, OutputStream output, Request request) throws java.io.IOException {
         if (input == null || output == null) throw new java.io.IOException("Cannot open document");
         byte[] buffer = new byte[8192];
         long total = 0;
-        int read;
-        while ((read = input.read(buffer)) != -1) {
+        while (true) {
+            if (request.code != REQUEST_CODE_SAVE) request.checkCopyActive();
+            int read = input.read(buffer);
+            if (read == -1) break;
             total += read;
-            if (total > limit) throw new java.io.IOException("Document exceeds size limit");
+            if (total > request.limit) throw new java.io.IOException(request.code == REQUEST_CODE_RESOURCE_PACK
+                ? "资源包 ZIP 过大。" : "Document exceeds size limit");
             output.write(buffer, 0, read);
         }
     }

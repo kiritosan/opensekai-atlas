@@ -71,8 +71,14 @@ namespace OpenSekai.NextSekai
         public float B { get; }
         public float A { get; }
 
+        /// <summary>
+        /// Whether the shader replaces the texture's hue from its luminance using <see cref="R"/>..<see cref="B"/>
+        /// (matching <c>NextRushPalette.cginc</c>) instead of multiplying the texture by the colour.
+        /// </summary>
+        public bool Recolor { get; }
+
         public SonolusSpriteStyle(SonolusSpriteKind kind, int region, float x0, float y0, float x1, float y1, float u0, float u1,
-            float v0, float v1, bool slim, float r, float g, float b, float a)
+            float v0, float v1, bool slim, float r, float g, float b, float a, bool recolor = false)
         {
             Kind = kind;
             Region = region;
@@ -89,6 +95,7 @@ namespace OpenSekai.NextSekai
             G = g;
             B = b;
             A = a;
+            Recolor = recolor;
         }
 
         public bool IsDrawn => Kind != SonolusSpriteKind.None;
@@ -101,7 +108,10 @@ namespace OpenSekai.NextSekai
             new SonolusSpriteStyle(SonolusSpriteKind.Hidden, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
 
         public SonolusSpriteStyle WithTint(float[] color, float alpha) =>
-            new SonolusSpriteStyle(Kind, Region, X0, Y0, X1, Y1, U0, U1, V0, V1, Slim, color[0], color[1], color[2], alpha);
+            new SonolusSpriteStyle(Kind, Region, X0, Y0, X1, Y1, U0, U1, V0, V1, Slim, color[0], color[1], color[2], alpha, false);
+
+        public SonolusSpriteStyle WithRecolor(float[] color, float alpha) =>
+            new SonolusSpriteStyle(Kind, Region, X0, Y0, X1, Y1, U0, U1, V0, V1, Slim, color[0], color[1], color[2], alpha, true);
 
         /// <summary>
         /// Maps an upstream sprite name (the Next SEKAI extended skin, "Sekai Critical Flick Note Left") to this

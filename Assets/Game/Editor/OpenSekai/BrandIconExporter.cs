@@ -30,6 +30,7 @@ namespace OpenSekai.EditorTools
         [MenuItem("OpenSekai/Brand/Export App Icons")]
         public static void Export()
         {
+            RequireAndroidIconApi();
             Directory.CreateDirectory(FOLDER);
             WritePng(APP_ICON, BrandArt.Render(BrandArt.Icon.Full, APP_ICON_SIZE), APP_ICON_SIZE);
             WritePng(ADAPTIVE_BACKGROUND, BrandArt.Render(BrandArt.Icon.AdaptiveBackground, ADAPTIVE_SIZE), ADAPTIVE_SIZE);
@@ -60,6 +61,27 @@ namespace OpenSekai.EditorTools
                 Debug.LogException(exception);
                 EditorApplication.Exit(1);
             }
+        }
+
+        /// <summary>
+        /// Refuses to export unless the Android adaptive icon can be assigned too. AndroidPlatformIconKind lives
+        /// in the Android module's editor extension, which is compiled in (UNITY_ANDROID) only while Android is the
+        /// active build target; from any other target the export would rewrite the PNGs and the desktop icon but
+        /// leave the adaptive icon, the one Android 8+ launchers show, as it was, and still report success.
+        /// </summary>
+        private static void RequireAndroidIconApi()
+        {
+#if !UNITY_ANDROID
+            string message = "Export App Icons needs Android as the active build target (now "
+                + EditorUserBuildSettings.activeBuildTarget + ") to assign the Android adaptive icon. "
+                + "Switch platform in Build Profiles, or pass -buildTarget Android on the command line, then run it again.";
+            if (!Application.isBatchMode)
+            {
+                EditorUtility.DisplayDialog("Export App Icons", message, "OK");
+            }
+
+            throw new System.InvalidOperationException("[BrandIcons] " + message);
+#endif
         }
 
         private static void WritePng(string path, byte[] rgba, int size)
@@ -108,7 +130,7 @@ namespace OpenSekai.EditorTools
 
 #if UNITY_ANDROID
             // AndroidPlatformIconKind comes from the Android module, which the iOS build image does
-            // not install; run this menu with Android as the active target.
+            // not install; Export refuses to run without it (RequireAndroidIconApi).
             // Android 8+ (the project's floor is API 26) always uses the adaptive icon: a full-bleed
             // back layer and the emblem in front, which the launcher masks to its own shape.
             PlatformIcon[] adaptive = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, AndroidPlatformIconKind.Adaptive);

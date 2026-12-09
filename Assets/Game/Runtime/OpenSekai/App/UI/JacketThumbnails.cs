@@ -194,7 +194,9 @@ namespace OpenSekai.App.UI
                     () => DiscardStored(files, jacketPath), cancellationToken: cancellationToken);
             }
 
-            if (files.JacketBytes == null)
+            // A header naming an image too large to decode is refused before either decoder allocates it (P2-13);
+            // the Android decoder's own check would otherwise fall through to the texture path below.
+            if (files.JacketBytes == null || ImageBounds.HeaderTooLarge(files.JacketBytes))
             {
                 return JacketThumbnail.None;
             }

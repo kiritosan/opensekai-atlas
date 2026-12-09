@@ -72,7 +72,11 @@ namespace OpenSekai.EditorTools
                 return false;
             }
 
-            if (Regex.IsMatch(gradle, @"^\s*enableV1Signing\b", RegexOptions.Multiline))
+            // Already done only when the release config itself has the line; one in another config
+            // (debug, a comment block elsewhere) does not sign the release APK.
+            int blockEnd = gradle.IndexOf('}', match.Index + match.Length);
+            string releaseBlock = gradle.Substring(match.Index, (blockEnd < 0 ? gradle.Length : blockEnd) - match.Index);
+            if (Regex.IsMatch(releaseBlock, @"^\s*enableV1Signing\b", RegexOptions.Multiline))
             {
                 return true;
             }

@@ -6,7 +6,7 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 
 本项目基于上游 [cubeww/OpenSekai](https://github.com/cubeww/OpenSekai) 进行大规模重构与扩展。
 
-**当前项目版本 1.1.3** · [Android 下载](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
+**当前项目版本 1.1.4** · [Android 下载](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
 
 ## 游戏功能
 
@@ -24,7 +24,7 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 
 ### 原生支持 Next SEKAI 系谱面
 
-游戏支持 Open Sekai 曲包，以及 Next SEKAI、Next RUSH 和 NextRUSH+ 的普通谱。可从 Next SEKAI 官方服直接游玩或下载到曲库。本地引擎支持变速、弯曲长条、多彩引导线、下划键和伤害键。遇到动态舞台或非零音符高度时，游戏会提示原因。 [服务器游玩与下载](docs/guides/server-chart-downloads.md) · [NextRUSH+ 兼容清单](docs/architecture/next-rush-compatibility.md) · [曲包格式](docs/architecture/chart-package.md)
+游戏支持 Open Sekai 曲包，以及 Next SEKAI、Next RUSH 和 NextRUSH+ 谱面。可从 Next SEKAI 官方服直接游玩或下载到曲库。本地引擎支持变速、弯曲长条、多彩引导线、下划键和伤害键。通过兼容性检查的动态舞台或非零音符高度谱面，默认交给 Next SEKAI 引擎游玩。 [服务器游玩与下载](docs/guides/server-chart-downloads.md) · [NextRUSH+ 兼容清单](docs/architecture/next-rush-compatibility.md) · [曲包格式](docs/architecture/chart-package.md)
 
 <img src="docs/images/promo/charts.gif" width="640" alt="Next SEKAI 系谱面：多彩引导线、下划键、伤害键" />
 

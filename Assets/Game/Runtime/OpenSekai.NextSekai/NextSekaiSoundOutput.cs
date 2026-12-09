@@ -42,6 +42,7 @@ namespace OpenSekai.NextSekai.Live
         private int _anchorFrame = -1;
         private double _origin = double.NaN;
         private double _lead;
+        private double _engineRate = 1.0;
 
         /// <param name="auto">
         /// Autoplay: the empty-lane sound is left out, as autoplay's fingers come down beside the notes they play.
@@ -65,6 +66,20 @@ namespace OpenSekai.NextSekai.Live
         /// <summary>For each clip, whether it has a sound.</summary>
         public bool[] Available { get; }
 
+        /// <summary>Engine seconds per wall-clock second (playbackRate / timeScale) for DSP-time conversion.</summary>
+        public double EngineRate
+        {
+            get => _engineRate;
+            set
+            {
+                if (value > 0.0 && !double.IsInfinity(value) && !double.IsNaN(value) && _engineRate != value)
+                {
+                    _engineRate = value;
+                    _origin = double.NaN;
+                }
+            }
+        }
+
         /// <summary>The original live's cue for an upstream clip; null for one it has none for.</summary>
         internal static string CueOf(string clipName) => clipName != null && _cues.TryGetValue(clipName, out string cue) ? cue : null;
 
@@ -76,7 +91,7 @@ namespace OpenSekai.NextSekai.Live
         {
             if (_anchorFrame == UnityEngine.Time.frameCount) return;
             _anchorFrame = UnityEngine.Time.frameCount;
-            double origin = AudioSettings.dspTime - now;
+            double origin = AudioSettings.dspTime - now / _engineRate;
             if (!double.IsNaN(_origin) && Math.Abs(origin - _origin) <= MAX_DRIFT_SECONDS) return;
             AudioSettings.GetDSPBufferSize(out int frames, out _);
             _origin = origin;
@@ -89,7 +104,7 @@ namespace OpenSekai.NextSekai.Live
             if (cue == null) return 0;
             SoundManager sound = SoundManager.Instance;
             if (loop) return sound.PlayHoldLoop(cue);
-            double dspTime = double.IsNaN(at) || double.IsNaN(_origin) ? 0 : _origin + _lead + at;
+            double dspTime = double.IsNaN(at) || double.IsNaN(_origin) ? 0 : _origin + _lead + at / _engineRate;
             sound.PlayIngameSEOneShot(cue, 0, dspTime);
             return 0;
         }

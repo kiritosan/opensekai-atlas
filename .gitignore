@@ -188,3 +188,6 @@ Assets/_Recovery.meta
 /ArtSource/paint-kit/new_notes*/*-preview.png
 /ArtSource/paint-kit/new_notes*/*-comparison.png
 /ArtSource/paint-kit/new_notes*/palette-overview.png
+
+# Local default wireless ADB target for Tools/lib/AndroidAdb.psm1 (machine-specific IP)
+/Tools/.android-wifi-target

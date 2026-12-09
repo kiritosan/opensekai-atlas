@@ -76,6 +76,42 @@ namespace OpenSekai.NextSekai
 
         /// <summary>The entity data index of an imported field, or -1.</summary>
         public int ImportIndex(string name) => _importIndices.TryGetValue(name, out int index) ? index : -1;
+
+        /// <summary>All imported fields mapped to their entity data indices.</summary>
+        public IReadOnlyDictionary<string, int> Imports => _importIndices;
+    }
+
+    /// <summary>
+    /// Pre-decoded fast paths for high-frequency AST nodes (constant-block Get/Set, binary arithmetic/comparison).
+    /// Built once when <see cref="SonolusEngine"/> loads; keeps control flow and rare ops in the generic evaluator.
+    /// </summary>
+    internal enum SonolusFastOp : byte
+    {
+        Generic = 0,
+        Value = 1,
+        GetTemp = 2,
+        GetEntityMemory = 3,
+        GetEntityData = 4,
+        GetEntityShared = 5,
+        GetLevelMemory = 6,
+        GetLevelData = 7,
+        GetRuntimeUpdate = 8,
+        GetGlobalBlock = 9,
+        SetTemp = 10,
+        SetEntityMemory = 11,
+        SetEntityData = 12,
+        SetEntityShared = 13,
+        SetLevelMemory = 14,
+        Add2 = 15,
+        Sub2 = 16,
+        Mul2 = 17,
+        Div2 = 18,
+        Equal2 = 19,
+        NotEqual2 = 20,
+        Greater2 = 21,
+        GreaterOr2 = 22,
+        Less2 = 23,
+        LessOr2 = 24,
     }
 
     /// <summary>
@@ -96,6 +132,9 @@ namespace OpenSekai.NextSekai
         public int[] ArgumentStarts { get; }
         public int[] ArgumentCounts { get; }
         public int[] Arguments { get; }
+        internal SonolusFastOp[] FastOps { get; }
+        internal int[] FastA { get; }
+        internal int[] FastB { get; }
         public IReadOnlyList<SonolusArchetype> Archetypes { get; }
         public int EntityDataLength { get; }
         public int EntityMemoryLength { get; }
@@ -146,6 +185,178 @@ namespace OpenSekai.NextSekai
             OptionDefaults = optionDefaults;
             Rom = rom;
             SonolusGraphCheck.Verify(this);
+            BuildFastNodes(out var fastOps, out var fastA, out var fastB);
+            FastOps = fastOps;
+            FastA = fastA;
+            FastB = fastB;
+        }
+
+        private void BuildFastNodes(out SonolusFastOp[] fastOps, out int[] fastA, out int[] fastB)
+        {
+            int length = Ops.Length;
+            fastOps = new SonolusFastOp[length];
+            fastA = new int[length];
+            fastB = new int[length];
+            for (int node = 0; node < length; node++)
+            {
+                SonolusOp op = Ops[node];
+                if (op == SonolusOp.Value)
+                {
+                    fastOps[node] = SonolusFastOp.Value;
+                    continue;
+                }
+
+                int s = ArgumentStarts[node];
+                int n = ArgumentCounts[node];
+                switch (op)
+                {
+                    case SonolusOp.Get:
+                        if (n == 2 && TryConstInt(Arguments[s], out int getBlock) && TryConstNonNegativeInt(Arguments[s + 1], out int getIndex))
+                        {
+                            ClassifyFastGet(getBlock, getIndex, out fastOps[node], out fastA[node], out fastB[node]);
+                        }
+
+                        break;
+                    case SonolusOp.Set:
+                        if (n == 3 && TryConstInt(Arguments[s], out int setBlock) && TryConstNonNegativeInt(Arguments[s + 1], out int setIndex))
+                        {
+                            ClassifyFastSet(setBlock, setIndex, Arguments[s + 2], out fastOps[node], out fastA[node], out fastB[node]);
+                        }
+
+                        break;
+                    case SonolusOp.Add:
+                        if (n == 2) SetBinary(node, SonolusFastOp.Add2, s, fastOps, fastA, fastB);
+                        break;
+                    case SonolusOp.Subtract:
+                        if (n == 2) SetBinary(node, SonolusFastOp.Sub2, s, fastOps, fastA, fastB);
+                        break;
+                    case SonolusOp.Multiply:
+                        if (n == 2) SetBinary(node, SonolusFastOp.Mul2, s, fastOps, fastA, fastB);
+                        break;
+                    case SonolusOp.Divide:
+                        if (n == 2) SetBinary(node, SonolusFastOp.Div2, s, fastOps, fastA, fastB);
+                        break;
+                    case SonolusOp.Equal:
+                        if (n == 2) SetBinary(node, SonolusFastOp.Equal2, s, fastOps, fastA, fastB);
+                        break;
+                    case SonolusOp.NotEqual:
+                        if (n == 2) SetBinary(node, SonolusFastOp.NotEqual2, s, fastOps, fastA, fastB);
+                        break;
+                    case SonolusOp.Greater:
+                        if (n == 2) SetBinary(node, SonolusFastOp.Greater2, s, fastOps, fastA, fastB);
+                        break;
+                    case SonolusOp.GreaterOr:
+                        if (n == 2) SetBinary(node, SonolusFastOp.GreaterOr2, s, fastOps, fastA, fastB);
+                        break;
+                    case SonolusOp.Less:
+                        if (n == 2) SetBinary(node, SonolusFastOp.Less2, s, fastOps, fastA, fastB);
+                        break;
+                    case SonolusOp.LessOr:
+                        if (n == 2) SetBinary(node, SonolusFastOp.LessOr2, s, fastOps, fastA, fastB);
+                        break;
+                }
+            }
+        }
+
+        private bool TryConstInt(int node, out int value)
+        {
+            if (Ops[node] == SonolusOp.Value)
+            {
+                double raw = Values[node];
+                if (raw >= int.MinValue && raw <= int.MaxValue)
+                {
+                    value = (int)raw;
+                    return true;
+                }
+            }
+
+            value = 0;
+            return false;
+        }
+
+        private bool TryConstNonNegativeInt(int node, out int value)
+        {
+            if (TryConstInt(node, out value) && value >= 0) return true;
+            value = 0;
+            return false;
+        }
+
+        private void SetBinary(int node, SonolusFastOp fastOp, int argStart, SonolusFastOp[] fastOps, int[] fastA, int[] fastB)
+        {
+            fastOps[node] = fastOp;
+            fastA[node] = Arguments[argStart];
+            fastB[node] = Arguments[argStart + 1];
+        }
+
+        private void ClassifyFastGet(int block, int index, out SonolusFastOp fastOp, out int a, out int b)
+        {
+            a = index;
+            b = 0;
+            switch (block)
+            {
+                case SonolusPlayRuntime.TEMPORARY_MEMORY:
+                    fastOp = SonolusFastOp.GetTemp;
+                    return;
+                case SonolusPlayRuntime.ENTITY_MEMORY:
+                    fastOp = index < EntityMemoryLength ? SonolusFastOp.GetEntityMemory : SonolusFastOp.Generic;
+                    return;
+                case SonolusPlayRuntime.ENTITY_DATA:
+                    fastOp = index < EntityDataLength ? SonolusFastOp.GetEntityData : SonolusFastOp.Generic;
+                    return;
+                case SonolusPlayRuntime.ENTITY_SHARED_MEMORY:
+                    fastOp = index < EntitySharedMemoryLength ? SonolusFastOp.GetEntityShared : SonolusFastOp.Generic;
+                    return;
+                case SonolusPlayRuntime.LEVEL_MEMORY:
+                    fastOp = SonolusFastOp.GetLevelMemory;
+                    return;
+                case SonolusPlayRuntime.LEVEL_DATA:
+                    fastOp = SonolusFastOp.GetLevelData;
+                    return;
+                case SonolusPlayRuntime.RUNTIME_UPDATE:
+                    fastOp = SonolusFastOp.GetRuntimeUpdate;
+                    return;
+                default:
+                    int slot = SonolusPlayRuntime.GlobalBlockSlot(block);
+                    if (slot >= 0)
+                    {
+                        fastOp = SonolusFastOp.GetGlobalBlock;
+                        a = slot;
+                        b = index;
+                    }
+                    else
+                    {
+                        fastOp = SonolusFastOp.Generic;
+                    }
+
+                    return;
+            }
+        }
+
+        private void ClassifyFastSet(int block, int index, int exprNode, out SonolusFastOp fastOp, out int a, out int b)
+        {
+            a = index;
+            b = exprNode;
+            switch (block)
+            {
+                case SonolusPlayRuntime.TEMPORARY_MEMORY:
+                    fastOp = SonolusFastOp.SetTemp;
+                    return;
+                case SonolusPlayRuntime.ENTITY_MEMORY:
+                    fastOp = index < EntityMemoryLength ? SonolusFastOp.SetEntityMemory : SonolusFastOp.Generic;
+                    return;
+                case SonolusPlayRuntime.ENTITY_DATA:
+                    fastOp = index < EntityDataLength ? SonolusFastOp.SetEntityData : SonolusFastOp.Generic;
+                    return;
+                case SonolusPlayRuntime.ENTITY_SHARED_MEMORY:
+                    fastOp = index < EntitySharedMemoryLength ? SonolusFastOp.SetEntityShared : SonolusFastOp.Generic;
+                    return;
+                case SonolusPlayRuntime.LEVEL_MEMORY:
+                    fastOp = SonolusFastOp.SetLevelMemory;
+                    return;
+                default:
+                    fastOp = SonolusFastOp.Generic;
+                    return;
+            }
         }
 
         /// <summary>The archetype id for <paramref name="name"/>, or -1.</summary>

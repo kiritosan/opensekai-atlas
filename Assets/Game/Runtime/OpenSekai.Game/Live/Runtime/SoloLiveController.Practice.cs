@@ -46,6 +46,8 @@ namespace Sekai.Core.Live
         internal void AlignPracticeRange()
         {
             if (PracticePlan == null || BootData is not FreeLiveBootData boot) return;
+            // Keep the validated full-file bounds for saved clips and their picker.
+            if (!PracticePlan.RecordResult && boot.PracticeMaximum > boot.PracticeMinimum) return;
             var music = BootData.MusicData;
             boot.AlignPracticeRange(music.AudioToChartTime(TimelineStartMs / 1000d),
                 music.AudioToChartTime(ResultEffectMs / 1000d));

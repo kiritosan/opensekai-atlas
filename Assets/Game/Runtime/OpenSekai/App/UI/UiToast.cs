@@ -38,6 +38,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(30f, 0f), new Vector2(26f, 26f));
             _text = LibraryWidgets.Label(
                 "Text", _toast, string.Empty, 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal, TextAlignmentOptions.Left);
+            // Messages quote server and package names; no toast uses markup of its own (P3-23).
+            _text.richText = false;
             LibraryWidgets.Inset(_text.rectTransform, 70f, 0f, 30f, 0f);
             _toast.gameObject.SetActive(false);
         }

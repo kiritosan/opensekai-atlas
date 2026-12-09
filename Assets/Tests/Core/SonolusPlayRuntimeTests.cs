@@ -117,6 +117,22 @@ namespace OpenSekai.Tests.Core
             Assert.That(error.Message, Does.Contain("StackPush"));
         }
 
+        // The time-scale segment functions have no implementation here (the runtime scales beats to time as a whole)
+        // and the pinned engine calls none of them: an engine that does is refused at load, not run with a constant.
+        [TestCase("TimeToScaledTime")]
+        [TestCase("TimeToStartingTime")]
+        [TestCase("TimeToStartingScaledTime")]
+        [TestCase("TimeToTimeScale")]
+        public void UnimplementedTimeScaleFunctionsAreRejectedAtLoad(string function)
+        {
+            string play = "{\"archetypes\":[],\"nodes\":[{\"value\":0},{\"func\":\"" + function + "\",\"args\":[0]}],"
+                + "\"entityDataLength\":1,\"entityMemoryLength\":1,\"entitySharedMemoryLength\":1}";
+
+            var error = Assert.Throws<NotSupportedException>(() =>
+                SonolusEngine.Load(new MemoryStream(Encoding.UTF8.GetBytes(play)), null, Array.Empty<byte>()));
+            Assert.That(error.Message, Does.Contain(function));
+        }
+
         [Test]
         public void ReferencesThatNameNoEntityReadAsZero()
         {

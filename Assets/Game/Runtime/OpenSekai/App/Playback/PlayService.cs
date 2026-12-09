@@ -20,6 +20,7 @@ using Sekai.Core;
 using Sekai.Core.Live;
 using OpenSekai.Shared.Diagnostics;
 using OpenSekai.NextSekai.Live;
+using StageEngine = OpenSekai.NextSekai.SonolusEngine;
 using StageLevel = OpenSekai.NextSekai.SonolusLevel;
 
 namespace OpenSekai.App.Playback
@@ -96,7 +97,11 @@ namespace OpenSekai.App.Playback
             bool transitionAccepted = false;
             bool audioRegistrationStarted = false;
             bool bootPublished = false;
+            bool recorderPublished = false;
             LiveBootState previousBoot = default;
+            NextSekaiBootData stageBoot = null;
+            NextSekaiBootData previousStageBoot = null;
+            IPlayHistoryRecorder previousRecorder = PlayHistoryRecorder.Current;
             MaterialAudioPreparation material = null;
             var materialDiagnostics = new List<string>();
             try
@@ -162,8 +167,6 @@ namespace OpenSekai.App.Playback
                 {
                     // Dynamic-stage charts, and those the original engine refuses, run on their own engine and scene
                     // (docs/plans/next-sekai-stage-engine.md).
-                    if (request.Practice != null || request.DanSong != null || request.ConstantScroll || request.Death || request.Perfect)
-                        return Result(PlayStartStatus.Failed, "此谱面由 Next SEKAI 引擎运行，暂不支持练习、段位和特殊模式。");
                     _surface.BeginSession(chartHash);
                     progress?.Invoke("正在加载音乐…");
                     audioRegistrationStarted = true;
@@ -171,9 +174,20 @@ namespace OpenSekai.App.Playback
                         await RegisterTemporaryAudio(temporary, cancellationToken);
                     else if (!await _audio.RegisterAsync(entry, cancellationToken))
                         return Result(PlayStartStatus.Failed, "无法加载音乐文件。");
-                    progress?.Invoke("正在加载 Next SEKAI 引擎…");
-                    await NextSekaiEngineCache.LoadAsync();
                     cancellationToken.ThrowIfCancellationRequested();
+                    double stageAudioDuration = request.Practice != null || request.DanSong is { Rate: not 1f }
+                        ? await _audio.PreparePracticeAsync(cancellationToken)
+                        : 0;
+                    progress?.Invoke("正在加载 Next SEKAI 引擎…");
+                    StageEngine stageEngine = await NextSekaiEngineCache.LoadAsync();
+                    cancellationToken.ThrowIfCancellationRequested();
+                    double practiceMin = 0;
+                    double practiceMax = 0;
+                    if (request.Practice != null && !ResolveStagePracticeRange(
+                        stageLevel, stageEngine, stageAudioDuration, request.Practice, out practiceMin, out practiceMax))
+                    {
+                        return Result(PlayStartStatus.Failed, "练习片段超出谱面与歌曲的范围，请调整起止时间。");
+                    }
                     // The stage is drawn among the original live's views, with the resource pack's skins.
                     if (material != null) await material.PrepareAsync(materialDiagnostics, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
@@ -181,22 +195,35 @@ namespace OpenSekai.App.Playback
                         return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
                     _surface.SubscribeSceneExit(ReleaseStartLock);
                     _releaseOnSceneExit = true;
-                    NextSekaiBootData stageBoot = CreateStageBoot(request, entry, stageLevel, chartHash, settings);
+                    stageBoot = CreateStageBoot(request, entry, stageLevel, chartHash, settings,
+                        practiceMin, practiceMax);
                     LiveSettingData viewSettings = settings.ToLegacyData();
                     // The stage draws its own lane, and the views see no notes to show the accuracy of.
                     viewSettings.ShowAccuracyBar = false;
                     stageBoot.Views = LegacyLiveBootAdapter.CreateStageViews(request, entry, viewSettings, material,
                         _deckSelection.SelectedDeckId);
+                    stageBoot.Views.MusicData.NativeBgmOffsetSeconds = stageBoot.BgmOffset;
                     // The run is written to the history like any other: the stage hands the views' boot to the recorder.
                     stageBoot.Views.CustomMusicScoreKey = chartHash;
                     stageBoot.Views.CustomMusicScoreRanked = ranked;
+                    stageBoot.Views.Death = request.Death;
+                    stageBoot.Views.ConstantScroll = request.ConstantScroll;
+                    stageBoot.Views.Perfect = request.Perfect;
+                    stageBoot.Views.RecordRetryStart = OpenSekai.App.Library.PlayerProfileStore.Local.RecordRetryStart;
                     ApplyRetrySource(stageBoot.Views, request, chartHash);
                     PlayHistoryRecorder.Current = _playHistory;
+                    recorderPublished = true;
+                    previousStageBoot = NextSekaiBoot.Peek();
                     NextSekaiBoot.Publish(stageBoot);
+                    NextSekaiBootData handedOver = stageBoot;
+                    NextSekaiBootData handedOverPrevious = previousStageBoot;
                     using (FrameSpans.Measure("play.enter"))
                     {
                         _surface.ForceFinishTransition();
-                        _surface.EnterNextSekaiEngine();
+                        // Inside the library the scene changes once the loading curtain is in, a frame or more after
+                        // this returns; a change given up then withdraws the hand-over here (P3-11).
+                        _surface.EnterNextSekaiEngine(
+                            () => AbandonStageHandoff(handedOver, handedOverPrevious, previousRecorder));
                     }
                     transitionAccepted = true;
                     // The live owns the skins now and releases them when it goes.
@@ -258,6 +285,7 @@ namespace OpenSekai.App.Playback
                 // builds its own context, so the App-side implementation travels through the Game's
                 // registration slot, never through a Game -> App reference.
                 PlayHistoryRecorder.Current = _playHistory;
+                recorderPublished = true;
                 using (FrameSpans.Measure("play.publish")) _boot.Publish(boot);
                 bootPublished = true;
                 using (FrameSpans.Measure("play.enter"))
@@ -298,6 +326,9 @@ namespace OpenSekai.App.Playback
                 // Keep the lock until the scene transition actually starts.
                 if (!transitionAccepted)
                 {
+                    if (stageBoot != null) NextSekaiBoot.RestoreIfPending(stageBoot, previousStageBoot);
+                    if (recorderPublished && ReferenceEquals(PlayHistoryRecorder.Current, _playHistory))
+                        PlayHistoryRecorder.Current = previousRecorder;
                     DisposeMaterial(material);
                     if (bootPublished && _surface.CurrentScene == request.SourceScene)
                     {
@@ -377,8 +408,23 @@ namespace OpenSekai.App.Playback
             }
         }
 
+        private static bool ResolveStagePracticeRange(StageLevel level, StageEngine engine, double audioDuration,
+            PracticePlan practice, out double minimum, out double maximum)
+        {
+            var (hasNotes, firstNote, lastNote) = level.ComputeNoteBounds(engine);
+            minimum = Math.Min(0.0, -level.BgmOffset);
+            maximum = audioDuration - level.BgmOffset;
+            if (hasNotes)
+            {
+                minimum = Math.Min(minimum, firstNote);
+                maximum = Math.Max(maximum, lastNote + OpenSekai.Shared.Live.Simulation.LiveTimelineSpan.RUN_OUT_SECONDS);
+            }
+
+            return Math.Max(practice.StartSeconds, minimum) < Math.Min(practice.EndSeconds ?? maximum, maximum);
+        }
+
         private static NextSekaiBootData CreateStageBoot(PlayRequest request, SongPackage entry, StageLevel level,
-            string chartHash, PlaybackSettingsSnapshot settings)
+            string chartHash, PlaybackSettingsSnapshot settings, double practiceMinimum, double practiceMaximum)
         {
             LiveSettingData data = settings.ToLegacyData();
             var manifest = entry.Manifest;
@@ -391,6 +437,7 @@ namespace OpenSekai.App.Playback
                 IsMirror = settings.IsMirror,
                 NoteSkinIndex = Math.Clamp(data.NoteSkinIndex, 0, 1),
                 LongNoteOpacity = data.LongNoteBodyOpacity,
+                NoteShowRate = data.NoteShowRate,
                 NoteSpeed = data.NoteSpeed,
                 AudioLatencyMs = data.AudioLatencyMs,
                 VisualLatencyMs = data.VisualLatencyMs,
@@ -402,6 +449,13 @@ namespace OpenSekai.App.Playback
                 Difficulty = manifest.musicDifficultyType,
                 PlayLevel = manifest.playLevel,
                 ChartHash = chartHash,
+                Practice = request.Practice,
+                DanSong = request.DanSong,
+                ConstantScroll = request.ConstantScroll,
+                Death = request.Death,
+                Perfect = request.Perfect,
+                PracticeMinimum = practiceMinimum,
+                PracticeMaximum = practiceMaximum,
             };
         }
 
@@ -431,6 +485,21 @@ namespace OpenSekai.App.Playback
             }
 
             sound.IngameBgmGain = LoudnessNormalization.GainFor(package.Loudness);
+        }
+
+        /// <summary>
+        /// Rolls back a Next SEKAI start whose scene change was given up after <see cref="StartAsync(PlayRequest,
+        /// CancellationToken, Action{string})"/> had returned Started: the boot leaves the slot with its skins, the
+        /// recorder and the package audio go back, and the start lock opens. Nothing happens once the scene has
+        /// taken the boot; the live owns it then.
+        /// </summary>
+        private void AbandonStageHandoff(NextSekaiBootData boot, NextSekaiBootData previous, IPlayHistoryRecorder previousRecorder)
+        {
+            if (!NextSekaiBoot.Abandon(boot, previous)) return;
+            Debug.LogWarning("[PlayService] The Next SEKAI scene change was abandoned before the scene took its boot; the start is rolled back.");
+            if (ReferenceEquals(PlayHistoryRecorder.Current, _playHistory)) PlayHistoryRecorder.Current = previousRecorder;
+            _audio.Release();
+            ReleaseStartLock();
         }
 
         private void ReleaseStartLock()

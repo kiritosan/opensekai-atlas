@@ -49,6 +49,20 @@ namespace OpenSekai.App.UI
             return bar;
         }
 
+        /// <summary>
+        /// A <see cref="LibraryWidgets.Label"/> for text a server sent (titles, names, tags, comments, records): shown as
+        /// written, its angle brackets not read as TMP rich text (P3-23). Local labels keep rich text; many rely on it.
+        /// </summary>
+        internal static TextMeshProUGUI ServerLabel(
+            string name, Transform parent, string text, float fontSize, Color32 color,
+            FontStyles style = FontStyles.Normal, TextAlignmentOptions alignment = TextAlignmentOptions.Left)
+        {
+            TextMeshProUGUI label = LibraryWidgets.Label(name, parent, string.Empty, fontSize, color, style, alignment);
+            label.richText = false;
+            label.text = text;
+            return label;
+        }
+
         /// <summary>Round button with one icon, the top bar's size.</summary>
         internal static Button IconButton(
             Transform parent, string name, LibraryIcon icon, UnityAction onClick, UiCue sound = UiCue.Press, float size = LibraryTheme.Layout.CONTROL_HEIGHT)
@@ -150,10 +164,13 @@ namespace OpenSekai.App.UI
         /// </summary>
         internal static RectTransform Chip(
             Transform parent, string text, LibraryIcon? icon, Color32 background, Color32 foreground, out float width,
-            float height = CHIP_HEIGHT, float fontSize = LibraryTheme.FontSize.CAPTION, bool condensed = false)
+            float height = CHIP_HEIGHT, float fontSize = LibraryTheme.FontSize.CAPTION, bool condensed = false, bool richText = true)
         {
             Image chip = LibraryWidgets.Panel("Chip", parent, LibraryTheme.Radius.Pill(height), background);
-            TextMeshProUGUI label = LibraryWidgets.Label("Label", chip.transform, text, fontSize, foreground, FontStyles.Bold);
+            TextMeshProUGUI label = LibraryWidgets.Label("Label", chip.transform, string.Empty, fontSize, foreground, FontStyles.Bold);
+            // Off for text a server sent (P3-23), before the text is set and measured.
+            label.richText = richText;
+            label.text = text;
             if (condensed)
             {
                 LibraryUi.UseSpacedCondensedFont(label, 4f);
@@ -341,6 +358,8 @@ namespace OpenSekai.App.UI
             _text = LibraryWidgets.Label("Text", _root, string.Empty, LibraryTheme.FontSize.ROW_TITLE, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.Center);
             _text.textWrappingMode = TextWrappingModes.Normal;
+            // Messages can carry a server's name or words (P3-23); none of the local ones use tags.
+            _text.richText = false;
             LibraryWidgets.Place(_text.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(1100f, 120f));
             _retry = LibraryWidgets.PillButton("Retry", _root, "重试", () => _onRetry?.Invoke(), 180f, 64f,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Retry);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 
 namespace OpenSekai.App.Library
@@ -119,7 +120,7 @@ namespace OpenSekai.App.Library
             bool aureole = e.Passed != null && e.Passed.Songs.All(song => song.Score.totalComboCount > 0 &&
                 song.Score.autoCount == 0 && 100L * song.Score.perfectCount >= 99L * song.Score.totalComboCount);
             // A slowed song is not the chart as written, so it cannot count towards 终乐章.
-            bool coda = e.Passed?.Songs.Count >= 4 && e.Passed.Songs.All(song => song.Ranked == true && song.PlayLevel >= 32 && !song.Slowed &&
+            bool coda = e.Passed?.Songs.Count >= 4 && e.Passed.Songs.All(song => song.Ranked == true && LevelOf(song.PlayLevel) >= 32 && !song.Slowed &&
                 RankingRules.Award(song.Kind, false, song.Score) == ClearAward.AllPerfect);
             int chain = ComboWindow(0, false);
             int prism = PrismWindow();
@@ -137,11 +138,16 @@ namespace OpenSekai.App.Library
             p?.EndReason == PlayResultKind.Completed && p.Life > 0 && p.TotalComboCount > 0 &&
             (long)p.PerfectCount + p.GreatCount + Breaks(p) > 0 && !string.IsNullOrWhiteSpace(p.ScoreKey);
 
+        // A level past the cap (history written before it existed) counts as no level for every level goal.
+        private static int LevelOf(int level) => level > SongPackageManifest.MAX_PLAY_LEVEL ? 0 : level;
+
+        private static int? LevelOf(int? level) => level > SongPackageManifest.MAX_PLAY_LEVEL ? 0 : level;
+
         private static long Breaks(CustomMusicScorePlayHistoryRecord p) => (long)p.GoodCount + p.BadCount + p.MissCount;
 
         private void TrackClear(CustomMusicScorePlayHistoryRecord p, bool fc)
         {
-            if (p.Ranked && p.PlayLevel >= 33) _encore = Math.Max(_encore, Increment(_encores, p.ScoreKey));
+            if (p.Ranked && LevelOf(p.PlayLevel) >= 33) _encore = Math.Max(_encore, Increment(_encores, p.ScoreKey));
             if (string.IsNullOrEmpty(p.GameDay)) return;
             var daily = Set("day:" + p.GameDay);
             if (daily.Add(p.ScoreKey) && daily.Count == 3) _days++;
@@ -177,9 +183,9 @@ namespace OpenSekai.App.Library
             for (int i = _recent.Count - 1; i >= 0; i--)
             {
                 var p = _recent[i];
-                if (!IsClear(p) || !p.Ranked || !(p.IsFullCombo || p.IsAllPerfect) || p.PlayLevel < floor) break;
-                if (rising ? p.PlayLevel >= next : !_windowKeys.Add(p.ScoreKey)) break;
-                next = p.PlayLevel;
+                if (!IsClear(p) || !p.Ranked || !(p.IsFullCombo || p.IsAllPerfect) || LevelOf(p.PlayLevel) < floor) break;
+                if (rising ? LevelOf(p.PlayLevel) >= next : !_windowKeys.Add(p.ScoreKey)) break;
+                next = LevelOf(p.PlayLevel);
                 count++;
             }
             return count;
@@ -197,7 +203,7 @@ namespace OpenSekai.App.Library
                     var p = _recent[_recent.Count - length + i];
                     if (!IsClear(p) || !p.Ranked || !p.IsAllPerfect || !_windowKeys.Add(p.ScoreKey) ||
                         !string.Equals(p.Difficulty, _prismOrder[i], StringComparison.OrdinalIgnoreCase)) break;
-                    levelSum += p.PlayLevel;
+                    levelSum += LevelOf(p.PlayLevel);
                 }
                 if (i == length && (length < _prismOrder.Length || levelSum >= 111)) return length;
             }
@@ -215,7 +221,7 @@ namespace OpenSekai.App.Library
                 var award = p.Award();
                 if (goal.Metric == AchievementMetric.AllPerfect) return award == ClearAward.AllPerfect ? 1 : current;
                 if (goal.Metric == AchievementMetric.FullComboCharts)
-                    return award is ClearAward.FullCombo or ClearAward.AllPerfect && p.PlayLevel >= goal.MinimumLevel &&
+                    return award is ClearAward.FullCombo or ClearAward.AllPerfect && LevelOf(p.PlayLevel) >= goal.MinimumLevel &&
                         !string.IsNullOrWhiteSpace(p.ScoreKey) ? Distinct(goal.Id, p.ScoreKey) : current;
             }
             switch (goal.Metric)
@@ -237,7 +243,7 @@ namespace OpenSekai.App.Library
                     int stairs = ComboWindow(goal.MinimumLevel, true);
                     return progress.ReachedAtUtc.HasValue ? Math.Max(goal.Target, stairs) : stairs;
             }
-            if (!clear || p.PlayLevel < goal.MinimumLevel || p.TotalComboCount < goal.MinimumKeys) return current;
+            if (!clear || LevelOf(p.PlayLevel) < goal.MinimumLevel || p.TotalComboCount < goal.MinimumKeys) return current;
             switch (goal.Metric)
             {
                 case AchievementMetric.LongEnoughClears: return current + (p.MusicLengthMs >= 60000 ? 1 : 0);

@@ -74,17 +74,25 @@ namespace OpenSekai.App.UI
             options.Set("inPremultiplied", false);
 
             using var factory = new AndroidJavaClass("android.graphics.BitmapFactory");
+            // The size first, without pixels: a file whose image is too large is refused before Android allocates it.
+            options.Set("inJustDecodeBounds", true);
+            using (factory.CallStatic<AndroidJavaObject>("decodeFile", path, options))
+            {
+            }
+
+            if (!ImageBounds.Fits(options.Get<int>("outWidth"), options.Get<int>("outHeight"))) return false;
+            options.Set("inJustDecodeBounds", false);
             using AndroidJavaObject bitmap = factory.CallStatic<AndroidJavaObject>("decodeFile", path, options);
             if (bitmap == null) return false;
             try
             {
                 int width = bitmap.Call<int>("getWidth");
                 int height = bitmap.Call<int>("getHeight");
-                if (width <= 8 || height <= 8) return false;
+                if (width <= 8 || height <= 8 || !ImageBounds.Fits(width, height)) return false;
 
-                // ARGB_8888 is laid out as R, G, B, A bytes, top row first.
+                // ARGB_8888 is laid out as R, G, B, A bytes, top row first. The bounds keep this well inside an int.
                 using var bytes = new NativeArray<byte>(
-                    width * height * 4, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+                    checked(width * height * 4), Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
                 if (!CopyPixels(bitmap, bytes)) return false;
 
                 Color32[] pixels = PixelArrays.Rent(width * height);

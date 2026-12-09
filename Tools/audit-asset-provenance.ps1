@@ -24,6 +24,7 @@ $groups = @(
     @{ Name = 'live UI 预制';         Path = 'Assets/Graphics/Resources/live';           Judgement = '自制（画包）' }
     @{ Name = 'HUD sprite';           Path = 'Assets/Graphics/Sprites';                  Judgement = '自制（画包 + 程序化替身）' }
     @{ Name = '应用图标';             Path = 'Assets/Graphics/Icons';                    Judgement = '程序生成（BrandArt）' }
+    @{ Name = 'README 宣传 GIF';      Path = 'docs/images/promo';                        Judgement = '自制（项目宣传片）' }
     @{ Name = '字体';                 Path = 'Assets/Game/Resources/Fonts';              Judgement = 'OFL' }
     @{ Name = '代码';                 Path = 'Assets/Game/Runtime';                      Judgement = 'MIT' }
 )

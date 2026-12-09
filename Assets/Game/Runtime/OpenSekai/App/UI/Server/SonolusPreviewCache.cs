@@ -5,12 +5,14 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Storage;
 
 namespace OpenSekai.App.UI
 {
     /// <summary>
     /// Preview clips kept on disk, so opening a level again does not download its preview again.
-    /// A clip is named by its SHA-1 when the server gives one, else by a hash of its full URL.
+    /// A clip whose bytes match its declared SHA-1 is kept under that SHA-1, shared by every URL serving
+    /// it; any other clip is keyed to its endpoint and resource declaration.
     /// Past <see cref="LimitBytes"/> the clips used longest ago are deleted, never the one just stored.
     /// </summary>
     internal sealed class SonolusPreviewCache
@@ -30,9 +32,68 @@ namespace OpenSekai.App.UI
         internal long LimitBytes { get; }
 
         /// <summary>The cached clip for <paramref name="resource"/>, marked as just used; null when there is none.</summary>
-        internal string Find(SonolusServerAddress server, SonolusSrl resource)
+        internal string Find(SonolusServerAddress server, SonolusSrl resource) =>
+            FindNamed(resource?.VerifiedCacheKey) ?? FindNamed(NameOf(server, resource));
+
+        /// <summary>
+        /// Adopts a clip the 1.1.3 cache kept, under its bare declared hash or under its URL (P3-6): bytes that match
+        /// the SHA-1 move to the verified name, bytes kept under the URL that cannot be checked move to the clip's own
+        /// name, others are deleted. Returns the clip's path when adopted. Reads the file: call off Unity's thread.
+        /// </summary>
+        internal string AdoptLegacy(SonolusServerAddress server, SonolusSrl resource)
         {
-            string name = NameOf(server, resource);
+            string verified = resource?.VerifiedCacheKey;
+            string own = NameOf(server, resource);
+            foreach (string extension in _extensions)
+            {
+                string ownPath = own == null ? null : Path.Combine(Directory, own + extension);
+                // A bare hash that is not a SHA-1 cannot vouch for the bytes: they move to the clip's own name.
+                string adopted = SonolusCoverCache.AdoptLegacyFile(SonolusCoverCache.LegacyPathOf(Directory, resource, extension, cover: false),
+                        verified == null ? null : Path.Combine(Directory, verified + extension), resource, resource?.Sha1 == null ? ownPath : null)
+                    ?? SonolusCoverCache.AdoptLegacyFile(LegacyUrlPathOf(server, resource, extension),
+                        verified == null ? null : Path.Combine(Directory, verified + extension), resource,
+                        own == null ? null : Path.Combine(Directory, own + extension));
+                if (adopted != null)
+                {
+                    SonolusCoverCache.MarkUsed(adopted);
+                    return adopted;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>Whether a clip the 1.1.3 cache kept for <paramref name="resource"/> may be on disk.</summary>
+        internal bool HasLegacy(SonolusServerAddress server, SonolusSrl resource) =>
+            _extensions.Any(extension =>
+                SonolusCoverCache.LegacyPathOf(Directory, resource, extension, cover: false) is string byHash && File.Exists(byHash)
+                || LegacyUrlPathOf(server, resource, extension) is string byUrl && File.Exists(byUrl));
+
+        /// <summary>
+        /// The name the 1.1.3 cache gave a clip it could not name by a hex hash: <c>url-</c> and the first 16 bytes of
+        /// the SHA-256 of its resolved URL. Null when it was named by its hash.
+        /// </summary>
+        internal string LegacyUrlPathOf(SonolusServerAddress server, SonolusSrl resource, string extension)
+        {
+            if (resource == null || resource.IsEmpty || (!string.IsNullOrEmpty(resource.Hash) && resource.Hash.All(Uri.IsHexDigit)))
+            {
+                return null;
+            }
+
+            string url = server?.Resolve(resource.Url) ?? resource.Url;
+            using var sha = SHA256.Create();
+            byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(url));
+            var name = new StringBuilder("url-", 4 + 32);
+            for (int i = 0; i < 16; i++)
+            {
+                name.Append(digest[i].ToString("x2", CultureInfo.InvariantCulture));
+            }
+
+            return Path.Combine(Directory, name + extension);
+        }
+
+        private string FindNamed(string name)
+        {
             if (name == null)
             {
                 return null;
@@ -46,8 +107,7 @@ namespace OpenSekai.App.UI
                     continue;
                 }
 
-                try { File.SetLastWriteTimeUtc(path, DateTime.UtcNow); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                SonolusCoverCache.MarkUsed(path);
                 return path;
             }
 
@@ -60,20 +120,11 @@ namespace OpenSekai.App.UI
         /// </summary>
         internal string Store(SonolusServerAddress server, SonolusSrl resource, byte[] bytes, string extension)
         {
-            string name = NameOf(server, resource) ?? Guid.NewGuid().ToString("N");
-            System.IO.Directory.CreateDirectory(Directory);
+            // Bytes that match the declared SHA-1 go under it, shared by every URL that serves them.
+            string name = (resource != null && resource.IsVerifiedBy(bytes) ? resource.VerifiedCacheKey : NameOf(server, resource))
+                ?? Guid.NewGuid().ToString("N");
             string path = Path.Combine(Directory, name + extension);
-            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".part";
-            File.WriteAllBytes(temporary, bytes);
-            try
-            {
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(temporary, path);
-            }
-            finally
-            {
-                if (File.Exists(temporary)) File.Delete(temporary);
-            }
+            AtomicFile.Write(path, temporary => File.WriteAllBytes(temporary, bytes));
 
             Trim(path);
             return path;
@@ -114,28 +165,6 @@ namespace OpenSekai.App.UI
             }
         }
 
-        internal static string NameOf(SonolusServerAddress server, SonolusSrl resource)
-        {
-            if (resource == null || resource.IsEmpty)
-            {
-                return null;
-            }
-
-            if (!string.IsNullOrEmpty(resource.Hash) && resource.Hash.All(Uri.IsHexDigit))
-            {
-                return resource.Hash.ToLowerInvariant();
-            }
-
-            string url = server?.Resolve(resource.Url) ?? resource.Url;
-            using var sha = SHA256.Create();
-            byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(url));
-            var name = new StringBuilder("url-", 4 + 32);
-            for (int i = 0; i < 16; i++)
-            {
-                name.Append(digest[i].ToString("x2", CultureInfo.InvariantCulture));
-            }
-
-            return name.ToString();
-        }
+        internal static string NameOf(SonolusServerAddress server, SonolusSrl resource) => resource?.MediaCacheKey(server);
     }
 }

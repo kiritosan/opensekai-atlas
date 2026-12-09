@@ -40,6 +40,8 @@ namespace OpenSekai.Tests.EditMode
         [TearDown]
         public void TearDown()
         {
+            // EditMode destruction does not run the page's MonoBehaviour cleanup.
+            foreach (ResultPage page in _canvas.GetComponentsInChildren<ResultPage>(true)) page.Hide();
             UnityEngine.Object.DestroyImmediate(_canvas);
             CustomMusicScorePlayHistoryStorage.RankingOverride = _previousHistory;
             UiSound.Volume = _previousVolume;
@@ -191,7 +193,8 @@ namespace OpenSekai.Tests.EditMode
             var marks = new[] { new MistakeSample(12, Sekai.Live.NoteResult.Miss, 100, null, null) };
             played.WithMistakes(MistakeTimeline.Create(marks, -1.25d, 35d, 8f), key);
             page.Show(played, null, _accent);
-            page.ShowPage(3, false);
+            Assert.That(page.HasTimingPage, Is.False);
+            page.ShowPage(2, false);
 
             Assert.That(Text(page, "GhostReportPage"), Is.EqualTo("2 / 2"));
             Assert.That(Text(page, "GhostReportSummary"), Does.Contain("失分最多"));
@@ -208,7 +211,7 @@ namespace OpenSekai.Tests.EditMode
             plan.Review.Complete(MistakeTimeline.Summarize(
                 new[] { new MistakeSample(31, Sekai.Live.NoteResult.Miss, 100, null, null) }, plan.Review.Section, 8f));
             page.Show(played.WithMistakePractice(plan.Review), null, _accent);
-            Assert.That(page.Page, Is.EqualTo(3));
+            Assert.That(page.Page, Is.EqualTo(2));
             Assert.That(Text(page, "GhostReportPage"), Is.EqualTo("2 / 2"));
             Assert.That(Text(page, "GhostReportSummary"), Does.Contain("MISS 1"));
         }
@@ -443,8 +446,8 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(page.Page, Is.EqualTo(ResultPage.SUMMARY_PAGE));
         }
 
-        [TestCase(12.4f, 40, "整体偏晚 12 ms，可把设置里的延迟调大 12 ms")]
-        [TestCase(-9.6f, 40, "整体偏早 10 ms，可把设置里的延迟调小 10 ms")]
+        [TestCase(12.4f, 40, "整体偏晚 12 ms，可在设置 → 判定 → 详细设置中调大判定延迟")]
+        [TestCase(-9.6f, 40, "整体偏早 10 ms，可在设置 → 判定 → 详细设置中调小判定延迟")]
         [TestCase(3f, 40, "整体准时，判定延迟不用调整")]
         [TestCase(20f, 10, "命中较少，还看不出偏向")]
         [TestCase(20f, 0, "")]

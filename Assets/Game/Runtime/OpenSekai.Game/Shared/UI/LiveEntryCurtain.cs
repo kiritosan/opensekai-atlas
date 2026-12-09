@@ -5,8 +5,12 @@ namespace OpenSekai.Shared.UI
     /// <summary>A cover that stays on screen from a menu page into the live scene.</summary>
     public interface ILiveEntryCover
     {
-        /// <summary>Calls <paramref name="onCovered"/> once the screen is fully covered, keeping the cover across the scene load.</summary>
-        void WhenCovered(Action onCovered);
+        /// <summary>
+        /// Calls <paramref name="onCovered"/> once the screen is fully covered, keeping the cover across the scene load.
+        /// A cover released or destroyed before that calls <paramref name="onAbandoned"/> instead, so the caller can
+        /// withdraw what it handed over for the scene that will not come.
+        /// </summary>
+        void WhenCovered(Action onCovered, Action onAbandoned);
 
         /// <summary>Fades the cover out and removes it.</summary>
         void Release();
@@ -40,7 +44,13 @@ namespace OpenSekai.Shared.UI
         }
 
         /// <summary>Runs <paramref name="onCovered"/> once the held cover is fully in, or at once when none is held.</summary>
-        public static void WhenCovered(Action onCovered)
+        public static void WhenCovered(Action onCovered) => WhenCovered(onCovered, null);
+
+        /// <param name="onAbandoned">
+        /// Runs instead of <paramref name="onCovered"/> when the held cover goes away before it is in; never runs when
+        /// no cover is held, since <paramref name="onCovered"/> then runs at once.
+        /// </param>
+        public static void WhenCovered(Action onCovered, Action onAbandoned)
         {
             if (_current == null)
             {
@@ -48,7 +58,7 @@ namespace OpenSekai.Shared.UI
                 return;
             }
 
-            _current.WhenCovered(onCovered);
+            _current.WhenCovered(onCovered, onAbandoned);
         }
 
         public static void Release()

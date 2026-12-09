@@ -35,8 +35,12 @@ namespace OpenSekai.App.UI
         private const string GROUP_PREFERENCE = "picker.group";
         private const string VIEW_PREFERENCE = "picker.view";
 
+        /// <summary>The empty list of 段位's picker when the library has packages but no chart it can take.</summary>
+        internal const string NO_DAN_CANDIDATES = "曲库中没有可用于段位的谱面";
+
         private readonly Action<SongPackageItem> _pick;
         private readonly Func<SongPackageItem, bool> _isCandidate;
+        private readonly string _noCandidates;
         private readonly Func<IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary>> _loadHistory;
         private readonly LibraryModel _model = new LibraryModel();
         private readonly LibraryBrowser _browser;
@@ -56,11 +60,14 @@ namespace OpenSekai.App.UI
         /// <param name="isCandidate">Which packages are offered; playable ones with a score key by default.</param>
         /// <param name="loadHistory">Play history per score key for the badges; the cached history by default.</param>
         /// <param name="stepwise">Build in pieces, through <see cref="Steps"/>; otherwise at once.</param>
+        /// <param name="noCandidates">The empty list when the library has packages but none of them is a candidate.</param>
         internal DanLibraryPicker(RectTransform parent, Action<SongPackageItem> pick,
             Func<SongPackageItem, bool> isCandidate = null,
-            Func<IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary>> loadHistory = null, bool stepwise = false)
+            Func<IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary>> loadHistory = null, bool stepwise = false,
+            string noCandidates = null)
         {
             _isCandidate = isCandidate ?? DanLibrarySong.IsCandidate;
+            _noCandidates = noCandidates ?? NO_DAN_CANDIDATES;
             _pick = pick;
             _loadHistory = loadHistory ?? CustomMusicScorePlayHistoryStorage.LoadSummaries;
             _model.SortKey = LibraryPresenter.ReadPreference(SORT_PREFERENCE, _model.SortKey);
@@ -124,12 +131,21 @@ namespace OpenSekai.App.UI
         {
             LibraryUi.RunSteps(Steps);
             string error = null;
-            try { _items = loadItems().Where(_isCandidate).ToArray(); }
+            bool libraryEmpty = false;
+            try
+            {
+                IReadOnlyList<SongPackageItem> library = loadItems();
+                libraryEmpty = library.Count == 0;
+                _items = library.Where(_isCandidate).ToArray();
+            }
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 _items = Array.Empty<SongPackageItem>();
                 error = "无法读取曲库";
             }
+
+            // A library with packages but none this card can take is not an empty library.
+            _browser.EmptyText = error ?? (libraryEmpty ? LibraryBrowser.NO_PACKAGES : _noCandidates);
 
             _history = _loadHistory();
             _selected = selected;
@@ -158,11 +174,21 @@ namespace OpenSekai.App.UI
             _items = Array.Empty<SongPackageItem>();
         }
 
-        /// <summary>The Android back key: an open dropdown list first, then the card. The owner plays the sound.</summary>
-        internal void Back()
+        /// <summary>
+        /// The Android back key: an open dropdown list first, then the card. The owner plays the sound it
+        /// returns: <see cref="UiCue.Collapse"/> for a dropdown list, as on the library page, and
+        /// <see cref="UiCue.Close"/> for the card.
+        /// </summary>
+        internal UiCue Back()
         {
-            if (_browser.IsDropdownOpen) _browser.CloseDropdowns();
-            else Close();
+            if (_browser.IsDropdownOpen)
+            {
+                _browser.CloseDropdowns();
+                return UiCue.Collapse;
+            }
+
+            Close();
+            return UiCue.Close;
         }
 
         internal void SetMessage(string message) => _message.text = message;

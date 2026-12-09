@@ -123,12 +123,84 @@ namespace OpenSekai.Tests.EditMode.Live
 
                 AudioSourceGain.Apply(source, 1.6f, .25f);
                 Assert.That(source.volume, Is.EqualTo(.25f).Within(.0001f));
-                Assert.That(owner.GetComponent<AudioSourceGain>(), Is.Not.Null);
+                AudioSourceGain gain = owner.GetComponent<AudioSourceGain>();
+                Assert.That(gain, Is.Not.Null);
+                Assert.That(gain.enabled, Is.True);
                 Assert.That(AudioSourceGain.SetBoost(owner, 3f), Is.EqualTo(AudioSourceGain.MAX_VOLUME));
 
                 AudioSourceGain.Apply(source, .8f);
                 Assert.That(source.volume, Is.EqualTo(.8f).Within(.0001f));
                 Assert.That(AudioSourceGain.SetBoost(owner, .8f), Is.EqualTo(1f));
+                Assert.That(gain.enabled, Is.True, "back at or under 100% the filter passes samples through; switching it off breaks the mix");
+                Assert.That(gain.Boost, Is.EqualTo(1f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void AnAttachedGainWaitsIdleAndAnotherAttachReusesIt()
+        {
+            var owner = new GameObject("IdleGain");
+            try
+            {
+                owner.AddComponent<AudioSource>();
+                AudioSourceGain gain = AudioSourceGain.Attach(owner);
+                Assert.That(gain, Is.Not.Null);
+                Assert.That(gain.enabled, Is.True, "idle, not switched off");
+                Assert.That(gain.Boost, Is.EqualTo(1f));
+
+                Assert.That(gain.Follow(1.5f), Is.EqualTo(1.5f).Within(.0001f));
+                Assert.That(gain.enabled, Is.True);
+                Assert.That(AudioSourceGain.Attach(owner), Is.SameAs(gain));
+                Assert.That(gain.enabled, Is.True, "attaching again leaves it idle, still enabled");
+                Assert.That(gain.Boost, Is.EqualTo(1f));
+                Assert.That(owner.GetComponents<AudioSourceGain>(), Has.Length.EqualTo(1));
+            }
+            finally
+            {
+                Object.DestroyImmediate(owner);
+            }
+        }
+
+        [Test]
+        public void UiVolumeKeepsItsMakeUpGainAndReachesTheFiltersCeilingAtTheTop()
+        {
+            // The default 60% plays as it did before the filter took the part above 1: 1.2 times the clip.
+            Assert.That(OpenSekai.App.UI.UiSound.Amplitude(.6f), Is.EqualTo(1.2f).Within(.0001f));
+            Assert.That(OpenSekai.App.UI.UiSound.Amplitude(1f), Is.EqualTo(2f).Within(.0001f));
+            Assert.That(OpenSekai.App.UI.UiSound.Amplitude(AudioSourceGain.MAX_VOLUME), Is.EqualTo(AudioSourceGain.MAX_BOOST));
+            Assert.That(OpenSekai.App.UI.UiSound.Amplitude(3f), Is.EqualTo(AudioSourceGain.MAX_BOOST));
+            Assert.That(OpenSekai.App.UI.UiSound.Amplitude(-1f), Is.Zero);
+        }
+
+        [Test]
+        public void AnAmplitudePastFullVolumeKeepsTheSourceAtOrUnderOne()
+        {
+            var owner = new GameObject("Amplitude");
+            try
+            {
+                AudioSource source = owner.AddComponent<AudioSource>();
+                AudioSourceGain.ApplyAmplitude(source, .5f);
+                Assert.That(source.volume, Is.EqualTo(.5f).Within(.0001f));
+                Assert.That(owner.GetComponent<AudioSourceGain>(), Is.Null, "nothing to add at or under 1");
+
+                AudioSourceGain.ApplyAmplitude(source, 3f);
+                AudioSourceGain gain = owner.GetComponent<AudioSourceGain>();
+                Assert.That(source.volume, Is.EqualTo(1f).Within(.0001f));
+                Assert.That(gain.Boost, Is.EqualTo(3f).Within(.0001f), "past the settings' 200%, up to the filter's ceiling");
+                Assert.That(gain.enabled, Is.True);
+
+                AudioSourceGain.ApplyAmplitude(source, 9f);
+                Assert.That(gain.Boost, Is.EqualTo(AudioSourceGain.MAX_BOOST));
+                Assert.That(source.volume, Is.EqualTo(1f).Within(.0001f));
+
+                AudioSourceGain.ApplyAmplitude(source, .7f);
+                Assert.That(source.volume, Is.EqualTo(.7f).Within(.0001f));
+                Assert.That(gain.enabled, Is.True, "idle at 1, never switched off");
+                Assert.That(gain.Boost, Is.EqualTo(1f));
             }
             finally
             {

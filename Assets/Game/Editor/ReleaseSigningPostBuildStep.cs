@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using OpenSekai.Shared.Storage;
 using UnityEditor;
 using UnityEditor.Android;
 using UnityEditor.Build;
@@ -29,6 +30,10 @@ namespace OpenSekai.EditorTools
         private const string KEY_PASSWORD_VARIABLE = "OPENSEKAI_KEY_PASS";
         private const string IN_PROJECT_PREFIX = "{inproject}:";
 
+        // zipalign -P 16 4: stored native libraries on 16 KB pages, other stored data on 4 bytes.
+        internal const string ZIPALIGN_PAGE_KB = "16";
+        internal const string ZIPALIGN_ALIGNMENT = "4";
+
         /// <summary>Runs after the other post-processors, once the APK is final.</summary>
         public int callbackOrder => 1000;
 
@@ -44,6 +49,7 @@ namespace OpenSekai.EditorTools
             if (string.IsNullOrEmpty(apkPath) || !File.Exists(apkPath)
                 || !apkPath.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
             {
+                Debug.LogWarning("[ReleaseSigning] v1 signature ordering applies to APK files. Skipped: " + apkPath);
                 return;
             }
 
@@ -58,11 +64,14 @@ namespace OpenSekai.EditorTools
             try
             {
                 string reordered = Path.Combine(workDirectory, "reordered.apk");
+                string aligned = Path.Combine(workDirectory, "aligned.apk");
                 string signed = Path.Combine(workDirectory, "signed.apk");
                 ApkJarSignatureOrder.MoveSignatureEntriesFirst(apkPath, reordered);
 
                 string java = ResolveJava();
                 string apksigner = ResolveApksignerJar();
+                string zipalign = ResolveZipalign(apksigner);
+                Align(zipalign, reordered, aligned);
                 string keystore = ResolveKeystorePath(PlayerSettings.Android.keystoreName);
                 var environment = new Dictionary<string, string>
                 {
@@ -80,7 +89,7 @@ namespace OpenSekai.EditorTools
                     "--v2-signing-enabled", "true",
                     "--v3-signing-enabled", "false",
                     "--out", signed,
-                    reordered);
+                    aligned);
 
                 // apksigner checks v1 only for a minSdk below 24; see docs/operations/release.md.
                 string verify = Run(java, null, "-jar", apksigner, "verify", "-v", "--min-sdk-version", "23", signed);
@@ -95,13 +104,37 @@ namespace OpenSekai.EditorTools
                     throw new BuildFailedException("[ReleaseSigning] apksigner moved the v1 signature entries away from the front.");
                 }
 
-                File.Copy(signed, apkPath, true);
+                Run(zipalign, null, "-c", "-P", ZIPALIGN_PAGE_KB, ZIPALIGN_ALIGNMENT, signed);
+                AtomicFile.Write(apkPath, temporary => File.Copy(signed, temporary));
                 Debug.Log("[ReleaseSigning] moved the v1 signature to the front and signed v2 again: " + apkPath);
             }
             finally
             {
-                Directory.Delete(workDirectory, true);
+                try { Directory.Delete(workDirectory, true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Debug.LogWarning("[ReleaseSigning] temporary files could not be removed: " + e.Message);
+                }
             }
+        }
+
+        /// <summary>
+        /// Aligns <paramref name="source"/> into <paramref name="destination"/> the way the build does: stored
+        /// entries' data on 4 bytes, stored native libraries on 16 KB pages. Entry order is kept.
+        /// </summary>
+        internal static void Align(string zipalign, string source, string destination)
+        {
+            Run(zipalign, null, "-P", ZIPALIGN_PAGE_KB, ZIPALIGN_ALIGNMENT, source, destination);
+        }
+
+        /// <summary>zipalign from the build-tools directory that holds <paramref name="apksignerJar"/>.</summary>
+        internal static string ResolveZipalign(string apksignerJar = null)
+        {
+            string jar = apksignerJar ?? ResolveApksignerJar();
+            string buildTools = Path.GetDirectoryName(Path.GetDirectoryName(jar));
+            string zipalign = Path.Combine(buildTools, Application.platform == RuntimePlatform.WindowsEditor ? "zipalign.exe" : "zipalign");
+            if (!File.Exists(zipalign)) throw new BuildFailedException("[ReleaseSigning] zipalign not found: " + zipalign);
+            return zipalign;
         }
 
         private static string ResolveKeystorePath(string keystoreName)
@@ -201,12 +234,35 @@ namespace OpenSekai.EditorTools
                 string all = output + error.Result;
                 if (process.ExitCode != 0)
                 {
-                    throw new BuildFailedException("[ReleaseSigning] apksigner " + arguments[2] + " failed ("
+                    throw new BuildFailedException("[ReleaseSigning] " + DescribeCommand(fileName, arguments) + " failed ("
                         + process.ExitCode + "):\n" + all);
                 }
 
                 return all;
             }
+        }
+
+        /// <summary>
+        /// Names the tool a failed command ran: "apksigner sign" for <c>java -jar apksigner.jar sign …</c>,
+        /// otherwise the executable's name, e.g. "zipalign".
+        /// </summary>
+        internal static string DescribeCommand(string fileName, IReadOnlyList<string> arguments)
+        {
+            if (arguments.Count >= 2 && arguments[0] == "-jar")
+            {
+                string jar = ToolName(arguments[1]);
+                return arguments.Count >= 3 ? jar + " " + arguments[2] : jar;
+            }
+
+            return ToolName(fileName);
+        }
+
+        // Either separator, whatever the host: System.IO.Path does not split a Windows path on macOS or Linux.
+        private static string ToolName(string path)
+        {
+            string name = path.Substring(path.LastIndexOfAny(new[] { '/', '\\' }) + 1);
+            int dot = name.LastIndexOf('.');
+            return dot > 0 ? name.Substring(0, dot) : name;
         }
 
         private static string Quote(string argument)

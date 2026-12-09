@@ -22,7 +22,9 @@ namespace Sekai.Live
 		internal bool IsNextRushHead { get; }
 		internal bool CanStartNextRushHold => State is NoteState.Input or NoteState.Done;
 
-		private FlickTailJudge _tailJudge;
+		// Made with the note, while the chart loads: whether it ends a bar is only known once the bars are bound,
+		// and a judge made on first use would allocate in the run, after GC is off (live-runtime.md).
+		private readonly FlickTailJudge _tailJudge;
 
 		private readonly bool _isNextRushTailFlick;
 
@@ -34,7 +36,7 @@ namespace Sekai.Live
 		/// </summary>
 		internal bool JudgesAsFlickTail => ParentRole == NoteParentRole.Tail || _isNextRushTailFlick;
 
-		internal FlickTailJudge TailJudge => _tailJudge ??= new FlickTailJudge(this, this);
+		internal FlickTailJudge TailJudge => _tailJudge;
 
 		float IFlickTailNote.FlickDistance => _flickDistance;
 
@@ -81,6 +83,7 @@ namespace Sekai.Live
 		public FlickNote()
 		{
 			_inputResults = new (int id, bool distance, bool trueDirection)[8];
+			_tailJudge = new FlickTailJudge(this, this);
 			Category = NoteCategory.Flick;
 		}
 
@@ -90,6 +93,7 @@ namespace Sekai.Live
 			: base(info, id, laneStart, laneEnd, category, speedRatio, laneOffset, type)
 		{
 			_inputResults = new (int id, bool distance, bool trueDirection)[8];
+			_tailJudge = new FlickTailJudge(this, this);
 			_flickDistance = screenDpiToInch;
 			Direction = direction;
 			IsNextRushHead = isNextRushHead;
@@ -391,7 +395,7 @@ namespace Sekai.Live
 			base.ResetNote();
 			Array.Clear(_inputResults, 0, _inputResults.Length);
 			_lastInputTime = 0f;
-			_tailJudge?.Reset();
+			_tailJudge.Reset();
 		}
 
 		/// <summary>Whether a press of <paramref name="touchId"/> armed this flick, which now waits for a swipe.</summary>

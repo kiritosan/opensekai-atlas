@@ -157,6 +157,78 @@ namespace OpenSekai.Tests.PlayMode
             yield return null;
         }
 
+        // Data the parser let through but a page cannot use ends in an error with a retry, not a page
+        // stuck on its loading text.
+        [UnityTest]
+        public IEnumerator AnUnexpectedDetailFailureShowsAnErrorWithRetry()
+        {
+            int calls = 0;
+            var address = SonolusServerAddress.Parse("example.com");
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            var session = new SonolusSession(entry, address);
+            var item = new JObject { ["name"] = "test" };
+            var screen = ServerScreen.Create();
+            SonolusLevelPage page = null;
+            try
+            {
+                screen.SetPresented(true, false);
+                LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("IndexOutOfRangeException"));
+                page = new SonolusLevelPage(screen, session, SonolusLevel.From(item), (_, __) => ++calls == 1
+                    ? UniTask.FromException<SonolusLevelDetails>(new IndexOutOfRangeException())
+                    : UniTask.FromResult(SonolusLevelDetails.From(new JObject { ["item"] = item })));
+                page.OnShown();
+                var status = page.Root.GetComponentsInChildren<TMP_Text>(true)
+                    .Single(text => text.text == "服务器返回了无法识别的数据。" && text.gameObject.activeInHierarchy);
+                Button retry = status.transform.parent.Find("Retry").GetComponent<Button>();
+                Assert.That(retry.gameObject.activeInHierarchy, Is.True);
+                retry.onClick.Invoke();
+                Assert.That(calls, Is.EqualTo(2));
+                Assert.That(page.HasDetails, Is.True);
+            }
+            finally
+            {
+                page?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AnUnexpectedListFailureShowsAnErrorWithRetry()
+        {
+            int calls = 0;
+            SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            var session = new SonolusSession(entry, address) { LevelsInfo = SonolusLevelsInfo.From(null) };
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            try
+            {
+                screen.SetPresented(true, false);
+                LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("InvalidOperationException"));
+                browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) => ++calls == 1
+                    ? UniTask.FromException<SonolusPage<SonolusLevel>>(new InvalidOperationException())
+                    : UniTask.FromResult(new SonolusPage<SonolusLevel>(Array.Empty<SonolusLevel>(), 0, null)));
+                var status = browse.Root.Find("Body/Status/Text").GetComponent<TMP_Text>();
+
+                browse.Search("test chart");
+                Assert.That(status.text, Is.EqualTo("服务器返回了无法识别的数据。"));
+                Button retry = status.transform.parent.Find("Retry").GetComponent<Button>();
+                Assert.That(retry.gameObject.activeInHierarchy, Is.True);
+                retry.onClick.Invoke();
+                Assert.That(calls, Is.EqualTo(2));
+                Assert.That(status.text, Is.EqualTo("没有找到符合条件的谱面"));
+            }
+            finally
+            {
+                browse?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator DetailTagsRenderTheirTextAndWrapAboveTheTabs()
         {
@@ -166,8 +238,10 @@ namespace OpenSekai.Tests.PlayMode
             var item = new JObject
             {
                 ["name"] = "test",
+                ["title"] = "<size=400><color=red>Loud</color>",
                 ["author"] = "##:LandiaMite#1454780",
                 ["tags"] = new JArray(
+                    new JObject { ["title"] = "<b>bold</b>" },
                     new JObject { ["title"] = "269", ["icon"] = "heartHollow" },
                     new JObject { ["title"] = "28", ["icon"] = "comment" },
                     new JObject { ["title"] = "##TIME_RELATIVE:" + (now - 5 * 3_600_000L) },
@@ -199,6 +273,14 @@ namespace OpenSekai.Tests.PlayMode
                 var labels = chips.Select(chip => chip.GetComponentInChildren<TMP_Text>().text).ToList();
                 Assert.That(labels, Is.SupersetOf(new[] { "5 小时前", "光敏警告", "MASTER", "多指", "特殊机制", "动态舞台", "本周谱面", "长版" }));
                 Assert.That(right.Find("Credit-谱面作者").GetComponent<TMP_Text>().text, Is.EqualTo("LandiaMite#1454780"));
+
+                // P3-23: a server's tags are shown as written, not read as TMP rich text.
+                var title = right.Find("Title").GetComponent<TMP_Text>();
+                Assert.That(title.richText, Is.False);
+                Assert.That(title.text, Is.EqualTo("<size=400><color=red>Loud</color>"));
+                TMP_Text bold = chips.Select(chip => chip.GetComponentInChildren<TMP_Text>()).Single(label => label.text == "<b>bold</b>");
+                Assert.That(bold.richText, Is.False);
+                Assert.That(right.Find("Credit-谱面作者").GetComponent<TMP_Text>().richText, Is.False);
 
                 float rowStep = ServerWidgets.CHIP_HEIGHT;
                 Assert.That(chips.Sum(chip => chip.rect.width), Is.GreaterThan(tags.rect.width), "the tags are too many for one row");
@@ -285,6 +367,159 @@ namespace OpenSekai.Tests.PlayMode
             finally
             {
                 UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // P2-11: a short page asks for the next one at once, so a server whose cursor never moves or whose pages
+        // repeat must not be paged without end.
+        [UnityTest]
+        public IEnumerator PagingStopsWhenTheCursorDoesNotMoveOrAPageAddsNothingNew()
+        {
+            int stuckCalls = 0;
+            yield return Browse((query, page, cursor, token) =>
+            {
+                stuckCalls++;
+                var level = SonolusLevel.From(new JObject { ["name"] = "stuck-" + stuckCalls });
+                return UniTask.FromResult(new SonolusPage<SonolusLevel>(new[] { level }, -1, "same"));
+            });
+            Assert.That(stuckCalls, Is.EqualTo(2), "the second page sent the cursor it got back, so paging stopped");
+
+            int repeatCalls = 0;
+            yield return Browse((query, page, cursor, token) =>
+            {
+                repeatCalls++;
+                var level = SonolusLevel.From(new JObject { ["name"] = "again" });
+                return UniTask.FromResult(new SonolusPage<SonolusLevel>(new[] { level, level }, SonolusLimits.PAGE_COUNT, null));
+            });
+            Assert.That(repeatCalls, Is.EqualTo(2), "a page with no new level ends paging");
+
+            int emptyCalls = 0;
+            yield return Browse((query, page, cursor, token) =>
+            {
+                emptyCalls++;
+                SonolusLevel[] levels = page == 0 ? new[] { SonolusLevel.From(new JObject { ["name"] = "only" }) } : Array.Empty<SonolusLevel>();
+                return UniTask.FromResult(new SonolusPage<SonolusLevel>(levels, 50, null));
+            });
+            Assert.That(emptyCalls, Is.EqualTo(2), "an empty page ends paging");
+
+            static IEnumerator Browse(
+                Func<IEnumerable<KeyValuePair<string, string>>, int, string, CancellationToken, UniTask<SonolusPage<SonolusLevel>>> list)
+            {
+                SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
+                var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+                var session = new SonolusSession(entry, address) { LevelsInfo = SonolusLevelsInfo.From(null) };
+                ServerScreen screen = ServerScreen.Create();
+                SonolusBrowsePage browse = null;
+                try
+                {
+                    screen.SetPresented(true, false);
+                    browse = new SonolusBrowsePage(screen, session, list);
+                    browse.Search("test chart");
+                    for (int i = 0; i < 10; i++)
+                    {
+                        yield return null;
+                    }
+                }
+                finally
+                {
+                    browse?.Dispose();
+                    UnityEngine.Object.Destroy(screen.gameObject);
+                }
+            }
+        }
+
+        // review-check: a list stops at SonolusLimits.LIST_ITEMS and says so; with paging stopped early it shows no
+        // page count ("page 1 of 100000, all loaded" would contradict itself).
+        [UnityTest]
+        public IEnumerator AListStopsAtItsLimitAndSaysSo()
+        {
+            int calls = 0;
+            SonolusLevel[] levels = Enumerable.Range(0, SonolusLimits.LIST_ITEMS + 1000)
+                .Select(i => SonolusLevel.From(new JObject { ["name"] = "level-" + i })).ToArray();
+            SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            var session = new SonolusSession(entry, address) { LevelsInfo = SonolusLevelsInfo.From(null) };
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            try
+            {
+                screen.SetPresented(true, false);
+                browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) =>
+                {
+                    calls++;
+                    return UniTask.FromResult(new SonolusPage<SonolusLevel>(levels, SonolusLimits.PAGE_COUNT, null));
+                });
+                browse.Search("test chart");
+                for (int i = 0; i < 5; i++) yield return null;
+
+                TMP_Text info = browse.Root.GetComponentsInChildren<TMP_Text>(true).Single(text => text.name == "PageInfo");
+                Assert.That(calls, Is.EqualTo(1));
+                Assert.That(info.text, Does.StartWith(SonolusLimits.LIST_ITEMS + " 首"));
+                Assert.That(info.text, Does.Contain("只列出前 " + SonolusLimits.LIST_ITEMS + " 首"));
+                Assert.That(info.text, Does.Not.Contain("页"), "no page count once paging stopped before the server's last page");
+            }
+            finally
+            {
+                browse?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // review-check: a home section shows at most HOME_CARDS_PER_SECTION cards, and opening a server's levels asks
+        // for /levels/info only: adding the server already asked /info.
+        [UnityTest]
+        public IEnumerator HomeAsksOnlyForItsSectionsAndShowsTwentyCardsOfEach()
+        {
+            string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-Home-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(root);
+            string info = System.IO.Path.Combine(root, "info.json");
+            System.IO.File.WriteAllText(info, new JObject
+            {
+                ["sections"] = new JArray(new JObject
+                {
+                    ["title"] = "#NEWEST",
+                    ["itemType"] = "level",
+                    ["items"] = new JArray(Enumerable.Range(0, 30).Select(i => new JObject { ["name"] = "level-" + i, ["title"] = "Level " + i }))
+                })
+            }.ToString());
+            var asked = new List<string>();
+            Func<string, string> previous = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                asked.Add(new Uri(url).AbsolutePath);
+                return new Uri(info).AbsoluteUri;
+            };
+            SonolusServerAddress address = SonolusServerAddress.Parse("charts.test");
+            var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
+            var session = new SonolusSession(entry, address);
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            try
+            {
+                screen.SetPresented(true, false);
+                browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) =>
+                    UniTask.FromResult(new SonolusPage<SonolusLevel>(Array.Empty<SonolusLevel>(), 0, null)));
+                browse.OnShown();
+                for (int i = 0; i < 120 && session.LevelsInfo == null; i++) yield return null;
+                yield return null;
+
+                Assert.That(asked, Has.Count.EqualTo(1));
+                Assert.That(asked[0], Does.EndWith("/levels/info"), "no /info: adding the server asked it");
+                Transform section = browse.Root.GetComponentsInChildren<Transform>(true).Single(child => child.name == "Section-#NEWEST");
+                int cards = 0;
+                foreach (Transform child in section)
+                {
+                    if (child.name == "Level") cards++;
+                }
+
+                Assert.That(cards, Is.EqualTo(SonolusBrowsePage.HOME_CARDS_PER_SECTION));
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+                browse?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+                System.IO.Directory.Delete(root, true);
             }
         }
 
@@ -469,7 +704,14 @@ namespace OpenSekai.Tests.PlayMode
                 yield return null;
 
                 Assert.That(requested.Count, Is.EqualTo(initialCount), "fast scroll does not start new cover requests");
-                Assert.That(initialTokens.All(t => t.IsCancellationRequested), Is.True, "in-flight requests cancel on fast scroll");
+                Assert.That(initialTokens.Any(t => t.IsCancellationRequested), Is.False,
+                    "covers already sent keep downloading through a fast scroll, so coming back needs no new request");
+
+                // Let the sent downloads finish so the visible cards get their turn.
+                foreach (UniTaskCompletionSource<byte[]> source in pending.ToList())
+                {
+                    source.TrySetResult(Array.Empty<byte>());
+                }
 
                 // Stop scrolling and wait for the settle delay.
                 scroll.velocity = Vector2.zero;
@@ -498,6 +740,182 @@ namespace OpenSekai.Tests.PlayMode
             }
 
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchingBackToALeaderboardShowsWhatItShowedWithoutAsking()
+        {
+            string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-Boards-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(root);
+            var asked = new List<string>();
+            Func<string, string> previous = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                string path = new Uri(url).AbsolutePath;
+                if (!path.Contains("/leaderboards/"))
+                {
+                    return null;
+                }
+
+                asked.Add(path);
+                // Empty records, and empty top records: the empty answer is remembered too.
+                JObject body = path.EndsWith("/records/list", StringComparison.Ordinal)
+                    ? new JObject { ["pageCount"] = 1, ["items"] = new JArray() }
+                    : new JObject { ["topRecords"] = new JArray() };
+                string file = System.IO.Path.Combine(root, asked.Count + ".json");
+                System.IO.File.WriteAllText(file, body.ToString());
+                return new Uri(file).AbsoluteUri;
+            };
+            var address = SonolusServerAddress.Parse("boards.test");
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
+            var details = SonolusLevelDetails.From(new JObject
+            {
+                ["item"] = new JObject { ["name"] = "boards-" + Guid.NewGuid().ToString("N") },
+                ["leaderboards"] = new JArray
+                {
+                    new JObject { ["name"] = "a", ["title"] = "A" },
+                    new JObject { ["name"] = "b", ["title"] = "B" }
+                }
+            });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
+                page.OnShown();
+                page.ShowTab(2);
+                yield return WaitForAnswers(asked, 2);
+                page.SelectBoard(1);
+                yield return WaitForAnswers(asked, 4);
+                Assert.That(asked.Count(path => path.Contains("/leaderboards/a")), Is.EqualTo(2), "page 0, then the top records");
+
+                page.SelectBoard(0);
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.That(asked, Has.Count.EqualTo(4), "leaderboard a is not asked for again");
+                Assert.That(page.Root.GetComponentsInChildren<TMP_Text>(true).Any(text => text.text == "还没有人上榜" && text.gameObject.activeInHierarchy),
+                    Is.True, "and shows what it showed");
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+                UnityEngine.Object.Destroy(screen.gameObject);
+                System.IO.Directory.Delete(root, true);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator APreviewStoppedWhileDownloadingStillLandsInTheCache()
+        {
+            string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-PreviewHide-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(root);
+            string clip = System.IO.Path.Combine(root, "clip.wav");
+            System.IO.File.WriteAllBytes(clip, Wav(8000, 800));
+            var asked = new List<string>();
+            Func<string, string> previous = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                asked.Add(url);
+                return new Uri(clip).AbsoluteUri;
+            };
+            var address = SonolusServerAddress.Parse("preview.test");
+            SonolusSrl preview = SonolusSrl.From(new JObject { ["url"] = "/preview/" + Guid.NewGuid().ToString("N") });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                var cache = new SonolusPreviewCache(System.IO.Path.Combine(root, "cache"));
+                screen.Preview.Cache = cache;
+                screen.Preview.Play(address, preview, 0f, 0f);
+                Assert.That(screen.Preview.IsLoading, Is.True);
+                // What hiding the level page does.
+                screen.Preview.Stop();
+                Assert.That(screen.Preview.IsLoading, Is.False);
+
+                for (int i = 0; i < 120 && cache.Find(address, preview) == null; i++) yield return null;
+                Assert.That(cache.Find(address, preview), Is.Not.Null, "the download went on into the cache");
+                Assert.That(screen.Preview.IsPlaying, Is.False, "but nothing started playing");
+
+                screen.Preview.Play(address, preview, 0f, 0f);
+                for (int i = 0; i < 60 && !screen.Preview.IsPlaying; i++) yield return null;
+                Assert.That(asked, Has.Count.EqualTo(1), "playing it again reads the cache");
+                screen.Preview.Stop(false);
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+                UnityEngine.Object.Destroy(screen.gameObject);
+                System.IO.Directory.Delete(root, true);
+            }
+        }
+
+        // review-check: a clip past the size limit is never cached, so without remembering it every visit to the page
+        // would download 4 MiB again. It is refused once per session, and the reason is kept for the page to show.
+        [UnityTest]
+        public IEnumerator APreviewTooLargeToKeepIsNotDownloadedAgain()
+        {
+            string root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-PreviewLarge-" + Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(root);
+            string clip = System.IO.Path.Combine(root, "clip.wav");
+            System.IO.File.WriteAllBytes(clip, new byte[SonolusPreviewPlayer.MAX_BYTES + 1]);
+            var asked = new List<string>();
+            Func<string, string> previous = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                asked.Add(url);
+                return new Uri(clip).AbsoluteUri;
+            };
+            var address = SonolusServerAddress.Parse("preview.test");
+            SonolusSrl preview = SonolusSrl.From(new JObject { ["url"] = "/preview/" + Guid.NewGuid().ToString("N") });
+            var screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                screen.Preview.Cache = new SonolusPreviewCache(System.IO.Path.Combine(root, "cache"));
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    screen.Preview.Play(address, preview, 0f, 0f);
+                    for (int i = 0; i < 240 && screen.Preview.IsLoading; i++) yield return null;
+                    Assert.That(screen.Preview.IsLoading || screen.Preview.IsPlaying, Is.False);
+                    Assert.That(screen.Preview.LastFailure, Does.Contain("试听文件超过"));
+                }
+
+                Assert.That(asked, Has.Count.EqualTo(1), "the second play does not download it again");
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+                UnityEngine.Object.Destroy(screen.gameObject);
+                System.IO.Directory.Delete(root, true);
+            }
+        }
+
+        private static IEnumerator WaitForAnswers(List<string> asked, int count)
+        {
+            for (int i = 0; i < 120 && asked.Count < count; i++) yield return null;
+            // A few frames more for the answer to be read and shown.
+            for (int i = 0; i < 10; i++) yield return null;
+        }
+
+        /// <summary>A silent 16-bit mono WAV.</summary>
+        private static byte[] Wav(int rate, int samples)
+        {
+            var stream = new System.IO.MemoryStream();
+            var writer = new System.IO.BinaryWriter(stream);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+            writer.Write(36 + samples * 2);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(rate);
+            writer.Write(rate * 2);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("data"));
+            writer.Write(samples * 2);
+            writer.Write(new byte[samples * 2]);
+            writer.Flush();
+            return stream.ToArray();
         }
     }
 }

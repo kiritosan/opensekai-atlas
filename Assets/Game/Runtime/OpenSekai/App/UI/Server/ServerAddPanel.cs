@@ -171,18 +171,20 @@ namespace OpenSekai.App.UI
             {
                 // Closed while connecting.
             }
-            catch (SonolusException exception)
+            catch (Exception exception)
             {
                 CancelProbe();
                 SetBusy(false);
-                // It answered, but not as a Sonolus server: a website.
-                if (address.Guess == ServerAddressGuess.SonolusOrWeb && ServerAddressClassifier.MeansWebsite(exception))
+                // It answered, but not as a Sonolus server: a website. Anything that is not a request's
+                // failure (an answer the card could not use, a registry that would not save) is only shown.
+                if (exception is SonolusException sonolus && address.Guess == ServerAddressGuess.SonolusOrWeb
+                    && ServerAddressClassifier.MeansWebsite(sonolus))
                 {
                     Save(ServerKind.WebView, name, address.Web);
                     return;
                 }
 
-                Fail(exception.Message);
+                Fail(SonolusException.MessageOf(exception));
             }
         }
 

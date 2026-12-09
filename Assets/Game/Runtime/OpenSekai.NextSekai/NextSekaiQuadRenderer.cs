@@ -21,6 +21,15 @@ namespace OpenSekai.NextSekai.Live
     {
         private const string EFFECT_ATLAS = "tex_note_common_all_v2.png";
 
+        /// <summary>The stage mesh's sorting order when it is drawn alone, without the live's views.</summary>
+        internal const int STAGE_SORTING_ORDER = 0;
+
+        /// <summary>
+        /// The particle meshes', one above the stage: they add their light to it, and a stage drawn after them
+        /// would cover it where its art is opaque. The views keep the step (<see cref="NextSekaiViewHost.Attach"/>).
+        /// </summary>
+        internal const int PARTICLE_SORTING_ORDER = STAGE_SORTING_ORDER + 1;
+
         private readonly SonolusQuadBatch _batch;
         private readonly NextSekaiQuadMesh _stage;
         private readonly SonolusParticles _particles;
@@ -67,7 +76,7 @@ namespace OpenSekai.NextSekai.Live
                 if (_skinPatch != null) texture = _skinPatch.Texture;
             }
 
-            _stage = new NextSekaiQuadMesh("NextSekaiQuads", parent, texture, false, _batch.Capacity);
+            _stage = new NextSekaiQuadMesh("NextSekaiQuads", parent, texture, false, _batch.Capacity, STAGE_SORTING_ORDER);
             _effectBundle = LiveConfig.GetEffectBundleName(Mathf.Clamp(effectSet, 0, 1));
             Texture effects = particles ? AssetBundleUtility.LoadAsset<Texture>(_effectBundle, EFFECT_ATLAS) : null;
             if (effects != null)
@@ -78,7 +87,8 @@ namespace OpenSekai.NextSekai.Live
                 for (int i = 0; i < textures.Count; i++)
                 {
                     string name = i == 0 ? "NextSekaiParticles" : "NextSekaiParticles" + i;
-                    _particleMeshes[i] = new NextSekaiQuadMesh(name, _stage.Object.transform, textures[i], true, 256);
+                    _particleMeshes[i] = new NextSekaiQuadMesh(name, _stage.Object.transform, textures[i], true, 256,
+                        PARTICLE_SORTING_ORDER);
                 }
 
                 if (textures.Count > 1)
@@ -140,7 +150,7 @@ namespace OpenSekai.NextSekai.Live
         public void EndFrame(double now)
         {
             _batch.Sort();
-            _stage.Upload(_batch.Corners, _batch.TextureRects, _batch.Colors, _batch.Order, _batch.Count, _batch.Flat);
+            _stage.Upload(_batch.Corners, _batch.TextureRects, _batch.Colors, _batch.Order, _batch.Count, _batch.Flat, _batch.Recolor);
             _hitEffects?.EndFrame();
             if (_particles == null) return;
             _particles.Emit(now);

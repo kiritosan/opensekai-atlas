@@ -17,6 +17,8 @@ namespace Sekai
 		private static readonly System.Random _burstRandom = new System.Random();
 
 		private ParticleSystemRenderer[] _renderers;
+		private ParticleSystemRenderer[] _activeRenderers;
+		private bool _renderersEnabled = true;
 		private MaterialPropertyBlock _palette;
 		private int _style;
 		private static readonly int _layoutProperty = Shader.PropertyToID("_HitFxLayout");
@@ -158,34 +160,47 @@ namespace Sekai
 			_particleSystem = GetComponentInChildren<ParticleSystem>(true);
 			_particleSystems = GetComponentsInChildren<ParticleSystem>(true);
 			_renderers = GetComponentsInChildren<ParticleSystemRenderer>(true);
-
-			if (_particleSystem != null)
+			int activeCount = 0;
+			for (int i = 0; i < _renderers.Length; i++)
 			{
-				_particleSystem.Clear(true);
-				_particleSystem.Stop(true);
+				if (_renderers[i] != null && _renderers[i].enabled) activeCount++;
 			}
 
-			if (_particleSystems == null)
+			_activeRenderers = activeCount > 0
+				? new ParticleSystemRenderer[activeCount]
+				: System.Array.Empty<ParticleSystemRenderer>();
+			int write = 0;
+			for (int i = 0; i < _renderers.Length; i++)
 			{
-				return;
+				if (_renderers[i] != null && _renderers[i].enabled) _activeRenderers[write++] = _renderers[i];
 			}
 
-			for (int i = 0; i < _particleSystems.Length; i++)
+			if (_particleSystems != null)
 			{
-				if (_particleSystems[i] == null)
+				for (int i = 0; i < _particleSystems.Length; i++)
 				{
-					continue;
-				}
+					if (_particleSystems[i] == null)
+					{
+						continue;
+					}
 
-				_particleSystems[i].Clear(true);
-				_particleSystems[i].Stop(true);
+					_particleSystems[i].Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+				}
 			}
+
+			SetRenderersEnabled(false);
+			enabled = false;
 		}
 
 		private void Update()
 		{
 			if (_packPaused) return;
-			if (Sequence != null) { Sequence.Advance(Time.deltaTime); return; }
+			if (Sequence != null)
+			{
+				Sequence.Advance(Time.deltaTime);
+				if (!Sequence.Active) enabled = false;
+				return;
+			}
 			if (_isPlayInternal && !IsPlaying)
 			{
 				Stop();
@@ -200,21 +215,18 @@ namespace Sekai
 		internal void Play(int style)
 		{
 			if (_packPaused) return;
-			if (Sequence != null) { Sequence.Play(style); return; }
-			SetStyle(style);
-			if (_isPlayInternal)
+			if (Sequence != null)
 			{
-				if (_particleSystem != null)
+				enabled = true;
+				Sequence.Play(style);
+				return;
+			}
+			SetStyle(style);
+			if (_isPlayInternal && _particleSystems != null)
+			{
+				for (int i = 0; i < _particleSystems.Length; i++)
 				{
-					_particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-				}
-
-				if (_particleSystems != null)
-				{
-					for (int i = 0; i < _particleSystems.Length; i++)
-					{
-						_particleSystems[i]?.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-					}
+					_particleSystems[i]?.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
 				}
 			}
 
@@ -236,17 +248,14 @@ namespace Sekai
 			if (_fixedSeedLayers is { Length: > 0 })
 				VaryFixedLayers((uint)_burstRandom.Next(1, int.MaxValue));
 
+			SetRenderersEnabled(true);
+			enabled = true;
 			if (_particleSystems != null)
 			{
 				for (int i = 0; i < _particleSystems.Length; i++)
 				{
-					_particleSystems[i]?.Play(true);
+					_particleSystems[i]?.Play(false);
 				}
-			}
-
-			if (_particleSystem != null)
-			{
-				_particleSystem.Play(true);
 			}
 
 			_isPlayInternal = true;
@@ -303,27 +312,46 @@ namespace Sekai
 
 		internal void ReleaseHold()
 		{
-			if (Sequence != null) Sequence.Release();
-			else Stop();
+			if (Sequence != null)
+			{
+				Sequence.Release();
+				if (!Sequence.Active) enabled = false;
+			}
+			else
+			{
+				Stop();
+			}
 		}
 
 		public void Stop()
 		{
-			if (Sequence != null) { Sequence.Stop(); return; }
-			if (_particleSystem != null)
+			if (Sequence != null)
 			{
-				_particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+				Sequence.Stop();
+				enabled = false;
+				return;
 			}
-
 			if (_particleSystems != null)
 			{
 				for (int i = 0; i < _particleSystems.Length; i++)
 				{
-					_particleSystems[i]?.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+					_particleSystems[i]?.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
 				}
 			}
 
+			SetRenderersEnabled(false);
 			_isPlayInternal = false;
+			enabled = false;
+		}
+
+		private void SetRenderersEnabled(bool isEnabled)
+		{
+			if (_renderersEnabled == isEnabled || _activeRenderers == null) return;
+			_renderersEnabled = isEnabled;
+			for (int i = 0; i < _activeRenderers.Length; i++)
+			{
+				if (_activeRenderers[i] != null) _activeRenderers[i].enabled = isEnabled;
+			}
 		}
 
 		public ParticleSystemController()

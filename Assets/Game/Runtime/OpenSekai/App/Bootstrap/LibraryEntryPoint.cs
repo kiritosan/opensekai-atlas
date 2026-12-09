@@ -28,6 +28,8 @@ namespace OpenSekai.App.Bootstrap
             EnsureEventSystem();
             TextMeshProUtility.SetupBuiltinFontAsset();
             GarbageCollector.GCMode = GarbageCollector.Mode.Enabled;
+            // A Next SEKAI hand-over still waiting here was never taken by its scene: nothing will take it now.
+            OpenSekai.NextSekai.Live.NextSekaiBoot.Clear();
 
             SoundUtility.SetupGlobalSeSettings(GlobalSeSettings.Normal);
 
@@ -73,6 +75,7 @@ namespace OpenSekai.App.Bootstrap
             // Lives as long as this scene; starting a live holds it down before the scene goes.
             PlayService playback = context.Playback;
             MenuMusic.Attach(gameObject, () => playback.IsStarting, ResourceCatalog.MenuMusic.Load());
+            MenuIdleFramerate.Attach(gameObject, () => playback.IsStarting);
             bool coldStart = !returningFromTransition;
             HomeScreen.Create(context, coldStart, settings.PlayStartupAnimation);
             Debug.Log("[Library] Player library started (" + (coldStart ? "home page" : "library after a live") + ").");

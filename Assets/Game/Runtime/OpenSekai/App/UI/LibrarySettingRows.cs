@@ -40,6 +40,12 @@ namespace OpenSekai.App.UI
 
         internal Color32 Accent => _accent;
 
+        /// <summary>
+        /// Labels, units, chips and fields added from now on show their text as written, not as TMP rich text: for a
+        /// form a server sent (P3-23). Settings forms leave it off.
+        /// </summary>
+        internal bool PlainText { get; set; }
+
         internal void SetAccent(Color32 accent)
         {
             _accent = accent;
@@ -83,6 +89,7 @@ namespace OpenSekai.App.UI
                 "Caption-" + caption, parent, caption, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
             LibraryWidgets.TopStrip(captionText.rectTransform, left + 8f, right, top, LibraryTheme.Layout.SECTION_CAPTION_HEIGHT - 10f);
             captionText.alignment = TextAlignmentOptions.BottomLeft;
+            captionText.richText = !PlainText;
 
             Image group = LibraryWidgets.Panel("Section-" + caption, parent, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Control);
             LibraryWidgets.TopStrip(group.rectTransform, left, right,
@@ -90,19 +97,21 @@ namespace OpenSekai.App.UI
             // Clip full-row press highlights to the group's current rounded outline.
             group.gameObject.AddComponent<Mask>().showMaskGraphic = true;
             LibraryWidgets.Outline(group, LibraryTheme.Radius.ROW);
-            return new Section(group.rectTransform);
+            return new Section(group.rectTransform, PlainText);
         }
 
         internal sealed class Section
         {
             private readonly RectTransform _group;
+            private readonly bool _plainText;
             private int _count;
             private float _height;
             private RectTransform _lastRow;
 
-            internal Section(RectTransform group)
+            internal Section(RectTransform group, bool plainText = false)
             {
                 _group = group;
+                _plainText = plainText;
             }
 
             /// <summary>Height of the lines added so far.</summary>
@@ -127,7 +136,9 @@ namespace OpenSekai.App.UI
                 }
 
                 labelText = LibraryWidgets.Label(
-                    "Label", row, label, 22f, LibraryTheme.Colors.TextPrimary);
+                    "Label", row, string.Empty, 22f, LibraryTheme.Colors.TextPrimary);
+                labelText.richText = !_plainText;
+                labelText.text = label;
                 LibraryWidgets.Inset(labelText.rectTransform, LABEL_INSET, 0f, 0f, 0f);
                 _count++;
                 _height += height;
@@ -518,6 +529,13 @@ namespace OpenSekai.App.UI
             RectTransform group = ControlGroup(row, width);
             TMP_InputField input = LibraryWidgets.TextField("Field", group, CONTROL_HEIGHT, placeholder ?? string.Empty);
             LibraryUi.Stretch((RectTransform)input.transform);
+            if (PlainText)
+            {
+                input.richText = false;
+                input.textComponent.richText = false;
+                if (input.placeholder is TMP_Text shown) shown.richText = false;
+            }
+
             if (limit > 0)
             {
                 input.characterLimit = limit;
@@ -562,6 +580,7 @@ namespace OpenSekai.App.UI
                 TextMeshProUGUI unitText = LibraryWidgets.Label(
                     "Unit", background.transform, unit, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted,
                     FontStyles.Normal, TextAlignmentOptions.Right);
+                unitText.richText = !PlainText;
                 LibraryWidgets.Inset(unitText.rectTransform, 0f, 0f, 18f, 0f);
                 unitWidth = 30f;
             }
@@ -656,6 +675,7 @@ namespace OpenSekai.App.UI
                 Button chip = LibraryWidgets.PillButton("Chip" + i, group, options[i], null, 10f, CHIP_HEIGHT,
                     LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, LibraryTheme.FontSize.CAPTION, sound: UiCue.None);
                 TextMeshProUGUI text = chip.GetComponentInChildren<TextMeshProUGUI>();
+                text.richText = !PlainText;
                 float width = Mathf.Ceil(text.GetPreferredValues(options[i]).x) + 36f;
                 if (available > 0f && width > available)
                 {

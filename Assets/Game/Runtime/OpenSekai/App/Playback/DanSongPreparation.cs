@@ -5,7 +5,9 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
+using OpenSekai.Charts;
 using OpenSekai.Infrastructure.Charts;
+using OpenSekai.NextSekai;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Audio;
@@ -52,7 +54,8 @@ namespace OpenSekai.App.Playback
             _directory = Path.Combine(root, Guid.NewGuid().ToString("N"));
         }
 
-        internal async UniTask<PreparedDanSong> PrepareAsync(string link, CancellationToken token)
+        internal async UniTask<PreparedDanSong> PrepareAsync(string link, CancellationToken token,
+            SonolusHashMismatchPrompt confirmMismatch = null)
         {
             token.ThrowIfCancellationRequested();
             if (_prepared.TryGetValue(link, out var previous)) return previous;
@@ -75,7 +78,7 @@ namespace OpenSekai.App.Playback
                 {
                     var client = new SonolusClient(address);
                     var details = await client.GetLevelAsync(level, token);
-                    var installed = await _installer.InstallAsync(client, details, null, token);
+                    var installed = await _installer.InstallAsync(client, details, null, token, confirmMismatch);
                     local = installed.RootDirectory;
                 }
                 fallbackTitle = level;
@@ -109,13 +112,41 @@ namespace OpenSekai.App.Playback
             if (File.Exists(package.JacketPath)) File.Copy(package.JacketPath, copy.JacketPath);
             if (File.Exists(package.VideoPath)) File.Copy(package.VideoPath, copy.VideoPath);
             token.ThrowIfCancellationRequested();
-            if (!RuntimeChartLoader.Load(copy, _config, true, false).HasPlayableNotes)
+            if (!HasPlayableNotes(copy))
                 throw new InvalidDataException("该谱面没有可手动演奏的音符。");
             string hash = SongPackageHash.Compute(copy.ScorePath);
             if (string.IsNullOrEmpty(hash)) throw new IOException("无法确认谱面版本。");
             if (reference != null && (hash != reference.ScoreKey || !reference.MatchesAudio(copy.AudioPath)))
                 throw new InvalidDataException("曲包内容已变化，请导入对应版本后重试。");
             return (copy, hash);
+        }
+
+        internal bool HasPlayableNotes(SongPackage package)
+        {
+            if (!RuntimeChartLoader.IsNextRushChart(package))
+                return RuntimeChartLoader.Load(package, _config, true, false).HasPlayableNotes;
+
+            NextRushChart nextRush = NextRushChartLoader.ReadFile(package.ScorePath);
+            NextRushCompatibilityReport report = NextRushCompatibility.Analyze(nextRush);
+            if (NextSekaiEngineSwitch.Plays(report))
+                return LoadStageScoredNotes(package.ScorePath);
+
+            try
+            {
+                return NextRushChartLoader.Load(nextRush, _config, true, false).HasPlayableNotes;
+            }
+            catch (Exception e) when (NextSekaiEngineSwitch.TakesRefused(report))
+            {
+                Debug.Log("[Dan] The original engine refused the chart, so the Next SEKAI engine checks it: "
+                    + e.GetType().Name + ": " + e.Message);
+                return LoadStageScoredNotes(package.ScorePath);
+            }
+        }
+
+        private static bool LoadStageScoredNotes(string scorePath)
+        {
+            using FileStream stream = File.OpenRead(scorePath);
+            return OpenSekai.NextSekai.SonolusLevel.Load(stream).HasScoredNotes;
         }
 
         public void Dispose()

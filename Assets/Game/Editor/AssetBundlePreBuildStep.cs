@@ -50,6 +50,14 @@ namespace Sekai.EditorTools
                     ". Run OpenSekai/AssetBundles/Build Asset Bundles And Info before building the player.");
             }
 
+            BuildTarget platform = report.summary.platform;
+            string targetPath = Path.Combine(streamingData, OpenSekaiAssetBundleBuildPipeline.BUILD_TARGET_FILE_NAME);
+            if (!File.Exists(targetPath) || !string.Equals(File.ReadAllText(targetPath).Trim(), platform.ToString(), StringComparison.Ordinal))
+            {
+                throw new BuildFailedException("AssetBundles were not built for " + platform +
+                    ". Switch to that platform and run OpenSekai/AssetBundles/Build Asset Bundles And Info.");
+            }
+
             DateTime bundlesBuiltAt = File.GetLastWriteTimeUtc(infoPath);
             DateTime newestSource = GetNewestSourceTimestamp(Path.Combine(projectRoot, ASSET_BUNDLE_SOURCE_RELATIVE_PATH));
             if (newestSource != DateTime.MinValue && newestSource > bundlesBuiltAt)

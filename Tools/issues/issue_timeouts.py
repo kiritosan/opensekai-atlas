@@ -15,12 +15,16 @@ Two waiting labels, two clocks (the clock is the time the label was last added, 
 
 A timeout close is not a confirmed fix: `unverified` says the fix was never checked. Issues with `no-auto-close`
 (data loss, security, severe crashes) are never touched. DRY_RUN=1 only prints the writes it would make.
+
+Rate limits (403/429), server errors and dropped connections are retried a few times. An issue that still fails is
+skipped and the sweep goes on; it exits 1 at the end, so the workflow shows the failure and tomorrow's run retries.
 """
 
 import datetime
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -83,17 +87,63 @@ WAITING = {
 
 # ---------------------------------------------------------------- GitHub
 
+# A sweep writes a dozen comments, labels and closes in a row, which GitHub's secondary rate limit answers with 403
+# or 429. Those, server errors and dropped connections are retried; GitHub asks for at least a minute's wait on a
+# secondary limit when it gives no Retry-After. A wait longer than MAX_WAIT (a primary limit resetting in most of an
+# hour) is not sat out: the request fails, the sweep records it and tomorrow's run picks the issue up again.
+MAX_ATTEMPTS = 5
+FIRST_BACKOFF = 60
+MAX_WAIT = 600
+sleep = time.sleep  # replaced in tests
+
+
+def retry_delay(error, attempt, now=None):
+    """Seconds to wait before retrying a failed request, or None when it is not worth retrying."""
+    if isinstance(error, urllib.error.HTTPError):
+        headers = error.headers or {}
+        retry_after = headers.get("Retry-After")
+        remaining = headers.get("x-ratelimit-remaining")
+        reset = headers.get("x-ratelimit-reset")
+        if error.code == 403 and retry_after is None and remaining != "0" and not getattr(error, "rate_limited", False):
+            return None  # a plain permission error
+        if error.code not in (403, 429) and error.code < 500:
+            return None
+        if retry_after is not None and retry_after.strip().isdigit():
+            return int(retry_after)
+        if remaining == "0" and reset is not None and reset.strip().isdigit():
+            current = time.time() if now is None else now
+            return max(1, int(reset) - int(current) + 1)
+    elif not isinstance(error, (urllib.error.URLError, TimeoutError, ConnectionError)):
+        return None
+    return FIRST_BACKOFF * 2 ** attempt
+
+
 def github(method, path, body=None):
     if DRY_RUN and method != "GET":
         print(f"[dry-run] {method} {path} {json.dumps(body, ensure_ascii=False) if body else ''}")
         return None
-    request = urllib.request.Request(API + path, method=method, data=None if body is None else json.dumps(body).encode())
-    request.add_header("Authorization", "Bearer " + TOKEN)
-    request.add_header("Accept", "application/vnd.github+json")
-    request.add_header("User-Agent", USER_AGENT)
-    with urllib.request.urlopen(request, timeout=30) as response:
-        text = response.read().decode()
-        return json.loads(text) if text else None
+    for attempt in range(MAX_ATTEMPTS):
+        request = urllib.request.Request(API + path, method=method, data=None if body is None else json.dumps(body).encode())
+        request.add_header("Authorization", "Bearer " + TOKEN)
+        request.add_header("Accept", "application/vnd.github+json")
+        request.add_header("User-Agent", USER_AGENT)
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                text = response.read().decode()
+                return json.loads(text) if text else None
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            if isinstance(error, urllib.error.HTTPError) and error.code == 403:
+                # A secondary limit can come back as a bare 403 whose body names it.
+                try:
+                    error.rate_limited = "rate limit" in error.read().decode(errors="replace").lower()
+                except OSError:
+                    error.rate_limited = False
+            delay = retry_delay(error, attempt)
+            if delay is None or attempt == MAX_ATTEMPTS - 1 or delay > MAX_WAIT:
+                raise
+            print(f"{method} {path}: {error}; retrying in {delay} s", file=sys.stderr)
+            sleep(delay)
+    raise AssertionError("unreachable")
 
 
 def pages(path):
@@ -158,8 +208,13 @@ def sent_stages(number):
             if (c.get("user") or {}).get("login") == BOT_LOGIN and (c.get("body") or "").startswith(MARKER)}
 
 
-def close(number, label, spec, text, marker):
-    comment(number, marker + "\n" + text)
+def close(number, label, spec, text, marker, sent):
+    # A run that commented but then failed to label or close the issue left the close comment behind; the next run
+    # finishes the close without saying it twice. Labelling and closing again are harmless.
+    if marker in sent:
+        print(f"#{number}: close comment already posted, finishing the close")
+    else:
+        comment(number, marker + "\n" + text)
     add_label(number, spec["close_label"])
     remove_label(number, label)
     github("PATCH", f"/repos/{REPO}/issues/{number}", {"state": "closed", "state_reason": spec["reason"]})
@@ -183,7 +238,7 @@ def sweep_issue(item, label, spec, now):
             if previous_at is not None and (now - previous_at).total_seconds() < (days - previous_days) * DAY - GRACE:
                 return
             print(f"#{number}: closing ({label}, {age / DAY:.0f} days)")
-            close(number, label, spec, text, marker)
+            close(number, label, spec, text, marker, sent)
             return
         if marker in sent:
             previous_days, previous_at = days, sent[marker]
@@ -194,13 +249,32 @@ def sweep_issue(item, label, spec, now):
 
 
 def sweep():
+    """Handles every waiting issue; one that fails is reported and the rest still run. Returns the failures."""
     now = datetime.datetime.now(datetime.timezone.utc)
-    ensure_labels()
+    failures = []
+    try:
+        ensure_labels()
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+        failures.append(f"labels: {error}")
+        print(f"creating labels failed: {error}", file=sys.stderr)
     for label, spec in WAITING.items():
-        for item in pages(f"/repos/{REPO}/issues?state=open&labels={urllib.parse.quote(label)}"):
+        try:
+            items = pages(f"/repos/{REPO}/issues?state=open&labels={urllib.parse.quote(label)}")
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            failures.append(f"listing {label}: {error}")
+            print(f"listing '{label}' issues failed: {error}", file=sys.stderr)
+            continue
+        for item in items:
             if "pull_request" in item or EXEMPT in label_names(item):
                 continue
-            sweep_issue(item, label, spec, now)
+            try:
+                sweep_issue(item, label, spec, now)
+            except (urllib.error.URLError, TimeoutError, ConnectionError, KeyError, ValueError) as error:
+                failures.append(f"#{item['number']} ({label}): {error}")
+                print(f"#{item['number']}: failed, left for the next run: {error}", file=sys.stderr)
+    if failures:
+        print(f"{len(failures)} failure(s):\n  " + "\n  ".join(failures), file=sys.stderr)
+    return failures
 
 
 # ---------------------------------------------------------------- the reporter answers
@@ -231,7 +305,8 @@ def main(argv):
         print(__doc__)
         return 2
     if argv[1] == "sweep":
-        sweep()
+        # The workflow goes red when anything failed, after every other issue has been handled.
+        return 1 if sweep() else 0
     else:
         with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as handle:
             on_comment(json.load(handle))

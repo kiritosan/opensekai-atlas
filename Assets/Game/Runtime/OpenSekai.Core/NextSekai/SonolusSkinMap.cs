@@ -29,10 +29,8 @@ namespace OpenSekai.NextSekai
         private const float RIBBON_LEFT = 33.5f;
         private const float RIBBON_RIGHT = 272.5f;
 
-        private const string NEUTRAL = " Neutral";
-
         // The note styles a level can give its notes (sekai/lib/note_style.py), as the last word of a sprite's name.
-        private static readonly string[] _styleWords = { "Red", "Green", "Blue", "Yellow", "Purple", "Cyan", "Black" };
+        private static readonly string[] _styleWords = { "Neutral", "Red", "Green", "Blue", "Yellow", "Purple", "Cyan", "Black" };
 
         // The interface's colours (ArtSource/Tools/Core/Theme.cs), sRGB.
         private static readonly float[] _ground = Rgb(12, 15, 20);
@@ -49,8 +47,24 @@ namespace OpenSekai.NextSekai
         private static readonly float[] _black = Rgb(0, 0, 0);
         private static readonly float[] _white = Rgb(255, 255, 255);
 
-        // A black note is the art darkened: black itself would not show on the floor.
-        private static readonly float[] _shade = Rgb(96, 96, 108);
+        // Luminance-recolor palette matching the native loader (NextRushPalette.cs / NextRushConnectorSegment.PaletteColor).
+        private static readonly float[] _paletteNeutral = { 0.5f, 0.5f, 0.5f };
+        private static readonly float[] _paletteRed = { 1f, 0.25f, 0.36f };
+        private static readonly float[] _paletteGreen = { 0.22f, 1f, 0.60f };
+        private static readonly float[] _paletteBlue = { 0.25f, 0.57f, 1f };
+        private static readonly float[] _paletteYellow = { 1f, 0.88f, 0.25f };
+        private static readonly float[] _palettePurple = { 0.75f, 0.42f, 1f };
+        private static readonly float[] _paletteCyan = { 0.26f, 0.95f, 1f };
+        private static readonly float[] _paletteBlack = { 0.16f, 0.16f, 0.16f };
+
+        // Solid swatches matching the NextRUSH+ v3 reference skin (NextRushConnectorSegment.GuideColor).
+        private static readonly float[] _guideNeutral = Rgb(237, 237, 237);
+        private static readonly float[] _guideRed = Rgb(214, 115, 123);
+        private static readonly float[] _guideGreen = Rgb(99, 255, 172);
+        private static readonly float[] _guideBlue = Rgb(115, 123, 214);
+        private static readonly float[] _guideYellow = Rgb(255, 205, 53);
+        private static readonly float[] _guidePurple = Rgb(214, 115, 205);
+        private static readonly float[] _guideCyan = Rgb(115, 172, 214);
 
         /// <summary>
         /// Whether <paramref name="name"/> is a hit's slot flash or rising slot glow drawn by the engine's sprite
@@ -80,19 +94,10 @@ namespace OpenSekai.NextSekai
             if (string.IsNullOrEmpty(name) || name.Contains("Preview")) return SonolusSpriteStyle.Missing;
             if (name.StartsWith("#", StringComparison.Ordinal)) return Standard(name);
             if (!name.StartsWith("Sekai ", StringComparison.Ordinal)) return SonolusSpriteStyle.Missing;
-            bool styled = name.Contains("Note") || name.Contains("Diamond") || name.Contains("Flick Arrow");
-            if (name.EndsWith(NEUTRAL, StringComparison.Ordinal) && styled)
-            {
-                name = name.Substring(0, name.Length - NEUTRAL.Length);
-            }
-
-            // A note restyled in a colour ("Sekai Slide Note Left Red"): the colour picks the art, the name the shape.
-            string style = styled ? StyleOf(name) : null;
-            if (style != null && !name.Contains("Diamond")) name = name.Substring(0, name.Length - style.Length - 1);
-            if (name.Contains("Flick Arrow")) return Arrow(name, style);
+            if (name.Contains("Flick Arrow")) return Arrow(name);
             if (name.Contains("Diamond")) return Node(name);
             if (name.Contains("Slide Connection")) return Connection(name);
-            if (name.StartsWith("Sekai Guide", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(Word(name) ?? _hold, 0.4f);
+            if (name.StartsWith("Sekai Guide", StringComparison.Ordinal)) return Shape(SkinPiece.Solid).WithTint(GuideWord(name) ?? _guideGreen, 1f);
             if (name.Contains("Slot Glow")) return Shape(SkinPiece.Glow).WithTint(Word(name) ?? Kind(name), 0.8f);
             if (name.StartsWith("Sekai Slot", StringComparison.Ordinal)) return Shape(SkinPiece.Glow).WithTint(Word(name) ?? Kind(name), 0.5f);
             if (name.StartsWith("Sekai Lane Background", StringComparison.Ordinal)) return Lane(Word(name));
@@ -103,7 +108,7 @@ namespace OpenSekai.NextSekai
             }
 
             if (name.StartsWith("Sekai Judgment", StringComparison.Ordinal)) return Judgment(name);
-            if (name.Contains("Note")) return Body(name, style);
+            if (name.Contains("Note")) return Body(name);
 
             // "Sekai Stage" is the fixed stage picture; without it upstream draws the lanes, dividers and borders.
             return SonolusSpriteStyle.Missing;
@@ -135,7 +140,6 @@ namespace OpenSekai.NextSekai
 
             string style = StyleOf(name);
             if (style != null) name = name.Substring(0, name.Length - style.Length - 1);
-            else if (name.EndsWith(NEUTRAL, StringComparison.Ordinal)) name = name.Substring(0, name.Length - NEUTRAL.Length);
             bool slice = name.EndsWith(" Left", StringComparison.Ordinal) || name.EndsWith(" Middle", StringComparison.Ordinal)
                 || name.EndsWith(" Right", StringComparison.Ordinal);
             return name.Contains("Note") && slice ? SonolusDrawLayer.Note : SonolusDrawLayer.Other;
@@ -151,10 +155,14 @@ namespace OpenSekai.NextSekai
                 case "#STAGE_RIGHT_BORDER":
                 case "#JUDGMENT_LINE":
                     return SonolusDrawLayer.Stage;
+                case "#STAGE_COVER":
+                    // Upstream puts cover at Layer(16, -8): above the stage (16, -9) and under ribbons/notes,
+                    // because notes above cover_depth are culled/clipped by the engine and STAGE_AND_LINE draws
+                    // the appearance line (Sekai Guide Neutral, a Ribbon) over the cover's bottom edge.
+                    return SonolusDrawLayer.Cover;
                 case "#SIMULTANEOUS_CONNECTION_NEUTRAL":
                     return SonolusDrawLayer.Ribbon;
                 default:
-                    // The stage cover hides what lies past the stage's top, notes included.
                     return SonolusDrawLayer.Other;
             }
         }
@@ -185,12 +193,15 @@ namespace OpenSekai.NextSekai
         }
 
         /// <summary>
-        /// A note body's slice. The note's kind picks the cell of notes.png, or its style colour when it has one: red
-        /// the flick art, green the hold art, yellow the critical art, purple the damage art; blue and cyan the tap
-        /// art, black the tap art darkened. A trace keeps its slim shape in the colour's trace art where there is one.
+        /// A note body's slice. The note's own kind picks the cell of notes.png; when the level restyles the note in
+        /// one of the 8 colours ("Sekai Normal Note Left Neutral", "... Black", ...), the shader recolours the cell
+        /// from its luminance so highlights, outlines and pack art stay intact.
         /// </summary>
-        private static SonolusSpriteStyle Body(string name, string style)
+        private static SonolusSpriteStyle Body(string name)
         {
+            string style = StyleOf(name);
+            if (style != null) name = name.Substring(0, name.Length - style.Length - 1);
+
             SonolusSpriteKind kind;
             if (name.EndsWith(" Left", StringComparison.Ordinal)) kind = SonolusSpriteKind.BodyLeft;
             else if (name.EndsWith(" Middle", StringComparison.Ordinal)) kind = SonolusSpriteKind.BodyMiddle;
@@ -198,10 +209,10 @@ namespace OpenSekai.NextSekai
             else return SonolusSpriteStyle.Missing; // "... Basic" and whole-note sprites: upstream uses the slices.
 
             SkinPiece cell;
-            bool critical = style != null ? style == "Yellow" : name.Contains("Critical");
-            bool flick = style != null ? style == "Red" : name.Contains("Flick");
-            bool damage = style != null ? style == "Purple" : name.Contains("Damage");
-            bool hold = style != null ? style == "Green" : name.Contains("Slide");
+            bool critical = name.Contains("Critical") || name.Contains("Yellow");
+            bool flick = name.Contains("Flick") || name.Contains("Red");
+            bool damage = name.Contains("Damage");
+            bool hold = name.Contains("Slide") || name.Contains("Green");
             if (damage) cell = SkinPiece.DamageNote;
             else if (name.Contains("Trace")) cell = critical ? SkinPiece.CriticalTraceNote : flick ? SkinPiece.FlickTraceNote : SkinPiece.TraceNote;
             else if (critical) cell = SkinPiece.CriticalNote;
@@ -214,7 +225,7 @@ namespace OpenSekai.NextSekai
             // The renderer cuts the body again and picks x per slice; this is the whole cell's height.
             var body = new SonolusSpriteStyle(kind, (int)cell, 0, CELL_TOP, 354, CELL_BOTTOM, 0, 1, BodyV(CELL_BOTTOM),
                 BodyV(CELL_TOP), slim, 1, 1, 1, 1);
-            return style == "Black" ? body.WithTint(_shade, 1) : body;
+            return style != null ? body.WithRecolor(Palette(style), 1f) : body;
         }
 
         /// <summary>Where a row of a note cell goes along v: the body's bottom (row 133) at 0, its top (row 50) at 1.</summary>
@@ -225,19 +236,18 @@ namespace OpenSekai.NextSekai
         /// lanes) and moving up as it animates. The arrows here are drawn for notes 1 to 6 lanes wide, standing on
         /// the note's middle; upstream picks arrow n for a note n lanes wide, so the square is n / 2 lanes.
         /// </summary>
-        /// <remarks>
-        /// The arrows come in the flick and the critical colours; a style colour picks the critical ones for yellow,
-        /// the flick ones darkened for black, and the flick ones otherwise.
-        /// </remarks>
-        private static SonolusSpriteStyle Arrow(string name, string style)
+        private static SonolusSpriteStyle Arrow(string name)
         {
+            string style = StyleOf(name);
+            if (style != null) name = name.Substring(0, name.Length - style.Length - 1);
+
             int space = name.LastIndexOf(' ');
             if (!int.TryParse(name.Substring(space + 1), out int size) || size < 1 || size > NextSekaiSkinLayout.ARROW_SIZES)
             {
                 return SonolusSpriteStyle.Missing;
             }
 
-            bool critical = style != null ? style == "Yellow" : name.Contains("Critical");
+            bool critical = name.Contains("Critical") || name.Contains("Yellow");
             bool down = name.Contains(" Down");
             bool diagonal = name.Contains(" Left");
             int region = NextSekaiSkinLayout.ArrowIndex(size, diagonal, critical);
@@ -247,19 +257,26 @@ namespace OpenSekai.NextSekai
 
             // Pointing down, the same picture turned over: the tip at the note, the tail above.
             var arrow = Plain(region, 0, 0, width, height, 0.5f - half, 0.5f + half, down ? top : 0, down ? 0 : top);
-            return style == "Black" ? arrow.WithTint(_shade, 1) : arrow;
+            return style != null ? arrow.WithRecolor(Palette(style), 1f) : arrow;
         }
 
         /// <summary>Upstream lays a node out as a square as high as a note body, centred on the lane.</summary>
         private static SonolusSpriteStyle Node(string name)
         {
-            bool critical = name.Contains("Critical") || name.Contains("Yellow");
+            // Legacy names ("Sekai Diamond Green", "Sekai Trace Diamond Red") use the trailing colour as the default
+            // kind; extended names ("Sekai Normal Slide Diamond Black", "Sekai Critical Trace Diamond Neutral") carry
+            // an optional 8-colour style suffix.
+            bool legacy = name.StartsWith("Sekai Diamond ", StringComparison.Ordinal)
+                || name.StartsWith("Sekai Trace Diamond ", StringComparison.Ordinal);
+            string style = legacy ? null : StyleOf(name);
+            if (style != null) name = name.Substring(0, name.Length - style.Length - 1);
+
+            bool critical = name.Contains("Critical") || (legacy && name.Contains("Yellow"));
             SkinPiece piece;
             if (name.Contains("Trace"))
             {
-                if (name.Contains("Purple")) piece = SkinPiece.DamageNode;
-                else if (critical) piece = SkinPiece.CriticalTraceNode;
-                else if (name.Contains("Flick") || name.Contains("Red")) piece = SkinPiece.FlickTraceNode;
+                if (critical) piece = SkinPiece.CriticalTraceNode;
+                else if (name.Contains("Flick") || (legacy && name.Contains("Red"))) piece = SkinPiece.FlickTraceNode;
                 else piece = SkinPiece.TraceNode;
             }
             else
@@ -270,7 +287,8 @@ namespace OpenSekai.NextSekai
             NextSekaiSkinLayout.SizeOf((int)piece, out int width, out int height);
             float body = BODY_BOTTOM - BODY_TOP;
             float half = width * 0.5f / body, high = height * 0.5f / body;
-            return Plain((int)piece, 0, 0, width, height, 0.5f - half, 0.5f + half, 0.5f - high, 0.5f + high);
+            var node = Plain((int)piece, 0, 0, width, height, 0.5f - half, 0.5f + half, 0.5f - high, 0.5f + high);
+            return style != null ? node.WithRecolor(Palette(style), 1f) : node;
         }
 
         /// <summary>
@@ -279,11 +297,21 @@ namespace OpenSekai.NextSekai
         /// </summary>
         private static SonolusSpriteStyle Connection(string name)
         {
+            bool legacy = name.StartsWith("Sekai Active Slide Connection ", StringComparison.Ordinal);
+            string style = legacy ? null : StyleOf(name);
+            if (style != null) name = name.Substring(0, name.Length - style.Length - 1);
+
             bool held = name.EndsWith("Active", StringComparison.Ordinal);
-            if (name.Contains("Damage")) return Shape(SkinPiece.Solid).WithTint(_damage, held ? 0.7f : 0.45f);
-            bool critical = name.Contains("Critical") || name.Contains("Yellow");
+            if (name.Contains("Damage"))
+            {
+                float[] tint = style != null ? GuideWord(" " + style) ?? _damage : _damage;
+                return Shape(SkinPiece.Solid).WithTint(tint, held ? 0.7f : 0.45f);
+            }
+
+            bool critical = name.Contains("Critical") || (legacy && name.Contains("Yellow"));
             int band = (critical ? 2 : 0) + (held ? 0 : 1);
-            return Plain((int)SkinPiece.HoldLine, RIBBON_LEFT, band * 4 + 1, RIBBON_RIGHT, band * 4 + 3, 0, 1, 0, 1);
+            var ribbon = Plain((int)SkinPiece.HoldLine, RIBBON_LEFT, band * 4 + 1, RIBBON_RIGHT, band * 4 + 3, 0, 1, 0, 1);
+            return style != null ? ribbon.WithRecolor(Palette(style), 1f) : ribbon;
         }
 
         /// <summary>
@@ -372,6 +400,37 @@ namespace OpenSekai.NextSekai
                 }
             }
 
+            return null;
+        }
+
+        /// <summary>The luminance-recolor palette for a style word.</summary>
+        private static float[] Palette(string style)
+        {
+            switch (style)
+            {
+                case "Neutral": return _paletteNeutral;
+                case "Red": return _paletteRed;
+                case "Green": return _paletteGreen;
+                case "Blue": return _paletteBlue;
+                case "Yellow": return _paletteYellow;
+                case "Purple": return _palettePurple;
+                case "Cyan": return _paletteCyan;
+                case "Black": return _paletteBlack;
+                default: return _paletteNeutral;
+            }
+        }
+
+        /// <summary>The solid guide swatch a colour word in the name asks for, or null.</summary>
+        private static float[] GuideWord(string name)
+        {
+            if (Has(name, "Neutral")) return _guideNeutral;
+            if (Has(name, "Red")) return _guideRed;
+            if (Has(name, "Green")) return _guideGreen;
+            if (Has(name, "Blue")) return _guideBlue;
+            if (Has(name, "Yellow")) return _guideYellow;
+            if (Has(name, "Purple")) return _guidePurple;
+            if (Has(name, "Cyan")) return _guideCyan;
+            if (Has(name, "Black")) return _black;
             return null;
         }
 

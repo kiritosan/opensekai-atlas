@@ -91,7 +91,7 @@
 
 ### 长帧归因日志
 
-以前每次查长帧都要加临时日志、出包、再删掉。现在测试模式加「性能 HUD」打开后，`LongFrameLog` 给每个不短于 25 ms 的帧写一行，菜单里和局内都写，正式包也能用，格式见 [Android 日志采集](android-logs.md#长帧日志)。引擎各阶段的耗时来自插在主循环里的时间戳，页面步骤来自 `FrameSpans.Measure`。`HomePageScreen.AdvanceBuild` 已经给每个分步构建报「页面:stepN」，`HomeScreen.PrepareHomePage` 报创建、准备和呈现；怀疑哪段代码时再包一层 `using (FrameSpans.Measure("名字"))`，开关关着时不计时也不分配。`LongFrameLogTests` 覆盖。
+以下测量使用当时的 25 ms 固定阈值。现行版本由「帧耗时日志」开关和自适应阈值控制，详见 [Android 日志采集](android-logs.md#长帧日志)。引擎各阶段的耗时来自插在主循环里的时间戳，页面步骤来自 `FrameSpans.Measure`。`HomePageScreen.AdvanceBuild` 给每个分步构建报「页面:stepN」，`HomeScreen.PrepareHomePage` 报创建、准备和呈现。怀疑哪段代码时可加 `using (FrameSpans.Measure("名字"))`，开关关闭时不计时也不分配。`LongFrameLogTests` 覆盖这条路径。
 
 `TestResults/ui-long-frame-tour.ps1` 冷启动后把六个入口各进出两次并列出日志，`TestResults/enable-long-frame-log.sh` 用 root 打开两个开关。天玑 8100、同一份存档、`Builds/ui-long-frame-log/OpenSekai.apk`（SHA-256 `16A97A6C…0D4A9F27`，比提交的代码多三个段位细分计时）跑出来的结论：
 
@@ -398,6 +398,8 @@
 
 ### opensekai.com 页面
 
+以下为旧内置浏览页面移除前的测量记录。`OpenSekaiSiteClient.ReadAsync` 和 `ServerScreen.FinishStepsAsync` 随该页面退出。现行网页服务器由 `ServerScreen.OpenServer` 进入平台 WebView。见 [服务器页面](../architecture/server-screen.md#opensekaicom)。
+
 天玑 8100（Redmi），`TestResults/os-long-frame-tour.ps1`：冷启动后进服务器，目录翻两遍（滑动、切分区、切难度、排序、点开两张谱面、试听），再开关编辑和添加服务器卡片。每轮前清空 `SonolusCovers`、`SonolusThumbnails`、`SonolusPreview` 缓存。改动前手机约 30 °C，之后几轮在 37–45 °C 之间，越往后越热，所以后几轮的数字偏保守。
 
 只算服务器页面内的帧（`MARK Server` 到 `MARK Server back`）：
@@ -415,7 +417,7 @@
 - 应答 JSON 改在后台线程解析（`OpenSekaiSiteClient.ReadAsync`）。
 - 封面：原来在主线程 `LoadImage` 解码一张 740 px 封面 18–33 ms，后来改用 `UnityWebRequestTexture`，又剩下取像素 15–18 ms。最后在安卓上用 `BitmapFactory` 在后台线程解码（`AndroidImageDecoder`），完全不建原图纹理，原图大小的像素数组复用（`PixelArrays`）。中间几轮里，切分区时 55–82 ms 的帧在 `render`、`list.bind` 之间换着出现，每次都带 `gc=1`：是每张封面 2.2 MB 的新数组让增量回收跟不上，触发了阻塞式回收。数组复用以后，这类帧没有再出现。
 - 试听：流式加载（`streamAudio`），写缓存文件改到后台线程。
-- 点开谱面 21–24 ms、进目录 15–21 ms：页面在点击那一帧整页构建。现在只建顶栏和左栏（目录只建顶栏），其余在滑入时一帧一步建完（`ServerScreen.FinishStepsAsync`），两项都不再出现在长帧日志里。
+- 点开谱面 21–24 ms、进目录 15–21 ms。该版将整页同步构建改为先建顶栏和左栏（目录只建顶栏），余下界面随滑入逐帧构建（`ServerScreen.FinishStepsAsync`）。改后这两项未再出现在当轮长帧日志里。
 
 还剩的 25 ms 以上的帧：
 

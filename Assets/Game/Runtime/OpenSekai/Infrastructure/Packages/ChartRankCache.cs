@@ -34,7 +34,11 @@ namespace OpenSekai.Infrastructure.Packages
         private static readonly Dictionary<string, Verdict> _loaded = new(StringComparer.Ordinal);
         internal static event Action<string> Changed;
         private static readonly Regex _id = new(@"^[1-9][0-9]{0,15}$");
-        private static readonly Regex _name = new(@"^UnCh-[0-9a-f]{32}$");
+        // UntitledCharts' names are UnCh- and 32 hex digits today. Any other lowercase name of that shape
+        // is taken too, so a change of format does not quietly end every Ranked check (P3-16); the key is
+        // used as a file name, so only characters safe in one on every file system, and none that differ only
+        // in case (iOS's is case-insensitive). Every existing ChartRanks/UnCh-*.json still matches.
+        private static readonly Regex _name = new(@"^UnCh-[0-9a-z][0-9a-z_-]{0,63}$");
 
         internal static string Key(SongPackageSource source)
         {

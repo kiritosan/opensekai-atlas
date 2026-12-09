@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -24,11 +25,60 @@ namespace OpenSekai.Infrastructure.Sonolus
         internal bool IsNetworkFailure { get; private set; }
         internal bool IsInvalidResponse { get; private set; }
 
+        /// <summary>
+        /// The server answered, but not with Sonolus data (not JSON, or JSON without what every Sonolus answer has).
+        /// Unlike a limit, a busy server or a refused request, this says the address is not a Sonolus server.
+        /// </summary>
+        internal bool IsNotSonolusData { get; private set; }
+
+        /// <summary>
+        /// Refused here, unsent: the host asked for a pause (a 429 or 503 a moment ago) that has not run out. Nothing
+        /// reached the server, so nothing that waits on a server's answer starts waiting (P2-17).
+        /// </summary>
+        internal bool IsLocalRefusal { get; private set; }
+
+        /// <summary>The answer was larger than the request allowed, so it was cut off and not kept.</summary>
+        internal bool IsTooLarge { get; private set; }
+
+        /// <summary>The bytes are not MP3, OGG or WAV.</summary>
+        internal bool IsNotAudio { get; private set; }
+
         internal static SonolusException ConnectionFailure(string error) =>
             new SonolusException("无法连接服务器，请检查网络（" + error + "）。") { IsNetworkFailure = true };
 
         internal static SonolusException InvalidResponse(string message) =>
             new SonolusException(message) { IsInvalidResponse = true };
+
+        internal static SonolusException Paused(double seconds) =>
+            new SonolusException("服务器要求暂停请求，请 " + Math.Ceiling(seconds).ToString(CultureInfo.InvariantCulture) + " 秒后再试（429）。", 429)
+            {
+                IsLocalRefusal = true
+            };
+
+        internal static SonolusException TooLarge(long maxBytes) =>
+            new SonolusException("资源超过大小限制（" + SonolusClient.FormatBytes(maxBytes) + "）。") { IsInvalidResponse = true, IsTooLarge = true };
+
+        internal static SonolusException NotAudio() =>
+            new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。") { IsInvalidResponse = true, IsNotAudio = true };
+
+        internal static SonolusException NotSonolusData() =>
+            new SonolusException("服务器返回的不是 Sonolus 数据，请确认地址。") { IsInvalidResponse = true, IsNotSonolusData = true };
+
+        /// <summary>
+        /// What a server page shows when a load fails: a request's own message, or, for anything else
+        /// (data the parser let through that a page then could not use), a plain notice. The latter is
+        /// logged, since it is a gap to close rather than the server's doing alone.
+        /// </summary>
+        internal static string MessageOf(Exception exception)
+        {
+            if (exception is SonolusException sonolus)
+            {
+                return sonolus.Message;
+            }
+
+            Debug.LogException(exception);
+            return "服务器返回了无法识别的数据。";
+        }
     }
 
     /// <summary>
@@ -45,12 +95,20 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         private const int JSON_TIMEOUT_SECONDS = 20;
         private const int DOWNLOAD_TIMEOUT_SECONDS = 180;
-        private const int MAX_JSON_BYTES = 8 * 1024 * 1024;
+        // Per endpoint, checked before parsing: a JSON DOM takes several times its text (P1-2). Lists and home pages
+        // measured 50–75 KB on UntitledCharts and Sbuga (2026-12-07), so 2 MiB leaves over 25 times that; a level's
+        // details keep the old ceiling, as they are kept whole in the package's sonolus-source.json.
+        private const int MAX_JSON_BYTES = 2 * 1024 * 1024;
+        private const int MAX_DETAILS_JSON_BYTES = 8 * 1024 * 1024;
         internal const double DETAILS_LIFETIME_SECONDS = 300;
         internal const int MAX_KEPT_DETAILS = 64;
 
+        /// <summary>Redirects followed for one request.</summary>
+        internal const int MAX_REDIRECTS = 5;
+
         private readonly Dictionary<string, KeptDetails> _details = new Dictionary<string, KeptDetails>(StringComparer.Ordinal);
         private readonly Func<double> _now;
+        private long _uses;
 
         public SonolusClient(SonolusServerAddress address)
             : this(address, null)
@@ -75,7 +133,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         public async UniTask<SonolusServerInfo> GetServerInfoAsync(CancellationToken cancellationToken)
         {
-            return SonolusServerInfo.From(await GetJsonAsync("/info", null, cancellationToken));
+            return SonolusServerInfo.From(await GetJsonAsync("/info", null, cancellationToken)) ?? throw SonolusException.NotSonolusData();
         }
 
         public async UniTask<SonolusLevelsInfo> GetLevelsInfoAsync(CancellationToken cancellationToken)
@@ -97,7 +155,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             AddPaging(parameters, page, cursor);
             JObject value = await GetJsonAsync("/levels/list", parameters, cancellationToken) as JObject ?? new JObject();
-            return new SonolusPage<SonolusLevel>(SonolusLevel.ListFrom(value["items"]), (int)Json.Number(value, "pageCount"), Json.String(value, "cursor"));
+            return new SonolusPage<SonolusLevel>(SonolusLevel.ListFrom(value["items"]), Json.PageCount(value), Json.String(value, "cursor"));
         }
 
         /// <summary>
@@ -105,38 +163,62 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// between a list and its levels asks the server once. Ranked checks read them fresh
         /// (<see cref="ReadLevelDetailsAsync"/>).
         /// </summary>
-        public async UniTask<SonolusLevelDetails> GetLevelAsync(string name, CancellationToken cancellationToken)
+        public UniTask<SonolusLevelDetails> GetLevelAsync(string name, CancellationToken cancellationToken)
         {
             if (name != null && _details.TryGetValue(name, out KeptDetails kept) && _now() - kept.At < DETAILS_LIFETIME_SECONDS)
             {
-                return kept.Details;
+                _details[name] = new KeptDetails(kept.Details, kept.At, ++_uses);
+                return UniTask.FromResult(kept.Details);
             }
 
+            return RefreshLevelAsync(name, cancellationToken);
+        }
+
+        internal async UniTask<SonolusLevelDetails> RefreshLevelAsync(string name, CancellationToken cancellationToken)
+        {
             SonolusLevelDetails details = await ReadLevelDetailsAsync(name, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (_details.Count >= MAX_KEPT_DETAILS && !_details.ContainsKey(name))
             {
-                _details.Clear();
+                // The least recently used goes, not the whole cache (P3-19).
+                string oldest = null;
+                long oldestUse = long.MaxValue;
+                foreach (KeyValuePair<string, KeptDetails> entry in _details)
+                {
+                    if (entry.Value.Used < oldestUse)
+                    {
+                        oldest = entry.Key;
+                        oldestUse = entry.Value.Used;
+                    }
+                }
+
+                _details.Remove(oldest);
             }
 
-            _details[name] = new KeptDetails(details, _now());
+            _details[name] = new KeptDetails(details, _now(), ++_uses);
             return details;
         }
 
         private readonly struct KeptDetails
         {
-            internal KeptDetails(SonolusLevelDetails details, double at)
+            internal KeptDetails(SonolusLevelDetails details, double at, long used)
             {
                 Details = details;
                 At = at;
+                Used = used;
             }
 
             internal SonolusLevelDetails Details { get; }
             internal double At { get; }
+
+            /// <summary>When it was last read or stored, in the client's own count of uses.</summary>
+            internal long Used { get; }
         }
 
         internal async UniTask<SonolusLevelDetails> ReadLevelDetailsAsync(string name, CancellationToken cancellationToken)
         {
-            SonolusLevelDetails details = SonolusLevelDetails.From(await GetJsonAsync("/levels/" + Escape(name), null, cancellationToken));
+            SonolusLevelDetails details = SonolusLevelDetails.From(
+                await GetJsonAsync("/levels/" + Escape(name), null, cancellationToken, MAX_DETAILS_JSON_BYTES));
             if (details == null || details.Level.Name != name)
             {
                 throw SonolusException.InvalidResponse("服务器返回的谱面详情无效。");
@@ -159,7 +241,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             AddPaging(parameters, page, cursor);
             JObject value = await GetJsonAsync("/levels/" + Escape(name) + "/community/comments/list", parameters, cancellationToken) as JObject
                 ?? new JObject();
-            return new SonolusPage<SonolusComment>(SonolusComment.ListFrom(value["comments"]), (int)Json.Number(value, "pageCount"), Json.String(value, "cursor"));
+            return new SonolusPage<SonolusComment>(SonolusComment.ListFrom(value["comments"]), Json.PageCount(value), Json.String(value, "cursor"));
         }
 
         public async UniTask<IReadOnlyList<SonolusRecord>> GetTopRecordsAsync(
@@ -178,7 +260,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             JObject value = await GetJsonAsync(
                 "/levels/" + Escape(name) + "/leaderboards/" + Escape(leaderboard) + "/records/list", parameters, cancellationToken) as JObject
                 ?? new JObject();
-            return new SonolusPage<SonolusRecord>(SonolusRecord.ListFrom(value["records"]), (int)Json.Number(value, "pageCount"), Json.String(value, "cursor"));
+            return new SonolusPage<SonolusRecord>(SonolusRecord.ListFrom(value["records"]), Json.PageCount(value), Json.String(value, "cursor"));
         }
 
         /// <summary>
@@ -196,55 +278,93 @@ namespace OpenSekai.Infrastructure.Sonolus
                 throw new SonolusException("服务器没有提供该资源，或资源地址不是 HTTPS。");
             }
 
-            using (var request = UnityWebRequest.Get(url))
+            using UnityWebRequest request = await SendAsync(url, hop =>
             {
-                request.timeout = DOWNLOAD_TIMEOUT_SECONDS;
-                await SendAsync(request, maxBytes, progress, cancellationToken);
-                return request.downloadHandler.data;
-            }
+                UnityWebRequest get = UnityWebRequest.Get(hop);
+                get.timeout = DOWNLOAD_TIMEOUT_SECONDS;
+                return get;
+            }, maxBytes, progress, cancellationToken);
+            return request.downloadHandler.data;
         }
 
-        internal async UniTask<(AudioClip Clip, byte[] Data)> DownloadAudioAsync(
-            SonolusSrl resource, long maxBytes, Action<float> progress, CancellationToken cancellationToken)
+        /// <summary>
+        /// Downloads a resource straight into <paramref name="path"/>, so large music is never held in managed memory.
+        /// The file is removed when the download fails or is cancelled.
+        /// </summary>
+        internal async UniTask DownloadToFileAsync(
+            SonolusSrl resource, string path, long maxBytes, Action<float> progress, CancellationToken cancellationToken)
         {
             string url = resource != null ? Address.Resolve(resource.Url) : null;
-            if (url == null) throw new SonolusException("服务器没有提供有效的 HTTPS 音频地址。");
+            if (url == null)
+            {
+                throw new SonolusException("服务器没有提供该资源，或资源地址不是 HTTPS。");
+            }
 
-            AudioType type = await ProbeAudioTypeAsync(url, maxBytes, cancellationToken);
-            if (type == AudioType.UNKNOWN)
-                throw new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。");
-
-            using var request = UnityWebRequestMultimedia.GetAudioClip(url, type);
-            request.timeout = DOWNLOAD_TIMEOUT_SECONDS;
-            await SendAsync(request, maxBytes, progress, cancellationToken);
-            byte[] data = request.downloadHandler.data;
-            if (AudioTypeOf(data) != type)
-                throw new SonolusException("服务器返回的音乐与文件头不一致，请重试。");
-
-            AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
-            if (clip == null) throw new SonolusException("无法解码服务器音频。");
-            return (clip, data);
-        }
-
-        // Sonolus audio URLs are often content hashes. FMOD cannot reliably infer the format
-        // from an extensionless URL with AudioType.UNKNOWN, especially on mobile.
-        private static async UniTask<AudioType> ProbeAudioTypeAsync(
-            string url, long maxBytes, CancellationToken cancellationToken)
-        {
-            var header = new AudioHeaderDownload();
-            using var request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET, header, null);
-            request.timeout = JSON_TIMEOUT_SECONDS;
             try
             {
-                await SendAsync(request, maxBytes, null, cancellationToken);
+                // Every hop writes the file afresh; a redirect's own short body is replaced by the next.
+                using UnityWebRequest request = await SendAsync(url, hop => new UnityWebRequest(hop, UnityWebRequest.kHttpVerbGET,
+                    new DownloadHandlerFile(path) { removeFileOnAbort = true }, null)
+                {
+                    timeout = DOWNLOAD_TIMEOUT_SECONDS
+                }, maxBytes, progress, cancellationToken);
             }
-            catch (SonolusException) when (header.StoppedAfterHeader
-                && request.responseCode >= 200 && request.responseCode < 300)
+            catch
             {
-                // The handler declines the remaining body once it has the signature.
+                TryDelete(path);
+                throw;
             }
+        }
 
-            return header.Type;
+        /// <summary>
+        /// The level's music for playing without installing: one request, written to <paramref name="path"/> and
+        /// decoded from there by the format its header names (Sonolus URLs are often extensionless content hashes, and
+        /// FMOD cannot reliably infer the format from them, especially on mobile). The file is removed afterwards.
+        /// </summary>
+        internal async UniTask<(AudioClip Clip, byte[] Data)> DownloadAudioAsync(
+            SonolusSrl resource, string path, long maxBytes, Action<float> progress, CancellationToken cancellationToken)
+        {
+            if (resource == null || Address.Resolve(resource.Url) == null)
+                throw new SonolusException("服务器没有提供有效的 HTTPS 音频地址。");
+
+            try
+            {
+                await DownloadToFileAsync(resource, path, maxBytes, progress, cancellationToken);
+                byte[] data = await UniTask.RunOnThreadPool(() => File.ReadAllBytes(path), cancellationToken: cancellationToken);
+                AudioType type = AudioTypeOf(data);
+                if (type == AudioType.UNKNOWN)
+                    throw new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。");
+
+                // A local file: decoded without a second request and without the server gate.
+                using var request = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, type);
+                try
+                {
+                    await request.SendWebRequest().WithCancellation(cancellationToken);
+                }
+                catch (UnityWebRequestException)
+                {
+                    throw new SonolusException("无法解码服务器音频。");
+                }
+
+                AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
+                if (clip == null) throw new SonolusException("无法解码服务器音频。");
+                return (clip, data);
+            }
+            finally
+            {
+                TryDelete(path);
+            }
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+            }
         }
 
         internal static AudioType AudioTypeOf(byte[] header) => SonolusLevelInstaller.AudioExtension(header) switch
@@ -255,29 +375,8 @@ namespace OpenSekai.Infrastructure.Sonolus
             _ => AudioType.UNKNOWN
         };
 
-        private sealed class AudioHeaderDownload : DownloadHandlerScript
-        {
-            private readonly byte[] _header = new byte[12];
-            private int _length;
-
-            internal AudioHeaderDownload() : base(new byte[4096]) { }
-
-            internal AudioType Type => _length == _header.Length ? AudioTypeOf(_header) : AudioType.UNKNOWN;
-            internal bool StoppedAfterHeader { get; private set; }
-
-            protected override bool ReceiveData(byte[] data, int dataLength)
-            {
-                if (dataLength == 0) return true;
-                int copied = Math.Min(_header.Length - _length, dataLength);
-                Array.Copy(data, 0, _header, _length, copied);
-                _length += copied;
-                StoppedAfterHeader = copied < dataLength;
-                return !StoppedAfterHeader;
-            }
-        }
-
         private async UniTask<JToken> GetJsonAsync(
-            string path, List<KeyValuePair<string, string>> query, CancellationToken cancellationToken)
+            string path, List<KeyValuePair<string, string>> query, CancellationToken cancellationToken, long maxBytes = MAX_JSON_BYTES)
         {
             var parameters = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("localization", LOCALIZATION) };
             if (query != null)
@@ -286,39 +385,136 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
 
             string url = Address.Endpoint(path, parameters);
-            using (var request = UnityWebRequest.Get(url))
+            using UnityWebRequest request = await SendAsync(url, hop =>
             {
-                request.timeout = JSON_TIMEOUT_SECONDS;
-                request.SetRequestHeader("Accept", "application/json");
-                await SendAsync(request, MAX_JSON_BYTES, null, cancellationToken);
-                string text = request.downloadHandler.text;
-                try
-                {
-                    return JToken.Parse(text);
-                }
-                catch (Exception)
-                {
-                    throw SonolusException.InvalidResponse("服务器返回的不是 Sonolus 数据，请确认地址。");
-                }
+                UnityWebRequest get = UnityWebRequest.Get(hop);
+                get.timeout = JSON_TIMEOUT_SECONDS;
+                get.SetRequestHeader("Accept", "application/json");
+                return get;
+            }, maxBytes, null, cancellationToken);
+            string text = request.downloadHandler.text;
+            try
+            {
+                return JToken.Parse(text);
+            }
+            catch (Exception)
+            {
+                throw SonolusException.NotSonolusData();
             }
         }
 
-        internal static async UniTask SendAsync(
-            UnityWebRequest request, long maxBytes, Action<float> progress, CancellationToken cancellationToken)
+        /// <summary>
+        /// Sends a GET made by <paramref name="create"/> for <paramref name="url"/> and returns the request that
+        /// answered, for the caller to read and dispose. Redirects are followed here, not by Unity (P2-3): each hop is
+        /// a request of its own through the gate of the host it goes to, so a CDN a server sends us to keeps its own
+        /// concurrency and rate, and a 429 or 503 pauses the host that sent it. At most <see cref="MAX_REDIRECTS"/>
+        /// hops, and never from HTTPS to plain HTTP.
+        /// </summary>
+        internal static async UniTask<UnityWebRequest> SendAsync(
+            string url, Func<string, UnityWebRequest> create, long maxBytes, Action<float> progress,
+            CancellationToken cancellationToken, SonolusRequestGate gate = null)
         {
-#if UNITY_EDITOR
-            string localAnswer = CaptureResponder?.Invoke(request.url);
-            if (localAnswer != null)
+            gate ??= SonolusRequestGate.Shared;
+            // One allowance for the whole download, not one per hop: the bytes and the time a request may take are
+            // shared by every redirect it goes through. (The editor's curl backend ends a redirect hop at its headers,
+            // so only the time is spent there; the bytes count wherever a backend reads a redirect's body.)
+            var allowance = new Allowance(maxBytes);
+            for (int hops = 0; ; hops++)
             {
-                request.url = localAnswer;
-            }
+                string sent = url;
+#if UNITY_EDITOR
+                // Every hop, so a sample answer can stand in for where a redirect leads too.
+                sent = CaptureResponder?.Invoke(url) ?? url;
 #endif
-            request.redirectLimit = 8;
+                UnityWebRequest request = create(sent);
+                try
+                {
+                    string next = await SendOnceAsync(request, gate, allowance, progress, cancellationToken);
+                    if (next == null)
+                    {
+                        return request;
+                    }
+
+                    if (hops == MAX_REDIRECTS)
+                    {
+                        throw SonolusException.InvalidResponse("服务器重定向次数过多。");
+                    }
+
+                    allowance.Bytes -= (long)request.downloadedBytes;
+                    url = next;
+                }
+                catch
+                {
+                    request.Dispose();
+                    throw;
+                }
+
+                request.Dispose();
+            }
+        }
+
+        private static readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+
+        /// <summary>What is left of one download's size limit and time limit as it goes through redirects.</summary>
+        private sealed class Allowance
+        {
+            internal Allowance(long maxBytes)
+            {
+                MaxBytes = maxBytes;
+                Bytes = maxBytes;
+            }
+
+            /// <summary>The limit, for messages.</summary>
+            internal long MaxBytes { get; }
+
+            /// <summary>Bytes the hops still to come may receive.</summary>
+            internal long Bytes { get; set; }
+
+            /// <summary>When the download must have finished, on <see cref="_clock"/>; 0 before the first hop starts, or with no timeout.</summary>
+            internal double Deadline { get; set; }
+
+            /// <summary>
+            /// Gives <paramref name="request"/> the time left: the first hop sets the deadline from its own timeout, a
+            /// later one gets what remains. A hop with no time left is not sent.
+            /// </summary>
+            internal void Apply(UnityWebRequest request)
+            {
+                double now = _clock.Elapsed.TotalSeconds;
+                if (Deadline <= 0)
+                {
+                    if (request.timeout > 0)
+                    {
+                        Deadline = now + request.timeout;
+                    }
+
+                    return;
+                }
+
+                double left = Deadline - now;
+                if (left <= 0)
+                {
+                    throw SonolusException.ConnectionFailure("Request timeout");
+                }
+
+                request.timeout = (int)Math.Ceiling(left);
+            }
+        }
+
+        /// <summary>One hop: the address a redirect names, or null when <paramref name="request"/> has the answer.</summary>
+        private static async UniTask<string> SendOnceAsync(
+            UnityWebRequest request, SonolusRequestGate gate, Allowance allowance, Action<float> progress, CancellationToken cancellationToken)
+        {
+            long maxBytes = allowance.Bytes;
+            request.redirectLimit = 0;
             request.SetRequestHeader("User-Agent", "OpenSekaiAtlas/" + Application.version);
             // Every request to a server passes the one gate; a local file (the editor's sample answers) does not.
-            string host = Uri.TryCreate(request.url, UriKind.Absolute, out Uri target)
-                && (target.Scheme == Uri.UriSchemeHttps || target.Scheme == Uri.UriSchemeHttp) ? target.Authority : null;
-            using IDisposable lease = host != null ? await SonolusRequestGate.Shared.EnterAsync(host, cancellationToken) : null;
+            Uri target = Uri.TryCreate(request.url, UriKind.Absolute, out Uri parsed) ? parsed : null;
+            string host = target != null && (target.Scheme == Uri.UriSchemeHttps || target.Scheme == Uri.UriSchemeHttp)
+                ? target.Authority
+                : null;
+            using IDisposable lease = host != null ? await gate.EnterAsync(host, cancellationToken) : null;
+            // After the gate: the time a request waits for its turn is not the server's.
+            allowance.Apply(request);
             UnityWebRequestAsyncOperation operation = request.SendWebRequest();
             while (!operation.isDone)
             {
@@ -332,29 +528,38 @@ namespace OpenSekai.Infrastructure.Sonolus
                 if ((long)received > maxBytes)
                 {
                     request.Abort();
-                    throw SonolusException.InvalidResponse("资源超过大小限制（" + FormatBytes(maxBytes) + "）。");
+                    throw SonolusException.TooLarge(allowance.MaxBytes);
                 }
 
                 string declared = request.GetResponseHeader("Content-Length");
-                if (declared != null && long.TryParse(declared, NumberStyles.Integer, CultureInfo.InvariantCulture, out long length))
+                long length = -1;
+                if (declared != null && long.TryParse(declared, NumberStyles.Integer, CultureInfo.InvariantCulture, out long declaredLength))
                 {
-                    if (length > maxBytes)
+                    if (declaredLength > maxBytes)
                     {
                         request.Abort();
-                        throw SonolusException.InvalidResponse("资源超过大小限制（" + FormatBytes(maxBytes) + "）。");
+                        throw SonolusException.TooLarge(allowance.MaxBytes);
                     }
 
-                    progress?.Invoke(length > 0 ? Mathf.Clamp01((float)received / length) : -1f);
+                    length = declaredLength;
                 }
-                else
+
+                if (progress != null && TryProgress(request.responseCode, length, received, out float done))
                 {
-                    progress?.Invoke(-1f);
+                    progress(done);
                 }
 
                 await UniTask.Yield(PlayerLoopTiming.Update);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            // With redirects off, a 3xx ends as an error ("Redirect limit exceeded" on curl) that still carries its
+            // status and Location, so it is read before the result is.
+            if (IsRedirect(request.responseCode) && target != null)
+            {
+                return RedirectTarget(target, request.GetResponseHeader("Location"));
+            }
+
             if (request.result == UnityWebRequest.Result.ConnectionError)
             {
                 throw SonolusException.ConnectionFailure(request.error);
@@ -364,7 +569,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             {
                 if (host != null && request.responseCode is 429 or 503)
                 {
-                    SonolusRequestGate.Shared.Backoff(host, request.GetResponseHeader("Retry-After"));
+                    gate.Backoff(host, request.GetResponseHeader("Retry-After"));
                 }
 
                 throw new SonolusException(DescribeStatus(request.responseCode), request.responseCode);
@@ -375,12 +580,46 @@ namespace OpenSekai.Infrastructure.Sonolus
                 throw SonolusException.InvalidResponse("请求失败：" + request.error);
             }
 
-            if (request.downloadedBytes > (ulong)maxBytes || request.downloadHandler.nativeData.Length > maxBytes)
+            // A file download keeps no bytes in memory to measure; its received count is the size.
+            long held = request.downloadHandler is DownloadHandlerFile ? 0 : request.downloadHandler.nativeData.Length;
+            if (request.downloadedBytes > (ulong)maxBytes || held > maxBytes)
             {
-                throw SonolusException.InvalidResponse("资源超过大小限制（" + FormatBytes(maxBytes) + "）。");
+                throw SonolusException.TooLarge(allowance.MaxBytes);
             }
 
             progress?.Invoke(1f);
+            return null;
+        }
+
+        private static bool IsRedirect(long status) => status is 301 or 302 or 303 or 307 or 308;
+
+        /// <summary>
+        /// The share of this hop received, or -1 while its length is unknown. A redirect's own body is not the
+        /// download, so it reports nothing: on a backend that reads it, the bar would fill and then drop back to the
+        /// start of the next hop.
+        /// </summary>
+        internal static bool TryProgress(long status, long length, ulong received, out float value)
+        {
+            value = length > 0 ? Mathf.Clamp01((float)received / length) : -1f;
+            return !IsRedirect(status);
+        }
+
+        /// <summary>Where a redirect from <paramref name="from"/> leads, refused when it is missing or leaves HTTPS.</summary>
+        internal static string RedirectTarget(Uri from, string location)
+        {
+            if (string.IsNullOrWhiteSpace(location) || !Uri.TryCreate(from, location.Trim(), out Uri next) || string.IsNullOrEmpty(next.Host))
+            {
+                throw SonolusException.InvalidResponse("服务器的重定向没有给出地址。");
+            }
+
+            bool secure = next.Scheme == Uri.UriSchemeHttps;
+            // Plain HTTP only after plain HTTP (a local test server); a server's HTTPS address never steps down.
+            if (!secure && !(next.Scheme == Uri.UriSchemeHttp && from.Scheme == Uri.UriSchemeHttp))
+            {
+                throw SonolusException.InvalidResponse("服务器重定向到了不安全的地址。");
+            }
+
+            return next.AbsoluteUri;
         }
 
         internal static string DescribeStatus(long status)

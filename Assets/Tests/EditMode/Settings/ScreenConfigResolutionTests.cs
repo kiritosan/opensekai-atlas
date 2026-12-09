@@ -64,5 +64,35 @@ namespace OpenSekai.Tests.EditMode.Settings
             Assert.That(ScreenConfig.GetResolutionLabel(ScreenConfig.RESOLUTION_NATIVE), Is.EqualTo("原生"));
             Assert.That(ScreenConfig.GetResolutionLabel(720), Is.EqualTo("720p"));
         }
+
+        [Test]
+        public void BackgroundRenderTextureFollowsExplicitCapAndNativeResolution()
+        {
+            var autoSize = new ScreenConfig.ScreenSize(1920, 1080);
+            var nativeScreen = new ScreenConfig.ScreenSize(2800, 1840);
+
+            ScreenConfig.ScreenSize capped720 = ScreenConfig.ResolveBackgroundRenderTextureSize(720, autoSize, nativeScreen);
+            Assert.That(capped720.height, Is.EqualTo(720));
+            Assert.That(capped720.width, Is.EqualTo(1096));
+
+            ScreenConfig.ScreenSize capped1440 = ScreenConfig.ResolveBackgroundRenderTextureSize(1440, autoSize, nativeScreen);
+            Assert.That(capped1440.height, Is.EqualTo(1440));
+            Assert.That(capped1440.width, Is.EqualTo(2191));
+
+            ScreenConfig.ScreenSize native = ScreenConfig.ResolveBackgroundRenderTextureSize(ScreenConfig.RESOLUTION_NATIVE, autoSize, nativeScreen);
+            Assert.That(native.width, Is.EqualTo(2800));
+            Assert.That(native.height, Is.EqualTo(1840));
+        }
+
+        [Test]
+        public void BackgroundRenderTextureAutoKeepsAutoHeightWithScreenAspect()
+        {
+            var autoSize = new ScreenConfig.ScreenSize(1280, 720);
+            var wideScreen = new ScreenConfig.ScreenSize(2400, 1080);
+
+            ScreenConfig.ScreenSize resolved = ScreenConfig.ResolveBackgroundRenderTextureSize(ScreenConfig.RESOLUTION_AUTO, autoSize, wideScreen);
+            Assert.That(resolved.height, Is.EqualTo(720));
+            Assert.That(resolved.width, Is.EqualTo(1600));
+        }
     }
 }

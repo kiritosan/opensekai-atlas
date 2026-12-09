@@ -1,11 +1,15 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 <#
 .SYNOPSIS
 Captures OpenSekai Android logs and writes an evidence report.
+.DESCRIPTION
+Selects the target device via Tools/lib/AndroidAdb.psm1, which automatically connects to
+$env:OPENSEKAI_ANDROID_TARGET or Tools/.android-wifi-target (e.g. a phone with persistent
+wireless adb via KernelSU) when no device is currently connected or the target is offline.
 .EXAMPLE
 ./Tools/read-android-logs.ps1 -Duration 60 -Scenario 'Hold handoff' -IncludeTrace
 .EXAMPLE
-./Tools/read-android-logs.ps1 -Snapshot
+./Tools/read-android-logs.ps1 -Snapshot -IncludeTrace
 #>
 [CmdletBinding(DefaultParameterSetName = 'Record')]
 param(

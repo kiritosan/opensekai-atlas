@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using NUnit.Framework;
 using OpenSekai.Shared.Conversion;
@@ -25,6 +26,10 @@ namespace OpenSekai.Tests.EditMode.Charts
     {
         private const string FIXTURE_DIRECTORY = "Tools/fixtures/sus-p2-6";
         private const string CONFIG_RESOURCE_PATH = "live/config/LiveBundleBuildData";
+        private const string CHILD_PREFIX = "CHILD ";
+
+        // Note() writes fourteen note fields (the lanes count as one) before the timing.
+        private const int NOTE_TIMING_FIELD = 14;
 
         private LiveBundleBuildData _config;
 
@@ -116,11 +121,54 @@ namespace OpenSekai.Tests.EditMode.Charts
             List<string> actual = Capture();
             string expectedPath = Path.Combine(FIXTURE_DIRECTORY, "expected.txt");
             Assert.That(File.Exists(expectedPath), Is.True, expectedPath);
-            string[] expected = File.ReadAllLines(expectedPath);
+            List<string> expected = SortSameInstantChildren(File.ReadAllLines(expectedPath));
+            actual = SortSameInstantChildren(actual);
 
             string difference = DescribeFirstDifference(expected, actual);
             Assert.That(difference, Is.Null, difference);
-            Assert.That(actual, Has.Count.EqualTo(expected.Length), "line count");
+            Assert.That(actual, Has.Count.EqualTo(expected.Count), "line count");
+        }
+
+        /// <summary>
+        /// Children of one root that sit on the same instant (a generated hold combo and the connection on
+        /// the same 8th, say) are compared as a set: their order comes from a non-stable sort and carries no
+        /// meaning, so a reordering that keeps every line is not a drift. Everything else, including the
+        /// order of different instants, of roots and of events, stays exact.
+        /// </summary>
+        private static List<string> SortSameInstantChildren(IReadOnlyList<string> rows)
+        {
+            var result = new List<string>(rows.Count);
+            int start = 0;
+            while (start < rows.Count)
+            {
+                if (!rows[start].StartsWith(CHILD_PREFIX, StringComparison.Ordinal))
+                {
+                    result.Add(rows[start++]);
+                    continue;
+                }
+
+                string instant = Instant(rows[start]);
+                int end = start + 1;
+                while (end < rows.Count && rows[end].StartsWith(CHILD_PREFIX, StringComparison.Ordinal)
+                    && Instant(rows[end]) == instant)
+                {
+                    end++;
+                }
+
+                result.AddRange(rows.Skip(start).Take(end - start).OrderBy(row => row, StringComparer.Ordinal));
+                start = end;
+            }
+
+            return result;
+        }
+
+        /// <summary>The timing part of a note line: every field from the bar on (see <see cref="Note"/>).</summary>
+        private static string Instant(string row)
+        {
+            string[] fields = row.Split('|');
+            return fields.Length > NOTE_TIMING_FIELD
+                ? string.Join("|", fields, NOTE_TIMING_FIELD, fields.Length - NOTE_TIMING_FIELD)
+                : row;
         }
 
         /// <summary>

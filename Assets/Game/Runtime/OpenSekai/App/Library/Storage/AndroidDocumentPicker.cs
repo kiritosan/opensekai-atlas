@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using OpenSekai.Infrastructure.Packages;
 using UnityEngine;
 using UnityEngine.Scripting;
 
@@ -48,7 +49,7 @@ namespace OpenSekai.App.Library
         internal static Task<string> OpenSongPackageAsync() =>
             PickAsync("OpenSongPackage", receiver => new object[] { receiver, nameof(OnDocument) });
         internal static Task<string> OpenResourcePackAsync() =>
-            PickAsync("OpenResourcePack", receiver => new object[] { receiver, nameof(OnDocument) });
+            PickAsync("OpenResourcePack", receiver => new object[] { receiver, nameof(OnDocument), MaterialPackArchive.MAX_ZIP_BYTES });
 
         /// <summary>Whether a pick is still waiting for its answer.</summary>
         internal static bool IsBusy => _active != null;

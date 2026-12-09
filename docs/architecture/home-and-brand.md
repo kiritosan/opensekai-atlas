@@ -109,6 +109,8 @@
 
 改了 `BrandArt` 的几何或配色，重新跑一次这个菜单即可；PNG 都是生成物，不要手改。
 
+导出要求活动构建目标是 Android：自适应图标用的 `AndroidPlatformIconKind` 来自 Android 模块，只在 `UNITY_ANDROID` 下编译进来。目标不是 Android 时菜单弹窗并抛异常，什么都不写（命令行加 `-buildTarget Android`），不会再只更新桌面图标就报成功。
+
 Player Settings 的开屏底色（`m_SplashScreenBackgroundColor`）同时改成了曲库底色 `#0C0F14`，让系统启动画面和开屏第一帧同色。TODO: 待确认 Android 12+ 的系统启动画面在真机上是否使用该颜色。
 
 ## 示例

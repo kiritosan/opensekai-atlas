@@ -54,12 +54,13 @@ namespace OpenSekai.Shared.Live.Simulation
 		public bool CanSuggest => _count >= MIN_SAMPLES;
 
 		/// <summary>
-		/// The note a tap at <paramref name="logicTime"/> reaches, the notes lying every
-		/// <paramref name="interval"/> seconds from zero. False when none is inside <see cref="MATCH_WINDOW_SECONDS"/>.
+		/// The closest note to a tap at <paramref name="logicTime"/>, with notes every
+		/// <paramref name="interval"/> seconds from zero. The matching window cannot overlap adjacent notes.
 		/// </summary>
 		/// <param name="logicTime">The tap on the judge clock, judge offset applied (<see cref="TimingCompensation.LogicTime"/>).</param>
 		/// <param name="errorSeconds">Tap minus note; positive means late.</param>
-		public static bool TryMatch(double logicTime, double interval, out long noteIndex, out double errorSeconds)
+		public static bool TryMatch(double logicTime, double interval, out long noteIndex, out double errorSeconds,
+			double windowSeconds = MATCH_WINDOW_SECONDS)
 		{
 			noteIndex = -1;
 			errorSeconds = 0d;
@@ -68,7 +69,7 @@ namespace OpenSekai.Shared.Live.Simulation
 			long index = (long)Math.Round(logicTime / interval, MidpointRounding.AwayFromZero);
 			if (index < 0) return false;
 			double error = logicTime - index * interval;
-			if (Math.Abs(error) > MATCH_WINDOW_SECONDS) return false;
+			if (Math.Abs(error) > windowSeconds || Math.Abs(error) >= interval * 0.5d) return false;
 
 			noteIndex = index;
 			errorSeconds = error;

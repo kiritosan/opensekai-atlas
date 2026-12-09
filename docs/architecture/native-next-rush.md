@@ -171,7 +171,7 @@ manifest 示例：
 
 仍会拒绝的情况分两类：上游同样不能运行的（成环的引用、BPM 不为正、超出大小或时间范围、无 `Initialization`、未知实体、引擎内部实体），以及本加载器的长条模型表达不了的（音符高度、未实现的 `segmentKind`、判定区间与几何片段不对齐、共享节点等，以 `NextRushChartLoader` 中的 `Unsupported`、`Invalid` 为准）。
 
-**回退到 Next SEKAI 引擎**：`NextSekaiEngineSwitch` 打开时，本加载器拒绝的谱面只要兼容预检没有无效数据和未知实体（`NextRushCompatibilityReport.IsUpstreamPlayable`），开局（`PlayService.PrepareChart`）和服务器入库、临时游玩（`SonolusLevelInstaller`）都改交 Next SEKAI 引擎，与动态舞台谱面走同一路径：成绩照常记录，暂不支持练习、段位、无变速、死亡和完美模式。本加载器能加载的谱面不受影响。解释器每次回调最多运行 2²⁴ 次循环，成环的数据在加载或运行时报错返回曲库，而不会卡死。
+**回退到 Next SEKAI 引擎**。默认开启的 `NextSekaiEngineSwitch` 同时控制动态舞台和原生加载器拒绝的谱面。对兼容预检允许上游播放的谱面（`NextRushCompatibilityReport.IsUpstreamPlayable`），开局（`PlayService.PrepareChart`）、服务器入库和临时游玩（`SonolusLevelInstaller`）都走 Next SEKAI 引擎。该引擎支持练习、段位、无变速、死亡和完美模式，成绩沿用同一套记录与 Ranked 资格。原生加载器可以加载的普通谱继续走原生路径。解释器每次回调最多运行 2²⁴ 次循环，成环的数据在加载或运行时报错返回曲库。
 
 **全是装饰的谱面**：没有可计分音符、但有可见内容的谱面可以手动开局，与上游一样播放到底。没有判定点时分数为 0、评级 D，没有通关标记，也不计 Ranking Score。完全没有可见内容的谱面仍提示「没有可游玩的音符」。
 

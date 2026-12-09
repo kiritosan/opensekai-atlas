@@ -12,8 +12,8 @@ namespace OpenSekai.Diagnostics
     /// <summary>
     /// Optional frame pacing HUD, controlled from settings. Draws an IMGUI overlay and logs one line every
     /// two seconds (readable through `adb logcat -s Unity`), which is how on-device numbers get
-    /// collected while the developer plays a chart. While it is on, <see cref="LongFrameLog"/>
-    /// also writes a line for every long frame, in the menus as well as in a chart.
+    /// collected while the developer plays a chart. Per-frame long-frame and stage breakdowns are
+    /// controlled independently by <see cref="LongFrameLog.Enabled"/> (default on).
     ///
     /// All statistics are computed per one second window: the first window after start is skipped
     /// because it still contains loading hitches, and the buffer is cleared after every window so an
@@ -98,10 +98,11 @@ namespace OpenSekai.Diagnostics
             _windowStartTime = Time.unscaledTime;
             _logStartTime = Time.unscaledTime;
             LogDeviceInfo();
-            LongFrameLog.Install();
         }
 
-        private void OnDisable() => LongFrameLog.Remove();
+        private void OnDisable()
+        {
+        }
 
         private void LogDeviceInfo()
         {

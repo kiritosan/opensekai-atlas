@@ -38,6 +38,9 @@ namespace OpenSekai.App.UI
         /// <summary>Gap between the controls row and the list when both sit in one column.</summary>
         internal const float CONTROLS_GAP = 14f;
 
+        /// <summary>The empty list of a library with no package in it.</summary>
+        internal const string NO_PACKAGES = "还没有曲包";
+
         private const string THUMBNAIL_FOLDER = "JacketThumbnails";
         private const float CONTROL_HEIGHT = LibraryTheme.Layout.CONTROL_HEIGHT;
         private const float TITLE_WIDTH = 84f;
@@ -95,6 +98,12 @@ namespace OpenSekai.App.UI
 
         /// <summary>Where the cells take their jackets from; set before the first render.</summary>
         internal JacketThumbnails Thumbnails { get; set; }
+
+        /// <summary>
+        /// What the list says when it has nothing to offer at all, before any search or group: the library page's
+        /// empty library, or a picker's library without a chart it can take.
+        /// </summary>
+        internal string EmptyText { get; set; } = NO_PACKAGES;
 
         internal bool HasList => _rowList != null;
 
@@ -284,7 +293,7 @@ namespace OpenSekai.App.UI
             }
 
             _emptyText.gameObject.SetActive(_items.Count == 0);
-            _emptyText.text = listing.TotalCount == 0 ? "还没有曲包" : "没有符合条件的谱面";
+            _emptyText.text = listing.TotalCount == 0 ? EmptyText : "没有符合条件的谱面";
         }
 
         /// <summary>Moves the selection inside the list on screen; <paramref name="reveal"/> also scrolls to it.</summary>

@@ -72,7 +72,7 @@ jobs:
             cat links.md
             echo ""
             echo "- 打开链接后进入 \`$RELEASE_TAG\` 文件夹下载，每个版本各有一个文件夹。"
-            echo "- 网盘不是官方发布渠道。安装前请把文件的 SHA-256 与本页上方给出的逐字符核对，不一致就不要安装。"
+            echo "- 网盘是 GitHub 附件的镜像，由项目手动上传，以本页为准。建议自行将 SHA-256 与本页上方的值对照。"
             echo "<!-- /release-mirrors -->"
           } > section.md
 

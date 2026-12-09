@@ -1,6 +1,8 @@
 using System;
 using OpenSekai.Shared.Live.Simulation;
+using OpenSekai.Shared.Playback;
 using Sekai;
+using Sekai.Core.Live;
 using Sekai.Live;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -20,6 +22,7 @@ namespace OpenSekai.NextSekai.Live
     internal sealed class NextSekaiTouchInput : IDisposable
     {
         private const int MAXIMUM_TOUCHES = 16;
+        private const int MAXIMUM_IGNORED = 32;
 
         private readonly double _aspect;
         private readonly SonolusTouch[] _touches = new SonolusTouch[MAXIMUM_TOUCHES];
@@ -31,8 +34,13 @@ namespace OpenSekai.NextSekai.Live
         private readonly double[] _lastYs = new double[MAXIMUM_TOUCHES];
         private readonly bool[] _seen = new bool[MAXIMUM_TOUCHES];
         private readonly bool[] _reported = new bool[MAXIMUM_TOUCHES];
+        private readonly int[] _ignored = new int[MAXIMUM_IGNORED];
+        private readonly bool[] _ignoredSeen = new bool[MAXIMUM_IGNORED];
         private int _tracked;
+        private int _ignoredCount;
         private readonly bool _simulating;
+
+        public IPracticeInputArea PracticeInputArea { get; set; }
 
         public NextSekaiTouchInput(double aspect)
         {
@@ -50,13 +58,21 @@ namespace OpenSekai.NextSekai.Live
 
         /// <param name="engineTime">The time this frame passes to the engine.</param>
         /// <param name="frameClock">Time.realtimeSinceStartupAsDouble read this frame, the clock input events use.</param>
-        public ReadOnlySpan<SonolusTouch> Read(double engineTime, double frameClock, double deltaTime)
+        /// <param name="deltaWall">Elapsed wall-clock seconds since the last step, used for screen swipe velocity.</param>
+        /// <param name="rates">Playback-rate history for variable-speed practice/courses, or null at 1x.</param>
+        /// <param name="timeScale">The runtime's timeScale so chart deltas convert cleanly to engine time.</param>
+        /// <param name="filterAfterClock">When true, drops samples recorded after <paramref name="frameClock"/> (practice segment end).</param>
+        public ReadOnlySpan<SonolusTouch> Read(double engineTime, double frameClock, double deltaWall,
+            PracticeRateHistory rates = null, double timeScale = 1.0, bool filterAfterClock = false)
         {
             for (int i = 0; i < _tracked; i++)
             {
                 _seen[i] = false;
                 _reported[i] = false;
             }
+
+            for (int i = 0; i < _ignoredCount; i++) _ignoredSeen[i] = false;
+
             int count = 0;
             var active = NativeInput.ActiveTouches;
             for (int i = 0; i < active.Count && count < MAXIMUM_TOUCHES; i++)
@@ -66,11 +82,34 @@ namespace OpenSekai.NextSekai.Live
                 bool began = touch.began;
                 var phase = touch.phase;
                 bool ended = phase == UnityEngine.InputSystem.TouchPhase.Ended || phase == UnityEngine.InputSystem.TouchPhase.Canceled;
+                double rawClock = began ? touch.startTime : touch.time;
+                if (filterAfterClock && rawClock > frameClock) continue;
+                int slot = Find(touch.touchId);
+                if (slot < 0)
+                {
+                    int ignoredSlot = FindIgnored(touch.touchId);
+                    if (ignoredSlot >= 0)
+                    {
+                        if (!ended) _ignoredSeen[ignoredSlot] = true;
+                        continue;
+                    }
+
+                    if (PracticeInputArea != null && PracticeInputArea.ContainsControl(touch.startScreenPosition))
+                    {
+                        if (!ended && _ignoredCount < MAXIMUM_IGNORED)
+                        {
+                            _ignoredSeen[_ignoredCount] = true;
+                            _ignored[_ignoredCount++] = touch.touchId;
+                        }
+
+                        continue;
+                    }
+                }
+
                 Vector2 position = began ? touch.startScreenPosition : touch.screenPosition;
-                double time = EventTime(engineTime, frameClock, began ? touch.startTime : touch.time);
+                double time = EventTime(engineTime, frameClock, rawClock, rates, timeScale);
                 ToScreen(position, out double x, out double y);
 
-                int slot = Find(touch.touchId);
                 bool started = slot < 0;
                 if (started)
                 {
@@ -87,8 +126,8 @@ namespace OpenSekai.NextSekai.Live
                 _reported[slot] = true;
                 double dx = x - _lastXs[slot];
                 double dy = y - _lastYs[slot];
-                double vx = deltaTime > 0 ? dx / deltaTime : 0;
-                double vy = deltaTime > 0 ? dy / deltaTime : 0;
+                double vx = deltaWall > 0 ? dx / deltaWall : 0;
+                double vy = deltaWall > 0 ? dy / deltaWall : 0;
                 _touches[count++] = new SonolusTouch
                 {
                     Id = Id(touch.touchId), Started = started, Ended = ended, Time = time, StartTime = _startTimes[slot],
@@ -129,11 +168,23 @@ namespace OpenSekai.NextSekai.Live
             }
 
             _tracked = kept;
+
+            int keptIgnored = 0;
+            for (int i = 0; i < _ignoredCount; i++)
+            {
+                if (_ignoredSeen[i]) _ignored[keptIgnored++] = _ignored[i];
+            }
+
+            _ignoredCount = keptIgnored;
             return new ReadOnlySpan<SonolusTouch>(_touches, 0, count);
         }
 
         /// <summary>A new run: fingers still down are new touches to it, and none from the last run ends in it.</summary>
-        public void Reset() => _tracked = 0;
+        public void Reset()
+        {
+            _tracked = 0;
+            _ignoredCount = 0;
+        }
 
         public void Dispose()
         {
@@ -143,10 +194,12 @@ namespace OpenSekai.NextSekai.Live
         }
 
         /// <summary>InputTimeMapping.FromClock in double precision: long charts outrun a float's millisecond.</summary>
-        private static double EventTime(double engineTime, double frameClock, double eventClock)
+        private static double EventTime(double engineTime, double frameClock, double eventClock,
+            PracticeRateHistory rates, double timeScale)
         {
-            double delta = Math.Clamp(eventClock - frameClock, -InputTimeMapping.MAX_INPUT_LATENCY_SECONDS, 0.0);
-            return engineTime + delta;
+            double wallDelta = Math.Clamp(eventClock - frameClock, -InputTimeMapping.MAX_INPUT_LATENCY_SECONDS, 0.0);
+            double chartDelta = rates != null ? -rates.Distance(frameClock + wallDelta, frameClock) : wallDelta;
+            return engineTime + chartDelta / timeScale;
         }
 
         // The engine reads touch id 0 as "no touch"; Input System ids start at 1, but keep it safe.
@@ -157,6 +210,16 @@ namespace OpenSekai.NextSekai.Live
             for (int i = 0; i < _tracked; i++)
             {
                 if (_fingers[i] == touchId) return i;
+            }
+
+            return -1;
+        }
+
+        private int FindIgnored(int touchId)
+        {
+            for (int i = 0; i < _ignoredCount; i++)
+            {
+                if (_ignored[i] == touchId) return i;
             }
 
             return -1;
