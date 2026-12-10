@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
 using Sekai;
+using Sekai.Live;
 using UnityEngine;
 
 namespace OpenSekai.App.Playback
@@ -69,13 +70,45 @@ namespace OpenSekai.App.Playback
             Audio = new LiveMaterialAudio(release);
         }
 
-        internal async Task PrepareAsync(List<string> diagnostics, CancellationToken token)
+        internal async Task PrepareAsync(List<string> diagnostics, CancellationToken token, LiveSettingData settings = null)
         {
             if (Hud != null)
             {
                 foreach (var binding in _hudSprites.Where(b => b.Source != null && MaterialHudSlots.IsLayout(b.Slot)))
                     Hud.BindLayout(binding.Slot, binding.Media);
                 var hudArt = _hudSprites.Where(b => !MaterialHudSlots.IsLayout(b.Slot)).ToArray();
+                var companion = hudArt.FirstOrDefault(b => b.Source != null && b.Slot == MaterialHudSlots.COMPANION_IDLE);
+                if (companion != null)
+                {
+                    byte[] ReadFile(string path, string hash) =>
+                        MaterialPackArchive.ReadVerified(Path.Combine(companion.PackRoot, path), hash);
+                    var idle = companion.Media;
+                    var model = idle.CompanionAsset;
+                    bool useModel = (settings ?? new LiveSettingData()).UseCompanionModel(model != null || idle.CompanionModel != null);
+                    IReadOnlyDictionary<string, byte[]> files = null;
+                    if (useModel && model != null)
+                    {
+                        if (LiveCompanionModel.PackLoader == null)
+                            diagnostics.Add("当前安装包无法加载外置 Live2D 模型。可在陪伴设置手动切换到姿态图。");
+                        else
+                        {
+                            try
+                            {
+                                files = await Task.Run(() => model.Files.ToDictionary(entry => entry.Key, entry =>
+                                {
+                                    token.ThrowIfCancellationRequested();
+                                    return ReadFile(entry.Key, entry.Value);
+                                }, StringComparer.Ordinal), token);
+                            }
+                            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+                            {
+                                diagnostics.Add("陪伴模型读取失败：" + e.Message);
+                            }
+                        }
+                    }
+                    Hud.BindCompanionModel(idle, files);
+                    if (useModel) hudArt = hudArt.Where(b => !MaterialHudSlots.IsCompanion(b.Slot)).ToArray();
+                }
                 await PrepareSpritesAsync(hudArt, Hud, diagnostics, token);
             }
             if (Background != null) await PrepareSpritesAsync(_background.Images().ToArray(), Background, diagnostics, token);

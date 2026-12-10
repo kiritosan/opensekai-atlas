@@ -189,7 +189,7 @@ namespace OpenSekai.App.Playback
                         return Result(PlayStartStatus.Failed, "练习片段超出谱面与歌曲的范围，请调整起止时间。");
                     }
                     // The stage is drawn among the original live's views, with the resource pack's skins.
-                    if (material != null) await material.PrepareAsync(materialDiagnostics, cancellationToken);
+                    if (material != null) await material.PrepareAsync(materialDiagnostics, cancellationToken, settings.ToLegacyData());
                     cancellationToken.ThrowIfCancellationRequested();
                     if (!IsRequestSceneReady(request))
                         return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
@@ -249,7 +249,7 @@ namespace OpenSekai.App.Playback
                 }
                 cancellationToken.ThrowIfCancellationRequested();
                 double audioDuration = request.Practice != null || request.DanSong is { Rate: not 1f } ? await _audio.PreparePracticeAsync(cancellationToken) : 0;
-                if (material != null) await material.PrepareAsync(materialDiagnostics, cancellationToken);
+                if (material != null) await material.PrepareAsync(materialDiagnostics, cancellationToken, settings.ToLegacyData());
                 PlaySession session;
                 FreeLiveBootData boot;
                 using (FrameSpans.Measure("play.session"))
@@ -296,7 +296,7 @@ namespace OpenSekai.App.Playback
                 }
                 transitionAccepted = true;
                 if (materialDiagnostics.Count > 0)
-                    Debug.LogWarning("[MaterialPack] 使用内置资源：" + string.Join(" / ", materialDiagnostics));
+                    Debug.LogWarning("[MaterialPack] 资源载入提示：" + string.Join(" / ", materialDiagnostics));
                 return new PlayStartResult(PlayStartStatus.Started, message, materialDiagnostics.ToArray());
             }
             catch (OperationCanceledException)

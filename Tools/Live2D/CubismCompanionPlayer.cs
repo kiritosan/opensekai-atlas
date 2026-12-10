@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Live2D.Cubism.Core;
+using Live2D.Cubism.Rendering;
+using Live2D.Cubism.Rendering.URP;
+using Sekai.Live;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace OpenSekai.LocalLive2D
+{
+    public sealed class CubismCompanionPlayer : LiveCompanionModel
+    {
+        public CubismModel Model;
+        public CubismRenderController Controller;
+        public AnimationClip Rest;
+        public AnimationClip[] Entry;
+        public AnimationClip[] Loop;
+        public Vector2 ModelFramingSize;
+
+        private Camera _camera;
+        private bool _foreground;
+        private AnimationClip _sampled;
+        private float _time = -1f;
+        private float _modelAlpha = 1f;
+        private float _lastAlpha = 1f;
+        private LiveCompanionPose? _pose;
+        private List<UnityEngine.Object> _runtimeAssets;
+
+        [DllImport("Live2DCubismCore", EntryPoint = "csmGetVersion")]
+        private static extern uint GetCoreVersion();
+
+        public override Vector2 FramingSize => ModelFramingSize.x > 0f && ModelFramingSize.y > 0f
+            ? ModelFramingSize : new Vector2(1.20f, 2.25f);
+
+        public override bool Supported
+        {
+            get
+            {
+                if (Model == null || Controller == null || Rest == null || Entry == null || Loop == null) return false;
+                try { return GetCoreVersion() != 0; }
+                catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
+                {
+                    return false;
+                }
+            }
+        }
+
+        public override bool AttachCamera(Camera camera) => AttachCamera(camera, false);
+
+        public override bool AttachCamera(Camera camera, bool foreground)
+        {
+            if (GraphicsSettings.currentRenderPipeline is not UniversalRenderPipelineAsset pipeline) return false;
+            var cameraRenderer = camera.GetUniversalAdditionalCameraData().scriptableRenderer;
+            for (int i = 0; i < pipeline.rendererDataList.Length; i++)
+            {
+                var renderer = pipeline.rendererDataList[i];
+                if (renderer == null || pipeline.GetRenderer(i) != cameraRenderer) continue;
+
+                if (!renderer.rendererFeatures.Exists(feature => feature is CompanionCubismRenderPass))
+                {
+                    var pass = ScriptableObject.CreateInstance<CompanionCubismRenderPass>();
+                    pass.hideFlags = HideFlags.HideAndDontSave;
+                    renderer.rendererFeatures.Add(pass);
+                    renderer.SetDirty();
+                }
+                // The HUD camera and model transform can reorder tiny Z offsets. Keep the moc's drawable order.
+                Controller.SortingMode = CubismSortingMode.BackToFrontOrder;
+                _camera = camera;
+                _foreground = foreground;
+                if (isActiveAndEnabled) CompanionCubismRenderPass.SetCamera(this, _camera, _foreground);
+                return true;
+            }
+            return false;
+        }
+
+        public override float ReactionDuration(LiveCompanionPose pose)
+        {
+            var clip = Entry[(int)pose];
+            return clip != null ? clip.length : 1f;
+        }
+
+        public override void Sample(LiveCompanionPose pose, float elapsed, float alpha, bool entered)
+        {
+            var intro = Entry[(int)pose];
+            var hold = Loop[(int)pose];
+            var clip = intro;
+            float time = elapsed;
+            float introLength = intro != null ? intro.length : 0f;
+            if (intro == null || elapsed >= introLength && hold != null)
+            {
+                clip = hold;
+                if (hold != null && hold.length > 0f)
+                    time = Mathf.Repeat(elapsed - introLength, hold.length);
+            }
+            if (clip != null) time = Mathf.Min(time, clip.length);
+            bool changed = _pose != pose || entered || _sampled != clip;
+            if (changed) Rest.SampleAnimation(Model.gameObject, 0f);
+            if (changed || _time != time)
+            {
+                Controller.Opacity = 1f;
+                if (clip != null) clip.SampleAnimation(Model.gameObject, time);
+                _modelAlpha = Controller.Opacity;
+                _sampled = clip;
+                _time = time;
+                _pose = pose;
+                Controller.Opacity = _modelAlpha * alpha;
+            }
+            else if (_lastAlpha != alpha)
+            {
+                Controller.Opacity = _modelAlpha * alpha;
+            }
+            _lastAlpha = alpha;
+        }
+
+        private void OnEnable()
+        {
+            _pose = null;
+            if (_camera != null) CompanionCubismRenderPass.SetCamera(this, _camera, _foreground);
+        }
+
+        private void OnDisable() => CompanionCubismRenderPass.Remove(this);
+
+        internal void OwnRuntimeAssets(List<UnityEngine.Object> assets) => _runtimeAssets = assets;
+
+        private void OnDestroy()
+        {
+            if (_runtimeAssets == null) return;
+            foreach (var asset in _runtimeAssets) Destroy(asset);
+        }
+    }
+
+    internal sealed class CompanionCubismRenderPass : CubismRenderPassFeature
+    {
+        private static readonly Dictionary<CubismCompanionPlayer, (Camera Camera, bool Foreground)> _cameras = new();
+        private CubismRenderPass _backgroundPass;
+        private CubismRenderPass _foregroundPass;
+
+        internal static void SetCamera(CubismCompanionPlayer model, Camera camera, bool foreground) =>
+            _cameras[model] = (camera, foreground);
+
+        internal static void Remove(CubismCompanionPlayer model) => _cameras.Remove(model);
+
+        public override void Create()
+        {
+            _backgroundPass = new CubismRenderPass
+            {
+                renderPassEvent = RenderPassEvent.BeforeRenderingTransparents,
+                requiresIntermediateTexture = true
+            };
+            _foregroundPass = new CubismRenderPass
+            {
+                renderPassEvent = RenderPassEvent.AfterRenderingTransparents,
+                requiresIntermediateTexture = true
+            };
+        }
+
+        public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
+        {
+            foreach (var placement in _cameras.Values)
+            {
+                if (placement.Camera != renderingData.cameraData.camera) continue;
+                // A live camera has one companion. The two passes bracket the lane and its notes.
+                renderer.EnqueuePass(placement.Foreground ? _foregroundPass : _backgroundPass);
+                return;
+            }
+        }
+    }
+}

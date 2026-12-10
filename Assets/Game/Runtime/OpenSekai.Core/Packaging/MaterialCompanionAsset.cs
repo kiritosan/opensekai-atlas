@@ -1,0 +1,50 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace OpenSekai.MaterialPacks
+{
+    public sealed class MaterialCompanionAsset
+    {
+        internal const int MAX_FILES = 64;
+
+        public string File { get; set; }
+        public Dictionary<string, string> Files { get; set; } = new(StringComparer.Ordinal);
+        public Dictionary<string, MaterialCompanionMotion> Motions { get; set; } = new(StringComparer.Ordinal);
+
+        internal bool IsValid()
+        {
+            if (File == null || !File.EndsWith(".model3.json", StringComparison.OrdinalIgnoreCase)
+                || Files == null || Files.Count is < 2 or > MAX_FILES || !Files.ContainsKey(File) || Motions == null)
+                return false;
+            foreach (var item in Files)
+            {
+                MaterialPackManifest.CheckPath(item.Key);
+                if ((!IsCubismFile(item.Key) && !item.Key.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+                    || item.Value?.Length != 64 || !item.Value.All(Uri.IsHexDigit))
+                    return false;
+            }
+            return Motions.All(item => MaterialHudSlots.IsCompanion("hud.companion." + item.Key)
+                && item.Value != null && IsMotion(item.Value.Entry) && IsMotion(item.Value.Loop)
+                && (item.Value.Entry != null || item.Value.Loop != null));
+        }
+
+        private static readonly string[] _extensions =
+        {
+            ".moc3", ".model3.json", ".motion3.json", ".physics3.json", ".pose3.json", ".userdata3.json",
+            ".cdi3.json", ".exp3.json"
+        };
+
+        internal static bool IsCubismFile(string path) =>
+            _extensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
+
+        private bool IsMotion(string path) => path == null
+            || path.EndsWith(".motion3.json", StringComparison.OrdinalIgnoreCase) && Files.ContainsKey(path);
+    }
+
+    public sealed class MaterialCompanionMotion
+    {
+        public string Entry { get; set; }
+        public string Loop { get; set; }
+    }
+}

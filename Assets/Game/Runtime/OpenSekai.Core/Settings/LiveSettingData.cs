@@ -77,6 +77,7 @@ namespace Sekai
 		public const float DEFAULT_COMPANION_Y = .57f;
 
 		public enum CompanionLayerType { BehindLane, InFrontOfLane }
+		public enum CompanionDisplayType { Pack, Model, Sprites }
 
 		private float _companionScale = 1f;
 		private float? _companionPositionX;
@@ -94,6 +95,18 @@ namespace Sekai
 		}
 
 		public bool CompanionVoiceEnabled { get; set; } = true;
+
+		private CompanionDisplayType _companionDisplay;
+
+		public CompanionDisplayType CompanionDisplay
+		{
+			get => _companionDisplay;
+			set => _companionDisplay = value is CompanionDisplayType.Model or CompanionDisplayType.Sprites
+				? value : CompanionDisplayType.Pack;
+		}
+
+		public bool UseCompanionModel(bool packHasModel) => CompanionDisplay == CompanionDisplayType.Model
+			|| CompanionDisplay == CompanionDisplayType.Pack && packHasModel;
 
 		public float CompanionVoiceVolume
 		{

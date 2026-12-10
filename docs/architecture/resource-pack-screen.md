@@ -93,6 +93,38 @@
 
 应用整合包时，组 ID 绑定到发布该预设的安装修订。未提供的槽位和类别使用内置整合包对应的资源。旧版本安装的修订没有这些元数据（`MetadataVersion` 为 0）。页面打开时会调用 `BackfillMetadataAsync`，从已安装目录读取根清单回填一次，并在回填前确认文件仍与摘要一致。
 
+### 陪伴角色与外置 Live2D
+
+在资源包的「陪伴角色」槽位选择角色。设置里的「陪伴角色 → 显示方式」在下次开局生效。
+
+- 「随包」按清单决定显示 Live2D 或姿态图。
+- 「Live2D」只显示模型。模型缺失或加载失败时隐藏角色，可以手动切到姿态图。
+- 「姿态图」只使用包内图片。未提供某种姿态时沿用该角色的待机图。
+
+在 HUD 组保留 `opensekai.companion` 的待机图和可选姿态图。外置模型使用组的 `opensekai.companionModel`：
+
+```json
+{
+  "file": "model/role.model3.json",
+  "files": [
+    "model/role.model3.json",
+    "model/role.moc3",
+    "model/texture.png",
+    "model/idle.motion3.json",
+    "model/cheer.motion3.json"
+  ],
+  "motions": {
+    "idle": { "loop": "model/idle.motion3.json" },
+    "celebrate": { "entry": "model/cheer.motion3.json" }
+  },
+  "voiceGroup": "role-voice"
+}
+```
+
+`file`、`files`、`motions` 中的路径相对 ZIP 根目录。`model3.json` 自己的文件引用相对其所在目录。把模型引用的 moc3、贴图、物理等文件列入 `files`。`motions` 支持 `idle`、`celebrate`、`break`、`lowLife`、`clear`、`fullCombo`、`allPerfect`、`failure`。`entry` 播放一次，`loop` 循环。没有匹配动作的状态沿用模型的待机循环。`voiceGroup` 可选，指向同一 ZIP 中提供陪伴语音槽位的音频组。
+
+原先用 `id` 指向内置模型的格式仍可用。提供 Cubism SDK for Unity URP 运行库的 Unity 工程，在首次构建支持外置模型的 APK 前运行 `pwsh -File Tools/install-companion-cubism.ps1`，把适配器安装到本机项目的 `Assets/LocalLive2D`。之后更换同格式角色包只需在游戏里导入 ZIP。
+
 ## 示例
 
 用 EditMode 测试核对接口行为：

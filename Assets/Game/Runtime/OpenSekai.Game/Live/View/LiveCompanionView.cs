@@ -105,6 +105,7 @@ namespace Sekai.Live
         private readonly LiveMaterialAudio _voiceAudio;
         private readonly LiveSettingData _settings;
         private readonly MaterialGlyph[] _poses;
+        private readonly bool _useModel;
         private readonly float _maxWidth;
         private readonly float _maxHeight;
         private Vector3 _anchor;
@@ -119,38 +120,55 @@ namespace Sekai.Live
 
         internal LiveCompanionState State { get; }
 
-        private LiveCompanionView(Transform root, MaterialGlyph[] poses, string modelId, LiveMaterialAudio audio,
-            LiveSettingData settings)
+        private LiveCompanionView(Transform root, MaterialGlyph[] poses, LiveHudSkin skin, bool useModel,
+            LiveMaterialAudio audio, LiveSettingData settings)
         {
             _settings = settings ?? new LiveSettingData();
             _voiceAudio = audio;
             _poses = poses;
-            foreach (var pose in poses)
+            _useModel = useModel;
+            if (poses != null)
             {
-                if (pose == null) continue;
-                _maxWidth = Mathf.Max(_maxWidth, pose.Size.x);
-                _maxHeight = Mathf.Max(_maxHeight, pose.Size.y);
+                foreach (var pose in poses)
+                {
+                    if (pose == null) continue;
+                    _maxWidth = Mathf.Max(_maxWidth, pose.Size.x);
+                    _maxHeight = Mathf.Max(_maxHeight, pose.Size.y);
+                }
             }
             var host = new GameObject("Live companion") { layer = root.gameObject.layer };
             host.transform.SetParent(root, false);
             _renderer = host.AddComponent<SpriteRenderer>();
             _renderer.drawMode = SpriteDrawMode.Sliced;
             _renderer.enabled = false;
-            _model = LiveCompanionModel.Create(host.transform, modelId);
+            _model = useModel ? LiveCompanionModel.Create(host.transform, skin) : null;
             if (_model != null)
             {
                 State = new LiveCompanionState(_model.ReactionDuration(LiveCompanionPose.Break),
                     _model.ReactionDuration(LiveCompanionPose.Celebrate));
                 _model.gameObject.SetActive(false);
             }
-            else State = new LiveCompanionState();
+            else
+            {
+                State = new LiveCompanionState();
+                if (useModel) Debug.LogWarning("[Companion] Live2D 不可用。可在陪伴设置手动切换到姿态图。");
+            }
             Draw(0f);
         }
 
         internal static LiveCompanionView Create(Transform root, LiveHudSkin skin, LiveMaterialAudio audio = null,
             LiveSettingData settings = null)
         {
-            if (root == null || skin?.Resolve(MaterialHudSlots.COMPANION_IDLE, null) is not MaterialGlyph idle) return null;
+            if (root == null || skin == null) return null;
+            settings ??= new LiveSettingData();
+            bool useModel = settings.UseCompanionModel(skin.HasCompanionModel);
+            var idle = skin.Resolve(MaterialHudSlots.COMPANION_IDLE, null);
+            if (useModel)
+            {
+                if (!skin.HasCompanion) return null;
+                return new LiveCompanionView(root, null, skin, true, audio, settings);
+            }
+            if (idle == null) return null;
             return new LiveCompanionView(root, new[]
             {
                 idle,
@@ -161,7 +179,7 @@ namespace Sekai.Live
                 skin.Resolve(MaterialHudSlots.COMPANION_FULL_COMBO, null),
                 skin.Resolve(MaterialHudSlots.COMPANION_ALL_PERFECT, null),
                 skin.Resolve(MaterialHudSlots.COMPANION_FAILURE, null)
-            }, skin.CompanionModel, audio, settings);
+            }, skin, false, audio, settings);
         }
 
         internal void Combo(int value)
@@ -218,7 +236,7 @@ namespace Sekai.Live
             if (hadModel && !_showModel) _renderer.sprite = null;
             if (_showModel && !hadModel) _renderer.transform.localRotation = Quaternion.identity;
             if (_model != null) _model.gameObject.SetActive(_showModel);
-            _renderer.enabled = !_showModel && PlaceSprite(camera, safeArea, z);
+            _renderer.enabled = !_useModel && PlaceSprite(camera, safeArea, z);
             Draw(0f);
         }
 
@@ -269,6 +287,7 @@ namespace Sekai.Live
                 if (_model.gameObject.activeInHierarchy) _model.Sample(pose, elapsed, _alpha, entered);
                 return;
             }
+            if (_useModel) return;
             if (entered || _renderer.sprite == null)
             {
                 var art = _poses[(int)pose];

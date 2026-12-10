@@ -93,7 +93,8 @@ namespace OpenSekai.MaterialPacks
 
         public static InstalledMaterialPack Parse(string json, string digest,
             IReadOnlyDictionary<string, (string hash, MaterialPackWave wave)> media,
-            IReadOnlyDictionary<string, (string hash, int width, int height)> images = null)
+            IReadOnlyDictionary<string, (string hash, int width, int height)> images = null,
+            IReadOnlyDictionary<string, string> cubismFiles = null)
         {
             JObject root;
             try
@@ -191,8 +192,15 @@ namespace OpenSekai.MaterialPacks
                 {
                     if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))
                         throw Error(model, "陪玩模型需要待机图和模型对象");
-                    Fields(spec, "id", "voiceGroup");
-                    idle.CompanionModel = Id(spec, "id");
+                    Fields(spec, "id", "file", "files", "motions", "voiceGroup");
+                    if (spec["file"] != null)
+                        idle.CompanionAsset = ParseCompanionAsset(spec, cubismFiles, images);
+                    else if (spec["id"] != null)
+                        idle.CompanionModel = Id(spec, "id");
+                    if (spec["file"] == null && (spec["files"] != null || spec["motions"] != null)
+                        || spec["file"] != null && spec["id"] != null
+                        || spec["file"] == null && spec["id"] == null && spec["voiceGroup"] == null)
+                        throw Error(spec, "陪伴模型需要指定内置 ID 或包内 Cubism 文件");
                     if (spec["voiceGroup"] != null) idle.CompanionVoiceGroup = Id(spec, "voiceGroup");
                 }
                 pack.Groups.Add(result);
@@ -212,6 +220,48 @@ namespace OpenSekai.MaterialPacks
                     && MaterialPackAudio.CompanionSlots.Any(g.Provides)))
                     throw new InvalidDataException("陪伴角色语音组无效：" + idle.CompanionVoiceGroup);
             }
+        }
+
+        private static MaterialCompanionAsset ParseCompanionAsset(JObject spec, IReadOnlyDictionary<string, string> files,
+            IReadOnlyDictionary<string, (string hash, int width, int height)> images)
+        {
+            var asset = new MaterialCompanionAsset { File = Required(spec, "file") };
+            if (spec["files"] is not JArray names || names.Count is < 2 or > MaterialCompanionAsset.MAX_FILES)
+                throw Error(spec, "需要列出陪伴模型的文件");
+            long textureBytes = 0;
+            foreach (var item in names)
+            {
+                if (item.Type != JTokenType.String) throw Error(item, "需要模型文件路径");
+                string path = (string)item;
+                CheckPath(path);
+                string hash;
+                if (images != null && images.TryGetValue(path, out var image))
+                {
+                    hash = image.hash;
+                    textureBytes += (long)image.width * image.height * 4;
+                }
+                else if (files == null || !files.TryGetValue(path, out hash))
+                    throw Error(item, "找不到模型文件 " + path);
+                if (!asset.Files.TryAdd(path, hash)) throw Error(item, "模型文件重复 " + path);
+            }
+            if (textureBytes > MaterialPackResolver.MAX_TOTAL_TEXTURE_BYTES)
+                throw Error(spec, "模型贴图超出解码预算");
+            if (spec["motions"] != null)
+            {
+                if (spec["motions"] is not JObject motions) throw Error(spec["motions"], "需要陪伴动作对象");
+                foreach (var pose in motions.Properties())
+                {
+                    if (pose.Value is not JObject motion) throw Error(pose, "需要进入或循环动作");
+                    Fields(motion, "entry", "loop");
+                    asset.Motions.Add(pose.Name, new MaterialCompanionMotion
+                    {
+                        Entry = motion["entry"] == null ? null : Required(motion, "entry"),
+                        Loop = motion["loop"] == null ? null : Required(motion, "loop")
+                    });
+                }
+            }
+            if (!asset.IsValid()) throw Error(spec, "模型文件或动作映射无效");
+            return asset;
         }
 
         /// <summary>

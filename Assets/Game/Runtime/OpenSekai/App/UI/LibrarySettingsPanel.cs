@@ -577,7 +577,16 @@ namespace OpenSekai.App.UI
             var hint = LibraryWidgets.Label("DragHint", content, "拖动预览框内的角色调整位置", 19f,
                 LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.Center);
             LibraryWidgets.TopStrip(hint.rectTransform, RightColumn, 0f, 397f, 32f);
-            content.sizeDelta = new Vector2(0f, layoutTop + LibrarySettingRows.SectionHeight(4) + 8f);
+            var display = _rows.AddSection(content, "角色显示 · 下次开局生效", 1, RightColumn, 0f, 431f);
+            _rows.AddSegmented(display, "显示方式", new[] { "随包", "Live2D", "姿态图" },
+                () => (int)_settings.CompanionDisplay,
+                index => { _settings.CompanionDisplay = (LiveSettingData.CompanionDisplayType)index; SaveSettings(); },
+                segmentWidth: 91f);
+            var displayHint = LibraryWidgets.Label("DisplayHint", content, "缺少所选素材时隐藏角色", 18f,
+                LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.Center);
+            float hintTop = 431f + LibrarySettingRows.SectionHeight(1);
+            LibraryWidgets.TopStrip(displayHint.rectTransform, RightColumn, 0f, hintTop, 30f);
+            content.sizeDelta = new Vector2(0f, Mathf.Max(hintTop + 30f, layoutTop + LibrarySettingRows.SectionHeight(4)) + 8f);
         }
 
         private void MoveCompanionPreview(Vector2 center)

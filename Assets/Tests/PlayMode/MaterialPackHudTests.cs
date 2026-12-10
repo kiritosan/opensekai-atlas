@@ -66,7 +66,7 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator IndependentCompanionBindsToLiveHudAndFallsBackToItsIdle() => UniTask.ToCoroutine(async () =>
+        public IEnumerator IndependentCompanionUsesSelectedDisplayAndKeepsItsIdlePose() => UniTask.ToCoroutine(async () =>
         {
             string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
@@ -87,14 +87,16 @@ namespace OpenSekai.Tests.PlayMode
                 boot.HudSkin = prep.Hud;
                 boot.MaterialAudio = prep.Audio;
                 var diagnostics = new List<string>();
-                await prep.PrepareAsync(diagnostics, CancellationToken.None);
+                var spriteSettings = new LiveSettingData { CompanionDisplay = LiveSettingData.CompanionDisplayType.Sprites };
+                await prep.PrepareAsync(diagnostics, CancellationToken.None, spriteSettings);
                 Assert.That(diagnostics, Is.Empty);
                 Assert.That(boot.HudSkin.CompanionModel, Is.EqualTo("missing-local-model"));
 
                 const BindingFlags INSTANCE_FIELD = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public;
                 var field = typeof(LiveFrontView).GetField("_companion", INSTANCE_FIELD);
-                view.SetupHud(boot.HudSkin, null);
-                var companion = (LiveCompanionView)field.GetValue(view);
+                var liveRoot = view.transform.Find("LiveUI");
+                var companion = LiveCompanionView.Create(liveRoot, boot.HudSkin, settings: spriteSettings);
+                field.SetValue(view, companion);
                 var renderer = view.transform.Find("LiveUI/Live companion").GetComponent<SpriteRenderer>();
                 var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", INSTANCE_FIELD).GetValue(view);
                 var area = camera.pixelRect;
@@ -124,6 +126,7 @@ namespace OpenSekai.Tests.PlayMode
                 {
                     CompanionPositionX = 0f,
                     CompanionPositionY = 1f,
+                    CompanionDisplay = LiveSettingData.CompanionDisplayType.Sprites,
                     CompanionLayer = LiveSettingData.CompanionLayerType.InFrontOfLane
                 };
                 using (var foreground = LiveCompanionView.Create(view.transform.Find("LiveUI"), boot.HudSkin, settings: settings))
@@ -134,6 +137,15 @@ namespace OpenSekai.Tests.PlayMode
                     Assert.That(sprite.enabled, Is.True);
                     Assert.That(camera.WorldToViewportPoint(sprite.bounds.center).x, Is.LessThan(.5f));
                     Assert.That(camera.WorldToViewportPoint(sprite.bounds.center).y, Is.GreaterThan(.5f));
+                }
+                using (var modelOnly = LiveCompanionView.Create(liveRoot, boot.HudSkin,
+                    settings: new LiveSettingData { CompanionDisplay = LiveSettingData.CompanionDisplayType.Model }))
+                {
+                    modelOnly.Place(camera, area);
+                    modelOnly.Draw(.1f);
+                    Assert.That(liveRoot.GetComponentsInChildren<SpriteRenderer>()
+                        .Where(part => part.gameObject.name == "Live companion" && part != renderer)
+                        .All(part => !part.enabled), Is.True);
                 }
                 view.SetupHud(null, null);
                 Assert.That(field.GetValue(view), Is.Null);
@@ -259,6 +271,85 @@ namespace OpenSekai.Tests.PlayMode
                 Object.Destroy(target);
                 Object.Destroy(view.gameObject);
                 boot.ReleaseMaterialAudio();
+                Directory.Delete(root, true);
+            }
+        });
+
+        [UnityTest]
+        public IEnumerator ExternalCubismPacksSwapModelsAndVoiceGroups() => UniTask.ToCoroutine(async () =>
+        {
+            string directory = Environment.GetEnvironmentVariable("ATLAS_EXTERNAL_COMPANION_DIR");
+            if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+                Assert.Ignore("External Cubism models are local fixtures.");
+            var archives = Directory.GetFiles(directory, "*-Atlas-External-Live2D-v2.0.zip");
+            Assert.That(archives.Length, Is.GreaterThanOrEqualTo(2));
+            string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            var store = new MaterialPackStore(root);
+            var view = Object.Instantiate(Resources.Load<GameObject>("live/view/FrontUIView")).GetComponent<LiveFrontView>();
+            var target = new RenderTexture(360, 240, 24, RenderTextureFormat.ARGB32);
+            const BindingFlags FIELDS = BindingFlags.Instance | BindingFlags.NonPublic;
+            var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", FIELDS).GetValue(view);
+            var companionField = typeof(LiveFrontView).GetField("_companion", FIELDS);
+            try
+            {
+                view.enabled = false;
+                camera.targetTexture = target;
+                var imported = new List<InstalledMaterialPack>();
+                foreach (string path in archives) imported.Add(await store.ImportAsync(path));
+                foreach (var pack in imported)
+                {
+                    var group = pack.Groups.Single(g => g.Provides(MaterialHudSlots.COMPANION_IDLE));
+                    var selection = new MaterialPackConfiguration();
+                    selection.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = pack.GroupReference(group.Id);
+                    var bindings = store.Bind(selection);
+                    var prep = new MaterialAudioPreparation(bindings, null);
+                    try
+                    {
+                        var diagnostics = new List<string>();
+                        await prep.PrepareAsync(diagnostics, CancellationToken.None);
+                        Assert.That(diagnostics, Is.Empty, group.Id);
+                        Assert.That(prep.Hud.CompanionModel, Is.Null);
+                        Assert.That(prep.Hud.CompanionFiles, Is.Not.Empty);
+                        view.SetupHud(prep.Hud, null, prep.Audio);
+                        var companion = (LiveCompanionView)companionField.GetValue(view);
+                        companion.Place(camera, camera.pixelRect);
+                        var model = view.GetComponentInChildren<LiveCompanionModel>();
+                        Assert.That(model, Is.Not.Null, group.Id);
+                        Assert.That(model.Supported, Is.True, group.Id);
+                        companion.Draw(.12f);
+                        await UniTask.DelayFrame(2);
+                        var idle = CaptureCompanion(camera, target);
+                        companion.Combo(49);
+                        companion.Combo(50);
+                        companion.Draw(0f);
+                        companion.Draw(Mathf.Min(.65f, model.ReactionDuration(LiveCompanionPose.Celebrate) * .5f));
+                        await UniTask.DelayFrame(2);
+                        Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Celebrate));
+                        Assert.That(ChangedPixels(idle, CaptureCompanion(camera, target)), Is.GreaterThan(8), group.Id);
+                        string voice = group.Sprites[MaterialHudSlots.COMPANION_IDLE].CompanionVoiceGroup;
+                        if (voice != null)
+                        {
+                            Assert.That(bindings.Audio.Where(b => b.Source != null).Select(b => b.Source),
+                                Has.All.EqualTo(pack.GroupReference(voice)));
+                            Assert.That(prep.Audio.Contains(MaterialPackAudio.Cue(MaterialPackAudio.COMPANION_COMBO)), Is.True);
+                        }
+                        Debug.Log("ATLAS_EXTERNAL_COMPANION_VERIFIED " + group.Id);
+                    }
+                    finally
+                    {
+                        view.SetupHud(null, null);
+                        prep.Hud?.Dispose();
+                        prep.Audio.Dispose();
+                    }
+                    await UniTask.NextFrame();
+                }
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                Object.Destroy(target);
+                Object.Destroy(view.gameObject);
                 Directory.Delete(root, true);
             }
         });

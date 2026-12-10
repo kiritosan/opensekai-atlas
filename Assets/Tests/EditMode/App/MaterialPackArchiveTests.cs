@@ -1,8 +1,11 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Threading;
+using Newtonsoft.Json;
 using NUnit.Framework;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.MaterialPacks;
 
 namespace OpenSekai.Tests.EditMode
 {
@@ -68,6 +71,51 @@ namespace OpenSekai.Tests.EditMode
             string path = Path.Combine(_root, "plain.zip");
             File.WriteAllBytes(path, new byte[100]);
             Assert.Throws<InvalidDataException>(() => Check(path));
+        }
+
+        [TestCase("atlas.png", true)]
+        [TestCase("../atlas.png", false)]
+        [TestCase("missing.png", false)]
+        public void CompanionCanOnlyLoadDeclaredFilesFromItsRevision(string texture, bool valid)
+        {
+            string path = Path.Combine(_root, "companion.zip");
+            using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            {
+                Write("pack.json", "{\"schemaVersion\":1,\"packId\":\"test.live2d\",\"version\":\"1\",\"groups\":[{" +
+                    "\"id\":\"model\",\"category\":\"hud\",\"extensions\":{" +
+                    "\"opensekai.companion\":{\"hud.companion.idle\":{\"file\":\"model/atlas.png\"}}," +
+                    "\"opensekai.companionModel\":{\"file\":\"model/role.model3.json\"," +
+                    "\"files\":[\"model/role.model3.json\",\"model/role.moc3\",\"model/atlas.png\"]}}}]}");
+                Write("model/role.model3.json", JsonConvert.SerializeObject(new
+                {
+                    FileReferences = new { Moc = "role.moc3", Textures = new[] { texture } }
+                }));
+                var moc = zip.CreateEntry("model/role.moc3");
+                using (var stream = moc.Open()) stream.Write(new byte[] { 77, 79, 67, 51 }, 0, 4);
+                using (var stream = zip.CreateEntry("model/atlas.png").Open())
+                {
+                    var png = Convert.FromBase64String(
+                        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
+                    stream.Write(png, 0, png.Length);
+                }
+
+                void Write(string name, string content)
+                {
+                    using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                    writer.Write(content);
+                }
+            }
+            string stage = Path.Combine(_root, "stage");
+            Directory.CreateDirectory(stage);
+            if (!valid)
+            {
+                Assert.Throws<InvalidDataException>(() => MaterialPackArchive.Unpack(path, stage, null, CancellationToken.None));
+                return;
+            }
+            var pack = MaterialPackArchive.Unpack(path, stage, null, CancellationToken.None);
+            var model = pack.Groups[0].Sprites[MaterialHudSlots.COMPANION_IDLE].CompanionAsset;
+            Assert.That(model.Files.Keys, Is.EquivalentTo(new[] { "model/role.model3.json", "model/role.moc3", "model/atlas.png" }));
+            Assert.That(MaterialPackArchive.ReadVerified(Path.Combine(stage, model.File), model.Files[model.File]), Is.Not.Empty);
         }
     }
 }

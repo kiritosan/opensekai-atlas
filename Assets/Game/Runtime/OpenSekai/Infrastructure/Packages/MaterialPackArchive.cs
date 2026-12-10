@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using Newtonsoft.Json.Linq;
 using OpenSekai.MaterialPacks;
 
 namespace OpenSekai.Infrastructure.Packages
@@ -13,6 +14,7 @@ namespace OpenSekai.Infrastructure.Packages
     {
         // Archive limits apply before decoding. Each selected category also has a decoded budget.
         internal const int MAX_FILE_BYTES = 8 * 1024 * 1024;
+        private const int MAX_MOC_BYTES = 24 * 1024 * 1024;
         private const int MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
         internal const long MAX_ZIP_BYTES = MAX_ARCHIVE_BYTES + 1024 * 1024;
         private static readonly UTF8Encoding _utf8 = new(false, true);
@@ -46,7 +48,7 @@ namespace OpenSekai.Infrastructure.Packages
                     paths[prefix] = prefix;
                 }
                 total += entry.Length;
-                if (entry.Length > MAX_FILE_BYTES || total > MAX_ARCHIVE_BYTES || directory && entry.Length != 0
+                if (entry.Length > FileBudget(name) || total > MAX_ARCHIVE_BYTES || directory && entry.Length != 0
                     || name == "pack.json" && entry.Length > 256 * 1024)
                     throw new InvalidDataException("资源包文件超过大小限制 " + name);
                 if (!directory) files.Add(name);
@@ -123,7 +125,7 @@ namespace OpenSekai.Infrastructure.Packages
                 token.ThrowIfCancellationRequested();
                 string full = Path.GetFullPath(path);
                 if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return null;
-                if (new FileInfo(full).Length > MAX_FILE_BYTES) return null;
+                if (new FileInfo(full).Length > FileBudget(full)) return null;
                 files.Add(full.Substring(root.Length + 1).Replace('\\', '/'));
             }
             if (!files.Contains("pack.json")) return null;
@@ -135,7 +137,7 @@ namespace OpenSekai.Infrastructure.Packages
         internal static byte[] ReadVerified(string path, string expectedHash)
         {
             using var stream = File.OpenRead(path);
-            if (stream.Length > MAX_FILE_BYTES) throw new InvalidDataException("文件大小已改变。");
+            if (stream.Length > FileBudget(path)) throw new InvalidDataException("文件大小已改变。");
             using var reader = new BinaryReader(stream);
             var bytes = reader.ReadBytes((int)stream.Length);
             if (Hex(Hash(bytes)) != expectedHash) throw new InvalidDataException("文件内容与安装修订不符。");
@@ -148,6 +150,7 @@ namespace OpenSekai.Infrastructure.Packages
             using var digest = new BinaryWriter(digestBytes, _utf8, true);
             var media = new Dictionary<string, (string hash, MaterialPackWave wave)>(StringComparer.Ordinal);
             var images = new Dictionary<string, (string hash, int width, int height)>(StringComparer.Ordinal);
+            var cubismFiles = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string name in files)
             {
                 token.ThrowIfCancellationRequested();
@@ -159,6 +162,11 @@ namespace OpenSekai.Infrastructure.Packages
                 digest.Write(hash.Length);
                 digest.Write(hash);
                 if (name == "pack.json") continue;
+                if (MaterialCompanionAsset.IsCubismFile(name))
+                {
+                    cubismFiles.Add(name, Hex(hash));
+                    continue;
+                }
                 if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
                 {
                     var (width, height) = MaterialPackTexture.Dimensions(bytes, name);
@@ -171,7 +179,50 @@ namespace OpenSekai.Infrastructure.Packages
                 catch (InvalidDataException e) { throw new InvalidDataException(name + "：" + e.Message, e); }
             }
             string json = _utf8.GetString(File.ReadAllBytes(Path.Combine(stage, "pack.json"))).TrimStart('\uFEFF');
-            return MaterialPackManifest.Parse(json, Hex(Hash(digestBytes.ToArray())), media, images);
+            var pack = MaterialPackManifest.Parse(json, Hex(Hash(digestBytes.ToArray())), media, images, cubismFiles);
+            var unused = new HashSet<string>(cubismFiles.Keys, StringComparer.Ordinal);
+            foreach (var group in pack.Groups)
+            {
+                if (!group.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle)
+                    || idle.CompanionAsset == null) continue;
+                InspectCompanion(stage, idle.CompanionAsset);
+                unused.ExceptWith(idle.CompanionAsset.Files.Keys);
+            }
+            if (unused.Count > 0) throw new InvalidDataException("存在未声明的 Cubism 文件：" + string.Join(", ", unused));
+            return pack;
+        }
+
+        private static void InspectCompanion(string stage, MaterialCompanionAsset asset)
+        {
+            JObject model;
+            try { model = JObject.Parse(_utf8.GetString(File.ReadAllBytes(Path.Combine(stage, asset.File))).TrimStart('\uFEFF')); }
+            catch (Newtonsoft.Json.JsonException e) { throw new InvalidDataException("无效的 Cubism 模型清单：" + asset.File, e); }
+            if (model["FileReferences"] is not JObject refs || refs["Textures"] is not JArray textures
+                || textures.Count == 0)
+                throw new InvalidDataException("Cubism 模型缺少文件引用或贴图：" + asset.File);
+            string directory = asset.File.Substring(0, asset.File.LastIndexOf('/') + 1);
+            CheckReference(refs["Moc"], ".moc3");
+            foreach (var texture in textures) CheckReference(texture, ".png");
+            CheckOptional("Physics", ".physics3.json");
+            CheckOptional("UserData", ".userdata3.json");
+            CheckOptional("DisplayInfo", ".cdi3.json");
+            CheckOptional("Pose", ".pose3.json");
+
+            void CheckOptional(string name, string extension)
+            {
+                if (refs[name] != null && !(refs[name].Type == JTokenType.String && (string)refs[name] == ""))
+                    CheckReference(refs[name], extension);
+            }
+
+            void CheckReference(JToken token, string extension)
+            {
+                if (token?.Type != JTokenType.String)
+                    throw new InvalidDataException("无效的 Cubism 文件引用：" + asset.File);
+                string path = (string)token;
+                MaterialPackManifest.CheckPath(path);
+                if (!path.EndsWith(extension, StringComparison.OrdinalIgnoreCase) || !asset.Files.ContainsKey(directory + path))
+                    throw new InvalidDataException("找不到已声明的 Cubism 文件：" + directory + path);
+            }
         }
 
         internal static byte[] Hash(byte[] bytes)
@@ -181,6 +232,9 @@ namespace OpenSekai.Infrastructure.Packages
         }
 
         internal static string Hex(byte[] hash) => BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
+
+        private static int FileBudget(string path) =>
+            path.EndsWith(".moc3", StringComparison.OrdinalIgnoreCase) ? MAX_MOC_BYTES : MAX_FILE_BYTES;
 
     }
 }
