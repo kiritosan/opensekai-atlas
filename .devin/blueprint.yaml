@@ -1,0 +1,28 @@
+# https://docs.devin.ai/onboard-devin/environment-yaml
+# Commands run from the repo root.
+runs-on: macos
+initialize:
+  - name: remove unused ios simulator runtimes
+    run: |
+      xcrun simctl shutdown all 2>/dev/null || true
+      sudo rm -rf '/System/Volumes/Data/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime' '/System/Volumes/Data/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime'
+  - name: install unity hub
+    run: brew install --cask unity-hub
+  - name: install unity cli
+    run: curl -fsSL https://unity.com/install.sh | bash
+  - name: install unity editor and android support
+    run: $HOME/.unity/bin/unity install 6000.6.7f1 --architecture arm64 -m android --child-modules --accept-eula --yes --no-color
+  - name: install powershell
+    run: brew install powershell
+  - name: clean homebrew cache
+    run: brew cleanup --prune=all
+knowledge:
+  - name: unity-version
+    contents: |
+      Project requires Unity 6000.6.7f1 (arm64) with Android Build Support. Unity CLI is at $HOME/.unity/bin/unity.
+  - name: verify-structure
+    contents: |
+      pwsh -NoProfile -File Tools/verify-structure.ps1 -CheckAssemblies -RequireNoEmptyDirectories
+  - name: test
+    contents: |
+      pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter <测试或类名>
