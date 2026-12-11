@@ -222,10 +222,13 @@ namespace OpenSekai.App.UI
                 LibraryUi.Stretch(_panels[i]);
             }
 
-            _descriptionContent = ServerWidgets.VerticalList(_panels[0], out _, 14f, new RectOffset(0, 12, 16, 24));
+            // Pulling a tab's list down refreshes what that tab shows.
+            _descriptionContent = ServerWidgets.VerticalList(_panels[0], out ScrollRect descriptionScroll, 14f, new RectOffset(0, 12, 16, 24));
+            PullToRefresh.Attach(descriptionScroll, RefreshDetails);
             _detailStatus = new ServerStatusView(_panels[0]);
 
             _commentsContent = ServerWidgets.VerticalList(_panels[1], out _commentsScroll, 14f, new RectOffset(0, 12, 16, 24));
+            PullToRefresh.Attach(_commentsScroll, RefreshComments);
             _commentsStatus = new ServerStatusView(_panels[1]);
 
             _boardBar = LibraryUi.CreateRect("Boards", _panels[2]);
@@ -238,6 +241,7 @@ namespace OpenSekai.App.UI
             RectTransform records = LibraryUi.CreateRect("Records", _panels[2]);
             LibraryWidgets.Inset(records, 0f, 0f, 0f, 88f);
             _recordsContent = ServerWidgets.VerticalList(records, out _recordsScroll, 6f, new RectOffset(0, 12, 4, 24));
+            PullToRefresh.Attach(_recordsScroll, RefreshRecords);
             _recordsStatus = new ServerStatusView(records);
 
             screen.Preview.StateChanged += OnPreviewState;
@@ -352,7 +356,7 @@ namespace OpenSekai.App.UI
         {
             Clear(_tags);
             _tagChips.Clear();
-            if (ChartRankCache.IsSbuga(_session.Address))
+            if (ChartRankCache.RanksEveryLevel(_session.Address))
             {
                 var chip = ServerWidgets.Chip(_tags, "Ranked", LibraryIcon.Trophy, LibraryTheme.Colors.Control,
                     LibraryTheme.Colors.TextSecondary, out float width);
@@ -436,10 +440,28 @@ namespace OpenSekai.App.UI
 
         private void LoadDetails() => LoadDetails(_getDetails);
 
-        private void RefreshDetails() => LoadDetails(_refreshDetails);
+        /// <summary>The refresh button, or pulling the 简介 tab down: a refresh while the details are still on their way
+        /// would only ask for them again, and one soon after the last waits (<see cref="SonolusSession.CanRefresh"/>).</summary>
+        private void RefreshDetails()
+        {
+            if (_detailLoad == null && MayRefresh(_session, DetailsList)) LoadDetails(_refreshDetails);
+        }
+
+        /// <summary>After a failure: asks again at once, with no wait.</summary>
+        private void RetryDetails()
+        {
+            if (_detailLoad == null) LoadDetails(_refreshDetails);
+        }
+
+        private string DetailsList => "details/" + _level.Name;
+
+        private string CommentsList => "comments/" + _level.Name;
+
+        private string RecordsList => "records/" + _level.Name;
 
         private void LoadDetails(Func<string, CancellationToken, UniTask<SonolusLevelDetails>> getDetails)
         {
+            _session.MarkAsked(DetailsList);
             Cancel(ref _detailLoad);
             _detailLoad = new CancellationTokenSource();
             LoadDetailsAsync(getDetails, _detailLoad.Token).Forget();
@@ -461,6 +483,7 @@ namespace OpenSekai.App.UI
                 await Screen.Installer.ObserveRankAsync(_session.Address, details.Level, cancellationToken);
                 await Screen.Installer.CheckLegacyInstallationAsync(_session.Address, details.Level, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
+                Release(ref _detailLoad);
                 _details = details;
                 _detailStatus.Hide();
                 // Only a new address restarts the cover: a changed declaration alone would abort the
@@ -489,6 +512,8 @@ namespace OpenSekai.App.UI
             }
             catch (Exception exception)
             {
+                if (cancellationToken.IsCancellationRequested) return;
+                Release(ref _detailLoad);
                 string message = SonolusException.MessageOf(exception);
                 if (_details == null)
                 {
@@ -922,7 +947,7 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                status.ShowError(_detailError, RefreshDetails);
+                status.ShowError(_detailError, RetryDetails);
             }
         }
 
@@ -957,6 +982,15 @@ namespace OpenSekai.App.UI
             }
         }
 
+        /// <summary>Pulling the 评论 tab down: the comments again from the first page, unless a page is on its way.</summary>
+        private void RefreshComments()
+        {
+            if (_details == null || !_commentsStarted || _commentLoad != null || !MayRefresh(_session, CommentsList)) return;
+            _commentsStarted = false;
+            _commentsMoreButton = null;
+            StartComments();
+        }
+
         private void StartComments()
         {
             if (_commentsStarted)
@@ -976,6 +1010,7 @@ namespace OpenSekai.App.UI
             _commentsMore = true;
             Clear(_commentsContent);
             _commentsStatus.ShowLoading("正在加载评论…");
+            _session.MarkAsked(CommentsList);
             LoadComments();
         }
 
@@ -1112,6 +1147,17 @@ namespace OpenSekai.App.UI
             }
         }
 
+        /// <summary>
+        /// Pulling the 排行榜 tab down: the shown leaderboard again from the first page, unless a page is on its way. The
+        /// first pages kept for the other leaderboards are dropped too, so each is read again when picked.
+        /// </summary>
+        private void RefreshRecords()
+        {
+            if (_details == null || _recordLoad != null || !MayRefresh(_session, RecordsList)) return;
+            _firstRecords.Clear();
+            RestartRecords();
+        }
+
         private void StartRecords()
         {
             if (_recordLoad != null || _recordCount > 0 || _recordPage > 0)
@@ -1138,6 +1184,7 @@ namespace OpenSekai.App.UI
             }
 
             _recordsStatus.ShowLoading("正在加载排行榜…");
+            _session.MarkAsked(RecordsList);
             LoadRecords();
         }
 
@@ -1283,6 +1330,13 @@ namespace OpenSekai.App.UI
                 child.SetActive(false);
                 UnityEngine.Object.Destroy(child);
             }
+        }
+
+        /// <summary>A finished load's source, disposed without cancelling.</summary>
+        private static void Release(ref CancellationTokenSource source)
+        {
+            source?.Dispose();
+            source = null;
         }
 
         private static void Cancel(ref CancellationTokenSource source)

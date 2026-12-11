@@ -248,15 +248,18 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             "HTTP/1.1 302 Found\r\nLocation: " + location + "\r\nContent-Length: 0\r\n\r\n";
 
         /// <summary>An HTTP/1.1 server on a loopback port that answers each request from its path and closes.</summary>
-        private sealed class LocalServer : IDisposable
+        internal sealed class LocalServer : IDisposable
         {
             private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
             private readonly Func<string, string> _answer;
+            private readonly bool _wholeHead;
             private int _requests;
 
-            internal LocalServer(Func<string, string> answer)
+            /// <param name="wholeHead">Give <paramref name="answer"/> the request line and headers rather than the path alone.</param>
+            internal LocalServer(Func<string, string> answer, bool wholeHead = false)
             {
                 _answer = answer;
+                _wholeHead = wholeHead;
                 _listener.Start();
                 Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
                 new Thread(Serve) { IsBackground = true }.Start();
@@ -283,7 +286,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                         string head = Encoding.ASCII.GetString(buffer, 0, read);
                         string path = head.Split(' ').Length > 1 ? head.Split(' ')[1] : "/";
                         Interlocked.Increment(ref _requests);
-                        string answer = _answer(path);
+                        string answer = _answer(_wholeHead ? head : path);
                         answer = answer.Replace("\r\n\r\n", "\r\nConnection: close\r\n\r\n");
                         byte[] bytes = Encoding.ASCII.GetBytes(answer);
                         stream.Write(bytes, 0, bytes.Length);

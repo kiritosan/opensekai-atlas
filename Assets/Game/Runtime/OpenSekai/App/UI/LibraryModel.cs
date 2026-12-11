@@ -291,8 +291,16 @@ namespace OpenSekai.App.UI
             {
                 return null;
             }
-            return history.TryGetValue(key, out CustomMusicScorePlayHistorySummary summary) ? summary : null;
+            // A copy of a chart another server also serves shares that chart's summary (SameChart); a history read
+            // before the game learned so still keeps it under the score key.
+            return history.TryGetValue(CustomMusicScorePlayHistoryStorage.SummaryKeyOf(key), out CustomMusicScorePlayHistorySummary summary)
+                || history.TryGetValue(key, out summary) ? summary : null;
         }
+
+        /// <summary>Whether <paramref name="summaryKey"/>, as <see cref="CustomMusicScorePlayHistoryStorage.Recorded"/> names it, is this package's.</summary>
+        internal static bool HasSummaryKey(SongPackageItem item, string summaryKey) =>
+            !string.IsNullOrEmpty(item?.ScoreKey) && (string.Equals(item.ScoreKey, summaryKey, StringComparison.Ordinal)
+                || string.Equals(CustomMusicScorePlayHistoryStorage.SummaryKeyOf(item.ScoreKey), summaryKey, StringComparison.Ordinal));
 
         private bool MatchesSearch(SongPackageItem item)
         {

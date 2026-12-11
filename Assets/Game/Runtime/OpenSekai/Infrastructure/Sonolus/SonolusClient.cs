@@ -81,6 +81,28 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
     }
 
+    /// <summary>What a range request brought back: some bytes of a resource and where they start in it.</summary>
+    internal readonly struct SonolusRange
+    {
+        internal SonolusRange(byte[] bytes, long start, long total)
+        {
+            Bytes = bytes;
+            Start = start;
+            Total = total;
+        }
+
+        internal byte[] Bytes { get; }
+
+        /// <summary>Where <see cref="Bytes"/> start in the resource: 0 for a server that sent the whole of it.</summary>
+        internal long Start { get; }
+
+        /// <summary>The whole resource's length; -1 when the server did not say.</summary>
+        internal long Total { get; }
+
+        /// <summary>Whether these bytes run to the end of the resource.</summary>
+        internal bool ReachesEnd => Total >= 0 && Start + Bytes.Length >= Total;
+    }
+
     /// <summary>
     /// Reads a Sonolus server's level endpoints anonymously: the server card, the level home page
     /// with its sections and search forms, paged lists and searches, one level's details, its
@@ -123,6 +145,66 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         public SonolusServerAddress Address { get; }
 
+        private IReadOnlyList<KeyValuePair<string, string>> _configuration = Array.Empty<KeyValuePair<string, string>>();
+
+        /// <summary>
+        /// The server settings the player chose, sent with every API request this client makes except <c>/info</c>
+        /// (so the settings card can always be read, whatever was saved) and file downloads, as the Sonolus app does. A
+        /// parameter the request names itself wins. Setting different values forgets the kept level details, since the
+        /// server may answer differently; setting the same ones changes nothing.
+        /// </summary>
+        internal IReadOnlyList<KeyValuePair<string, string>> Configuration
+        {
+            get => _configuration;
+            set
+            {
+                IReadOnlyList<KeyValuePair<string, string>> next = value ?? Array.Empty<KeyValuePair<string, string>>();
+                if (SameFields(_configuration, next)) return;
+                _configuration = next;
+                _details.Clear();
+            }
+        }
+
+        /// <summary>
+        /// Characters the server settings may add to each request's query at most, escaped. The fields, their defaults
+        /// and their choices all come from the server, so without a limit one card could make every later request too
+        /// long to send.
+        /// </summary>
+        internal const int MAX_CONFIGURATION_QUERY = 2048;
+
+        internal const string CONFIGURATION_TOO_LONG = "服务器设置太长，没有保存。请少改几项后再试。";
+
+        /// <summary>Whether <paramref name="fields"/> stay within <see cref="MAX_CONFIGURATION_QUERY"/> once escaped.</summary>
+        internal static bool FitsConfiguration(IReadOnlyList<KeyValuePair<string, string>> fields)
+        {
+            long length = 0;
+            foreach (KeyValuePair<string, string> field in fields)
+            {
+                // A field this long cannot fit; it is not escaped to find out.
+                length += (field.Key?.Length ?? 0) + (field.Value?.Length ?? 0) + 2;
+                if (length > MAX_CONFIGURATION_QUERY) return false;
+            }
+
+            length = 0;
+            foreach (KeyValuePair<string, string> field in fields)
+            {
+                length += Uri.EscapeDataString(field.Key ?? string.Empty).Length + Uri.EscapeDataString(field.Value ?? string.Empty).Length + 2;
+            }
+
+            return length <= MAX_CONFIGURATION_QUERY;
+        }
+
+        internal static bool SameFields(IReadOnlyList<KeyValuePair<string, string>> a, IReadOnlyList<KeyValuePair<string, string>> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (a[i].Key != b[i].Key || a[i].Value != b[i].Value) return false;
+            }
+
+            return true;
+        }
+
 #if UNITY_EDITOR
         /// <summary>
         /// Installed by the editor's sample content: gives the local file that answers a request, or
@@ -133,12 +215,93 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         public async UniTask<SonolusServerInfo> GetServerInfoAsync(CancellationToken cancellationToken)
         {
-            return SonolusServerInfo.From(await GetJsonAsync("/info", null, cancellationToken)) ?? throw SonolusException.NotSonolusData();
+            return SonolusServerInfo.From(await GetServerCardAsync(cancellationToken));
+        }
+
+        /// <summary>
+        /// <c>/info</c> as the server list keeps it (<see cref="SonolusServerInfo.CardOf"/>). Asked when a server is
+        /// added, and once for a server saved before cards were kept; never with the server settings, so it can always be
+        /// read whatever was saved.
+        /// </summary>
+        public async UniTask<JObject> GetServerCardAsync(CancellationToken cancellationToken)
+        {
+            return SonolusServerInfo.CardOf(await GetJsonAsync("/info", null, cancellationToken, sendConfiguration: false))
+                ?? throw SonolusException.NotSonolusData();
         }
 
         public async UniTask<SonolusLevelsInfo> GetLevelsInfoAsync(CancellationToken cancellationToken)
         {
             return SonolusLevelsInfo.From(await GetJsonAsync("/levels/info", null, cancellationToken));
+        }
+
+        /// <summary>
+        /// The posts a server leads with, for the announcements page, beside its card (<paramref name="info"/>, read
+        /// already), and only when the card offers posts: one request, <c>/posts/info</c>, whose #ANNOUNCEMENT section
+        /// it takes when it has one, else its first post section. A server without that page (UntitledCharts answers it
+        /// 422) is asked for the first page of <c>/posts/list</c> instead, once, and the answer says so
+        /// (<see cref="SonolusAnnouncements.FoundPostsList"/>, whether or not the list could be read) so the card can
+        /// remember it; a card that remembers it
+        /// (<see cref="SonolusServerInfo.PostsFromList"/>) asks the list alone. Any other failure, or an empty answer,
+        /// asks nothing more: the card stays standing with <see cref="SonolusAnnouncements.PostsError"/> set, and the
+        /// player's refresh is the only retry.
+        /// </summary>
+        public async UniTask<SonolusAnnouncements> GetAnnouncementsAsync(SonolusServerInfo info, CancellationToken cancellationToken)
+        {
+            if (info == null) throw new ArgumentNullException(nameof(info));
+            if (!info.HasPosts)
+            {
+                return new SonolusAnnouncements(info, null, null);
+            }
+
+            try
+            {
+                if (info.PostsFromList)
+                {
+                    return new SonolusAnnouncements(info, await GetPostListAsync(cancellationToken), null);
+                }
+
+                JToken home;
+                try
+                {
+                    home = await GetJsonAsync("/posts/info", null, cancellationToken, redirects: 0);
+                }
+                catch (SonolusException exception) when (!exception.IsLocalRefusal && (exception.Status == 404 || exception.Status == 422))
+                {
+                    // Remembered even when the list fails too: the post home page is not asked again either way.
+                    try
+                    {
+                        return new SonolusAnnouncements(info, await GetPostListAsync(cancellationToken), null, foundPostsList: true);
+                    }
+                    catch (SonolusException listException)
+                    {
+                        return new SonolusAnnouncements(info, null, listException.Message, foundPostsList: true);
+                    }
+                }
+
+                return new SonolusAnnouncements(info, SonolusAnnouncements.PostsOf(home), null);
+            }
+            catch (SonolusException exception)
+            {
+                return new SonolusAnnouncements(info, null, exception.Message);
+            }
+        }
+
+        private async UniTask<IReadOnlyList<SonolusPost>> GetPostListAsync(CancellationToken cancellationToken)
+        {
+            var parameters = new List<KeyValuePair<string, string>>();
+            AddPaging(parameters, 0, null);
+            JToken list = await GetJsonAsync("/posts/list", parameters, cancellationToken, redirects: 0);
+            return SonolusPost.ListFrom(list is JObject value ? value["items"] : null, SonolusAnnouncements.MAX_POSTS);
+        }
+
+        /// <summary>
+        /// A post's text. Only the answer's shape is checked: a name that differs from <paramref name="name"/> is no
+        /// reason to throw away what was read, since asking again would only get the same answer.
+        /// </summary>
+        public async UniTask<SonolusPostDetails> GetPostAsync(string name, CancellationToken cancellationToken)
+        {
+            return SonolusPostDetails.From(await GetJsonAsync("/posts/" + Escape(name), null, cancellationToken, redirects: 0))
+                ?? throw SonolusException.InvalidResponse("服务器返回的公告内容无效。");
         }
 
         /// <param name="query">Search parameters (<c>type</c> and the form's fields); null lists everything.</param>
@@ -288,6 +451,76 @@ namespace OpenSekai.Infrastructure.Sonolus
         }
 
         /// <summary>
+        /// Asks for the bytes of a resource from <paramref name="from"/> to <paramref name="to"/> (inclusive; -1 for the
+        /// rest). A server that ignores the range answers with the whole resource, which comes back as it is, so
+        /// <see cref="SonolusRange.Start"/> says which one arrived. <paramref name="maxBytes"/> limits either answer.
+        /// </summary>
+        internal async UniTask<SonolusRange> DownloadRangeAsync(
+            SonolusSrl resource, long from, long to, long maxBytes, CancellationToken cancellationToken)
+        {
+            string url = resource != null ? Address.Resolve(resource.Url) : null;
+            if (url == null)
+            {
+                throw new SonolusException("服务器没有提供该资源，或资源地址不是 HTTPS。");
+            }
+
+            string range = "bytes=" + from.ToString(CultureInfo.InvariantCulture) + "-"
+                + (to >= 0 ? to.ToString(CultureInfo.InvariantCulture) : "");
+            using UnityWebRequest request = await SendAsync(url, hop =>
+            {
+                UnityWebRequest get = UnityWebRequest.Get(hop);
+                get.timeout = DOWNLOAD_TIMEOUT_SECONDS;
+                get.SetRequestHeader("Range", range);
+                return get;
+            }, maxBytes, null, cancellationToken);
+            byte[] data = request.downloadHandler.data ?? Array.Empty<byte>();
+            if (request.responseCode != 206)
+            {
+                return new SonolusRange(data, 0, data.Length);
+            }
+
+            if (!TryParseContentRange(request.GetResponseHeader("Content-Range"), out long start, out long end, out long total)
+                || start != from || end - start + 1 != data.Length)
+            {
+                throw SonolusException.InvalidResponse("服务器返回的分段与请求不符。");
+            }
+
+            return new SonolusRange(data, start, total);
+        }
+
+        /// <summary>Reads <c>bytes first-last/total</c>; the total is -1 when the server wrote <c>*</c>.</summary>
+        internal static bool TryParseContentRange(string header, out long start, out long end, out long total)
+        {
+            start = end = total = -1;
+            if (header == null || !header.StartsWith("bytes ", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string[] parts = header.Substring(6).Trim().Split('/');
+            if (parts.Length != 2)
+            {
+                return false;
+            }
+
+            string[] span = parts[0].Split('-');
+            if (span.Length != 2
+                || !long.TryParse(span[0], NumberStyles.None, CultureInfo.InvariantCulture, out start)
+                || !long.TryParse(span[1], NumberStyles.None, CultureInfo.InvariantCulture, out end)
+                || end < start)
+            {
+                return false;
+            }
+
+            if (parts[1] == "*")
+            {
+                return true;
+            }
+
+            return long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out total) && total > end;
+        }
+
+        /// <summary>
         /// Downloads a resource straight into <paramref name="path"/>, so large music is never held in managed memory.
         /// The file is removed when the download fails or is cancelled.
         /// </summary>
@@ -375,13 +608,32 @@ namespace OpenSekai.Infrastructure.Sonolus
             _ => AudioType.UNKNOWN
         };
 
+        private static bool Names(List<KeyValuePair<string, string>> parameters, string key)
+        {
+            foreach (KeyValuePair<string, string> parameter in parameters)
+            {
+                if (parameter.Key == key) return true;
+            }
+
+            return false;
+        }
+
         private async UniTask<JToken> GetJsonAsync(
-            string path, List<KeyValuePair<string, string>> query, CancellationToken cancellationToken, long maxBytes = MAX_JSON_BYTES)
+            string path, List<KeyValuePair<string, string>> query, CancellationToken cancellationToken, long maxBytes = MAX_JSON_BYTES,
+            bool sendConfiguration = true, int redirects = MAX_REDIRECTS)
         {
             var parameters = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("localization", LOCALIZATION) };
             if (query != null)
             {
                 parameters.AddRange(query);
+            }
+
+            if (sendConfiguration)
+            {
+                foreach (KeyValuePair<string, string> setting in _configuration)
+                {
+                    if (!Names(parameters, setting.Key)) parameters.Add(setting);
+                }
             }
 
             string url = Address.Endpoint(path, parameters);
@@ -391,7 +643,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 get.timeout = JSON_TIMEOUT_SECONDS;
                 get.SetRequestHeader("Accept", "application/json");
                 return get;
-            }, maxBytes, null, cancellationToken);
+            }, maxBytes, null, cancellationToken, redirects: redirects);
             string text = request.downloadHandler.text;
             try
             {
@@ -407,13 +659,15 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// Sends a GET made by <paramref name="create"/> for <paramref name="url"/> and returns the request that
         /// answered, for the caller to read and dispose. Redirects are followed here, not by Unity (P2-3): each hop is
         /// a request of its own through the gate of the host it goes to, so a CDN a server sends us to keeps its own
-        /// concurrency and rate, and a 429 or 503 pauses the host that sent it. At most <see cref="MAX_REDIRECTS"/>
-        /// hops, and never from HTTPS to plain HTTP.
+        /// concurrency and rate, and a 429 or 503 pauses the host that sent it. At most <paramref name="redirects"/>
+        /// hops (<see cref="MAX_REDIRECTS"/> unless the caller allows fewer), never one back to an address already asked
+        /// on the way, and never from HTTPS to plain HTTP.
         /// </summary>
         internal static async UniTask<UnityWebRequest> SendAsync(
             string url, Func<string, UnityWebRequest> create, long maxBytes, Action<float> progress,
-            CancellationToken cancellationToken, SonolusRequestGate gate = null)
+            CancellationToken cancellationToken, SonolusRequestGate gate = null, int redirects = MAX_REDIRECTS)
         {
+            var visited = new HashSet<string>(StringComparer.Ordinal) { url };
             gate ??= SonolusRequestGate.Shared;
             // One allowance for the whole download, not one per hop: the bytes and the time a request may take are
             // shared by every redirect it goes through. (The editor's curl backend ends a redirect hop at its headers,
@@ -435,7 +689,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                         return request;
                     }
 
-                    if (hops == MAX_REDIRECTS)
+                    if (hops >= Math.Min(redirects, MAX_REDIRECTS) || !visited.Add(next))
                     {
                         throw SonolusException.InvalidResponse("服务器重定向次数过多。");
                     }
@@ -665,6 +919,12 @@ namespace OpenSekai.Infrastructure.Sonolus
             if (string.IsNullOrEmpty(value))
             {
                 throw new SonolusException("谱面名称为空。");
+            }
+
+            // EscapeDataString keeps dots, and a path segment of "." or ".." would lead the request to another route.
+            if (value == "." || value == "..")
+            {
+                throw SonolusException.InvalidResponse("服务器给出的名称无效。");
             }
 
             return Uri.EscapeDataString(value);

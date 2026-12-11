@@ -37,24 +37,44 @@ namespace OpenSekai.App.Library
 		{
 			if (_summaries != null && IsSameFile(historyPath))
 			{
+				Regroup();
 				return _view;
 			}
 
+			_ = SameChart.Aliases; // Loaded before a rebuild folds with them.
 			_historyBytes = HistoryBytes(historyPath);
 			_summaries = ReadSnapshot(historyPath, _historyBytes) ?? Rebuild(historyPath, _historyBytes);
 			_view = new ReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary>(_summaries);
 			_path = historyPath;
+			_aliasRevision = -1;
+			Regroup();
 			return _view;
 		}
 
 		/// <summary>Folds the whole history file again and replaces the snapshot: the refresh button's resync.</summary>
 		internal IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> Reload(string historyPath)
 		{
+			_ = SameChart.Aliases;
 			_historyBytes = HistoryBytes(historyPath);
 			_summaries = Rebuild(historyPath, _historyBytes);
 			_view = new ReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary>(_summaries);
 			_path = historyPath;
+			_aliasRevision = SameChart.Revision;
 			return _view;
+		}
+
+		private int _aliasRevision = -1;
+
+		/// <summary>
+		/// Moves summaries kept under a score key into their chart's once the game has learned that score key is a copy
+		/// of a chart another server also serves (SameChart): a snapshot saved before, or a run recorded before chart keys.
+		/// </summary>
+		private void Regroup()
+		{
+			var aliases = SameChart.Aliases;
+			if (_aliasRevision == SameChart.Revision) return;
+			_aliasRevision = SameChart.Revision;
+			CustomMusicScorePlayHistoryStorage.Regroup(_summaries, aliases);
 		}
 
 		/// <summary>

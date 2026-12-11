@@ -46,6 +46,27 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         }
 
         [Test]
+        public void AFirstPartIsKeptApartUntilTheWholeClipIsStored()
+        {
+            var cache = new SonolusPreviewCache(_root);
+            byte[] whole = { 1, 2, 3, 4 };
+            var clip = new SonolusSrl(SonolusLevelInstaller.Sha1Hex(whole), "/preview/a");
+            Assert.That(cache.FindPart(_server, clip), Is.Null);
+
+            string part = cache.StorePart(_server, clip, new byte[] { 1, 2, 9 }, 2, ".mp3");
+            Assert.That(File.ReadAllBytes(part), Is.EqualTo(new byte[] { 1, 2 }), "only the bytes that came in");
+            Assert.That(cache.FindPart(_server, clip), Is.EqualTo(part));
+            Assert.That(cache.Find(_server, clip), Is.Null, "a part is not the clip");
+            Assert.That(cache.FindPart(_server, new SonolusSrl(clip.Hash, "/preview/b")), Is.Null,
+                "a part cannot be checked against the SHA-1, so it is not shared by another URL");
+
+            string stored = cache.Store(_server, clip, whole, ".mp3");
+            Assert.That(cache.Find(_server, clip), Is.EqualTo(stored));
+            Assert.That(cache.FindPart(_server, clip), Is.Null, "storing the whole clip removes its part");
+            Assert.That(File.Exists(part), Is.False);
+        }
+
+        [Test]
         public void AClipThatMatchesItsSha1IsSharedByEveryUrlServingIt()
         {
             var cache = new SonolusPreviewCache(_root);

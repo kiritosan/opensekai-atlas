@@ -56,7 +56,23 @@ namespace OpenSekai.Infrastructure.Packages
 		{
 			SongPackageStorage.RejectReparsePoint(RootDirectory);
 			Directory.CreateDirectory(RootDirectory);
-			return _cache.Items();
+			return LearnSameCharts(_cache.Items());
+		}
+
+		private IReadOnlyList<SongPackageItem> _learnedFrom;
+
+		/// <summary>
+		/// Lets the installed Sbuga and sekai.best copies tell which score keys are one chart (SameChart), once for each
+		/// new list: the plays recorded before chart keys find their chart through them. Only the app's own library.
+		/// </summary>
+		private IReadOnlyList<SongPackageItem> LearnSameCharts(IReadOnlyList<SongPackageItem> items)
+		{
+			if (ReferenceEquals(this, _shared) && !ReferenceEquals(items, _learnedFrom) && Cysharp.Threading.Tasks.PlayerLoopHelper.IsMainThread)
+			{
+				_learnedFrom = items;
+				SameChart.LearnInstalled(items);
+			}
+			return items;
 		}
 
 		/// <summary>Walks every package folder again and replaces the cache: the refresh button's resync.</summary>
@@ -65,7 +81,7 @@ namespace OpenSekai.Infrastructure.Packages
 			SongPackageStorage.RejectReparsePoint(RootDirectory);
 			Directory.CreateDirectory(RootDirectory);
 			_cache.Rescan();
-			return _cache.Items();
+			return LearnSameCharts(_cache.Items());
 		}
 
 		/// <summary>Cached packages whose audio still needs its loudness measured, newest first.</summary>

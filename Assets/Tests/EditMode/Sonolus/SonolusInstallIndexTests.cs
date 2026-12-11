@@ -51,7 +51,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(key, Is.EqualTo(ChartRankCache.SonolusKey(server, name)));
             try
             {
-                await CreateInstaller().RestoreSbugaRankAsync(server, name, package);
+                await CreateInstaller().RestoreServerRankAsync(server, name, package);
                 var restored = ChartRankCache.Read(key);
                 Assert.That(restored.Matches(SongPackageHash.Compute(package.ScorePath), 30), Is.True);
                 File.AppendAllText(package.ScorePath, " ");
@@ -59,6 +59,45 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             }
             finally
             {
+                File.Delete(Path.Combine(UnityEngine.Application.persistentDataPath, "ChartRanks", key + ".json"));
+            }
+        });
+
+        [UnityTest]
+        public IEnumerator ExistingSekaiBestDownloadRestoresRankByItsDataAddress() => UniTask.ToCoroutine(async () =>
+        {
+            // sonolus.sekai.best declares no SHA-1 for its data; the address names the level and its engine's version.
+            var server = SonolusServerAddress.Parse("sonolus.sekai.best");
+            string music = "9" + new System.Random().Next(10000000, 99999999);
+            string name = "sekai-best-" + music + "-1-master";
+            string stage = StagePackage(withCover: false);
+            var item = LevelJson(name: name);
+            item["rating"] = 30;
+            item["data"] = new JObject { ["url"] = "/sonolus/levels/" + name + "/data?next-sekai-2.17.1" };
+            var source = new JObject { ["server"] = server.BaseUrl, ["name"] = name, ["details"] = new JObject { ["item"] = item } };
+            File.WriteAllText(Path.Combine(stage, SonolusLevelInstaller.SOURCE_FILE_NAME), source.ToString());
+            var package = CreateInstaller().PublishPackage(stage, server, SonolusLevel.From(item));
+            string key = ChartRankCache.Key(SongPackageSource.Read(package));
+            Assert.That(key, Is.EqualTo(ChartRankCache.SonolusKey(server, name)));
+            string previousAliases = SameChart.FilePath;
+            SameChart.FilePath = Path.Combine(_root, "SameCharts.json");
+            try
+            {
+                await CreateInstaller().RestoreServerRankAsync(server, name, package);
+                string scoreKey = SongPackageHash.Compute(package.ScorePath);
+                Assert.That(ChartRankCache.Read(key).Matches(scoreKey, 30), Is.True);
+                Assert.That(SameChart.Aliases[scoreKey], Is.EqualTo("pjsk-" + music + "-master"));
+
+                // A saved level whose data moved is not the level this copy was installed from.
+                ChartRankCache.Forget(key);
+                item["data"]["url"] = "/sonolus/levels/" + name + "/data?next-sekai-2.18.0";
+                File.WriteAllText(Path.Combine(package.RootDirectory, SonolusLevelInstaller.SOURCE_FILE_NAME), source.ToString());
+                await CreateInstaller().RestoreServerRankAsync(server, name, package);
+                Assert.That(ChartRankCache.Read(key), Is.Null);
+            }
+            finally
+            {
+                SameChart.FilePath = previousAliases;
                 File.Delete(Path.Combine(UnityEngine.Application.persistentDataPath, "ChartRanks", key + ".json"));
             }
         });

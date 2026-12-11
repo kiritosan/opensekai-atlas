@@ -219,8 +219,8 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            _browser.RefreshLabels(item => string.Equals(item.ScoreKey, scoreKey, StringComparison.Ordinal));
-            if (_selected != null && string.Equals(_selected.ScoreKey, scoreKey, StringComparison.Ordinal))
+            _browser.RefreshLabels(item => LibraryModel.HasSummaryKey(item, scoreKey));
+            if (LibraryModel.HasSummaryKey(_selected, scoreKey))
             {
                 _detail.ShowScore(_selected, LibraryModel.SummaryOf(_selected, _state.History));
             }

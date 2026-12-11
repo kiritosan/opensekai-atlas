@@ -49,9 +49,9 @@ namespace OpenSekai.Infrastructure.Packages
         {
             string key = ChartRankCache.Key(source);
             var known = ChartRankCache.Read(key);
-            if (known != null || key == null || !key.StartsWith("sbuga-", StringComparison.Ordinal)) return known;
+            if (known != null || !ChartRankCache.IsEveryLevelKey(key)) return known;
             if (SonolusServerAddress.TryParse(source.SonolusLevelUrl, out var server, out var name, out _))
-                await SonolusLevelInstaller.Shared.RestoreSbugaRankAsync(server, name, package);
+                await SonolusLevelInstaller.Shared.RestoreServerRankAsync(server, name, package);
             return ChartRankCache.Read(key);
         }
 
@@ -132,7 +132,9 @@ namespace OpenSekai.Infrastructure.Packages
                 string verified = await VerifyLocalAsync(package, details.Level);
                 if (verified == null && known?.DataHash != null && known.DataHash == details.Level.Data?.Hash)
                     verified = known.ScoreKey;
-                return ChartRankCache.FromLevel(address, details.Level, verified);
+                var verdict = ChartRankCache.FromLevel(address, details.Level, verified);
+                SameChart.Learn(address, name, verdict);
+                return verdict;
             }
             catch (SonolusException e) when (readingDetails && (e.Status == 404 || e.Status == 410))
             {

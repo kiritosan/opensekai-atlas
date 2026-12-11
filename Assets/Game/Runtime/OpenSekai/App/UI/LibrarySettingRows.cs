@@ -148,13 +148,13 @@ namespace OpenSekai.App.UI
 
             /// <summary>
             /// Next line of the group without a label, <paramref name="height"/> tall, for a control of its own;
-            /// the group grows to hold it.
+            /// the group grows to hold it. Without <paramref name="withDivider"/> it reads as part of the line above.
             /// </summary>
-            internal RectTransform AddBlock(string name, float height)
+            internal RectTransform AddBlock(string name, float height, bool withDivider = true)
             {
                 RectTransform block = LibraryUi.CreateRect("Block-" + name, _group);
                 LibraryWidgets.TopStrip(block, 0f, 0f, _height, height);
-                if (_count > 0)
+                if (_count > 0 && withDivider)
                 {
                     Image divider = LibraryUi.CreateImage("Divider", block, LibraryTheme.Colors.Hairline);
                     divider.raycastTarget = false;
@@ -187,6 +187,37 @@ namespace OpenSekai.App.UI
         }
 
         // ------------------------------------------------------------------ controls
+
+        /// <summary>
+        /// A muted note under the line added last (what a setting does), wrapped to the group's width; the group
+        /// grows to hold all of it. Nothing is added for empty text.
+        /// </summary>
+        internal TextMeshProUGUI AddNote(Section section, string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return null;
+            }
+
+            const float BOTTOM = 8f;
+            RectTransform block = section.AddBlock("Note", 0f, withDivider: false);
+            TextMeshProUGUI note = LibraryWidgets.Label("Note", block, string.Empty, LibraryTheme.FontSize.CAPTION,
+                LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.TopLeft);
+            note.richText = !PlainText;
+            note.textWrappingMode = TextWrappingModes.Normal;
+            note.overflowMode = TextOverflowModes.Overflow;
+            note.text = text.Trim();
+            // Measured, not laid out: the card is still hidden while it is built. A preferred height stops at the last
+            // line's glyphs; the rest of that line's box (a full line less one glyph) is added back so the note never
+            // reaches the row below.
+            float width = Mathf.Max(1f, block.rect.width - LABEL_INSET * 2f);
+            float glyph = note.GetPreferredValues("X", width, 0f).y;
+            float line = note.GetPreferredValues("X\nX", width, 0f).y - glyph;
+            float height = Mathf.Ceil(note.GetPreferredValues(note.text, width, 0f).y + Mathf.Max(0f, line - glyph));
+            LibraryWidgets.TopStrip(note.rectTransform, LABEL_INSET, LABEL_INSET, 0f, height);
+            section.ExtendLastRow(height + BOTTOM);
+            return note;
+        }
 
         /// <summary>On/off switch; the whole line toggles it.</summary>
         internal void AddSwitch(Section section, string label, Func<bool> get, Action<bool> set)

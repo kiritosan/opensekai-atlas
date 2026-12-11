@@ -34,7 +34,7 @@
 
 Ranked 谱面的成绩可以计入 Best 30 和 Ranking Score。下面这些谱面已经**自动**是 Ranked，不需要申请：
 
-- sonolus.sbuga.com 上的全部谱面
+- sonolus.sbuga.com 和 sonolus.sekai.best 上的全部谱面
 - opensekai.com 标为「上架」的谱面
 - UntitledCharts 评为 Staff Pick 或 Spotlight 的谱面
 

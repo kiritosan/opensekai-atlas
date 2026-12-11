@@ -12,6 +12,14 @@ namespace OpenSekai.App.UI
     internal sealed class UiToast
     {
         private const float HEIGHT = 64f;
+        private const float TEXT_LEFT = 70f;
+        private const float TEXT_RIGHT = 30f;
+        private const float PADDING = 18f;
+        internal const float WRAP_WIDTH = 1000f;
+        private const float TOP_MARGIN = 40f;
+        private const float HOLD_BASE = 1f;
+        private const float HOLD_PER_LINE = 2f;
+        private const float HOLD_MAX = 10f;
 
         private readonly RectTransform _toast;
         private readonly CanvasGroup _group;
@@ -40,10 +48,15 @@ namespace OpenSekai.App.UI
                 "Text", _toast, string.Empty, 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Normal, TextAlignmentOptions.Left);
             // Messages quote server and package names; no toast uses markup of its own (P3-23).
             _text.richText = false;
-            LibraryWidgets.Inset(_text.rectTransform, 70f, 0f, 30f, 0f);
+            LibraryWidgets.Inset(_text.rectTransform, TEXT_LEFT, 0f, TEXT_RIGHT, 0f);
             _toast.gameObject.SetActive(false);
         }
 
+        /// <summary>
+        /// A short message is one pill as wide as its text. A longer one, or one with lines of its own, wraps in a
+        /// taller card at most <see cref="WRAP_WIDTH"/> wide, so a long error is read in full instead of cut off,
+        /// and it stays up a little longer for each extra line.
+        /// </summary>
         internal void Show(string message, float hold = HomeTheme.Motion.TOAST)
         {
             if (string.IsNullOrEmpty(message))
@@ -54,8 +67,28 @@ namespace OpenSekai.App.UI
             _text.text = message;
             RectTransform parent = (RectTransform)_toast.parent;
             float maxWidth = parent.rect.width > 0f ? parent.rect.width - 96f : 1600f;
-            float width = Mathf.Min(maxWidth, Mathf.Ceil(_text.GetPreferredValues(message).x) + 112f);
-            _toast.sizeDelta = new Vector2(width, HEIGHT);
+            float wrapWidth = Mathf.Min(WRAP_WIDTH, maxWidth);
+            float oneLine = Mathf.Ceil(_text.GetPreferredValues(message).x) + 112f;
+            float width = Mathf.Min(wrapWidth, oneLine);
+            float height = HEIGHT;
+            bool wrap = oneLine > wrapWidth || message.IndexOf('\n') >= 0;
+            _text.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+            if (wrap)
+            {
+                float line = LineHeight(width - TEXT_LEFT - TEXT_RIGHT, out float glyph);
+                float text = Mathf.Ceil(_text.GetPreferredValues(message, width - TEXT_LEFT - TEXT_RIGHT, 0f).y + Mathf.Max(0f, line - glyph));
+                height = Mathf.Max(HEIGHT, text + PADDING * 2f);
+                // A message too long for the space above the toast ends in "…" rather than running off the top.
+                float room = parent.rect.height > 0f ? parent.rect.height - _bottom - TOP_MARGIN : float.MaxValue;
+                height = Mathf.Min(height, Mathf.Max(HEIGHT, room));
+                int lines = line > 0f ? Mathf.RoundToInt(text / line) : 1;
+                if (lines > 1)
+                {
+                    hold = Mathf.Max(hold, Mathf.Min(HOLD_MAX, HOLD_BASE + lines * HOLD_PER_LINE));
+                }
+            }
+
+            _toast.sizeDelta = new Vector2(width, height);
             _motion.TryCancel();
             _motion = LMotion.Create(0f, hold + 0.6f, hold + 0.6f)
                 .WithScheduler(HomeMotion.Scheduler)
@@ -68,6 +101,13 @@ namespace OpenSekai.App.UI
                 });
             _toast.gameObject.SetActive(true);
             _toast.SetAsLastSibling();
+        }
+
+        // A preferred height stops at the last line's glyphs; the caller adds back the rest of that line's box.
+        private float LineHeight(float width, out float glyph)
+        {
+            glyph = _text.GetPreferredValues("X", width, 0f).y;
+            return _text.GetPreferredValues("X\nX", width, 0f).y - glyph;
         }
 
         internal void Hide()

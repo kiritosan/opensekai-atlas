@@ -125,10 +125,65 @@ namespace OpenSekai.App.UI
                 ?? Guid.NewGuid().ToString("N");
             string path = Path.Combine(Directory, name + extension);
             AtomicFile.Write(path, temporary => File.WriteAllBytes(temporary, bytes));
+            DeletePart(server, resource);
 
             Trim(path);
             return path;
         }
+
+        /// <summary>
+        /// The first part of a clip kept while the rest is not yet downloaded, marked as just used; null when there is
+        /// none. Kept under the clip's own name, as it cannot be checked against a SHA-1.
+        /// </summary>
+        internal string FindPart(SonolusServerAddress server, SonolusSrl resource) => FindNamed(PartNameOf(server, resource));
+
+        /// <summary>
+        /// Writes the first <paramref name="length"/> bytes of a clip as its part, replacing a shorter one, and trims the
+        /// cache. Returns its path, or null when the clip has no name.
+        /// </summary>
+        internal string StorePart(SonolusServerAddress server, SonolusSrl resource, byte[] bytes, int length, string extension)
+        {
+            string name = PartNameOf(server, resource);
+            if (name == null)
+            {
+                return null;
+            }
+
+            DeletePart(server, resource);
+            string path = Path.Combine(Directory, name + extension);
+            AtomicFile.Write(path, temporary =>
+            {
+                using FileStream file = File.Create(temporary);
+                file.Write(bytes, 0, length);
+            });
+            Trim(path);
+            return path;
+        }
+
+        /// <summary>Deletes the first part of a clip, if there is one and nothing is reading it.</summary>
+        internal void DeletePart(SonolusServerAddress server, SonolusSrl resource)
+        {
+            string name = PartNameOf(server, resource);
+            if (name == null)
+            {
+                return;
+            }
+
+            foreach (string extension in _extensions)
+            {
+                try
+                {
+                    File.Delete(Path.Combine(Directory, name + extension));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    // Still being played on a desktop: the trim takes it later.
+                }
+            }
+        }
+
+        private static string PartNameOf(SonolusServerAddress server, SonolusSrl resource) =>
+            NameOf(server, resource) is string name ? name + ".part" : null;
 
         /// <summary>Deletes the clips used longest ago until the folder fits <see cref="LimitBytes"/>, keeping <paramref name="keep"/>.</summary>
         internal void Trim(string keep)

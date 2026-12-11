@@ -100,6 +100,54 @@ namespace OpenSekai.Tests.PlayMode
             }
         }
 
+        // review-1 (2026-12-09) P1-4: saved server settings can be cleared from the edit card without asking the server,
+        // the way out when the settings card itself cannot be read.
+        [UnityTest]
+        public IEnumerator SavedServerSettingsAreClearedFromTheEditCardWithoutARequest()
+        {
+            var screen = ServerScreen.Create();
+            var registry = new ServerRegistry(_root);
+            screen.Registry = registry;
+            ServerEntry entry = registry.TryAdd(ServerKind.Sonolus, "Coconut", "https://coconut.sonolus.com/next-sekai", out string error);
+            Assert.That(registry.TrySaveConfiguration(entry, new[]
+            {
+                new KeyValuePair<string, string>("type", SonolusSearch.CONFIGURATION_TYPE),
+                new KeyValuePair<string, string>("levelbg", "black")
+            }, out error), Is.True, error);
+            var add = new ServerAddPanel(screen, null);
+            var asked = new List<string>();
+            Func<string, string> previous = SonolusClient.CaptureResponder;
+            SonolusClient.CaptureResponder = url =>
+            {
+                asked.Add(url);
+                return null;
+            };
+            try
+            {
+                screen.SetPresented(true, false);
+                Transform addRoot = screen.ModalLayer.Cast<Transform>().Last(child => child.name == "AddServer");
+                add.OpenEdit(entry);
+                yield return null;
+                Assert.That(add.CanClearSettings, Is.True);
+
+                ButtonIn(addRoot, "ClearSettings").onClick.Invoke();
+                Assert.That(entry.Configuration, Is.Null);
+                Assert.That(new ServerRegistry(_root).Servers.Single().Configuration, Is.Null);
+                Assert.That(add.CanClearSettings, Is.False);
+                Assert.That(asked, Is.Empty);
+
+                add.Close();
+                add.OpenEdit(entry);
+                Assert.That(add.CanClearSettings, Is.False, "nothing saved, nothing to clear");
+            }
+            finally
+            {
+                SonolusClient.CaptureResponder = previous;
+                add.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
         // review-check 七: an /info whose buttons array is empty is a Sonolus server with no charts. The card says so
         // and adds nothing, instead of taking the address as a website.
         [UnityTest]

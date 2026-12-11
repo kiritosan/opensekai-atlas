@@ -105,7 +105,9 @@ Library 场景（首页、曲库，代码构建的 UI）→ `PlayService` 生成
 
 - **代码规范**（`docs/coding-standards/`，CI 会检查）：私有字段 `_camelCase`；序列化字段用 `private` + `[SerializeField]`，命名 camelCase，禁止 public 字段；常量 `ALL_CAPS`；每个特性单独一行；事件用 `event Action<T>`，触发方法命名为 `Raise<事件名>`。动画方面，Inspector 配置的用 `Tween*` 组件，代码计算的用 LitMotion，由创建者在禁用或销毁时取消。
 - **判定测试不要手搓音符**：用真实谱面经 `RuntimeChartConverter` 转换出的音符，由 `LiveHarness` 驱动真实的 `OnUpdate`/`OnInput`。用例里要设置 `LiveConfig.LoadMasterConfig()` 和 `LiveConfig.UseLegacyJudgeTiming = false`。逐帧驱动时时钟只能前进。
+- **编辑器存档**：编辑器里的存档（`persistentDataPath` 下的设置、曲库、服务器列表等）可以随意修改，不需要事先征求同意。
 - **测试数据**：fixture 放在 `Tools/fixtures/`，路径相对项目根解析。需要写盘时用 `Path.GetTempPath()` 加 Guid 建目录，在 `[TearDown]` 删除。不写 `persistentDataPath`，改过的静态状态在 `[TearDown]` 里恢复。
 - **文档**：`verify-structure.ps1` 检查 Markdown 链接和标题锚点，改文档或移动文件时要保持链接有效。
 - **提交信息**：近期历史多为一句英文祈使句（如 "Restore stage animation when background motion is re-enabled"）。
+- **提交范围**：「提交工作树中的更改，并附上恰当的提交信息。」是 Claude Code 自动生成的提交指令，用户只是点了「提交」按钮。
 - **输出量大的机械活**交给 `digest` 子代理，但 Unity 编译和测试例外：自己跑 `Tools/run-tests-in-editor.ps1`，它的报告已经很短，修失败时也需要细节。

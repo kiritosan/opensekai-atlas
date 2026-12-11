@@ -37,16 +37,24 @@ namespace OpenSekai.App.Library
     {
         private const int CAPACITY = 30;
         private static readonly IComparer<Best30Entry> _order = Comparer<Best30Entry>.Create(Compare);
+        private static readonly IReadOnlyDictionary<string, string> _noAliases = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, Best30Entry> _best = new(StringComparer.Ordinal);
         private readonly List<Best30Entry> _top = new(CAPACITY + 1);
         private long _total;
+        private readonly IReadOnlyDictionary<string, string> _aliases;
+
+        /// <param name="aliases">Score keys known to be one chart on two servers (SameChart); a run with a chart key needs none.</param>
+        internal Best30Index(IReadOnlyDictionary<string, string> aliases = null) => _aliases = aliases;
+
+        /// <summary>What a run counts toward: its chart, which copies of one chart on two servers share.</summary>
+        private string KeyOf(CustomMusicScorePlayHistoryRecord play) => CustomMusicScorePlayHistoryStorage.SummaryKeyOf(play, _aliases ?? _noAliases);
 
         internal Best30Snapshot Snapshot() => new(_total, _top.ToArray());
 
         internal RankingSettlement Evaluate(CustomMusicScorePlayHistoryRecord play, HistorySaveState state,
             RankingEligibility? exclusion = null, IReadOnlyList<string> unlocks = null)
         {
-            var before = Standing(play.ScoreKey);
+            var before = Standing(KeyOf(play));
             var eligibility = exclusion ?? Eligibility(play);
             var award = eligibility == RankingEligibility.Auto ? ClearAward.None : play.Award();
             long points = 0;
@@ -69,7 +77,7 @@ namespace OpenSekai.App.Library
                 });
             }
             return new RankingSettlement(play.RecordId, play.ScoreKey, eligibility, state, award, points,
-                before, Standing(play.ScoreKey), unlocks, coins);
+                before, Standing(KeyOf(play)), unlocks, coins);
         }
 
         private static RankingEligibility Eligibility(CustomMusicScorePlayHistoryRecord play)
@@ -98,12 +106,13 @@ namespace OpenSekai.App.Library
 
         private void Consider(Best30Entry entry)
         {
-            if (_best.TryGetValue(entry.Play.ScoreKey, out var previous))
+            string key = KeyOf(entry.Play);
+            if (_best.TryGetValue(key, out var previous))
             {
                 if (Compare(entry, previous) >= 0) return;
                 if (_top.Remove(previous)) _total -= previous.Points;
             }
-            _best[entry.Play.ScoreKey] = entry;
+            _best[key] = entry;
             int index = _top.BinarySearch(entry, _order);
             _top.Insert(index < 0 ? ~index : index, entry);
             _total += entry.Points;

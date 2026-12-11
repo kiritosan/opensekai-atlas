@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        以下谱面已经自动是 Ranked，不用申请：sonolus.sbuga.com 的全部谱面、opensekai.com 标为「上架」的谱面、UntitledCharts 带 Staff Pick 标签的谱面。
+        以下谱面已经自动是 Ranked，不用申请：sonolus.sbuga.com 和 sonolus.sekai.best 的全部谱面、opensekai.com 标为「上架」的谱面、UntitledCharts 带 Staff Pick 标签的谱面。
 
         提交后，机器人会自动读取谱面信息并回复。维护者审核通过后，谱面会加入收录名单，**下一个版本**起生效。
         收录只对申请时的谱面文件和等级有效：发布方替换谱面或改动等级后，收录会自动失效，需要重新申请。

@@ -83,11 +83,19 @@ namespace OpenSekai.Infrastructure.Packages
         internal static bool IsSbuga(SonolusServerAddress server) =>
             server?.Host is "sonolus.sbuga.com" or "sonolus.sbuga.com:443";
 
+        /// <summary>A server whose every level is Ranked: Sbuga and sonolus.sekai.best.</summary>
+        internal static bool RanksEveryLevel(SonolusServerAddress server) => IsSbuga(server) || SameChart.IsSekaiBest(server);
+
+        /// <summary>Whether the key is one of a server that ranks every level, whose verdict a saved level can restore.</summary>
+        internal static bool IsEveryLevelKey(string key) =>
+            key != null && (key.StartsWith("sbuga-", StringComparison.Ordinal) || key.StartsWith("sekaibest-", StringComparison.Ordinal));
+
         internal static string SonolusKey(SonolusServerAddress server, string name)
         {
-            if (!IsSbuga(server))
+            if (!RanksEveryLevel(server))
                 return UntitledKey(server, name) ?? (CommunityRanks.Find(server, name) != null ? Hashed("community-", server.Key, name) : null);
-            return string.IsNullOrWhiteSpace(name) ? null : Hashed("sbuga-", server.Prefix, name);
+            if (string.IsNullOrWhiteSpace(name)) return null;
+            return IsSbuga(server) ? Hashed("sbuga-", server.Prefix, name) : Hashed("sekaibest-", server.Prefix, name);
         }
 
         private static string Hashed(string tag, string server, string name)
@@ -98,7 +106,7 @@ namespace OpenSekai.Infrastructure.Packages
         }
 
         internal static bool IsRankedLevel(SonolusServerAddress server, SonolusLevel level) =>
-            level != null && (IsSbuga(server) || (UntitledKey(server, level.Name) != null && IsStaffRated(level))
+            level != null && (RanksEveryLevel(server) || (UntitledKey(server, level.Name) != null && IsStaffRated(level))
                 || CommunityRanks.Approves(server, level));
 
         /// <summary>Whether UntitledCharts' staff rated the level: Staff Pick or Spotlight, both Ranked.</summary>

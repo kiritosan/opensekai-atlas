@@ -450,7 +450,7 @@ namespace OpenSekai.App.UI
                 () => _settings.LiveBackgroundMotion,
                 value => { _settings.LiveBackgroundMotion = value; SaveSettings(); });
 
-            LibrarySettingRows.Section system = _rows.AddSection(content, "系统", 5, RightColumn, 0f, 0f);
+            LibrarySettingRows.Section system = _rows.AddSection(content, "系统", 6, RightColumn, 0f, 0f);
             int[] limits = FramerateUtility.SupportedLimits;
             var limitLabels = new List<string>(limits.Length);
             foreach (int limit in limits)
@@ -484,7 +484,10 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(system, "游玩期间关闭自动旋转",
                 () => _localSettings.LockOrientationDuringLive,
                 value => { _localSettings.LockOrientationDuringLive = value; SaveLocal(); });
-            SetContentRows(content, 4, 5);
+            _rows.AddSwitch(system, "服务器支持提示",
+                () => _localSettings.ShowServerSupportHints,
+                value => { _localSettings.ShowServerSupportHints = value; SaveLocal(); });
+            SetContentRows(content, 4, 6);
         }
 
         private void BuildSoundPage(RectTransform content)

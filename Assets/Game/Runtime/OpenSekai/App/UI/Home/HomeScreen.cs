@@ -1724,16 +1724,18 @@ namespace OpenSekai.App.UI
 
             var played = new List<(SongPackageItem Item, DateTimeOffset When)>();
             int plays = 0;
+            // Copies of one chart (the same file, or one chart on two servers) share a summary: its plays count once.
+            var counted = new HashSet<CustomMusicScorePlayHistorySummary>();
             for (int i = 0; i < items.Count; i++)
             {
                 SongPackageItem item = items[i];
-                if (item?.ScoreKey == null || history == null || !history.TryGetValue(item.ScoreKey, out CustomMusicScorePlayHistorySummary summary)
-                    || summary == null)
+                CustomMusicScorePlayHistorySummary summary = LibraryModel.SummaryOf(item, history);
+                if (summary == null)
                 {
                     continue;
                 }
 
-                plays += summary.PlayCount;
+                if (counted.Add(summary)) plays += summary.PlayCount;
                 if (DateTimeOffset.TryParse(summary.LastPlayedAtUtc, out DateTimeOffset when))
                 {
                     played.Add((item, when));

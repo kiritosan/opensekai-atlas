@@ -19,6 +19,9 @@ namespace Sekai
 		/// <summary>游玩期间关闭自动旋转: hold the screen on its landscape side while a live plays.</summary>
 		public bool LockOrientationDuringLive { get; set; } = true;
 
+		/// <summary>服务器支持提示: once per server, after a few days of use, mention that someone pays to run it.</summary>
+		public bool ShowServerSupportHints { get; set; } = true;
+
 		public class VolumeSettings
 		{
 						private float _bgm = 1f;

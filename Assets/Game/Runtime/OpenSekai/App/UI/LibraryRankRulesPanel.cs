@@ -22,7 +22,7 @@ namespace OpenSekai.App.UI
             "游戏靠下载时记下的来源检查 Ranked。从文件导入（包括在浏览器下载后再导入）或本地制作的谱面没有来源，" +
             "一律是 Unranked，即使同一张谱面在发布方那里是 Ranked\n" +
             EMPHASIS + "② 来自以下来源" + EMPHASIS_END +
-            "· sonolus.sbuga.com 上的全部谱面\n" +
+            "· sonolus.sbuga.com 和 sonolus.sekai.best 上的全部谱面\n" +
             "· opensekai.com 标为「上架」的谱面\n" +
             "· UntitledCharts 评为 Staff Pick 或 Spotlight 的谱面\n" +
             "· 玩家在项目仓库申请、经审核收录的谱面（名单随版本更新）\n" +
@@ -43,6 +43,7 @@ namespace OpenSekai.App.UI
             "· 成绩评级达到 C 级（900,000 分）\n" +
             "· 基础积分由谱面等级和分数决定，全连奖励 +5，全 Perfect 奖励 +10，奖励只取较高的一项\n" +
             "· 每张谱面只取最高积分。Best 30 中的谱面积分相加即为 Ranking Score\n" +
+            "· Sbuga 与 sekai.best 上同一首歌的同一难度算作一张谱面，最佳成绩和游玩次数也合在一起\n" +
             "Unranked 谱面和不满足条件的成绩仍保存在游玩历史中。";
 
         private const string SECTION_GAP = "\n";

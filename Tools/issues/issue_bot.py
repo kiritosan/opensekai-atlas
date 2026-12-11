@@ -182,8 +182,8 @@ def read_level(host, prefix, name):
 
 def already_ranked(host, prefix, item):
     bare = host.removesuffix(":443")
-    if bare == "sonolus.sbuga.com":
-        return "sonolus.sbuga.com 上的谱面已经全部是 Ranked"
+    if bare in ("sonolus.sbuga.com", "sonolus.sekai.best"):
+        return bare + " 上的谱面已经全部是 Ranked"
     if bare == "untitledcharts.com" and prefix == "" and any(
             isinstance(tag, dict) and tag.get("icon") == "trophy" and str(tag.get("title") or "").lower() in ("", "staff pick")
             for tag in (item.get("tags") if isinstance(item.get("tags"), list) else [])):

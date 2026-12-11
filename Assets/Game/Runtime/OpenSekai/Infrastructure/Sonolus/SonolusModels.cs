@@ -416,25 +416,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                     continue;
                 }
 
-                // Each query is sent once: a repeated one keeps the first, and an empty or reserved one (the client
-                // sends those itself) is dropped (P2-15).
-                var options = new List<SonolusSearchOption>();
-                var queries = new HashSet<string>(StringComparer.Ordinal);
-                if (value["options"] is JArray list)
-                {
-                    foreach (JToken option in list)
-                    {
-                        if (options.Count == SonolusLimits.SEARCH_OPTIONS) break;
-                        if (option is JObject field)
-                        {
-                            SonolusSearchOption parsed = SonolusSearchOption.From(field);
-                            if (string.IsNullOrEmpty(parsed.Query) || Array.IndexOf(_reservedQueries, parsed.Query) >= 0
-                                || !queries.Add(parsed.Query)) continue;
-                            options.Add(parsed);
-                        }
-                    }
-                }
-
+                List<SonolusSearchOption> options = OptionsFrom(value["options"], _reservedQueries);
                 string type = Json.String(value, "type");
                 if (string.IsNullOrEmpty(type))
                 {
@@ -452,17 +434,148 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             return searches;
         }
+
+        /// <summary>The type of the form <see cref="Configuration"/> makes: not a search the server knows.</summary>
+        internal const string CONFIGURATION_TYPE = "#configuration";
+
+        /// <summary>
+        /// Parameters a server's configuration may not name: everything the client sends itself on some request,
+        /// <c>keywords</c> included, since configuration goes along with every request, quick searches too.
+        /// </summary>
+        private static readonly string[] _reservedConfiguration = { "type", "page", "cursor", "localization", "keywords" };
+
+        /// <summary>
+        /// The server's configuration (<c>/info</c>'s <c>configuration.options</c>) as a form the search card can show:
+        /// its fields are the same kinds a search has.
+        /// </summary>
+        internal static SonolusSearch Configuration(JToken configuration) => new SonolusSearch
+        {
+            Type = CONFIGURATION_TYPE,
+            Title = "服务器设置",
+            Options = OptionsFrom((configuration as JObject)?["options"], _reservedConfiguration)
+        };
+
+        // Each query is sent once: a repeated one keeps the first, and an empty or reserved one (the client sends those
+        // itself) is dropped (P2-15).
+        private static List<SonolusSearchOption> OptionsFrom(JToken token, string[] reserved)
+        {
+            var options = new List<SonolusSearchOption>();
+            var queries = new HashSet<string>(StringComparer.Ordinal);
+            if (!(token is JArray list))
+            {
+                return options;
+            }
+
+            foreach (JToken option in list)
+            {
+                if (options.Count == SonolusLimits.SEARCH_OPTIONS) break;
+                if (option is JObject field)
+                {
+                    SonolusSearchOption parsed = SonolusSearchOption.From(field);
+                    if (string.IsNullOrEmpty(parsed.Query) || Array.IndexOf(reserved, parsed.Query) >= 0
+                        || !queries.Add(parsed.Query)) continue;
+                    options.Add(parsed);
+                }
+            }
+
+            return options;
+        }
+
+        /// <summary>Whether the form has a field the card can show.</summary>
+        internal bool HasSupportedOptions
+        {
+            get
+            {
+                foreach (SonolusSearchOption option in Options)
+                {
+                    if (option.IsSupported) return true;
+                }
+
+                return false;
+            }
+        }
     }
 
     /// <summary>The server's own card: <c>GET /sonolus/info</c>.</summary>
     public sealed class SonolusServerInfo
     {
+        /// <summary>Entries of <c>buttons</c> looked at, at most.</summary>
+        internal const int MAX_BUTTONS = 64;
+
+        /// <summary>Characters of a server's settings kept with its saved card, at most (<see cref="CardOf"/>).</summary>
+        internal const int MAX_CARD_CONFIGURATION_CHARS = 64 * 1024;
+
         public string Title { get; private set; }
         public string Description { get; private set; }
         public SonolusSrl Banner { get; private set; }
 
         /// <summary>False when the server's button list leaves levels out.</summary>
         public bool HasLevels { get; private set; }
+
+        /// <summary>Whether the server's button list offers posts (announcements, news).</summary>
+        public bool HasPosts { get; private set; }
+
+        /// <summary>The server's settings (<c>configuration.options</c>), as a form; never null, often without fields.</summary>
+        public SonolusSearch Configuration { get; private set; }
+
+        /// <summary>The server declared settings too large to keep with its saved card, so none are shown.</summary>
+        public bool ConfigurationOmitted { get; private set; }
+
+        /// <summary>
+        /// The server's post home page was found missing (404 or 422) once, so its announcements are the first page of
+        /// <c>/posts/list</c> from then on (<see cref="WithPostsFromList"/>). Only a kept card says so, never <c>/info</c>.
+        /// </summary>
+        public bool PostsFromList { get; private set; }
+
+        private const string POSTS_FROM = "postsFrom";
+        private const string POSTS_FROM_LIST = "list";
+
+        /// <summary>A copy of a kept card that says the server's announcements come from <c>/posts/list</c>.</summary>
+        internal static JObject WithPostsFromList(JObject card)
+        {
+            var marked = (JObject)card.DeepClone();
+            marked[POSTS_FROM] = POSTS_FROM_LIST;
+            return marked;
+        }
+
+        /// <summary>
+        /// What the game keeps of <c>/info</c> in the server list, read once (when the server is added, or the first
+        /// time a server saved before this was opened) and used from then on instead of asking again: the title and
+        /// description as cleaned, whether it offers levels and posts, and its settings as sent, unless they run past
+        /// <see cref="MAX_CARD_CONFIGURATION_CHARS"/>. <see cref="From"/> reads it back like an answer. Null for anything
+        /// that is not a Sonolus <c>/info</c>.
+        /// </summary>
+        internal static JObject CardOf(JToken token)
+        {
+            SonolusServerInfo info = From(token);
+            if (info == null)
+            {
+                return null;
+            }
+
+            var buttons = new JArray();
+            if (info.HasLevels) buttons.Add(new JObject { ["type"] = "level" });
+            if (info.HasPosts) buttons.Add(new JObject { ["type"] = "post" });
+            var card = new JObject { ["title"] = info.Title, ["buttons"] = buttons };
+            if (info.Description != null)
+            {
+                card["description"] = info.Description;
+            }
+
+            if (((JObject)token)["configuration"] is JObject configuration)
+            {
+                if (configuration.ToString(Newtonsoft.Json.Formatting.None).Length <= MAX_CARD_CONFIGURATION_CHARS)
+                {
+                    card["configuration"] = configuration.DeepClone();
+                }
+                else
+                {
+                    card["configurationOmitted"] = true;
+                }
+            }
+
+            return card;
+        }
 
         /// <returns>
         /// Null unless the answer has the one thing every Sonolus <c>/info</c> has, a <c>buttons</c> array (some real
@@ -476,12 +589,15 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
 
             bool hasLevels = false;
+            bool hasPosts = false;
+            int scanned = 0;
             foreach (JToken button in buttons)
             {
-                if (button is JObject entry && Json.String(entry, "type") == "level")
-                {
-                    hasLevels = true;
-                }
+                // A real server has a dozen buttons at most; a padded list is not read to its end.
+                if (scanned++ == MAX_BUTTONS || (hasLevels && hasPosts)) break;
+                string type = button is JObject entry ? Json.String(entry, "type") : null;
+                hasLevels |= type == "level";
+                hasPosts |= type == "post";
             }
 
             return new SonolusServerInfo
@@ -489,7 +605,11 @@ namespace OpenSekai.Infrastructure.Sonolus
                 Title = Json.String(value, "title") ?? string.Empty,
                 Description = Json.String(value, "description"),
                 Banner = SonolusSrl.From(value["banner"]),
-                HasLevels = hasLevels
+                HasLevels = hasLevels,
+                HasPosts = hasPosts,
+                Configuration = SonolusSearch.Configuration(value["configuration"]),
+                ConfigurationOmitted = value["configurationOmitted"] is JValue omitted && omitted.Type == JTokenType.Boolean && (bool)omitted,
+                PostsFromList = Json.String(value, POSTS_FROM) == POSTS_FROM_LIST
             };
         }
     }
@@ -764,7 +884,14 @@ namespace OpenSekai.Infrastructure.Sonolus
             return text.Substring(0, length);
         }
 
-        private static bool IsStripped(char c) => char.IsControl(c) && c != '\n' && c != '\t';
+        private static bool IsStripped(char c) => (char.IsControl(c) && c != '\n' && c != '\t') || IsBidiControl(c);
+
+        /// <summary>
+        /// Marks that reorder the text around them (U+061C, U+200E, U+200F, U+202A–U+202E, U+2066–U+2069). They are
+        /// format characters, not control ones, and in a server's text they could show an address backwards.
+        /// </summary>
+        internal static bool IsBidiControl(char c) =>
+            c == '\u061C' || c == '\u200E' || c == '\u200F' || (c >= '\u202A' && c <= '\u202E') || (c >= '\u2066' && c <= '\u2069');
 
         /// <summary>
         /// A display field rendered as Sonolus text (<c>##:name#123</c> reads name#123), or null.

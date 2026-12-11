@@ -100,6 +100,9 @@ namespace Sekai
 		public string CustomMusicScoreKey { get; set; }
 		public bool CustomMusicScoreRanked { get; set; }
 
+		/// <summary>The key the chart shares with its copies on other servers, set for a Ranked play; null otherwise.</summary>
+		public string CustomMusicScoreGroup { get; set; }
+
 		public bool IsOfficialMusicScore { get; set; }
 
 		public string CustomMusicScoreTitle { get; set; }

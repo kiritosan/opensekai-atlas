@@ -73,6 +73,9 @@ namespace OpenSekai.App.Playback
         internal bool LoudnessMeasured { get; set; }
         internal bool Ranked { get; set; }
 
+        /// <summary>The key the chart shares with its copies on other servers (SameChart); null for most levels.</summary>
+        internal string ChartGroup { get; set; }
+
         /// <summary>The chart failed its SHA-1 check and the player kept it: never Ranked.</summary>
         internal bool ChartMismatch { get; set; }
 

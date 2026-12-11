@@ -77,6 +77,8 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// <summary>Sonolus engine identifier for NextRUSH+.</summary>
         public const string SUPPORTED_ENGINE = "NextRUSH_P";
         internal const string NEXT_SEKAI_ENGINE = "coconut-next-sekai-1";
+        /// <summary>The same upstream Next SEKAI engine under its repository name, as sonolus.sekai.best serves it.</summary>
+        internal const string NEXT_SEKAI_ENGINE_UPSTREAM = "next-sekai";
 
         public const string SOURCE_FILE_NAME = "sonolus-source.json";
         public const string DATA_FILE_NAME = "level-data.json.gz";
@@ -137,7 +139,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 return false;
             }
 
-            if (level.EngineName != SUPPORTED_ENGINE && level.EngineName != "next-rush" && level.EngineName != NEXT_SEKAI_ENGINE)
+            if (level.EngineName != SUPPORTED_ENGINE && level.EngineName != "next-rush" && !IsNextSekaiEngine(level.EngineName))
             {
                 reason = "暂不支持 " + (level.EngineTitle ?? level.EngineName ?? "未知") + " 引擎的谱面。可读取 Next SEKAI、Next RUSH 和 NextRUSH+ 谱面。";
                 return false;
@@ -151,6 +153,9 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             return true;
         }
+
+        private static bool IsNextSekaiEngine(string engineName) =>
+            engineName == NEXT_SEKAI_ENGINE || engineName == NEXT_SEKAI_ENGINE_UPSTREAM;
 
         /// <summary>The library folder holding this level, or null when it is not downloaded (or was deleted since).</summary>
         public string FindInstalled(SonolusServerAddress server, string levelName)
@@ -632,12 +637,21 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
         }
 
-        internal async UniTask RestoreSbugaRankAsync(SonolusServerAddress server, string name, SongPackage package)
+        /// <summary>
+        /// Gives a copy from a server that ranks every level (Sbuga, sonolus.sekai.best) its verdict from the level saved
+        /// beside it, when that is still the level this copy was installed from: by its data's hash, or by its data's
+        /// address where the server declares no hash (sekai.best, whose address carries its engine's version).
+        /// </summary>
+        internal async UniTask RestoreServerRankAsync(SonolusServerAddress server, string name, SongPackage package)
         {
-            if (!ChartRankCache.IsSbuga(server) || !TryGetEntry(server, name, out var original)
-                || original.Directory != package.RootDirectory || string.IsNullOrEmpty(original.Data?.Hash)) return;
+            if (!ChartRankCache.RanksEveryLevel(server) || !TryGetEntry(server, name, out var original)
+                || original.Directory != package.RootDirectory || original.Data == null) return;
             var level = SongPackageSource.ReadSavedLevel(package);
-            if (level?.Name != name || !string.Equals(level.Data?.Hash, original.Data.Hash, StringComparison.OrdinalIgnoreCase)) return;
+            if (level?.Name != name || level.Data == null) return;
+            bool same = !string.IsNullOrEmpty(original.Data.Hash)
+                ? string.Equals(level.Data.Hash, original.Data.Hash, StringComparison.OrdinalIgnoreCase)
+                : !string.IsNullOrEmpty(original.Data.Url) && string.IsNullOrEmpty(level.Data.Hash) && level.Data.Url == original.Data.Url;
+            if (!same) return;
             await ObserveRankAsync(server, level, CancellationToken.None);
         }
 
@@ -657,8 +671,10 @@ namespace OpenSekai.Infrastructure.Sonolus
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { hash = null; }
             }
             token.ThrowIfCancellationRequested();
-            if (ReferenceEquals(ChartRankCache.Read(key), prior))
-                ChartRankCache.Save(key, ChartRankCache.FromLevel(server, level, ranked ? hash : null));
+            if (!ReferenceEquals(ChartRankCache.Read(key), prior)) return;
+            var verdict = ChartRankCache.FromLevel(server, level, ranked ? hash : null);
+            ChartRankCache.Save(key, verdict);
+            SameChart.Learn(server, level.Name, verdict);
         }
 
         private async UniTask<SongPackage> SaveDownloadedAsync(SonolusServerAddress server, SonolusLevelDetails details,
@@ -684,7 +700,11 @@ namespace OpenSekai.Infrastructure.Sonolus
             // A chart kept despite its SHA-1 is not the one the server ranked: no score key, so it reads Unranked.
             // ObserveRankAsync and the library's check compare the file with the server's hash again and agree.
             if (rankKey != null)
-                ChartRankCache.Save(rankKey, ChartRankCache.FromLevel(server, details.Level, chartVerified ? _packages.ScoreKeyOf(installed) : null));
+            {
+                var verdict = ChartRankCache.FromLevel(server, details.Level, chartVerified ? _packages.ScoreKeyOf(installed) : null);
+                ChartRankCache.Save(rankKey, verdict);
+                SameChart.Learn(server, details.Level.Name, verdict);
+            }
             return installed;
         }
 
@@ -755,6 +775,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 var package = new TemporarySongPackage(metadata, chart, chartHash, audio.Clip, data, audio.Data, cover)
                 {
                     Ranked = ranked && chartVerified,
+                    ChartGroup = SameChart.KeyOf(client.Address, level.Name),
                     ChartMismatch = !chartVerified,
                     // The cover is optional: keeping one that does not match is no reason to download the level again.
                     KeptMismatch = !chartVerified || !audioVerified
@@ -772,7 +793,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         // The caller checks the SHA-1 first.
         private static async UniTask<NextRushChart> ReadDownloadedChartAsync(byte[] data, SonolusLevel level, CancellationToken token)
         {
-            bool checkGameplay = level.EngineName == NEXT_SEKAI_ENGINE;
+            bool checkGameplay = IsNextSekaiEngine(level.EngineName);
             var settings = checkGameplay ? new ChartConversionSettings(ResourceCatalog.LiveBundleConfig.Load()) : default;
             return await UniTask.RunOnThreadPool(() =>
             {

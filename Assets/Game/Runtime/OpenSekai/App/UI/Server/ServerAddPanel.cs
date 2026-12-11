@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using OpenSekai.App.Server;
 using OpenSekai.Infrastructure.Sonolus;
 using TMPro;
@@ -15,7 +16,9 @@ namespace OpenSekai.App.UI
     /// the address, and an address that could be either is asked for its Sonolus card; one that
     /// answers is a Sonolus server named after its title, any other answer makes it a website.
     /// The same card edits a saved server (<see cref="OpenEdit"/>): a changed address is sorted
-    /// again the same way, an unchanged one only takes the new name.
+    /// again the same way, an unchanged one only takes the new name. A Sonolus server with saved server settings also
+    /// gets 清除服务器设置, which puts the server's defaults back without asking it anything: the way out when the
+    /// settings card itself cannot be read.
     /// </summary>
     internal sealed class ServerAddPanel : IDisposable
     {
@@ -33,6 +36,7 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _hint;
         private readonly TextMeshProUGUI _error;
         private readonly Button _confirm;
+        private readonly Button _clearSettings;
         private CancellationTokenSource _probe;
         private ServerEntry _editing;
 
@@ -75,6 +79,11 @@ namespace OpenSekai.App.UI
             _confirm = LibraryWidgets.PillButton("Confirm", body, "添加", Confirm, 220f, button,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, LibraryTheme.FontSize.BODY, FontStyles.Bold, UiCue.None);
             LibraryWidgets.Place((RectTransform)_confirm.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(220f, button));
+            _clearSettings = LibraryWidgets.PillButton("ClearSettings", body, "清除服务器设置", ClearSettings, 280f, button,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Press);
+            LibraryWidgets.Outline((Image)_clearSettings.targetGraphic, button * 0.5f);
+            LibraryWidgets.Place((RectTransform)_clearSettings.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(280f, button));
+            _clearSettings.gameObject.SetActive(false);
 
             root.gameObject.SetActive(false);
         }
@@ -83,6 +92,26 @@ namespace OpenSekai.App.UI
 
         /// <summary>The saved server the card is editing; null while it adds one.</summary>
         internal ServerEntry Editing => _editing;
+
+        internal bool CanClearSettings => _clearSettings.gameObject.activeSelf;
+
+        /// <summary>Puts the edited server's settings back to the server's defaults; only the saved list is written.</summary>
+        internal void ClearSettings()
+        {
+            if (_editing == null || _editing.Configuration == null)
+            {
+                return;
+            }
+
+            if (!_screen.Registry.TrySaveConfiguration(_editing, null, out string error))
+            {
+                _error.text = error;
+                return;
+            }
+
+            _clearSettings.gameObject.SetActive(false);
+            _screen.ShowToast("已恢复这个服务器的默认设置");
+        }
 
         private string ConfirmLabel => _editing == null ? "添加" : "保存";
 
@@ -100,6 +129,7 @@ namespace OpenSekai.App.UI
             _address.SetTextWithoutNotify(entry?.Address ?? string.Empty);
             _name.SetTextWithoutNotify(entry?.Name ?? string.Empty);
             _error.text = string.Empty;
+            _clearSettings.gameObject.SetActive(entry != null && entry.Kind == ServerKind.Sonolus && entry.Configuration != null);
             SetBusy(false);
             _modal.Open();
         }
@@ -156,7 +186,9 @@ namespace OpenSekai.App.UI
             UiSound.Play(UiCue.Press);
             try
             {
-                SonolusServerInfo info = await new SonolusClient(address.Sonolus).GetServerInfoAsync(cancellationToken);
+                // The card read here is kept with the server: opening it later does not ask for /info again.
+                JObject card = await new SonolusClient(address.Sonolus).GetServerCardAsync(cancellationToken);
+                SonolusServerInfo info = SonolusServerInfo.From(card);
                 CancelProbe();
                 SetBusy(false);
                 if (!info.HasLevels)
@@ -165,7 +197,7 @@ namespace OpenSekai.App.UI
                     return;
                 }
 
-                Save(ServerKind.Sonolus, string.IsNullOrWhiteSpace(name) ? info.Title : name, address.Sonolus.BaseUrl);
+                Save(ServerKind.Sonolus, string.IsNullOrWhiteSpace(name) ? info.Title : name, address.Sonolus.BaseUrl, card);
             }
             catch (OperationCanceledException)
             {
@@ -188,13 +220,13 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private void Save(ServerKind kind, string name, string address)
+        private void Save(ServerKind kind, string name, string address, JObject card = null)
         {
             ServerEntry editing = _editing;
             string error = null;
             ServerEntry entry = editing == null
-                ? _screen.Registry.TryAdd(kind, name, address, out error)
-                : _screen.Registry.TryUpdate(editing, kind, name, address, out error) ? editing : null;
+                ? _screen.Registry.TryAdd(kind, name, address, out error, card)
+                : _screen.Registry.TryUpdate(editing, kind, name, address, out error, card) ? editing : null;
             if (entry == null)
             {
                 Fail(error);

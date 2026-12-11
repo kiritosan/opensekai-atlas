@@ -218,7 +218,7 @@
 | 标签 | `ServerWidgets.Chip`、`PackWidgets.Tag` | 宽度跟文字；外部文本会很长时由调用方截断 | [图](../images/ui-style/part-chips.jpg) |
 | 成绩标记 | `LibraryAwardBadge`、`LibraryRankedTag` | 只在 FC / AP / Ranked 时出现 | [图](../images/ui-style/part-rows.jpg) |
 | 操作行 | `LibraryActionRow` | 高 104，圆底图标 + 标题 + 一行说明 + 箭头，支持两次确认 | [图](../images/ui-style/part-armed.jpg) |
-| 提示条 | `UiToast` | 底部药丸，高 64，停 2.2 秒 | [代码](../../Assets/Game/Runtime/OpenSekai/App/UI/UiToast.cs) |
+| 提示条 | `UiToast` | 底部药丸，高 64，停 2.2 秒；文字超过 1000 宽或自带换行时在同宽的卡片里换行，卡片随行数加高（顶到页面上沿就以「…」收尾），两行起按行数延长停留，最多 10 秒 | [代码](../../Assets/Game/Runtime/OpenSekai/App/UI/UiToast.cs) |
 | 就地提示 | `LibraryDetailPanel.ShowHint` | 按钮旁的小药丸，解释为什么点不了 | [图](../images/ui-style/part-hint.jpg) |
 | 加载 / 空 / 失败 | `ServerStatusView` | 居中一行字；加载时呼吸，失败时给「重试」 | [空列表](../images/ui-style/server-empty.jpg) |
 | 滚动区 | `ServerWidgets.VerticalList`、`PackWidgets.Scroll` | 弹性 0.12，减速 0.135；加透明底图让空白处也能拖 | — |
