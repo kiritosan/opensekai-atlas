@@ -180,7 +180,8 @@ namespace OpenSekai.MaterialPacks
             var bindings = ResolveSlots<MaterialSpriteSlot, MaterialSpriteBinding>(packs, selection, installedRoot,
                 MaterialCategories.HUD, MaterialHudSlots.Slots, group => group.Sprites,
                 slot => MaterialHudSlots.IsCompanion(slot) ? MaterialHudSlots.COMPANION_IDLE : slot);
-            CheckTextureBudget(MaterialCategories.HUD, bindings.Where(b => b.Source != null).SelectMany(b => b.Images()));
+            long bytes = HudTextureBytes(bindings);
+            if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException($"{MaterialCategories.HUD} 纹理需要 {bytes} 字节，预算 {MAX_DECODED_BYTES} 字节。");
             return bindings;
         }
 
@@ -212,6 +213,21 @@ namespace OpenSekai.MaterialPacks
             if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException($"{category} 纹理需要 {bytes} 字节，预算 {MAX_DECODED_BYTES} 字节。");
         }
 
+        /// <summary>
+        /// HUD bytes with the companion counted as the worse of its two exclusive display modes:
+        /// pose sprites, or the decoded textures of a pack-provided Live2D model. Bundled models are
+        /// baseline assets and have no portable manifest size, so they do not replace the pose cost here.
+        /// </summary>
+        private static long HudTextureBytes(IEnumerable<MaterialSpriteBinding> bindings)
+        {
+            var selected = bindings.Where(b => b.Source != null).ToArray();
+            long spriteModeBytes = TextureBytes(selected.SelectMany(b => b.Images()));
+            long modelBytes = selected.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE)?.Media?.CompanionAsset?.TextureBytes ?? 0;
+            if (modelBytes <= 0) return spriteModeBytes;
+            long withoutCompanion = TextureBytes(selected.Where(b => !MaterialHudSlots.IsCompanion(b.Slot)).SelectMany(b => b.Images()));
+            return Math.Max(spriteModeBytes, withoutCompanion + modelBytes);
+        }
+
         /// <summary>RGBA32 bytes of the distinct images among <paramref name="images"/>, as one category decodes them.</summary>
         private static long TextureBytes(IEnumerable<MaterialSpriteBinding> images) =>
             images.GroupBy(b => b.Media.Hash).Sum(g => (long)g.First().Media.Width * g.First().Media.Height * 4);
@@ -220,11 +236,16 @@ namespace OpenSekai.MaterialPacks
         /// Refuses a configuration whose image categories (<paramref name="sprites"/>, each as resolved, and
         /// <paramref name="background"/>) together decode past <see cref="MAX_TOTAL_TEXTURE_BYTES"/>.
         /// </summary>
-        public static void CheckTotalTextureBudget(IEnumerable<IReadOnlyList<MaterialSpriteBinding>> sprites, MaterialBackgroundBinding background)
+        public static void CheckTotalTextureBudget(
+            IEnumerable<(string Category, IReadOnlyList<MaterialSpriteBinding> Bindings)> sprites,
+            MaterialBackgroundBinding background)
         {
             long total = background?.Source != null ? TextureBytes(background.Images()) : 0;
-            foreach (var bindings in sprites)
-                if (bindings != null) total += TextureBytes(bindings.Where(b => b.Source != null).SelectMany(b => b.Images()));
+            foreach (var (category, bindings) in sprites)
+                if (bindings != null)
+                    total += category == MaterialCategories.HUD
+                        ? HudTextureBytes(bindings)
+                        : TextureBytes(bindings.Where(b => b.Source != null).SelectMany(b => b.Images()));
             if (total > MAX_TOTAL_TEXTURE_BYTES)
                 throw new InvalidDataException($"所选资源的纹理合计需要 {total} 字节，预算 {MAX_TOTAL_TEXTURE_BYTES} 字节。");
         }
@@ -277,7 +298,7 @@ namespace OpenSekai.MaterialPacks
         {
             if (configuration == null) throw new ArgumentNullException(nameof(configuration));
             if (configuration.Builtin?.IsValid() != true) throw new InvalidDataException("内置套装选择无效。");
-            var sprites = new List<IReadOnlyList<MaterialSpriteBinding>>();
+            var sprites = new List<(string Category, IReadOnlyList<MaterialSpriteBinding> Bindings)>();
             MaterialBackgroundBinding background = null;
             MaterialSpriteBinding companion = null;
             foreach (string category in MaterialCategories.All.Where(c => c != MaterialCategories.AUDIO))
@@ -289,10 +310,10 @@ namespace OpenSekai.MaterialPacks
                     else if (category == MaterialCategories.HUD)
                     {
                         var hud = ResolveHud(packs, selection, installedRoot);
-                        sprites.Add(hud);
+                        sprites.Add((category, hud));
                         companion = hud.First(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
                     }
-                    else sprites.Add(ResolveSprites(packs, selection, installedRoot, category, MaterialCategories.Slots(category)));
+                    else sprites.Add((category, ResolveSprites(packs, selection, installedRoot, category, MaterialCategories.Slots(category))));
                 }
                 catch (InvalidDataException e) { throw new InvalidDataException(category + "：" + e.Message, e); }
             }

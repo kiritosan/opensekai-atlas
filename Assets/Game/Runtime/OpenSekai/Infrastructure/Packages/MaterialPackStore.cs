@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using OpenSekai.MaterialPacks;
 using OpenSekai.Shared.Settings;
 using OpenSekai.Shared.Storage;
@@ -349,10 +350,62 @@ namespace OpenSekai.Infrastructure.Packages
             if (_state.Builtin == null) _state.Builtin = ReadLegacy(legacyBuiltin);
             if (_state.Mode == null) _state.Mode = InitialMode(_state);
             if (!_state.IsPresetMode) _state.MixInitialized = true;
+            BackfillCompanionTextureBytes();
             // Only the process-owned store opens this root. An interrupted import never became selectable.
             string staging = Path.Combine(_root, "staging");
             if (Directory.Exists(staging)) Directory.Delete(staging, true);
             CollectOrphans(backup ?? _state, _state);
+        }
+
+        /// <summary>
+        /// Indexes written before external companion models carried their decoded texture cost do not
+        /// have <see cref="MaterialCompanionAsset.TextureBytes"/>. Read and verify those PNG files once when
+        /// the store opens; like the other migrations, the filled value is persisted by the next write.
+        /// </summary>
+        private void BackfillCompanionTextureBytes()
+        {
+            foreach (var pack in _state.Installed)
+            {
+                string root = VersionPath(pack);
+                foreach (var asset in pack.Groups.SelectMany(g => g.Sprites.Values).Select(s => s.CompanionAsset)
+                    .Where(a => a != null && a.TextureBytes <= 0))
+                {
+                    long bytes = ReadCompanionTextureBytes(root, asset);
+                    if (bytes > 0) asset.TextureBytes = bytes;
+                }
+            }
+        }
+
+        private static long ReadCompanionTextureBytes(string root, MaterialCompanionAsset asset)
+        {
+            try
+            {
+                var model = JObject.Parse(File.ReadAllText(Path.Combine(root, asset.File)));
+                if (model["FileReferences"] is not JObject refs || refs["Textures"] is not JArray textures) return 0;
+                string directory = asset.File.Substring(0, asset.File.LastIndexOf('/') + 1);
+                var paths = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var token in textures)
+                {
+                    if (token.Type != JTokenType.String) return 0;
+                    string path = (string)token;
+                    MaterialPackManifest.CheckPath(path);
+                    paths.Add(directory + path);
+                }
+
+                long bytes = 0;
+                foreach (string path in paths)
+                {
+                    if (!asset.Files.TryGetValue(path, out string hash)) return 0;
+                    byte[] data = MaterialPackArchive.ReadVerified(Path.Combine(root, path), hash);
+                    var (width, height) = MaterialPackTexture.Dimensions(data, path);
+                    bytes += (long)width * height * 4;
+                }
+                return bytes;
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+            {
+                return 0;
+            }
         }
 
         /// <summary>
@@ -1027,8 +1080,13 @@ namespace OpenSekai.Infrastructure.Packages
                 bindings.Audio = MaterialPackResolver.Resolve(installed, configuration.Audio, root, companion);
             if (!Empty(configuration.Lane)) bindings.Lane = MaterialPackResolver.ResolveLane(installed, configuration.Lane, root);
             if (!Empty(configuration.Background)) bindings.Background = MaterialPackResolver.ResolveBackground(installed, configuration.Background, root);
-            MaterialPackResolver.CheckTotalTextureBudget(new[] { bindings.Combo, bindings.Judgment, bindings.HitFx, bindings.Notes,
-                bindings.ResultFx, bindings.Hud, bindings.Lane }, bindings.Background);
+            MaterialPackResolver.CheckTotalTextureBudget(new (string Category, IReadOnlyList<MaterialSpriteBinding> Bindings)[]
+            {
+                (MaterialCategories.COMBO, bindings.Combo), (MaterialCategories.JUDGMENT, bindings.Judgment),
+                (MaterialCategories.HIT_FX, bindings.HitFx), (MaterialCategories.NOTES, bindings.Notes),
+                (MaterialCategories.RESULT_FX, bindings.ResultFx), (MaterialCategories.HUD, bindings.Hud),
+                (MaterialCategories.LANE, bindings.Lane)
+            }, bindings.Background);
             if (configuration.Combo.Groups.Count > 0)
             {
                 var layouts = installed.SelectMany(p => p.Groups.Where(g => g.Layout != null)

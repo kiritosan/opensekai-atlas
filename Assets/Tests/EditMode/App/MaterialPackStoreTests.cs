@@ -172,6 +172,195 @@ namespace OpenSekai.Tests.EditMode
         });
 
         [Test]
+        public async Task ExternalCompanionModelTexturesCountTowardTheHudBudget()
+        {
+            Directory.CreateDirectory(_root);
+            var pack = await _store.ImportAsync(ExternalCompanionPack(modelTextures: 2, poseSize: 2));
+            var configuration = new MaterialPackConfiguration();
+            configuration.Hud.Groups.Add(pack.GroupReference("model"));
+            Assert.That(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root),
+                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("hud"));
+        }
+
+        [Test]
+        public async Task CompanionPoseAndModelTexturesAreAlternativeCosts()
+        {
+            Directory.CreateDirectory(_root);
+            var pack = await _store.ImportAsync(ExternalCompanionPack(modelTextures: 1, poseSize: 2048));
+            var configuration = new MaterialPackConfiguration();
+            configuration.Hud.Groups.Add(pack.GroupReference("model"));
+            Assert.DoesNotThrow(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root));
+        }
+
+        [Test]
+        public async Task CompanionPoseSharesHudTextureCacheInSpriteMode()
+        {
+            Directory.CreateDirectory(_root);
+            var pack = await _store.ImportAsync(ExternalCompanionPack(modelTextures: 1, poseSize: 2048, modelSize: 1024));
+            var group = pack.Groups.Single(g => g.Id == "model");
+            var pose = group.Sprites[MaterialHudSlots.COMPANION_IDLE];
+            var pause = group.Sprites["hud.life.pause"];
+            pause.File = pose.File;
+            pause.Hash = pose.Hash;
+            pause.Width = pose.Width;
+            pause.Height = pose.Height;
+            var configuration = new MaterialPackConfiguration();
+            configuration.Hud.Groups.Add(pack.GroupReference("model"));
+            Assert.DoesNotThrow(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root));
+        }
+
+        [Test]
+        public async Task CompanionModelBudgetCountsOnlyReferencedTextures()
+        {
+            Directory.CreateDirectory(_root);
+            var pack = await _store.ImportAsync(ExternalCompanionPack(modelTextures: 1, poseSize: 2,
+                modelSize: 1024, unreferencedTextures: 2));
+            var configuration = new MaterialPackConfiguration();
+            configuration.Hud.Groups.Add(pack.GroupReference("model"));
+            Assert.DoesNotThrow(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root));
+        }
+
+        [Test]
+        public async Task TotalTextureBudgetUsesTheSameAlternativeCompanionCost()
+        {
+            Directory.CreateDirectory(_root);
+            var mixed = await _store.ImportAsync(MixedPack());
+            var companion = await _store.ImportAsync(ExternalCompanionPack(modelTextures: 1, poseSize: 2048));
+            foreach (string id in new[] { "numbers", "labels", "effects", "keys" })
+                foreach (var sprite in mixed.Groups.Single(g => g.Id == id).Sprites.Values)
+                    if (sprite.File != null) sprite.Width = sprite.Height = 2048;
+            var configuration = new MaterialPackConfiguration();
+            configuration.Hud.Groups.Add(companion.GroupReference("model"));
+            configuration.Combo.Groups.Add(mixed.GroupReference("numbers"));
+            configuration.Judgment.Groups.Add(mixed.GroupReference("labels"));
+            configuration.HitFx.Groups.Add(mixed.GroupReference("effects"));
+            configuration.Notes.Groups.Add(mixed.GroupReference("keys"));
+            Assert.DoesNotThrow(() => MaterialPackResolver.Validate(new[] { mixed, companion }, configuration, _root));
+        }
+
+        [Test]
+        public async Task LegacyExternalCompanionIndexRecoversModelTextureBytes()
+        {
+            Directory.CreateDirectory(_root);
+            await _store.ImportAsync(ExternalCompanionPack(modelTextures: 2, poseSize: 2));
+            RemoveTextureBytesFromState();
+
+            _store = new MaterialPackStore(_root);
+            var migrated = _store.List().Installed.Single();
+            var configuration = new MaterialPackConfiguration();
+            configuration.Hud.Groups.Add(migrated.GroupReference("model"));
+            Assert.That(() => MaterialPackResolver.Validate(new[] { migrated }, configuration, _root),
+                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("hud"));
+        }
+
+        [Test]
+        public async Task LegacyExternalCompanionIndexIgnoresUnreferencedModelTextures()
+        {
+            Directory.CreateDirectory(_root);
+            await _store.ImportAsync(ExternalCompanionPack(modelTextures: 1, poseSize: 2,
+                modelSize: 1024, unreferencedTextures: 2));
+            RemoveTextureBytesFromState();
+
+            _store = new MaterialPackStore(_root);
+            var migrated = _store.List().Installed.Single();
+            var configuration = new MaterialPackConfiguration();
+            configuration.Hud.Groups.Add(migrated.GroupReference("model"));
+            Assert.DoesNotThrow(() => MaterialPackResolver.Validate(new[] { migrated }, configuration, _root));
+        }
+
+        private void RemoveTextureBytesFromState()
+        {
+            string statePath = Path.Combine(_root, "state.json");
+            var state = JObject.Parse(File.ReadAllText(statePath));
+            foreach (var installed in (JArray)state["Installed"])
+            foreach (var group in (JArray)installed["Groups"])
+            {
+                var idle = ((JObject)group["Sprites"])?[MaterialHudSlots.COMPANION_IDLE];
+                ((JObject)idle?["CompanionAsset"])?.Remove("TextureBytes");
+            }
+            File.WriteAllText(statePath, state.ToString());
+        }
+
+        private string ExternalCompanionPack(int modelTextures, int poseSize, int modelSize = 2048, int unreferencedTextures = 0)
+        {
+            string path = Path.Combine(_root, Guid.NewGuid().ToString("N") + ".zip");
+            using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+            byte[] small = Png(2);
+            byte[] pose = poseSize == 2 ? small : Png(poseSize);
+            byte[] atlas = Png(modelSize);
+            var files = new JArray("model/role.model3.json", "model/role.moc3");
+            var textures = new JArray();
+            for (int i = 0; i < modelTextures; i++)
+            {
+                string name = "model/atlas" + i + ".png";
+                files.Add(name);
+                textures.Add("atlas" + i + ".png");
+                WriteBytes(name, atlas);
+            }
+            for (int i = 0; i < unreferencedTextures; i++)
+            {
+                string name = "model/unused" + i + ".png";
+                files.Add(name);
+                WriteBytes(name, Png(2048));
+            }
+            WriteText("pack.json", new JObject
+            {
+                ["schemaVersion"] = 1,
+                ["packId"] = "test.external-budget",
+                ["version"] = "1",
+                ["groups"] = new JArray(new JObject
+                {
+                    ["id"] = "model",
+                    ["category"] = "hud",
+                    ["slots"] = new JObject
+                    {
+                        ["hud.life.pause"] = new JObject { ["file"] = "hud.png" },
+                        ["hud.auto.label"] = new JObject { ["file"] = "hud.png" }
+                    },
+                    ["extensions"] = new JObject
+                    {
+                        ["opensekai.companion"] = new JObject
+                        {
+                            [MaterialHudSlots.COMPANION_IDLE] = new JObject { ["file"] = "pose.png" }
+                        },
+                        ["opensekai.companionModel"] = new JObject
+                        {
+                            ["file"] = "model/role.model3.json",
+                            ["files"] = files
+                        }
+                    }
+                })
+            }.ToString());
+            WriteText("model/role.model3.json", new JObject
+            {
+                ["FileReferences"] = new JObject { ["Moc"] = "role.moc3", ["Textures"] = textures }
+            }.ToString());
+            WriteBytes("model/role.moc3", new byte[] { 77, 79, 67, 51 });
+            WriteBytes("pose.png", pose);
+            WriteBytes("hud.png", small);
+            return path;
+
+            void WriteText(string name, string content)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                writer.Write(content);
+            }
+
+            void WriteBytes(string name, byte[] bytes)
+            {
+                using var stream = zip.CreateEntry(name).Open();
+                stream.Write(bytes, 0, bytes.Length);
+            }
+        }
+
+        private static byte[] Png(int size)
+        {
+            var texture = new UnityEngine.Texture2D(size, size, UnityEngine.TextureFormat.RGBA32, false);
+            try { return UnityEngine.ImageConversion.EncodeToPNG(texture); }
+            finally { UnityEngine.Object.DestroyImmediate(texture); }
+        }
+
+        [Test]
         public async Task UninstallDeletesTheRevisionsFilesRightAwayAndKeepsTheIndexReadable()
         {
             var kept = await _store.ImportAsync(SAMPLE);

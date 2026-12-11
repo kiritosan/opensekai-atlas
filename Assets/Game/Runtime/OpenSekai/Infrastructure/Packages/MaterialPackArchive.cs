@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -185,14 +186,15 @@ namespace OpenSekai.Infrastructure.Packages
             {
                 if (!group.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle)
                     || idle.CompanionAsset == null) continue;
-                InspectCompanion(stage, idle.CompanionAsset);
+                InspectCompanion(stage, idle.CompanionAsset, images);
                 unused.ExceptWith(idle.CompanionAsset.Files.Keys);
             }
             if (unused.Count > 0) throw new InvalidDataException("存在未声明的 Cubism 文件：" + string.Join(", ", unused));
             return pack;
         }
 
-        private static void InspectCompanion(string stage, MaterialCompanionAsset asset)
+        private static void InspectCompanion(string stage, MaterialCompanionAsset asset,
+            IReadOnlyDictionary<string, (string hash, int width, int height)> images)
         {
             JObject model;
             try { model = JObject.Parse(_utf8.GetString(File.ReadAllBytes(Path.Combine(stage, asset.File))).TrimStart('\uFEFF')); }
@@ -202,11 +204,13 @@ namespace OpenSekai.Infrastructure.Packages
                 throw new InvalidDataException("Cubism 模型缺少文件引用或贴图：" + asset.File);
             string directory = asset.File.Substring(0, asset.File.LastIndexOf('/') + 1);
             CheckReference(refs["Moc"], ".moc3");
-            foreach (var texture in textures) CheckReference(texture, ".png");
+            var texturePaths = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var texture in textures) texturePaths.Add(CheckReference(texture, ".png"));
             CheckOptional("Physics", ".physics3.json");
             CheckOptional("UserData", ".userdata3.json");
             CheckOptional("DisplayInfo", ".cdi3.json");
             CheckOptional("Pose", ".pose3.json");
+            asset.TextureBytes = texturePaths.Sum(path => (long)images[path].width * images[path].height * 4);
 
             void CheckOptional(string name, string extension)
             {
@@ -214,14 +218,16 @@ namespace OpenSekai.Infrastructure.Packages
                     CheckReference(refs[name], extension);
             }
 
-            void CheckReference(JToken token, string extension)
+            string CheckReference(JToken token, string extension)
             {
                 if (token?.Type != JTokenType.String)
                     throw new InvalidDataException("无效的 Cubism 文件引用：" + asset.File);
                 string path = (string)token;
                 MaterialPackManifest.CheckPath(path);
-                if (!path.EndsWith(extension, StringComparison.OrdinalIgnoreCase) || !asset.Files.ContainsKey(directory + path))
-                    throw new InvalidDataException("找不到已声明的 Cubism 文件：" + directory + path);
+                string fullPath = directory + path;
+                if (!path.EndsWith(extension, StringComparison.OrdinalIgnoreCase) || !asset.Files.ContainsKey(fullPath))
+                    throw new InvalidDataException("找不到已声明的 Cubism 文件：" + fullPath);
+                return fullPath;
             }
         }
 

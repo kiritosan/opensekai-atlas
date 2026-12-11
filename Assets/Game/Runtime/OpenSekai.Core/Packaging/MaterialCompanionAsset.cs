@@ -10,6 +10,9 @@ namespace OpenSekai.MaterialPacks
 
         public string File { get; set; }
         public Dictionary<string, string> Files { get; set; } = new(StringComparer.Ordinal);
+
+        /// <summary>Decoded RGBA32 bytes of the textures the model references, summed once per file.</summary>
+        public long TextureBytes { get; set; }
         public Dictionary<string, MaterialCompanionMotion> Motions { get; set; } = new(StringComparer.Ordinal);
 
         internal bool IsValid()
