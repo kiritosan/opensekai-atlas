@@ -87,6 +87,30 @@ namespace OpenSekai.Tests.Core
         }
 
         [Test]
+        public void LateBurstRequiresLocalDensityAndIncludesCrossingHold()
+        {
+            var uniform = ChartPatterns.Analyze(Array.Empty<double>(),
+                new[] { 0d, 4, 8, 12, 16, 20, 24, 28, 32, 35 }, 0);
+            Assert.That(uniform.PracticeClip(ChartPattern.LateBurst), Is.Null);
+            var burst = ChartPatterns.Analyze(Array.Empty<double>(),
+                new[] { 0d, 1, 2, 3, 4, 5, 6, 7, 30, 31, 32, 33, 34, 60 }, 0, new[] { (28d, 32d) });
+            Assert.That(burst.DurationSeconds, Is.EqualTo(60));
+            Assert.That(burst.NotesPerSecond, Is.EqualTo(14d / 60));
+            Assert.That(burst.HighlightStart, Is.Zero);
+            Assert.That(burst.PracticeClip(ChartPattern.LateBurst)?.Start, Is.EqualTo(28));
+            Assert.That(burst.Rank(ChartPattern.LateBurst), Is.EqualTo(4));
+        }
+
+        [Test]
+        public void ClusteredChordsOutrankMoreScatteredChords()
+        {
+            var sparse = ChartPatterns.Analyze(new[] { 1d, 1, 1, 11, 11, 11, 21, 21, 21 }, new[] { 1d, 11, 21 }, 0);
+            var dense = ChartPatterns.Analyze(new[] { 1d, 1, 1, 2, 2, 2 }, new[] { 1d, 2 }, 0);
+            Assert.That(dense.Rank(ChartPattern.Chords), Is.GreaterThan(sparse.Rank(ChartPattern.Chords)));
+            Assert.That(sparse.ThreeFingerChords, Is.EqualTo(3));
+        }
+
+        [Test]
         public void DenseSegmentIncludesEarlierHeadsWhenOverlappingHoldsCrossItsStart()
         {
             var result = ChartPatterns.Analyze(Array.Empty<double>(),

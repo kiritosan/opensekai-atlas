@@ -39,6 +39,39 @@ namespace OpenSekai.App.Playback
             return (match.Chart, range.Start, range.End);
         }
 
+        // Only retain small analysis results across scene loads. Never keep runtime notes or
+        // package objects, and rebind to the current library item even on a cache hit.
+        private static readonly Dictionary<(string Path, string Hash, DateTime Modified, string Format,
+            double Offset, ChartConversionSettings Settings), (ChartPatterns Patterns, double Offset)> _cache = new();
+
+        private static AtlasChart Analyze(SongPackageItem item, ChartConversionSettings settings)
+        {
+            var manifest = item.Entry.Manifest;
+            var key = (item.Entry.ScorePath, item.ScoreKey, item.LastWriteTime, manifest.chartFormat,
+                (double)manifest.fillerSec, settings);
+            bool cacheable = !string.IsNullOrEmpty(item.ScoreKey);
+            if (cacheable)
+            {
+                lock (_cache)
+                    if (_cache.TryGetValue(key, out var hit))
+                        return new AtlasChart(item, hit.Patterns, hit.Offset);
+            }
+
+            var chart = RuntimeChartLoader.Load(item.Entry, settings, true, false);
+            if (!chart.HasPlayableNotes) return null;
+            var patterns = ChartPatternAnalysis.Measure(chart.Score);
+            double offset = chart.NextRush?.BgmOffset ?? manifest.fillerSec;
+            if (cacheable)
+            {
+                lock (_cache)
+                {
+                    if (_cache.Count >= 16384) _cache.Clear();
+                    _cache[key] = (patterns, offset);
+                }
+            }
+            return new AtlasChart(item, patterns, offset);
+        }
+
         internal static AtlasChart[] Scan(IEnumerable<SongPackageItem> items, ChartConversionSettings settings,
             CancellationToken token)
         {
@@ -48,10 +81,8 @@ namespace OpenSekai.App.Playback
                 token.ThrowIfCancellationRequested();
                 try
                 {
-                    var chart = RuntimeChartLoader.Load(item.Entry, settings, true, false);
-                    if (!chart.HasPlayableNotes) continue;
-                    var patterns = ChartPatternAnalysis.Measure(chart.Score);
-                    charts.Add(new AtlasChart(item, patterns, chart.NextRush?.BgmOffset ?? item.Entry.Manifest.fillerSec));
+                    var chart = Analyze(item, settings);
+                    if (chart != null) charts.Add(chart);
                 }
                 catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
                     or FormatException or ArgumentException or NotSupportedException or Newtonsoft.Json.JsonException)

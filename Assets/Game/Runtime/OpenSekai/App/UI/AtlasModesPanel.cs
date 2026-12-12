@@ -44,6 +44,7 @@ namespace OpenSekai.App.UI
         private readonly Action<SongPackageItem, double, double> _preview;
         private readonly Action _stopPreview;
         private readonly Action _resumePreview;
+        private bool _indexed;
         private AtlasChart[] _charts = Array.Empty<AtlasChart>();
         private IReadOnlyList<SongPackageItem> _items = Array.Empty<SongPackageItem>();
         private CancellationTokenSource _scan;
@@ -131,14 +132,22 @@ namespace OpenSekai.App.UI
             }
             else if (returning) _tab = EXPEDITION;
             _tabs.Apply(_tab);
+            _scan?.Cancel();
+            _scan = null;
             _charts = Array.Empty<AtlasChart>();
             _calendar = null;
             if (_tab == GHOST) LoadGhosts().Forget();
             else Refresh();
-            Scan().Forget();
+            _indexed = false;
+            EnsureIndex();
         }
 
-        private async UniTaskVoid Scan()
+        private void EnsureIndex()
+        {
+            if (!_indexed && _scan == null && _tab == PATTERNS) Scan().Forget();
+        }
+
+        private async UniTask Scan()
         {
             _scan?.Cancel();
             var source = new CancellationTokenSource();
@@ -151,6 +160,7 @@ namespace OpenSekai.App.UI
                 var charts = await Task.Run(() => AtlasChartIndex.Scan(items, config, source.Token), source.Token);
                 if (!source.IsCancellationRequested && IsOpen && _scan == source)
                 {
+                    _indexed = true;
                     _charts = charts;
                     Refresh();
                 }
@@ -177,6 +187,7 @@ namespace OpenSekai.App.UI
             _tabs.Apply(tab);
             if (tab == GHOST) LoadGhosts().Forget();
             else Refresh();
+            EnsureIndex();
         }
 
         private void Refresh()
@@ -245,6 +256,8 @@ namespace OpenSekai.App.UI
                 else
                 {
                     if (_scan != null) { _message.text = "曲库仍在检查，请稍候。"; return; }
+                    if (!_indexed) await Scan();
+                    if (!_indexed || source.IsCancellationRequested || !IsOpen) return;
                     var items = _charts.Select(chart => chart.Item).ToArray();
                     _message.text = "正在固定路线所用的谱面版本…";
                     var route = await Task.Run(() => ExpeditionRoute.Generate(items, DateTime.UtcNow), source.Token);
@@ -353,9 +366,9 @@ namespace OpenSekai.App.UI
         private void PlayGhost(SongPackageItem item, GhostReplay ghost) =>
             Launch((token, status) => StartChart(item, token, status, ghost: ghost));
 
-        private void BindPatternButtons(int count)
+        private void BindPatternButtons()
         {
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < _patternNames.Length; i++)
             {
                 ChartPattern filter = (ChartPattern)i;
                 _commands[i].Bind(_patternNames[i], () =>
@@ -375,8 +388,8 @@ namespace OpenSekai.App.UI
                 return;
             }
             _info.text = _scan == null ? "按谱面结构排序。每遍练习在倒计时后留出约 1 秒准备时间。" : "正在分析已安装谱面…";
-            BindPatternButtons(_patternNames.Length);
-            var charts = _charts.Where(chart => Matches(chart.Item) && chart.Patterns.Rank(_pattern) > 0)
+            BindPatternButtons();
+            var charts = _charts.Where(chart => Matches(chart.Item) && chart.Patterns.PracticeClip(_pattern).HasValue)
                 .OrderByDescending(chart => chart.Patterns.Rank(_pattern))
                 .ThenBy(chart => LibraryModel.BuildTitle(chart.Item), StringComparer.CurrentCultureIgnoreCase).ToArray();
             BindPages(charts.Length);
@@ -384,19 +397,20 @@ namespace OpenSekai.App.UI
             {
                 AtlasChart chart = charts[_page * PAGE_ROWS + row];
                 ChartPatterns stats = chart.Patterns;
-                string summary = $"Lv.{chart.Item.Entry.Manifest.playLevel}  ·  三键同押 {stats.ThreeFingerChords}"
-                    + $"  ·  长条接划 {stats.HoldFlicks}  ·  后段键数 {stats.LateShare:P0}";
+                var range = stats.PracticeClip(_pattern).Value;
+                string name = _patternNames[(int)_pattern];
+                string summary = $"Lv.{chart.Item.Entry.Manifest.playLevel}  ·  {PracticeForm.Range(range.Start, range.End)}"
+                    + $"  ·  8 秒峰值 {stats.Rank(_pattern):0}";
                 _rows[row].Bind(LibraryModel.BuildTitle(chart.Item), summary, "试听", () => _preview(chart.Item,
-                    stats.HighlightStart + chart.AudioOffset, stats.HighlightEnd + chart.AudioOffset), "练这段",
-                    () => PracticeSegment(chart), "存剪辑", () => SaveSegment(chart));
+                    range.Start + chart.AudioOffset, range.End + chart.AudioOffset), "练这段",
+                    () => PracticeSegment(chart, range, name), "存剪辑", () => SaveSegment(chart, range, name));
             }
             if (_scan == null && charts.Length == 0) _info.text = "当前曲库没有符合筛选的可分析谱面。";
         }
 
         private void BindRelatedPractice(PlayResult original, MistakeSection section)
         {
-            if (_pattern == ChartPattern.LateBurst) _pattern = ChartPattern.All;
-            BindPatternButtons(3);
+            BindPatternButtons();
             _info.text = _scan != null ? "跨曲专项练习 · 正在分析曲库…" : "跨曲专项练习 · 选择手法";
             string originRange = PracticeForm.Range(section.Start, section.End);
             _rows[0].Bind(original.Title, "原难段  ·  " + originRange, "练原段",
@@ -493,16 +507,15 @@ namespace OpenSekai.App.UI
             Launch((token, status) => StartChart(item, token, status));
         }
 
-        private static PracticeTemplate SegmentTemplate() => PracticeForm.ReadSequence("密集片段", "0.8x, 1x");
+        private static PracticeTemplate SegmentTemplate(string name) => PracticeForm.ReadSequence(name, "0.8x, 1x");
 
-        private void PracticeSegment(AtlasChart chart)
+        private void PracticeSegment(AtlasChart chart, (double Start, double End) range, string name)
         {
-            var stats = chart.Patterns;
-            var plan = LibraryModes.Clip(stats.HighlightStart, stats.HighlightEnd, SegmentTemplate(), useLeadIn: true);
+            var plan = LibraryModes.Clip(range.Start, range.End, SegmentTemplate(name), useLeadIn: true);
             Launch((token, status) => StartChart(chart.Item, token, status, plan));
         }
 
-        private void SaveSegment(AtlasChart chart)
+        private void SaveSegment(AtlasChart chart, (double Start, double End) range, string name)
         {
             try
             {
@@ -511,9 +524,9 @@ namespace OpenSekai.App.UI
                     Id = Guid.NewGuid().ToString("N"),
                     ChartKey = ClipsScreen.ChartKeyOf(chart.Item),
                     Song = LibraryModel.BuildTitle(chart.Item),
-                    From = chart.Patterns.HighlightStart,
-                    To = chart.Patterns.HighlightEnd,
-                    Template = SegmentTemplate(),
+                    From = range.Start,
+                    To = range.End,
+                    Template = SegmentTemplate(name),
                     UseClipLeadIn = true
                 });
                 _message.text = "片段已保存到「剪辑」。";
@@ -577,6 +590,7 @@ namespace OpenSekai.App.UI
         {
             if (!IsOpen) return;
             _scan?.Cancel();
+            _scan = null;
             _ghostScan?.Cancel();
             _operation?.Cancel();
             _footprints.Hide();
@@ -587,6 +601,7 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             _scan?.Cancel();
+            _scan = null;
             _ghostScan?.Cancel();
             _operation?.Cancel();
             _footprints.Dispose();
