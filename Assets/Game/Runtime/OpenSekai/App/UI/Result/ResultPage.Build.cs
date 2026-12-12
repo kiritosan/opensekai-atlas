@@ -91,6 +91,8 @@ namespace OpenSekai.App.UI
         private TextMeshProUGUI _total;
         private TextMeshProUGUI _status;
         private Chip _deltaTag;
+        internal System.Action CollectionAction { get; set; }
+        private Button _collections;
         private Button _saveRetry;
 
         private Image _retryBackground;
@@ -145,6 +147,10 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(28f, 0f), new Vector2(ICON, ICON));
 
+            _collections = LibraryWidgets.PillButton("Collections", root, "收藏与歌单", () => CollectionAction?.Invoke(),
+                206, height, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 23);
+            LibraryWidgets.Place((RectTransform)_collections.transform, Vector2.up, new Vector2(0, 0.5f),
+                new Vector2(MARGIN + BACK_WIDTH + 16, -BAR_HEIGHT * 0.5f), new Vector2(206, height));
             _skipHint = LibraryWidgets.Label("SkipHint", root, "轻触屏幕跳过动画", LibraryTheme.FontSize.CAPTION,
                 LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryWidgets.Place(_skipHint.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 0.5f),
@@ -393,6 +399,7 @@ namespace OpenSekai.App.UI
         /// <summary>Everything about the run itself; the counters start from nothing.</summary>
         private void Bind(PlayResult result)
         {
+            _collections.gameObject.SetActive(CollectionAction != null);
             _shownScore = -1;
             _title.text = result.Title;
             _ghostComparison.text = OpenSekai.App.Playback.GhostReplayStore.DescribeChallenge(result, "\n");

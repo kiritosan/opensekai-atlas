@@ -30,7 +30,8 @@ namespace OpenSekai.App.UI
         Charter,
         Singer,
         ClearStatus,
-        RankStatus
+        RankStatus,
+        Collections
     }
 
     internal enum LibraryViewMode
@@ -131,7 +132,7 @@ namespace OpenSekai.App.UI
         internal static readonly IReadOnlyList<LibraryGroupKey> GroupKeys = new[]
         {
             LibraryGroupKey.None, LibraryGroupKey.Difficulty, LibraryGroupKey.Level,
-            LibraryGroupKey.Charter, LibraryGroupKey.Singer, LibraryGroupKey.ClearStatus, LibraryGroupKey.RankStatus
+            LibraryGroupKey.Charter, LibraryGroupKey.Singer, LibraryGroupKey.ClearStatus, LibraryGroupKey.RankStatus, LibraryGroupKey.Collections
         };
 
         private readonly Dictionary<LibrarySortKey, LibrarySortDirection> _directions =
@@ -146,6 +147,7 @@ namespace OpenSekai.App.UI
             set => SetDirection(SortKey, value);
         }
 
+        internal LibraryCollections Collections { get; set; } = new();
         internal LibraryGroupKey GroupKey { get; private set; } = LibraryGroupKey.None;
 
         /// <summary>Group the list is narrowed to; null shows every group.</summary>
@@ -194,6 +196,7 @@ namespace OpenSekai.App.UI
                 case LibraryGroupKey.Singer: return "演唱";
                 case LibraryGroupKey.ClearStatus: return "通关状态";
                 case LibraryGroupKey.RankStatus: return "Ranked 状态";
+                case LibraryGroupKey.Collections: return "收藏与歌单";
                 default: return "不分组";
             }
         }
@@ -212,7 +215,8 @@ namespace OpenSekai.App.UI
                 }
             }
 
-            IReadOnlyList<LibraryGroup> groups = BuildGroups(matches, history);
+            IReadOnlyList<LibraryGroup> groups = GroupKey == LibraryGroupKey.Collections
+                ? Collections.Groups(matches) : BuildGroups(matches, history);
             string selectedGroup = null;
             for (int i = 0; i < groups.Count; i++)
             {
@@ -229,7 +233,8 @@ namespace OpenSekai.App.UI
             var visible = new List<SongPackageItem>(matches.Count);
             for (int i = 0; i < matches.Count; i++)
             {
-                if (selectedGroup == null || GroupOf(matches[i], history) == selectedGroup)
+                if (selectedGroup == null || (GroupKey == LibraryGroupKey.Collections
+                    ? Collections.Contains(selectedGroup, matches[i]) : GroupOf(matches[i], history) == selectedGroup))
                 {
                     visible.Add(matches[i]);
                 }
@@ -483,6 +488,8 @@ namespace OpenSekai.App.UI
             SongPackageItem a, SongPackageItem b,
             IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
         {
+            int pinned = Collections.Contains(LibraryCollections.PINNED, b).CompareTo(Collections.Contains(LibraryCollections.PINNED, a));
+            if (pinned != 0) return pinned;
             bool hasA = HasSortValue(a, history);
             bool hasB = HasSortValue(b, history);
             if (hasA != hasB)

@@ -44,7 +44,23 @@ namespace OpenSekai.App.UI
         private LibraryViewMode _viewMode = LibraryViewMode.List;
         private CancellationTokenSource _playbackCts;
         private CancellationTokenSource _importCts;
+        private const string COLLECTIONS_KEY = "library.collections.v1";
+        private static readonly LibraryDraw _sessionDraw = new();
+        private readonly LibraryDraw _rotation;
         private readonly Func<int, int> _draw;
+        internal LibraryCollections Collections => _model.Collections;
+
+        internal CustomMusicScorePlayHistorySummary HistoryFor(SongPackageItem item) => LibraryModel.SummaryOf(item, _history);
+
+        internal void SaveCollections()
+        {
+            if (_persistBrowsePreferences)
+            {
+                PlayerPrefs.SetString(COLLECTIONS_KEY, Collections.Serialize());
+                PlayerPrefs.Save();
+            }
+            Render();
+        }
         private bool _isStartingPlayback;
         private bool _drawing;
         private bool _disposed;
@@ -76,11 +92,14 @@ namespace OpenSekai.App.UI
             _reloadHistory = reloadHistory ?? (() => CustomMusicScorePlayHistoryStorage.ReloadSummaries());
             _loudness = loudness;
             _persistBrowsePreferences = persistBrowsePreferences;
+            _rotation = persistBrowsePreferences ? _sessionDraw : new LibraryDraw();
             _draw = draw ?? new System.Random().Next;
             _searchPause = searchPause ??
                 (token => UniTask.Delay(SEARCH_PAUSE_MS, DelayType.Realtime, PlayerLoopTiming.Update, token));
             if (_persistBrowsePreferences)
             {
+                try { _model.Collections = new LibraryCollections(PlayerPrefs.GetString(COLLECTIONS_KEY)); }
+                catch (Newtonsoft.Json.JsonException error) { Debug.LogWarning(error.Message); }
                 ReadSortPreferences(SORT_PREFERENCE, _model);
                 _model.SetGroupKey(ReadPreference(GROUP_PREFERENCE, _model.GroupKey));
                 _viewMode = ReadPreference(VIEW_PREFERENCE, _viewMode);
@@ -720,7 +739,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            SongPackageItem pick = playable[_draw(playable.Count)];
+            SongPackageItem pick = _rotation.Pick(playable, _draw);
             _playbackCts?.Dispose();
             _playbackCts = new CancellationTokenSource();
             _isStartingPlayback = _drawing = true;
@@ -744,6 +763,7 @@ namespace OpenSekai.App.UI
             }
 
             if (_disposed) return;
+            _rotation.Accept(pick);
             _selected = pick;
             StartPlayback(pick.Entry.RootDirectory, LibraryModel.BuildTitle(pick), isAuto);
         }

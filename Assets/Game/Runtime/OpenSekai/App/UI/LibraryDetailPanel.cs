@@ -106,6 +106,7 @@ namespace OpenSekai.App.UI
         private readonly Image[] _modeTiles = new Image[LibraryModes.All.Length];
         private readonly Image[] _modeTileIcons = new Image[LibraryModes.All.Length];
 
+        internal Action OpenStatistics { get; set; }
         private Button _moreButton;
         private Image _moreIcon;
         private Button _startButton;
@@ -257,6 +258,12 @@ namespace OpenSekai.App.UI
                 "Outline", card.transform, LibraryShapes.Ring(LibraryTheme.Radius.PANEL, 1f), LibraryTheme.Colors.Hairline);
             LibraryUi.Stretch(outline.rectTransform);
 
+            card.raycastTarget = true;
+            var statistics = card.gameObject.AddComponent<Button>();
+            statistics.targetGraphic = card;
+            statistics.transition = Selectable.Transition.None;
+            statistics.onClick.AddListener(() => { if (!_random) OpenStatistics?.Invoke(); });
+
             RectTransform record = LibraryUi.CreateRect("Best", card.transform);
             LibraryWidgets.Inset(record, CARD_PADDING_X, CARD_PADDING_Y, CARD_PADDING_X, CARD_PADDING_Y);
             _record = record.gameObject;
@@ -267,7 +274,7 @@ namespace OpenSekai.App.UI
             _rank.overflowMode = TextOverflowModes.Overflow;
             LibraryWidgets.Place(_rank.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(96f, 96f));
             TextMeshProUGUI bestCaption = LibraryWidgets.Label(
-                "BestCaption", record, "最佳成绩", LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
+                "BestCaption", record, "最佳成绩  ·  统计与歌单", LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(bestCaption.rectTransform, 128f, 240f, 4f, 26f);
             _score = LibraryWidgets.Label(
                 "Score", record, string.Empty, LibraryTheme.FontSize.SCORE, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
@@ -582,7 +589,7 @@ namespace OpenSekai.App.UI
             else if (_random)
             {
                 _noRecordTitle.text = LibraryModel.UNKNOWN;
-                _noRecordBody.text = "点「开始演奏」，从当前列表里随机抽一首，抽到就开始。";
+                _noRecordBody.text = "从当前列表随机抽取，全部抽完后再开始下一轮。";
             }
             else
             {
@@ -594,7 +601,7 @@ namespace OpenSekai.App.UI
                     ? item.StatusText + "。重新导入完整的曲包后即可演奏。"
                     : plays > 0
                         ? "打完整首（不失败、不中途退出）后，这里会显示最佳成绩、判定分布和最大连击。"
-                        : "完成一次演奏后，这里会显示最佳成绩、判定分布和最大连击。";
+                        : "点此查看谱面统计与歌单。完成演奏后，这里会显示最佳成绩。";
             }
         }
 

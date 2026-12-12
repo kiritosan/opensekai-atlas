@@ -64,6 +64,7 @@ namespace OpenSekai.App.UI
         private LibrarySettingsPanel _settingsPanel;
         private ResultPage _resultPage;
         private LibraryLoadingOverlay _loadingOverlay;
+        private LibraryCollectionPanel _collections;
         private LibraryActionsPanel _actionsPanel;
         private FileTaskPanel _importPanel;
         private LibraryChartInfoPanel _chartInfo;
@@ -148,6 +149,10 @@ namespace OpenSekai.App.UI
             detailRoot.offsetMax = Vector2.zero;
             _detail = new LibraryDetailPanel(detailRoot, LibraryBrowser.LIST_PADDING_TOP, PlaySelected, presenter.OpenActionsForSelected, OnDetailsButton, OpenModes,
                 stepwise: true);
+            _detail.OpenStatistics = () =>
+            {
+                if (!_drawing && _selected?.Entry != null) OpenCollections(_selected);
+            };
             while (_detail.Steps.MoveNext()) yield return null;
             yield return null;
             BuildModes(overlay);
@@ -341,6 +346,13 @@ namespace OpenSekai.App.UI
                 _resultPage = ResultPage.Create(_page.transform, _presenter.OnResultRetry, "返回曲库",
                     _presenter.OnResultPractice, ShowRelatedPractice);
                 _resultPage.OnClose = ResumePreview;
+            }
+            _resultPage.CollectionAction = null;
+            foreach (var item in _presenter.AtlasItems)
+            {
+                if (item.Entry?.RootDirectory != result.PackageDirectory || item.Entry == null) continue;
+                _resultPage.CollectionAction = () => OpenCollections(item);
+                break;
             }
             _resultPage.Show(result, null, Accent);
             LoadPanelArtwork(result.PackageDirectory, _resultPage.SetArtwork);
@@ -598,6 +610,7 @@ namespace OpenSekai.App.UI
 
         internal bool TryHandleBack()
         {
+            if (_collections?.IsOpen == true) { _collections.Close(); return true; }
             if (_importPanel?.TryCancel() == true) return true;
             if (_drawing)
             {
@@ -697,7 +710,13 @@ namespace OpenSekai.App.UI
 
             Sprite cover = item == _selected ? _detail?.Cover : null;
             if (_actionsPanel == null) _actionsPanel = LibraryActionsPanel.Create(_page.transform);
-            _actionsPanel.Show(LibraryModel.BuildTitle(item), DescribePackage(item), cover, Accent, export, delete);
+            _actionsPanel.Show(LibraryModel.BuildTitle(item), DescribePackage(item), cover, Accent, export, delete, () => OpenCollections(item));
+        }
+
+        private void OpenCollections(SongPackageItem item)
+        {
+            _collections ??= new LibraryCollectionPanel(_page.transform, _presenter);
+            _collections.Open(item);
         }
 
         /// <summary>
@@ -804,6 +823,7 @@ namespace OpenSekai.App.UI
 
         public void Dispose()
         {
+            _collections?.Dispose();
             _atlasModes?.Dispose();
             _drawing = false;
             _preview?.StopPreview();

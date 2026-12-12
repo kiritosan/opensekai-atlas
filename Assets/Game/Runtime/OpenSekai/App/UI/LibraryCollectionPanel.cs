@@ -1,0 +1,190 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
+using OpenSekai.App.Playback;
+using OpenSekai.Infrastructure.Packages;
+using Sekai;
+using Sekai.Live;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace OpenSekai.App.UI
+{
+    internal sealed class LibraryCollectionPanel : IDisposable
+    {
+        private readonly LibraryModal _modal;
+        private readonly LibraryPresenter _presenter;
+        private readonly TextMeshProUGUI _stats, _history, _message;
+        private readonly TMP_InputField _input;
+        private readonly Button _favorite, _pin, _previous, _next, _membership, _delete;
+        private SongPackageItem _item;
+        private string _list;
+        private bool _armed;
+        private CancellationTokenSource _load;
+        private LibraryCollections Lists => _presenter.Collections;
+        internal bool IsOpen => _modal.IsOpen;
+
+        internal LibraryCollectionPanel(Transform parent, LibraryPresenter presenter)
+        {
+            _presenter = presenter;
+            var root = LibraryUi.CreateRect("Collections", parent);
+            LibraryUi.Stretch(root);
+            _modal = new LibraryModal(root, new Vector2(880, 568), "谱面统计与歌单", Close, withSubtitle: true);
+            _modal.Subtitle.richText = false;
+            _stats = Label("Stats", 0);
+            _history = Label("History", 40);
+            _favorite = Add("Favorite", "", 0, 90, 390, () => Toggle(LibraryCollections.FAVORITES));
+            _pin = Add("Pin", "", 410, 90, 390, () => Toggle(LibraryCollections.PINNED));
+            _input = LibraryWidgets.TextField("Name", _modal.Body, 58, "新歌单名称（最多 20 字）");
+            _input.characterLimit = 20;
+            _input.richText = false;
+            LibraryWidgets.TopStrip(_input.GetComponent<RectTransform>(), 0, 224, 164, 58);
+            Add("Create", "新建并加入", 594, 164, 206, Create);
+            _previous = Add("Previous", "上一个", 0, 238, 112, () => Move(-1));
+            _membership = Add("Membership", "", 124, 238, 388, () => Toggle(_list));
+            _next = Add("Next", "下一个", 524, 238, 112, () => Move(1));
+            _delete = Add("DeleteList", "删除歌单", 648, 238, 152, Delete);
+            _message = Label("Notice", 318);
+            _modal.Close();
+        }
+
+        private TextMeshProUGUI Label(string id, float top)
+        {
+            var label = LibraryWidgets.Label(id, _modal.Body, "", 23, LibraryTheme.Colors.TextSecondary);
+            LibraryWidgets.TopStrip(label.rectTransform, 0, 0, top, 38);
+            label.richText = false;
+            return label;
+        }
+
+        private Button Add(string id, string label, float x, float y, float width, UnityEngine.Events.UnityAction action)
+        {
+            var button = LibraryWidgets.PillButton(id, _modal.Body, label, action, width, 58,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 22);
+            LibraryWidgets.Place((RectTransform)button.transform, Vector2.up, Vector2.up,
+                new Vector2(x, -y), new Vector2(width, 58));
+            var caption = button.GetComponentInChildren<TextMeshProUGUI>();
+            caption.richText = false;
+            caption.enableAutoSizing = true;
+            caption.fontSizeMin = 14;
+            caption.fontSizeMax = 22;
+            return button;
+        }
+
+        internal void Open(SongPackageItem item)
+        {
+            _item = item;
+            _input.text = "";
+            _list = Lists.Names.FirstOrDefault();
+            _modal.Subtitle.text = LibraryModel.BuildTitle(item);
+            var history = _presenter.HistoryFor(item);
+            _history.text = $"历史游玩 {history?.PlayCount ?? 0} 次  ·  最高分 "
+                + (history?.Best is { } best ? $"{best.TotalScore:N0}  ·  {best.Rank}" : "暂无");
+            _stats.text = "正在分析谱面…";
+            Refresh();
+            _modal.Open();
+            _load?.Cancel();
+            _load = new CancellationTokenSource();
+            Analyze(item, _load).Forget();
+        }
+
+        private async UniTaskVoid Analyze(SongPackageItem item, CancellationTokenSource source)
+        {
+            try
+            {
+                var config = new ChartConversionSettings(ResourceCatalog.LiveBundleConfig.Load());
+                var token = source.Token;
+                var charts = await Task.Run(() => AtlasChartIndex.Scan(new[] { item }, config, token), token);
+                if (source.IsCancellationRequested) return;
+                var stats = charts.FirstOrDefault()?.Patterns;
+                if (stats == null || stats.DurationSeconds <= 0) { _stats.text = "暂无可分析的谱面时长与密度"; return; }
+                int seconds = (int)Math.Round(stats.DurationSeconds);
+                _stats.text = $"谱面时长 {seconds / 60}:{seconds % 60:00}  ·  平均 {stats.NotesPerSecond:F2} NPS"
+                    + $"  ·  最密 8 秒 {stats.HighlightNotes} 个判定点";
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception error)
+            {
+                if (!source.IsCancellationRequested) _stats.text = "谱面分析失败";
+                Debug.LogWarning(error.Message);
+            }
+            finally
+            {
+                if (_load == source) _load = null;
+                source.Dispose();
+            }
+        }
+
+        private void Toggle(string name)
+        {
+            Lists.Toggle(name, _item);
+            Save();
+        }
+
+        private void Create()
+        {
+            string name = _input.text.Trim();
+            if (!Lists.Create(name, _item)) { Refresh("请输入有效且不重复的歌单名称"); return; }
+            _input.text = "";
+            _list = name;
+            Save();
+        }
+
+        private void Move(int direction)
+        {
+            var names = Lists.Names.ToList();
+            _list = names[(names.IndexOf(_list) + direction + names.Count) % names.Count];
+            Refresh();
+        }
+
+        private void Delete()
+        {
+            if (!_armed)
+            {
+                _armed = true;
+                SetLabel(_delete, "确认删除");
+                _message.text = "再次点击将删除整个歌单，保留曲包和成绩";
+                return;
+            }
+            Lists.Delete(_list);
+            _list = Lists.Names.FirstOrDefault();
+            Save();
+        }
+
+        private void Save()
+        {
+            _presenter.SaveCollections();
+            Refresh("已保存，可在「分组 → 收藏与歌单」中浏览");
+        }
+
+        private static void SetLabel(Button button, string text) =>
+            button.GetComponentInChildren<TextMeshProUGUI>(true).text = text;
+
+        private void Refresh(string message = "在曲库的「分组 → 收藏与歌单」中浏览")
+        {
+            _armed = false;
+            _message.text = message;
+            SetLabel(_favorite, Lists.Contains(LibraryCollections.FAVORITES, _item) ? "取消收藏" : "收藏");
+            SetLabel(_pin, Lists.Contains(LibraryCollections.PINNED, _item) ? "取消置顶" : "置顶");
+            SetLabel(_delete, "删除歌单");
+            _previous.interactable = _next.interactable = Lists.Names.Skip(1).Any();
+            _membership.interactable = _delete.interactable = _list != null;
+            SetLabel(_membership, _list == null ? "暂无自定义歌单" :
+                (Lists.Contains(_list, _item) ? "移出 · " : "加入 · ") + _list);
+        }
+
+        internal void Close()
+        {
+            _load?.Cancel();
+            _modal.Close();
+        }
+
+        public void Dispose()
+        {
+            _load?.Cancel();
+            _modal.Dispose();
+        }
+    }
+}

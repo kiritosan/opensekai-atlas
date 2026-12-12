@@ -15,7 +15,7 @@ namespace OpenSekai.App.UI
     public sealed class LibraryActionsPanel : MonoBehaviour
     {
         private const float CARD_WIDTH = 780f;
-        private const float CARD_HEIGHT = 408f;
+        private const float CARD_HEIGHT = 494f;
         private const float COVER_SIZE = 64f;
         private const float ACTION_HEIGHT = 116f;
         private const float ACTION_GAP = 16f;
@@ -40,6 +40,7 @@ namespace OpenSekai.App.UI
         private RectTransform _deleteRow;
         private MotionHandle _armMotion;
 
+        private Action _onCollections;
         private Action _onExport;
         private Action _onDelete;
         private bool _deleteArmed;
@@ -84,6 +85,13 @@ namespace OpenSekai.App.UI
             RectTransform body = _modal.Body;
             body.offsetMax = new Vector2(body.offsetMax.x, -header - 8f);
 
+            var collections = LibraryWidgets.PillButton("Collections", body, "谱面统计 · 收藏 · 置顶 · 歌单", () =>
+            {
+                var open = _onCollections;
+                Hide();
+                open?.Invoke();
+            }, 0, 70, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary, 24);
+            LibraryWidgets.TopStrip((RectTransform)collections.transform, 0, 0, 0, 70);
             Image export = ActionRow(body, 0, "Export", LibraryIcon.Export, "导出曲包", "保存为 .oskp 文件，用于备份或分享",
                 OnExportClicked, out _exportIconBackground, out _exportIcon, out _, out _);
             LibraryWidgets.Outline(export, LibraryTheme.Radius.ROW);
@@ -110,7 +118,7 @@ namespace OpenSekai.App.UI
                 sound: UiCue.None); // export and delete each say how it went
             Image background = (Image)button.targetGraphic;
             background.sprite = LibraryShapes.RoundedRect(LibraryTheme.Radius.ROW);
-            LibraryWidgets.TopStrip(background.rectTransform, 0f, 0f, index * (ACTION_HEIGHT + ACTION_GAP), ACTION_HEIGHT);
+            LibraryWidgets.TopStrip(background.rectTransform, 0f, 0f, 86f + index * (ACTION_HEIGHT + ACTION_GAP), ACTION_HEIGHT);
 
             iconBackground = LibraryWidgets.Panel("IconBackground", background.transform, ICON_SIZE * 0.5f, LibraryTheme.Colors.Control);
             LibraryWidgets.Place(iconBackground.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
@@ -135,7 +143,7 @@ namespace OpenSekai.App.UI
         /// <param name="subtitle">Difficulty, level and charter under the title.</param>
         /// <param name="cover">The package's jacket, when one is already decoded.</param>
         /// <param name="accent">Color of the export icon; follows the jacket.</param>
-        internal void Show(string title, string subtitle, Sprite cover, Color32 accent, Action export, Action delete)
+        internal void Show(string title, string subtitle, Sprite cover, Color32 accent, Action export, Action delete, Action collections = null)
         {
             _modal.Title.text = title;
             _modal.Subtitle.text = subtitle;
@@ -144,6 +152,7 @@ namespace OpenSekai.App.UI
             _coverPlaceholder.enabled = cover == null;
             _exportIcon.color = accent;
             _exportIconBackground.color = WithAlpha(accent, 36);
+            _onCollections = collections;
             _onExport = export;
             _onDelete = delete;
             SetArmed(false, false);
@@ -154,6 +163,7 @@ namespace OpenSekai.App.UI
 
         public void Hide()
         {
+            _onCollections = null;
             _onExport = null;
             _onDelete = null;
             SetArmed(false, false);
