@@ -19,6 +19,7 @@ namespace OpenSekai.App.UI
         private const string PACKAGE_EXTENSION = ".oskp";
         private const string SORT_PREFERENCE = "library.sort";
         private const string GROUP_PREFERENCE = "library.group";
+        private const string SELECTED_GROUP_PREFERENCE = "library.group.selected";
         private const string VIEW_PREFERENCE = "library.view";
 
         /// <summary>How long typing has to pause before the list filters to it.</summary>
@@ -83,6 +84,8 @@ namespace OpenSekai.App.UI
             {
                 ReadSortPreferences(SORT_PREFERENCE, _model);
                 _model.SetGroupKey(ReadPreference(GROUP_PREFERENCE, _model.GroupKey));
+                string selectedGroup = PlayerPrefs.GetString(SELECTED_GROUP_PREFERENCE, string.Empty);
+                _model.SelectedGroup = selectedGroup.Length > 0 ? selectedGroup : null;
                 _viewMode = ReadPreference(VIEW_PREFERENCE, _viewMode);
             }
             CustomMusicScorePlayHistoryStorage.Recorded += OnScoreRecorded;
@@ -170,6 +173,7 @@ namespace OpenSekai.App.UI
         {
             _model.SetGroupKey(key);
             SavePreference(GROUP_PREFERENCE, key);
+            SaveSelectedGroupPreference(null);
             Render();
         }
 
@@ -177,6 +181,7 @@ namespace OpenSekai.App.UI
         internal void SelectGroup(string group)
         {
             _model.SelectedGroup = group;
+            SaveSelectedGroupPreference(group);
             Render();
         }
 
@@ -265,6 +270,14 @@ namespace OpenSekai.App.UI
         private void SavePreference<T>(string key, T value) where T : struct, Enum
         {
             if (_persistBrowsePreferences) WritePreference(key, value);
+        }
+
+        private void SaveSelectedGroupPreference(string group)
+        {
+            if (!_persistBrowsePreferences) return;
+            if (string.IsNullOrEmpty(group)) PlayerPrefs.DeleteKey(SELECTED_GROUP_PREFERENCE);
+            else PlayerPrefs.SetString(SELECTED_GROUP_PREFERENCE, group);
+            PlayerPrefs.Save();
         }
 
         /// <summary>
