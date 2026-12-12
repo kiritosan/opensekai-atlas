@@ -76,6 +76,6 @@ Ranked 谱面的成绩可以计入 Best 30 和 Ranking Score。下面这些谱�
 ## 提交代码
 
 - 开发在 `dev` 分支进行，`main` 只放发布版本。PR 请提到 `dev`。
-- 用 Unity 6000.6.7f1 打开项目，见[环境与运行](docs/getting-started/build-and-run.md)。
+- 用 Unity 6000.7.0f1 打开项目，见[环境与运行](docs/getting-started/build-and-run.md)。
 - 提交前跑和改动相关的测试，见[测试说明](docs/operations/testing.md)。
 - 代码规范见[编码规范](docs/coding-standards/README.md)。改了行为的地方，记得同步更新 `docs/` 里对应的文档。

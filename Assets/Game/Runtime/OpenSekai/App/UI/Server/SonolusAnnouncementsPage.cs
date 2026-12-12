@@ -16,8 +16,7 @@ namespace OpenSekai.App.UI
     /// opens only through <see cref="SonolusLinkPanel"/>, which shows it whole first. Nothing is requested until the
     /// page is opened; what was read stays on the session (the card, the list, each post's text), so opening the page
     /// again or going back to a post asks nothing. Refresh (the button, or pulling the list down past its top) reads the
-    /// post list again and drops the post texts kept, so each is read again only when it is opened; the server's card is
-    /// not asked for again.
+    /// post list again and nothing else: the post texts read on this visit and the server's card are kept.
     /// </summary>
     internal sealed class SonolusAnnouncementsPage : ServerPage
     {
@@ -42,6 +41,9 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _load;
         private CancellationTokenSource _postLoad;
         private int _selected = -1;
+
+        /// <summary>The first read failed: only 重试 or a refresh asks again, not coming back to the page.</summary>
+        private bool _failed;
 
         internal SonolusAnnouncementsPage(ServerScreen screen, SonolusSession session,
             Func<CancellationToken, UniTask<SonolusAnnouncements>> getAnnouncements = null,
@@ -102,9 +104,18 @@ namespace OpenSekai.App.UI
 
         internal override void OnShown()
         {
-            if (_announcements == null && _load == null)
+            if (_announcements != null || _load != null || _failed)
             {
-                Load(false);
+                return;
+            }
+
+            if (_session.Announcements != null)
+            {
+                Show(_session.Announcements);
+            }
+            else
+            {
+                Load();
             }
         }
 
@@ -136,38 +147,32 @@ namespace OpenSekai.App.UI
         {
             if (_load == null && MayRefresh(_session, POSTS_LIST))
             {
-                Load(true);
+                Load();
             }
         }
 
-        private void Load(bool refresh)
+        /// <summary>
+        /// Asks for the list. One already on screen stays until the new one comes, and for good when that fails. The post
+        /// texts read on this visit are kept either way.
+        /// </summary>
+        private void Load()
         {
-            // A refresh tapped while the list is still loading would only send the same request again.
-            if (refresh && _load != null)
+            // While the list is still loading, this would only send the same request again.
+            if (_load != null)
             {
                 return;
             }
 
-            Cancel(ref _load);
-            Cancel(ref _postLoad);
-            if (refresh)
+            _failed = false;
+            if (_announcements == null)
             {
-                _session.Announcements = null;
-                _session.ForgetPosts();
+                _status.ShowLoading();
+            }
+            else
+            {
+                ShowRefreshing();
             }
 
-            if (_session.Announcements != null)
-            {
-                Show(_session.Announcements);
-                return;
-            }
-
-            _announcements = null;
-            Clear(_listContent);
-            Clear(_articleContent);
-            _entries.Clear();
-            _articleStatus.Hide();
-            _status.ShowLoading();
             _session.MarkAsked(POSTS_LIST);
             _load = new CancellationTokenSource();
             LoadAsync(_load.Token).Forget();
@@ -180,6 +185,14 @@ namespace OpenSekai.App.UI
                 SonolusAnnouncements announcements = await _getAnnouncements(cancellationToken);
                 if (cancellationToken.IsCancellationRequested) return;
                 Release(ref _load);
+                // Posts that could not be read come as an answer that says why: for a refresh, a failure like any other.
+                if (announcements.PostsError != null && _announcements != null)
+                {
+                    _session.KeepPostsSource(announcements);
+                    ShowRefreshFailed(announcements.PostsError);
+                    return;
+                }
+
                 _session.KeepAnnouncements(announcements);
                 Show(announcements);
             }
@@ -190,12 +203,23 @@ namespace OpenSekai.App.UI
             {
                 if (cancellationToken.IsCancellationRequested) return;
                 Release(ref _load);
-                _status.ShowError(SonolusException.MessageOf(exception), () => Load(true));
+                string message = SonolusException.MessageOf(exception);
+                if (_announcements != null)
+                {
+                    ShowRefreshFailed(message);
+                    return;
+                }
+
+                _failed = true;
+                _status.ShowError(message, Load);
             }
         }
 
         private void Show(SonolusAnnouncements announcements)
         {
+            // The post being read stays on screen, unless showing it would ask for its text.
+            string reading = _selected >= 0 ? _entries[_selected].Post?.Name : null;
+            if (reading != null && !_session.HasPost(reading)) reading = null;
             _announcements = announcements;
             _status.Hide();
             Clear(_listContent);
@@ -218,7 +242,8 @@ namespace OpenSekai.App.UI
             }
 
             _selected = -1;
-            Select(0, false);
+            int index = reading != null ? _entries.FindIndex(entry => entry.Post?.Name == reading) : 0;
+            Select(Mathf.Max(0, index), false);
         }
 
         private void AddEntry(string title, string meta, SonolusPost post)

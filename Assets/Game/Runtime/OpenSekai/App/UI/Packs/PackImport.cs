@@ -1,7 +1,9 @@
 using System;
 using System.IO;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
+using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using UnityEngine;
 
@@ -14,77 +16,50 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// The resource pack page's file picker and its error wording. Android uses the game's own document
     /// picker (like song packages: no storage permission, so a device that never grants one still opens it),
-    /// iOS uses NativeFilePicker, the editor opens a ZIP dialog for development. A cancelled pick reports
-    /// null; a picker that fails reports the exception through <c>onError</c>.
+    /// iOS uses NativeFilePicker, the editor opens a ZIP dialog for development. A cancelled pick yields
+    /// null; a picker that fails throws, so the page can say why.
     /// </summary>
     internal static class PackImport
     {
         /// <summary>
-        /// Hands the picked ZIP to <paramref name="onPicked"/>. On Android and iOS the path is a copy the caller
-        /// removes with <see cref="DiscardPicked"/> once it is done with it.
+        /// Picks a ZIP; null when the player chose none. On Android and iOS the path is a copy the caller
+        /// removes with <see cref="DiscardPicked"/> once it is done with it. Resumes on the main thread.
         /// </summary>
-        internal static void PickZip(Action<string> onPicked, Action<Exception> onError = null)
+        /// <param name="onStage">Told on the main thread when the pick moves on; Android only.</param>
+        internal static async UniTask<string> PickZipAsync(Action<DocumentPickStage> onStage, CancellationToken cancel)
         {
-            if (onPicked == null)
-            {
-                return;
-            }
-
 #if UNITY_ANDROID && !UNITY_EDITOR
-            PickMobileAsync(OpenSekai.App.Library.AndroidDocumentPicker.OpenResourcePackAsync, onPicked, onError).Forget();
+            string path = await AndroidDocumentPicker.OpenResourcePackAsync(onStage, cancel);
 #elif UNITY_IOS && !UNITY_EDITOR
-            if (OpenSekai.App.Library.IosDocumentPicker.IsBusy)
-            {
-                onPicked(null);
-                return;
-            }
-
             // iOS filters by type identifier, not MIME type; the picker gives up on an answer that never comes.
-            PickMobileAsync(OpenSekai.App.Library.IosDocumentPicker.OpenZipAsync, onPicked, onError).Forget();
+            string path = await IosDocumentPicker.OpenZipAsync(cancel);
 #elif UNITY_EDITOR
             string path = EditorUtility.OpenFilePanelWithFilters(
                 "选择资源包（.zip）", string.Empty, new[] { "资源包", "zip", "所有文件", "*" });
-            onPicked(string.IsNullOrEmpty(path) ? null : path);
 #else
-            onPicked(null);
-#endif
-        }
-
-#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
-        private static async UniTaskVoid PickMobileAsync(Func<System.Threading.Tasks.Task<string>> open, Action<string> onPicked,
-            Action<Exception> onError)
-        {
             string path = null;
-            Exception failure = null;
-            try
-            {
-                path = await open();
-            }
-            catch (Exception e)
-            {
-                failure = e;
-            }
-
-            // Both callbacks touch the page: they run on the main thread whichever thread the picker answered on.
-            await UniTask.SwitchToMainThread();
-            if (failure != null)
-            {
-                // A picker that failed is not a cancelled pick: the page says why (and is not left busy), on
-                // Android and iOS alike (X-C10).
-                Debug.LogWarning("[PackImport] " + failure);
-                if (onError != null) onError(failure);
-                else onPicked(null);
-                return;
-            }
-
-            onPicked(string.IsNullOrEmpty(path) ? null : path);
-        }
 #endif
+            await UniTask.SwitchToMainThread();
+            if (cancel.IsCancellationRequested)
+            {
+                DiscardPicked(path);
+                throw new OperationCanceledException(cancel);
+            }
+
+            return string.IsNullOrEmpty(path) ? null : path;
+        }
+
+        /// <summary>The picked file's name, or null for Android's cache copy, whose name means nothing to the player.</summary>
+        internal static string DisplayName(string path)
+        {
+            string name = Path.GetFileName(path);
+            return name == null || name.StartsWith("opensekai-import-", StringComparison.Ordinal) ? null : name;
+        }
 
         /// <summary>
         /// Removes the copy a mobile pick made: Android's cache copy, or the copy iOS's picker made in the app's
         /// temporary folders. A file the editor dialog picked is the developer's and stays, and so does any path
-        /// iOS did not copy (<see cref="OpenSekai.App.Library.IosDocumentPicker.IsPickedCopy(string)"/>).
+        /// iOS did not copy (<see cref="IosDocumentPicker.IsPickedCopy(string)"/>).
         /// </summary>
         internal static void DiscardPicked(string path)
         {
@@ -95,7 +70,7 @@ namespace OpenSekai.App.UI
             }
 
 #if UNITY_IOS
-            if (!OpenSekai.App.Library.IosDocumentPicker.IsPickedCopy(path))
+            if (!IosDocumentPicker.IsPickedCopy(path))
             {
                 Debug.LogWarning("[PackImport] Not the picker's copy, left in place: " + path);
                 return;
@@ -106,21 +81,6 @@ namespace OpenSekai.App.UI
             catch (IOException e) { Debug.LogWarning("[PackImport] " + e); }
             catch (UnauthorizedAccessException e) { Debug.LogWarning("[PackImport] " + e); }
 #endif
-        }
-
-        /// <summary>Whether the system picker is still open.</summary>
-        internal static bool PickerBusy
-        {
-            get
-            {
-#if UNITY_ANDROID && !UNITY_EDITOR
-                return OpenSekai.App.Library.AndroidDocumentPicker.IsBusy;
-#elif UNITY_IOS && !UNITY_EDITOR
-                return OpenSekai.App.Library.IosDocumentPicker.IsBusy;
-#else
-                return false;
-#endif
-            }
         }
 
         /// <summary>What a failed import tells the player; keeps the back end's path, group or slot details.</summary>
@@ -141,6 +101,8 @@ namespace OpenSekai.App.UI
                     return "找不到所选文件，请重新选择。";
                 case UnauthorizedAccessException:
                     return "没有读取该文件的权限。";
+                case DocumentPickerUnavailableException unavailable:
+                    return unavailable.Message;
                 case IOException io:
                     return io.Message.Contains("空间") ? "存储空间不足，无法安装资源包。" : "无法读取资源包文件：" + io.Message;
                 case JsonException json:

@@ -23,6 +23,8 @@ namespace OpenSekai.App.UI
     internal sealed class LibraryView : ILibraryView, IDisposable
     {
         private const int DETAIL_THUMBNAIL_CAPACITY = 4;
+        /// <summary>How long the drawn song stays on show before its loading screen comes up.</summary>
+        private const float DRAWN_SECONDS = 0.8f;
         private const float LIST_COLUMN = 0.48f;
         private const float DETAIL_COLUMN = 0.52f;
 
@@ -50,6 +52,8 @@ namespace OpenSekai.App.UI
         private LibraryDetailPanel _detail;
         private LibraryPreview _preview;
         private bool _startingPlayback;
+        private bool _drawing;
+        private GameObject _drawBlocker;
         private bool _applicationPaused;
         private bool _visible = true;
         private bool _presented;
@@ -61,6 +65,7 @@ namespace OpenSekai.App.UI
         private ResultPage _resultPage;
         private LibraryLoadingOverlay _loadingOverlay;
         private LibraryActionsPanel _actionsPanel;
+        private FileTaskPanel _importPanel;
         private LibraryChartInfoPanel _chartInfo;
         private AtlasModesPanel _atlasModes;
         private readonly HashSet<SongPackageItem> _checking = new HashSet<SongPackageItem>();
@@ -204,6 +209,8 @@ namespace OpenSekai.App.UI
 
         public void Render(LibraryViewState state)
         {
+            // A new list ends the spin, so the cancelled draw has nothing left to put back.
+            if (_drawing) StopDrawing();
             _state = state;
             _items = state.Listing.Items;
             _selected = state.Selected;
@@ -221,6 +228,20 @@ namespace OpenSekai.App.UI
 
             _browser.RefreshLabels(item => LibraryModel.HasSummaryKey(item, scoreKey));
             if (LibraryModel.HasSummaryKey(_selected, scoreKey))
+            {
+                _detail.ShowScore(_selected, LibraryModel.SummaryOf(_selected, _state.History));
+            }
+        }
+
+        public void RefreshScores()
+        {
+            if (_state == null)
+            {
+                return;
+            }
+
+            _browser.RefreshLabels(_ => true);
+            if (_selected != null)
             {
                 _detail.ShowScore(_selected, LibraryModel.SummaryOf(_selected, _state.History));
             }
@@ -250,6 +271,52 @@ namespace OpenSekai.App.UI
             _selected = selected;
             _browser.SetSelection(selected, reveal);
             ShowDetail();
+        }
+
+        public async UniTask SpinToAsync(SongPackageItem pick, CancellationToken cancellationToken)
+        {
+            _drawing = _startingPlayback = true;
+            _preview?.StopPreview();
+            _browser.CloseDropdowns();
+            if (_drawBlocker == null)
+            {
+                Image blocker = LibraryUi.CreateImage("DrawBlocker", _page.transform, Color.clear);
+                LibraryUi.Stretch(blocker.rectTransform);
+                _drawBlocker = blocker.gameObject;
+            }
+
+            _drawBlocker.transform.SetAsLastSibling();
+            _drawBlocker.SetActive(true);
+            bool shown = false;
+            try
+            {
+                _browser.SpinTo(pick);
+                await UniTask.WaitWhile(() => _browser.IsSpinning, cancellationToken: cancellationToken);
+                _selected = pick;
+                ShowDetail();
+                UiSound.Play(UiCue.Success);
+                await UniTask.WaitForSeconds(DRAWN_SECONDS, ignoreTimeScale: true, cancellationToken: cancellationToken);
+                shown = true;
+            }
+            finally
+            {
+                if (_drawing)
+                {
+                    StopDrawing();
+                    if (!shown)
+                    {
+                        _selected = LibraryModel.Random;
+                        _browser.EndSpin(_selected);
+                        ShowDetail();
+                    }
+                }
+            }
+        }
+
+        private void StopDrawing()
+        {
+            _drawing = _startingPlayback = false;
+            _drawBlocker.SetActive(false);
         }
 
         public void ShowSettings()
@@ -416,6 +483,8 @@ namespace OpenSekai.App.UI
         {
             _startingPlayback = false;
             _loadingOverlay?.Hide();
+            // A drawn song that did not start: the list goes back to its own length, around that song.
+            _browser.EndSpin(_selected);
             ResumePreview();
         }
 
@@ -455,6 +524,7 @@ namespace OpenSekai.App.UI
         internal void SetPresented(bool presented, bool animate)
         {
             _presented = presented;
+            if (!presented && _drawing) _presenter.OnCancelPlayback();
             if (presented && _modes != null) RefreshModes();
             else if (!presented) _modes?.Close();
             _curtainMotion.TryCancel();
@@ -528,6 +598,14 @@ namespace OpenSekai.App.UI
 
         internal bool TryHandleBack()
         {
+            if (_importPanel?.TryCancel() == true) return true;
+            if (_drawing)
+            {
+                _presenter.OnCancelPlayback();
+                UiSound.Play(UiCue.Cancel);
+                return true;
+            }
+
             if (_modes?.IsOpen == true) { _modes.Close(); return true; }
             if (_startingPlayback || (_loadingOverlay != null && _loadingOverlay.isActiveAndEnabled))
             {
@@ -601,6 +679,14 @@ namespace OpenSekai.App.UI
             return value;
         }
         public void SetLoadingMessage(string message) => _loadingOverlay?.SetMessage(message);
+
+        public void ShowImport(string status, Action cancel)
+        {
+            _importPanel ??= new FileTaskPanel((RectTransform)_page.transform);
+            _importPanel.Show("导入曲包", "支持 .zip 与 .oskp 文件", status, cancel);
+        }
+
+        public void HideImport() => _importPanel?.Hide();
 
         public void ShowActions(SongPackageItem item, Action export, Action delete)
         {
@@ -719,6 +805,7 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             _atlasModes?.Dispose();
+            _drawing = false;
             _preview?.StopPreview();
             CancelDetailLoad();
             CancelPanelArtworkLoad();
@@ -727,6 +814,7 @@ namespace OpenSekai.App.UI
             _glowMotion = default;
             _browser?.Release();
             _modes?.Dispose();
+            _importPanel?.Dispose();
             _detail?.Dispose();
             _detail = null;
             _chartInfo?.Dispose();

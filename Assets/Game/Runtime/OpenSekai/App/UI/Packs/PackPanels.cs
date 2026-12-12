@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Cysharp.Threading.Tasks;
-using LitMotion;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
 using TMPro;
@@ -13,61 +12,6 @@ using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
-    /// <summary>"正在导入…" over the page while a ZIP is checked and installed, with a way to cancel.</summary>
-    internal sealed class PackImportPanel : IDisposable
-    {
-        private readonly RectTransform _root;
-        private readonly LibraryModal _modal;
-        private readonly TextMeshProUGUI _file;
-        private readonly CanvasGroup _pulse;
-        private MotionHandle _breathe;
-        private Action _cancel;
-
-        internal PackImportPanel(RectTransform layer)
-        {
-            _root = LibraryUi.CreateRect("PackImport", layer);
-            LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(780f, 420f), "正在导入资源包…", null, withSubtitle: true);
-            _modal.Subtitle.text = "校验资源包的清单、文件与大小后安装";
-            _file = PackWidgets.UserLabel("File", _modal.Body, string.Empty, 24f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-            LibraryWidgets.TopStrip(_file.rectTransform, 0f, 0f, 22f, 36f);
-            TextMeshProUGUI status = LibraryWidgets.Label("Status", _modal.Body, "正在读取 ZIP…", LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.TopStrip(status.rectTransform, 0f, 0f, 66f, 30f);
-            _pulse = status.gameObject.AddComponent<CanvasGroup>();
-            Button cancel = ServerWidgets.LabelledButton(_modal.Body, "Cancel", "取消导入", LibraryIcon.Close, () => _cancel?.Invoke(),
-                260f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Cancel);
-            LibraryWidgets.Place((RectTransform)cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero,
-                new Vector2(260f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT));
-            _root.gameObject.SetActive(false);
-        }
-
-        internal void Show(string file, Action cancel)
-        {
-            _cancel = cancel;
-            _file.text = file ?? string.Empty;
-            _modal.Open(UiCue.None);
-            _breathe.TryCancel();
-            _breathe = LMotion.Create(0f, Mathf.PI * 2f, 1.6f)
-                .WithLoops(-1)
-                .WithScheduler(HomeMotion.Scheduler)
-                .Bind(phase => _pulse.alpha = 0.5f + 0.5f * (0.5f + 0.5f * Mathf.Cos(phase)));
-        }
-
-        internal void Hide()
-        {
-            _breathe.TryCancel();
-            _breathe = default;
-            _cancel = null;
-            _modal.Close();
-        }
-
-        public void Dispose()
-        {
-            _breathe.TryCancel();
-            _modal.Dispose();
-        }
-    }
-
     /// <summary>
     /// Read-only look at what a source provides: the images of an installed group (each cut from
     /// its own verified PNG), its sounds to audition, its layouts and background layers, or the

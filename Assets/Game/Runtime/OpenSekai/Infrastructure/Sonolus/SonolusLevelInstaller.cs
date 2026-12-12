@@ -642,7 +642,8 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// beside it, when that is still the level this copy was installed from: by its data's hash, or by its data's
         /// address where the server declares no hash (sekai.best, whose address carries its engine's version).
         /// </summary>
-        internal async UniTask RestoreServerRankAsync(SonolusServerAddress server, string name, SongPackage package)
+        /// <param name="scoreKey">The chart file's score key when the caller already has it.</param>
+        internal async UniTask RestoreServerRankAsync(SonolusServerAddress server, string name, SongPackage package, string scoreKey = null)
         {
             if (!ChartRankCache.RanksEveryLevel(server) || !TryGetEntry(server, name, out var original)
                 || original.Directory != package.RootDirectory || original.Data == null) return;
@@ -652,11 +653,15 @@ namespace OpenSekai.Infrastructure.Sonolus
                 ? string.Equals(level.Data.Hash, original.Data.Hash, StringComparison.OrdinalIgnoreCase)
                 : !string.IsNullOrEmpty(original.Data.Url) && string.IsNullOrEmpty(level.Data.Hash) && level.Data.Url == original.Data.Url;
             if (!same) return;
-            await ObserveRankAsync(server, level, CancellationToken.None);
+            await ObserveRankAsync(server, level, scoreKey, answered: false, CancellationToken.None);
         }
 
         // Reuse the detail response when visiting an installed chart, including a withdrawn Staff Pick.
-        internal async UniTask ObserveRankAsync(SonolusServerAddress server, SonolusLevel level, CancellationToken token)
+        internal UniTask ObserveRankAsync(SonolusServerAddress server, SonolusLevel level, CancellationToken token) =>
+            ObserveRankAsync(server, level, null, answered: true, token);
+
+        /// <param name="answered">The level is the server's answer just now, rather than the one saved at the download.</param>
+        private async UniTask ObserveRankAsync(SonolusServerAddress server, SonolusLevel level, string scoreKey, bool answered, CancellationToken token)
         {
             string key = ChartRankCache.SonolusKey(server, level.Name);
             if (key == null) return;
@@ -667,14 +672,14 @@ namespace OpenSekai.Infrastructure.Sonolus
             bool ranked = ChartRankCache.IsRankedLevel(server, level);
             if (ranked && (hash == null || prior.DataHash != level.Data?.Hash))
             {
-                try { hash = await ChartRankLookup.VerifyLocalAsync(installed, level); }
+                try { hash = await ChartRankLookup.VerifyLocalAsync(installed, level, scoreKey); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { hash = null; }
             }
             token.ThrowIfCancellationRequested();
             if (!ReferenceEquals(ChartRankCache.Read(key), prior)) return;
             var verdict = ChartRankCache.FromLevel(server, level, ranked ? hash : null);
             ChartRankCache.Save(key, verdict);
-            SameChart.Learn(server, level.Name, verdict);
+            SameChart.Learn(server, level.Name, verdict, replace: answered);
         }
 
         private async UniTask<SongPackage> SaveDownloadedAsync(SonolusServerAddress server, SonolusLevelDetails details,
@@ -703,7 +708,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             {
                 var verdict = ChartRankCache.FromLevel(server, details.Level, chartVerified ? _packages.ScoreKeyOf(installed) : null);
                 ChartRankCache.Save(rankKey, verdict);
-                SameChart.Learn(server, details.Level.Name, verdict);
+                SameChart.Learn(server, details.Level.Name, verdict, replace: true);
             }
             return installed;
         }

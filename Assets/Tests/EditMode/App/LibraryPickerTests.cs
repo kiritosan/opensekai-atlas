@@ -19,7 +19,8 @@ namespace OpenSekai.Tests.EditMode
     /// </summary>
     public sealed class LibraryPickerTests
     {
-        private static readonly string[] _preferences = { "picker.sort", "picker.group", "picker.view" };
+        private static readonly string[] _preferences = new[] { "picker.sort", "picker.group", "picker.view" }
+            .Concat(LibraryModel.SortKeys.Select(key => LibraryPresenter.DirectionPreference("picker.sort", key))).ToArray();
 
         private readonly List<SongPackageItem> _picked = new List<SongPackageItem>();
         private readonly Dictionary<string, string> _savedPreferences = new Dictionary<string, string>();
@@ -117,6 +118,66 @@ namespace OpenSekai.Tests.EditMode
                 "three jackets a row");
             Assert.That(Cells("Rows"), Is.Empty, "the rows gave their cells back");
             Assert.That(PlayerPrefs.GetString("picker.view"), Is.EqualTo(nameof(LibraryViewMode.Grid)), "the picker keeps its own layout");
+        }
+
+        [Test]
+        public void TheSortListSwitchesDirectionAndStaysOpen()
+        {
+            _picker.Show(() => _items);
+            Settle();
+            Transform sort = _canvas.transform.Find("DanLibraryPicker/Frame/Card/Body/TopBar/Controls/Dropdown-排序");
+            Assert.That(sort.Find("Chevron").gameObject.activeSelf, Is.False, "the arrow takes the chevron's place");
+            Vector3 ascending = sort.Find("Direction").right;
+
+            sort.GetComponent<Button>().onClick.Invoke();
+            Transform panel = _canvas.transform.Find("DanLibraryPicker/Overlay/DropdownPopup/Panel");
+            var track = (RectTransform)panel.Find("Direction");
+            var option = (RectTransform)panel.Find("Option0");
+            Assert.That(option.offsetMax.y, Is.LessThan(track.offsetMin.y), "the options start below the switch");
+            track.Find(nameof(LibrarySortDirection.Descending)).GetComponent<Button>().onClick.Invoke();
+            Settle();
+
+            Assert.That(_picker.Browser.SortDropdown.IsOpen, Is.True);
+            Assert.That(sort.Find("Direction").right.y, Is.EqualTo(-ascending.y).Within(1e-4f), "the arrow turned over");
+            Assert.That(ascending.y, Is.GreaterThan(0.9f), "titles start ascending, the arrow up");
+            Assert.That(_picker.Browser.RowList.CellAt(0).GetComponentsInChildren<TextMeshProUGUI>().Select(text => text.text),
+                Does.Contain("Zeta"));
+            Assert.That(PlayerPrefs.GetString("picker.sort.Title"), Is.EqualTo(nameof(LibrarySortDirection.Descending)));
+
+            panel.Find("Option1").GetComponent<Button>().onClick.Invoke();
+            Assert.That(_picker.Browser.SortDropdown.IsOpen, Is.False, "picking a key still closes the list");
+        }
+
+        [Test]
+        public void TheCaptionsGiveTheirRoomToAChoiceThatWouldNotFit()
+        {
+            _picker.Show(() => _items);
+            var controls = (RectTransform)_canvas.transform.Find("DanLibraryPicker/Frame/Card/Body/TopBar/Controls");
+            ILibraryBrowseHost host = _picker;
+            float start = controls.offsetMin.x;
+
+            // As wide as the controls are on a 4:3 screen with a library in the hundreds.
+            void Narrow() => controls.offsetMax = new Vector2(start + 479f - ((RectTransform)controls.parent).rect.width, controls.offsetMax.y);
+            bool[] Captions() => new[] { "分组", "排序" }
+                .Select(name => controls.Find("Dropdown-" + name + "/Caption").GetComponent<TextMeshProUGUI>().color.a > 0f).ToArray();
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(controls);
+            host.SetGroupMode(LibraryGroupKey.None);
+            Assert.That(Captions(), Is.All.True, "不分组 and 标题 fit beside their captions");
+
+            Narrow();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(controls);
+            Assert.That(controls.rect.width, Is.EqualTo(479f).Within(0.5f));
+            foreach (LibrarySortKey key in LibraryModel.SortKeys)
+            {
+                host.SetSort(key);
+                Assert.That(Captions(), Is.All.False);
+                foreach (string name in new[] { "分组", "排序" })
+                {
+                    var value = controls.Find("Dropdown-" + name + "/Value").GetComponent<TextMeshProUGUI>();
+                    Assert.That(value.GetPreferredValues(value.text).x, Is.LessThanOrEqualTo(value.rectTransform.rect.width), value.text);
+                }
+            }
         }
 
         [Test]

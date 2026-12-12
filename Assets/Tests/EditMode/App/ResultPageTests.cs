@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using LitMotion;
 using NUnit.Framework;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
@@ -21,6 +22,7 @@ namespace OpenSekai.Tests.EditMode
         private GameObject _canvas;
         private RankingHistory _previousHistory;
         private string _historyRoot;
+        private IMotionScheduler _previousScheduler;
         private float _previousVolume;
 
         [SetUp]
@@ -33,6 +35,10 @@ namespace OpenSekai.Tests.EditMode
             CustomMusicScorePlayHistoryStorage.Ranking = new RankingHistory(
                 Path.Combine(_historyRoot, "PlayHistory.jsonl"), new PlayHistorySummaryCache());
             ResultPage.ForgetCelebrations();
+            // Edit mode never calls OnDestroy, so a destroyed page leaves its opening running. On a clock
+            // of the test's own that opening never moves again, instead of throwing in later tests' frames.
+            _previousScheduler = HomeMotion.CaptureScheduler;
+            HomeMotion.CaptureScheduler = new ManualMotionDispatcher().Scheduler;
             _canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
             ((RectTransform)_canvas.transform).sizeDelta = new Vector2(1670f, 1080f);
         }
@@ -43,6 +49,7 @@ namespace OpenSekai.Tests.EditMode
             // EditMode destruction does not run the page's MonoBehaviour cleanup.
             foreach (ResultPage page in _canvas.GetComponentsInChildren<ResultPage>(true)) page.Hide();
             UnityEngine.Object.DestroyImmediate(_canvas);
+            HomeMotion.CaptureScheduler = _previousScheduler;
             CustomMusicScorePlayHistoryStorage.RankingOverride = _previousHistory;
             UiSound.Volume = _previousVolume;
             if (Directory.Exists(_historyRoot)) Directory.Delete(_historyRoot, true);

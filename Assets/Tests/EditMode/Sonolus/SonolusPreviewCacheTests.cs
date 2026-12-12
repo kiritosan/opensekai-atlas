@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using OpenSekai.App.UI;
 using OpenSekai.Infrastructure.Sonolus;
@@ -64,6 +65,41 @@ namespace OpenSekai.Tests.EditMode.Sonolus
             Assert.That(cache.Find(_server, clip), Is.EqualTo(stored));
             Assert.That(cache.FindPart(_server, clip), Is.Null, "storing the whole clip removes its part");
             Assert.That(File.Exists(part), Is.False);
+        }
+
+        // review-final M1-P2-9: the shorter part goes only once the longer one is written.
+        [Test]
+        public void APartThatCannotBeWrittenLeavesTheOneBefore()
+        {
+            var cache = new SonolusPreviewCache(_root);
+            var clip = new SonolusSrl(null, "/preview/a");
+            string part = cache.StorePart(_server, clip, new byte[] { 1, 2 }, 2, ".mp3");
+            // More than there is to write stands in for a full disk.
+            Assert.That(() => cache.StorePart(_server, clip, new byte[] { 1, 2, 3 }, 4, ".mp3"), Throws.Exception);
+            Assert.That(cache.FindPart(_server, clip), Is.EqualTo(part));
+            Assert.That(File.ReadAllBytes(part), Is.EqualTo(new byte[] { 1, 2 }));
+            Assert.That(Directory.GetFiles(_root), Has.Length.EqualTo(1));
+
+            string longer = cache.StorePart(_server, clip, new byte[] { 1, 2, 3 }, 3, ".wav");
+            Assert.That(cache.FindPart(_server, clip), Is.EqualTo(longer));
+            Assert.That(Directory.GetFiles(_root), Is.EqualTo(new[] { longer }), "a part of another kind goes as well");
+        }
+
+        // check-7: downloads of several clips write at once, and each trims what the others wrote.
+        [Test]
+        public void ClipsWrittenAtOnceDoNotFailEachOther()
+        {
+            var cache = new SonolusPreviewCache(_root, 4096);
+            Assert.DoesNotThrow(() => Parallel.For(0, 8, writer =>
+            {
+                var clip = new SonolusSrl(null, "/preview/" + writer);
+                var bytes = new byte[2048];
+                for (int i = 1; i <= 100; i++)
+                {
+                    cache.StorePart(_server, clip, bytes, i * 20, ".mp3");
+                    if (i % 10 == 0) cache.Store(_server, clip, bytes, ".mp3");
+                }
+            }));
         }
 
         [Test]

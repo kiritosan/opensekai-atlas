@@ -186,7 +186,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
-        /// What one preview card may decode in all. A pack's PNGs compress far better than the 32 MB
+        /// What one preview card may decode in all. A pack's PNGs compress far better than the 64 MB
         /// archive limit suggests, and a group can list hundreds of them: past this the tiles show
         /// as not previewable instead of decoding into an out-of-memory kill (R-I7).
         /// </summary>

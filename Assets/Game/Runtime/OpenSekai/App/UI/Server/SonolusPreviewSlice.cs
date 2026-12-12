@@ -22,6 +22,15 @@ namespace OpenSekai.App.UI
         /// </summary>
         internal const float NEXT_LEAD_SECONDS = 0.5f;
 
+        /// <summary>A chunk that adds less than this to what can be played ends the download: more of them would only cost requests.</summary>
+        internal const float MIN_ADDED_SECONDS = 0.01f;
+
+        /// <summary>
+        /// After a chunk that adds less than this, the rest comes in one request: chunks would follow each other several
+        /// times a second. A 320 kbps MP3 gets 1.6 s from each.
+        /// </summary>
+        internal const float MIN_CHUNK_SECONDS = 1f;
+
         private static readonly int[] _rates = { 44100, 48000, 32000 };
         private static readonly int[] _mpeg1Layer3 = { 0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320 };
         private static readonly int[] _mpeg1Layer2 = { 0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384 };
@@ -29,6 +38,62 @@ namespace OpenSekai.App.UI
 
         /// <summary>Whether, at <paramref name="position"/> seconds into what came in, the next chunk is due.</summary>
         internal static bool NeedsNext(float position, float available) => position >= available - NEXT_LEAD_SECONDS;
+
+        /// <summary>
+        /// Whether the first <paramref name="length"/> bytes of a clip end within the tags ahead of its audio, as with a
+        /// large cover: they cannot be played, and say nothing against the rest. An MP3 has them in its ID3v2 tag, an OGG
+        /// in header pages, whose granule position is 0 (or -1 where no packet ends).
+        /// </summary>
+        internal static bool IsOnlyTags(byte[] bytes, int length, string extension)
+        {
+            if (extension == ".mp3")
+            {
+                return Id3Length(bytes, length) >= length;
+            }
+
+            if (extension != ".ogg")
+            {
+                return false;
+            }
+
+            int at = 0;
+            while (at + 27 <= length)
+            {
+                if (bytes[at] != 'O' || bytes[at + 1] != 'g' || bytes[at + 2] != 'g' || bytes[at + 3] != 'S')
+                {
+                    return false;
+                }
+
+                long granule = BitConverter.ToInt64(bytes, at + 6);
+                int segments = bytes[at + 26];
+                int end = at + 27 + segments;
+                for (int i = at + 27; i < at + 27 + segments && i < length; i++)
+                {
+                    end += bytes[i];
+                }
+
+                if (granule > 0 && end <= length)
+                {
+                    return false;
+                }
+
+                at = end;
+            }
+
+            return true;
+        }
+
+        /// <summary>The length of the ID3v2 tag at the start of an MP3; 0 when there is none.</summary>
+        private static int Id3Length(byte[] bytes, int length)
+        {
+            if (length < 10 || bytes[0] != 'I' || bytes[1] != 'D' || bytes[2] != '3')
+            {
+                return 0;
+            }
+
+            int tag = 10 + ((bytes[6] & 0x7f) << 21 | (bytes[7] & 0x7f) << 14 | (bytes[8] & 0x7f) << 7 | (bytes[9] & 0x7f));
+            return (bytes[5] & 0x10) != 0 ? tag + 10 : tag;
+        }
 
         /// <summary>
         /// Seconds of audio in the whole MPEG audio frames at the start of <paramref name="bytes"/>, after any ID3v2
@@ -48,16 +113,7 @@ namespace OpenSekai.App.UI
 
             length = Math.Min(length, bytes.Length);
 
-            int at = 0;
-            if (length >= 10 && bytes[0] == 'I' && bytes[1] == 'D' && bytes[2] == '3')
-            {
-                at = 10 + ((bytes[6] & 0x7f) << 21 | (bytes[7] & 0x7f) << 14 | (bytes[8] & 0x7f) << 7 | (bytes[9] & 0x7f));
-                if ((bytes[5] & 0x10) != 0)
-                {
-                    at += 10;
-                }
-            }
-
+            int at = Id3Length(bytes, length);
             long samples = 0;
             int rate = 0;
             while (at + 4 <= length && bytes[at] == 0xFF && (bytes[at + 1] & 0xE0) == 0xE0)

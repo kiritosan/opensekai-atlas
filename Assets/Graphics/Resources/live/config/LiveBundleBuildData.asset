@@ -1,4 +1,4 @@
-﻿%YAML 1.1
+%YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
 --- !u!114 &11400000
 MonoBehaviour:
@@ -11,15 +11,15 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: bbe7f04dbd6d6531bcecb0f0c1b59165, type: 3}
   m_Name: LiveBundleBuildData
-  m_EditorClassIdentifier:
-  _judgmentOffsetX: 1.8
-  _judgmentOffsetY: 3.5
-  _longNoteComboBeat: 8
-  _life: 1000
-  _maxLife: 2000
-  _dyingLife: 200
-  _cutinDelayTime: 2.5
-  _normalNoteOffsetX: 1.25
-  _flickNoteOffsetX: 1.5
-  _longNoteOffsetX: 1.5
-  _flickDistance: 0.032808
+  m_EditorClassIdentifier: 
+  judgmentOffsetX: 1.8
+  judgmentOffsetY: 3.5
+  longNoteComboBeat: 8
+  life: 1000
+  maxLife: 2000
+  dyingLife: 200
+  cutinDelayTime: 2.5
+  normalNoteOffsetX: 1.25
+  flickNoteOffsetX: 1.5
+  longNoteOffsetX: 1.5
+  flickDistance: 0.032808

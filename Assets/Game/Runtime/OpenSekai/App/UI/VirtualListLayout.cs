@@ -111,6 +111,14 @@ namespace OpenSekai.App.UI
             end = Mathf.Min(itemCount, (lastRow + 1) * Columns);
         }
 
+        /// <summary>Scroll offset that puts a cell in the middle of the viewport, as far as the content reaches.</summary>
+        internal float OffsetToCenter(int index, float viewportHeight, int itemCount)
+        {
+            float middle = PaddingTop + (index / Columns) * RowPitch + CellHeight * 0.5f;
+            float max = Mathf.Max(0f, ContentHeight(itemCount) - viewportHeight);
+            return Mathf.Clamp(middle - viewportHeight * 0.5f, 0f, max);
+        }
+
         /// <summary>
         /// Scroll offset that brings a cell fully into view with the smallest move; returns
         /// <paramref name="scrollOffset"/> unchanged when the cell is already visible.

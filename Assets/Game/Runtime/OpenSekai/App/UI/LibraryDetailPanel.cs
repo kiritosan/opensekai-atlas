@@ -64,6 +64,7 @@ namespace OpenSekai.App.UI
         private RectTransform _coverFrame;
         private Image _cover;
         private GameObject _coverPlaceholder;
+        private TextMeshProUGUI _mystery;
         private Image _details;
         private TextMeshProUGUI _detailsLabel;
         private RectTransform _hint;
@@ -105,6 +106,8 @@ namespace OpenSekai.App.UI
         private readonly Image[] _modeTiles = new Image[LibraryModes.All.Length];
         private readonly Image[] _modeTileIcons = new Image[LibraryModes.All.Length];
 
+        private Button _moreButton;
+        private Image _moreIcon;
         private Button _startButton;
         private Image _startBackground;
         private TextMeshProUGUI _startLabel;
@@ -115,6 +118,7 @@ namespace OpenSekai.App.UI
         private MotionHandle _hintMotion;
         private Color _accent = LibraryTheme.Colors.DefaultAccent;
         private bool _playable;
+        private bool _random;
 
         /// <param name="root">Rect the panel fills.</param>
         /// <param name="coverTop">Top inset of the first song when grouping is off.</param>
@@ -163,6 +167,7 @@ namespace OpenSekai.App.UI
                 alignment: TextAlignmentOptions.Center);
             LibraryUi.Stretch(placeholder.rectTransform);
             _coverPlaceholder = placeholderLabel.gameObject;
+            _mystery = LibraryWidgets.QuestionMark(frame.transform, 240f);
             _cover = LibraryUi.CreateImage("Jacket", frame.transform, Color.white);
             _cover.raycastTarget = false;
             _cover.enabled = false;
@@ -371,12 +376,12 @@ namespace OpenSekai.App.UI
             }
             RefreshModes();
 
-            Button moreButton = LibraryWidgets.PillButton(
+            _moreButton = LibraryWidgets.PillButton(
                 "More", actions, string.Empty, () => more?.Invoke(), ACTION_HEIGHT, ACTION_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.None);
-            LibraryWidgets.Icon(moreButton.transform, LibraryIcon.More, LibraryTheme.Colors.TextPrimary, 28f);
+            _moreIcon = LibraryWidgets.Icon(_moreButton.transform, LibraryIcon.More, LibraryTheme.Colors.TextPrimary, 28f);
             LibraryWidgets.Place(
-                (RectTransform)moreButton.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero,
+                (RectTransform)_moreButton.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero,
                 new Vector2(ACTION_HEIGHT, ACTION_HEIGHT));
 
             _startButton = LibraryWidgets.PillButton(
@@ -483,7 +488,13 @@ namespace OpenSekai.App.UI
             _contentGroup.gameObject.SetActive(item != null);
             _cover.sprite = null;
             _cover.enabled = false;
-            _coverPlaceholder.SetActive(true);
+            _random = LibraryModel.IsRandom(item);
+            _coverPlaceholder.SetActive(!_random);
+            _mystery.gameObject.SetActive(_random);
+            // There is no chart to look up, export or delete before one is drawn.
+            _details.gameObject.SetActive(!_random);
+            _moreButton.interactable = !_random;
+            _moreIcon.color = _random ? BlockedLabel : LibraryTheme.Colors.TextPrimary;
             if (item == null)
             {
                 return;
@@ -494,13 +505,13 @@ namespace OpenSekai.App.UI
             _difficulty.text = LibraryModel.DifficultyLabel(item);
             _difficulty.color = LibraryTheme.Colors.Difficulty(manifest?.musicDifficultyType);
             int level = LibraryModel.PlayLevelOf(item);
-            _level.text = level > 0 ? "LV " + level : string.Empty;
+            _level.text = level > 0 || _random ? "LV " + LibraryModel.LevelLabel(item) : string.Empty;
             LayoutDifficulty();
             _title.text = LibraryModel.BuildTitle(item);
             LayoutTitleAndCredits();
-            _credits[0].text = OrDash(manifest?.singer);
-            _credits[1].text = OrDash(manifest?.composer);
-            _credits[2].text = OrDash(manifest?.userName);
+            _credits[0].text = _random ? LibraryModel.UNKNOWN : OrDash(manifest?.singer);
+            _credits[1].text = _random ? LibraryModel.UNKNOWN : OrDash(manifest?.composer);
+            _credits[2].text = _random ? LibraryModel.UNKNOWN : OrDash(manifest?.userName);
 
             ShowScore(item, summary);
 
@@ -549,7 +560,7 @@ namespace OpenSekai.App.UI
             {
                 knownLength = manifest.secForMusicScoreMaker * 1000L;
             }
-            _length.text = knownLength > 0 ? FormatLength(knownLength) : string.Empty;
+            _length.text = _random ? "?:??" : knownLength > 0 ? FormatLength(knownLength) : string.Empty;
             _record.SetActive(best != null);
             _noRecord.SetActive(best == null);
             if (best != null)
@@ -567,6 +578,11 @@ namespace OpenSekai.App.UI
                 _combo.text = best.MaxCombo.ToString("N0", CultureInfo.InvariantCulture)
                     + "<size=70%><color=#9AA6B5> / " + best.TotalComboCount.ToString("N0", CultureInfo.InvariantCulture)
                     + "</color></size>";
+            }
+            else if (_random)
+            {
+                _noRecordTitle.text = LibraryModel.UNKNOWN;
+                _noRecordBody.text = "点「开始演奏」，从当前列表里随机抽一首，抽到就开始。";
             }
             else
             {
@@ -671,7 +687,7 @@ namespace OpenSekai.App.UI
         {
             _cover.sprite = thumbnail.Sprite;
             _cover.enabled = thumbnail.Sprite != null;
-            _coverPlaceholder.SetActive(thumbnail.Sprite == null);
+            _coverPlaceholder.SetActive(thumbnail.Sprite == null && !_random);
             SetAccent(thumbnail.Palette.Accent, true);
         }
 

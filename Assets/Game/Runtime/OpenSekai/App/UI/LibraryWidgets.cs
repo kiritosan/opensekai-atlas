@@ -39,6 +39,16 @@ namespace OpenSekai.App.UI
             return face.rectTransform;
         }
 
+        /// <summary>The question mark that stands in for the jacket of the 随机 entry.</summary>
+        internal static TextMeshProUGUI QuestionMark(Transform parent, float size)
+        {
+            TextMeshProUGUI mark = Label(
+                "Mystery", parent, "?", size, LibraryTheme.Colors.TextPrimary, FontStyles.Bold, TextAlignmentOptions.Center);
+            LibraryUi.UseCondensedFont(mark);
+            LibraryUi.Stretch(mark.rectTransform);
+            return mark;
+        }
+
         internal static Image Icon(Transform parent, LibraryIcon icon, Color32 color, float size)
         {
             Image image = LibraryUi.CreateImage(icon + "Icon", parent, color);

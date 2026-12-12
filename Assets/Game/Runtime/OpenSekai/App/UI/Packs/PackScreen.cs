@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using Newtonsoft.Json;
+using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
 using UnityEngine;
@@ -36,12 +37,12 @@ namespace OpenSekai.App.UI
         private MotionHandle _curtainMotion;
         private MotionHandle _pushMotion;
         private UiToast _toast;
-        private PackImportPanel _importPanel;
+        private FileTaskPanel _importPanel;
+        private CancellationTokenSource _pickCancel;
         private CancellationTokenSource _importCancel;
         private CancellationTokenSource _backfill;
-        private const float PICK_CALLBACK_GRACE_SECONDS = 2f;
-        private bool _picking;
-        private float _pickIdleSince = -1f;
+        private const string IMPORT_TITLE = "导入资源包";
+        private const string IMPORT_SUBTITLE = "校验资源包的清单、文件与大小后安装";
         private bool _presented;
         private Task<(MaterialPackStore Store, MaterialPackState State)> _entryRead;
 
@@ -74,7 +75,7 @@ namespace OpenSekai.App.UI
         internal PackDemo Demo { get; private set; }
 
         /// <summary>True from picking a file until its import ends.</summary>
-        internal bool IsImporting => _picking || _importCancel != null;
+        internal bool IsImporting => _pickCancel != null || _importCancel != null;
 
         internal PackPage Top => _pages.Count > 0 ? _pages[_pages.Count - 1] : null;
 
@@ -130,6 +131,7 @@ namespace OpenSekai.App.UI
                 _backfill?.Cancel();
                 // Leaving the part ends an import as the back key does; its result would land on a
                 // page nobody sees, opening the pack there (X-C3).
+                _pickCancel?.Cancel();
                 _importCancel?.Cancel();
                 Top?.OnHidden();
                 Demo.Stop();
@@ -201,11 +203,7 @@ namespace OpenSekai.App.UI
                 return true;
             }
 
-            if (_importCancel != null)
-            {
-                _importCancel.Cancel();
-                return true;
-            }
+            if (_importPanel.TryCancel()) return true;
 
             if (_settings != null && _settings.IsOpen)
             {
@@ -568,34 +566,59 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            _picking = true;
-            _pickIdleSince = -1f;
             UiSound.Play(UiCue.Open);
-            PackImport.PickZip(path =>
-            {
-                if (this == null) return;
-                _picking = false;
-                if (string.IsNullOrEmpty(path))
-                {
-                    return;
-                }
-
-                RunPickedImport(path).Forget();
-            }, e =>
-            {
-                if (this == null) return;
-                _picking = false;
-                UiSound.Play(UiCue.Error);
-                ShowToast(PackImport.DescribeImport(e));
-            });
+            PickAndImportAsync().Forget();
         }
 
-        /// <summary>Installs a picked file, then removes the cache copy a mobile pick made of it.</summary>
-        private async UniTaskVoid RunPickedImport(string path)
+        /// <summary>
+        /// Picks a file and installs it under one panel, which is on screen before the picker is asked for:
+        /// the game stops drawing while the picker comes up, and that can take seconds.
+        /// </summary>
+        private async UniTaskVoid PickAndImportAsync()
         {
+            var cancellation = new CancellationTokenSource();
+            _pickCancel = cancellation;
+            string path = null;
+            string message = null;
             try
             {
-                await RunImport(path);
+                _importPanel.Show(IMPORT_TITLE, IMPORT_SUBTITLE, FileTaskPanel.Describe(DocumentPickStage.Opening, "资源包"),
+                    () => cancellation.Cancel());
+                await FileTaskPanel.DrawnAsync(cancellation.Token);
+                path = await PackImport.PickZipAsync(stage =>
+                {
+                    if (this != null) _importPanel.SetStatus(FileTaskPanel.Describe(stage, "资源包"));
+                }, cancellation.Token);
+                if (path == null) message = "没有选择资源包文件";
+            }
+            catch (Exception e)
+            {
+                // A picker that failed is not a cancelled pick: the page says why (X-C10).
+                if (e is not OperationCanceledException)
+                {
+                    Debug.LogWarning("[PackImport] " + e);
+                    if (this != null) UiSound.Play(UiCue.Error);
+                }
+
+                message = PackImport.DescribeImport(e);
+            }
+            finally
+            {
+                if (_pickCancel == cancellation) _pickCancel = null;
+                cancellation.Dispose();
+            }
+
+            if (path == null)
+            {
+                if (this == null) return;
+                _importPanel.Hide();
+                if (_presented) ShowToast(message);
+                return;
+            }
+
+            try
+            {
+                if (this != null) await RunImport(path);
             }
             finally
             {
@@ -608,7 +631,7 @@ namespace OpenSekai.App.UI
             var cancellation = new CancellationTokenSource();
             _importCancel = cancellation;
             var before = new HashSet<string>(State?.Installed.Select(p => p.PackId + "/" + p.Digest) ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
-            _importPanel.Show(Path.GetFileName(path), () => cancellation.Cancel());
+            _importPanel.Show(IMPORT_TITLE, PackImport.DisplayName(path) ?? IMPORT_SUBTITLE, "正在校验并安装…", () => cancellation.Cancel());
             try
             {
                 InstalledMaterialPack pack = await Store.ImportAsync(path, cancellation.Token);
@@ -743,7 +766,7 @@ namespace OpenSekai.App.UI
             Preview = new PackPreviewPanel(this);
             yield return null;
             Demo = new PackDemo(transform, () => Store);
-            _importPanel = new PackImportPanel(ModalLayer);
+            _importPanel = new FileTaskPanel(ModalLayer);
             _toast = new UiToast(root, 48f, HomeTheme.Colors.Rose);
             yield return null;
             var overview = new PackOverviewPage(this);
@@ -767,12 +790,6 @@ namespace OpenSekai.App.UI
         private void Update()
         {
             if (_presented) Media.Tick();
-            if (!_picking) return;
-            // A picker that closed without calling back would leave every write blocked as "importing"
-            // until a restart; two seconds after it closed, the pick is over either way (X-C10).
-            if (PackImport.PickerBusy) _pickIdleSince = -1f;
-            else if (_pickIdleSince < 0f) _pickIdleSince = Time.unscaledTime;
-            else if (Time.unscaledTime - _pickIdleSince > PICK_CALLBACK_GRACE_SECONDS) _picking = false;
         }
 
         private void Slide(PackPage from, PackPage to, bool forward, Action onDone = null)
@@ -839,6 +856,7 @@ namespace OpenSekai.App.UI
             base.OnDestroy();
             _curtainMotion.TryCancel();
             _pushMotion.TryCancel();
+            _pickCancel?.Cancel();
             _importCancel?.Cancel();
             _backfill?.Cancel();
             _toast?.Dispose();

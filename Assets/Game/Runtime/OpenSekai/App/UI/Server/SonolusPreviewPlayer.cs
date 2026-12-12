@@ -48,14 +48,7 @@ namespace OpenSekai.App.UI
         private SonolusPreviewCache _cache;
         private bool _playFilesCleared;
         private CancellationTokenSource _load;
-        private readonly Dictionary<string, UniTask<Fetched>> _fetches = new Dictionary<string, UniTask<Fetched>>();
-        private readonly Dictionary<string, UniTask<string>> _rests = new Dictionary<string, UniTask<string>>();
-
-        /// <summary>
-        /// Clips that will not do whatever is asked again, by cache name, with why: one past <see cref="MAX_BYTES"/>
-        /// (cut off, so never cached) or not audio. Without this every visit to the page would download 4 MiB again.
-        /// </summary>
-        private readonly Dictionary<string, string> _refused = new Dictionary<string, string>();
+        private SonolusPreviewDownloads _downloads;
         private float _fade;
         private bool _stopping;
 
@@ -92,6 +85,9 @@ namespace OpenSekai.App.UI
             set => _cache = value;
         }
 
+        /// <summary>They run until the player is destroyed, whatever stops playing meanwhile (P3-3).</summary>
+        private SonolusPreviewDownloads Downloads => _downloads ??= new SonolusPreviewDownloads(this.GetCancellationTokenOnDestroy());
+
         /// <summary>Copies of the parts being played, apart from the cache (a playing file cannot be replaced on every system).</summary>
         private string PlayDirectory => Path.Combine(Cache.Directory, "playing");
 
@@ -120,8 +116,8 @@ namespace OpenSekai.App.UI
             bool wasPart = _part != null;
             if (wasPart)
             {
-                Log("stopped at " + Seconds(AudioSettings.dspTime - _part.Origin) + " with " + _part.Length + " B of "
-                    + (_part.Total >= 0 ? _part.Total + " B" : "an unknown length") + " in, after " + _part.Chunks + " chunk(s)");
+                Log("stopped at " + Seconds(AudioSettings.dspTime - _part.Origin) + " with " + _part.Piece.Length + " B of "
+                    + (_part.Piece.Total >= 0 ? _part.Piece.Total + " B" : "an unknown length") + " in, after " + _part.Chunks + " chunk(s)");
             }
 
             CancelLoad();
@@ -175,57 +171,40 @@ namespace OpenSekai.App.UI
                     Log("from the cache: " + (path != null ? "whole clip" : "part"));
                 }
 
-                byte[] head = null;
-                long total = -1;
+                SonolusPreviewPiece piece = null;
                 if (path == null && part == null)
                 {
                     // Stopping playback stops the wait, not the download: it still lands in the cache (P3-3).
-                    Fetched fetched = await FetchAsync(cache, server, resource, whole).AttachExternalCancellation(cancellationToken);
-                    if (fetched == null)
-                    {
-                        throw new SonolusException(RefusalOf(KeyOf(server, resource)) ?? "无法下载试听音乐。");
-                    }
-
-                    path = fetched.Whole;
-                    part = fetched.Part;
-                    head = fetched.Head;
-                    total = fetched.Total;
+                    piece = await (whole ? Downloads.WholeAsync(cache, server, resource) : Downloads.NextAsync(cache, server, resource, null))
+                        .AttachExternalCancellation(cancellationToken);
+                }
+                else if (path == null)
+                {
+                    // Failing to read it says nothing against it: it stays for the next play.
+                    byte[] bytes = await UniTask.RunOnThreadPool(() => File.ReadAllBytes(part), cancellationToken: cancellationToken);
+                    piece = SonolusPreviewPiece.Part(bytes, bytes.Length, Path.GetExtension(part));
                 }
 
-                if (part != null)
+                // More than once only when the first chunk holds too little to play and the rest comes in part.
+                while (path == null && piece.Whole == null)
                 {
-                    string extension = Path.GetExtension(part);
-                    string playFile;
-                    AudioClip first;
-                    try
+                    if (piece.Failure != null)
                     {
-                        head ??= await UniTask.RunOnThreadPool(() => File.ReadAllBytes(part), cancellationToken: cancellationToken);
-                        playFile = await WritePlayFileAsync(head, head.Length, extension, cancellationToken);
-                        first = await LoadClipAsync(playFile, cancellationToken);
-                    }
-                    catch (Exception exception) when (exception is SonolusException or IOException)
-                    {
-                        // A part that cannot be read or played is not tried again: the next play downloads it afresh.
-                        cache.DeletePart(server, resource);
-                        throw;
+                        throw new SonolusException(piece.Failure);
                     }
 
-                    float available = AvailableSeconds(first, head, head.Length, extension);
-                    Log("part of " + head.Length + " B: " + Seconds(available) + " to play (decoder says " + Seconds(first.length) + ")");
-                    if (available >= SonolusPreviewSlice.MIN_PLAYED_SECONDS)
+                    PartPlay play = await LoadPartAsync(server, resource, piece, cancellationToken);
+                    if (play != null)
                     {
-                        StartPart(new PartPlay(server, resource, extension, head, total, first, playFile, available));
+                        StartPart(play);
                         return;
                     }
 
-                    // Too little to play on its own (a WAV's first chunk is a third of a second): the whole clip first.
-                    Destroy(first);
-                    DeletePlayFile(playFile);
-                    path = await RestAsync(cache, server, resource, head).AttachExternalCancellation(cancellationToken)
-                        ?? throw new SonolusException(RefusalOf(KeyOf(server, resource)) ?? "无法下载试听音乐。");
+                    piece = await Downloads.NextAsync(cache, server, resource, piece, rest: true).AttachExternalCancellation(cancellationToken);
                 }
 
-                AudioClip clip = await LoadClipAsync(path, cancellationToken);
+                path ??= piece.Whole;
+                AudioClip clip = await DecodeAsync(server, resource, path, cancellationToken);
                 StartClip(clip, startSeconds, loopStartSeconds);
             }
             catch (OperationCanceledException)
@@ -241,7 +220,63 @@ namespace OpenSekai.App.UI
             }
         }
 
-        /// <summary>Decodes a clip on disk as it plays; throws when Unity cannot, and when cancelled.</summary>
+        /// <summary>
+        /// Decodes a part to play; null when it is too little to play on its own (a WAV's first chunk can be a third of
+        /// a second, and a large cover can fill an MP3's).
+        /// </summary>
+        private async UniTask<PartPlay> LoadPartAsync(SonolusServerAddress server, SonolusSrl resource, SonolusPreviewPiece piece,
+            CancellationToken cancellationToken)
+        {
+            if (SonolusPreviewSlice.IsOnlyTags(piece.Bytes, piece.Length, piece.Extension))
+            {
+                return null;
+            }
+
+            string playFile = await WritePlayFileAsync(piece.Bytes, piece.Length, piece.Extension, cancellationToken);
+            AudioClip clip;
+            try
+            {
+                clip = await DecodeAsync(server, resource, playFile, cancellationToken);
+            }
+            catch
+            {
+                DeletePlayFile(playFile);
+                throw;
+            }
+
+            float available = AvailableSeconds(clip, piece);
+            Log("part of " + piece.Length + " B: " + Seconds(available) + " to play (decoder says " + Seconds(clip.length) + ")");
+            if (available >= SonolusPreviewSlice.MIN_PLAYED_SECONDS)
+            {
+                return new PartPlay(server, resource, piece, clip, playFile, available);
+            }
+
+            Destroy(clip);
+            DeletePlayFile(playFile);
+            return null;
+        }
+
+        /// <summary>
+        /// As <see cref="LoadClipAsync"/>. A clip, or part of one, that cannot be decoded stays in the cache, where every
+        /// later play finds it, and nothing more of it is asked for: it would be the same again.
+        /// </summary>
+        private async UniTask<AudioClip> DecodeAsync(SonolusServerAddress server, SonolusSrl resource, string path, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await LoadClipAsync(path, cancellationToken);
+            }
+            catch (SonolusException exception)
+            {
+                Downloads.Refuse(server, resource, exception.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Decodes a clip on disk as it plays; throws <see cref="SonolusException"/> when Unity cannot,
+        /// <see cref="IOException"/> when the file cannot be read, and when cancelled.
+        /// </summary>
         private async UniTask<AudioClip> LoadClipAsync(string path, CancellationToken cancellationToken)
         {
             string fileExtension = Path.GetExtension(path);
@@ -254,6 +289,11 @@ namespace OpenSekai.App.UI
             while (!operation.isDone)
             {
                 await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
+            }
+
+            if (request.result != UnityWebRequest.Result.Success && request.result != UnityWebRequest.Result.DataProcessingError)
+            {
+                throw new IOException(request.error);
             }
 
             if (request.result != UnityWebRequest.Result.Success)
@@ -278,31 +318,44 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
-        /// Seconds of audio in the first <paramref name="length"/> bytes: for an MP3 counted from its whole frames, as a
-        /// VBR file's decoder gives the whole file's length from its Xing header (see <see cref="SonolusPreviewSlice.Mp3Seconds(byte[], int)"/>).
+        /// Seconds of audio in a part: for an MP3 counted from its whole frames, as a VBR file's decoder gives the whole
+        /// file's length from its Xing header (see <see cref="SonolusPreviewSlice.Mp3Seconds(byte[], int)"/>).
         /// </summary>
-        private static float AvailableSeconds(AudioClip clip, byte[] bytes, int length, string extension) =>
-            extension == ".mp3" ? Mathf.Min(clip.length, SonolusPreviewSlice.Mp3Seconds(bytes, length)) : clip.length;
+        private static float AvailableSeconds(AudioClip clip, SonolusPreviewPiece piece) => piece.Extension == ".mp3"
+            ? Mathf.Min(clip.length, SonolusPreviewSlice.Mp3Seconds(piece.Bytes, piece.Length)) : clip.length;
 
-        /// <summary>Writes a copy of the first <paramref name="length"/> bytes to play from; returns its path.</summary>
+        /// <summary>
+        /// Writes a copy of the first <paramref name="length"/> bytes to play from; returns its path. Cancelled or failed,
+        /// it leaves none behind.
+        /// </summary>
         private async UniTask<string> WritePlayFileAsync(byte[] bytes, int length, string extension, CancellationToken cancellationToken)
         {
             string directory = PlayDirectory;
             bool clear = !_playFilesCleared;
             _playFilesCleared = true;
             string path = Path.Combine(directory, Guid.NewGuid().ToString("N") + extension);
-            await UniTask.RunOnThreadPool(() =>
+            try
             {
-                if (clear)
+                await UniTask.RunOnThreadPool(() =>
                 {
-                    // Copies a previous run left behind.
-                    ClearPlayFiles(directory);
-                }
+                    if (clear)
+                    {
+                        // Copies a previous run left behind.
+                        ClearPlayFiles(directory);
+                    }
 
-                Directory.CreateDirectory(directory);
-                using FileStream file = File.Create(path);
-                file.Write(bytes, 0, length);
-            }, cancellationToken: cancellationToken);
+                    Directory.CreateDirectory(directory);
+                    using FileStream file = File.Create(path);
+                    file.Write(bytes, 0, length);
+                }, cancellationToken: cancellationToken);
+            }
+            catch
+            {
+                // Cancelled while it was written, it is there all the same.
+                DeletePlayFile(path);
+                throw;
+            }
+
             return path;
         }
 
@@ -336,227 +389,14 @@ namespace OpenSekai.App.UI
             }
         }
 
-        /// <summary>What the first download of a clip left in the cache: the whole clip, or its first chunk.</summary>
-        private sealed class Fetched
-        {
-            internal string Whole;
-            internal string Part;
-            internal byte[] Head;
-
-            /// <summary>The whole clip's length the server gave; -1 when it did not.</summary>
-            internal long Total = -1;
-        }
-
-        /// <summary>
-        /// Downloads <paramref name="resource"/>'s first chunk (or, with <paramref name="whole"/>, all of it) into the
-        /// cache when no download of it is under way; null when it could not be had. The download runs until the player
-        /// is destroyed whoever stops waiting for it, so a page hidden mid-download keeps what was paid for, and a
-        /// second play joins the first.
-        /// </summary>
-        private UniTask<Fetched> FetchAsync(SonolusPreviewCache cache, SonolusServerAddress server, SonolusSrl resource, bool whole)
-        {
-            string key = KeyOf(server, resource);
-            string fetchKey = (whole ? "whole\n" : "head\n") + key;
-            if (_fetches.TryGetValue(fetchKey, out UniTask<Fetched> fetch))
-            {
-                return fetch;
-            }
-
-            if (_refused.ContainsKey(key))
-            {
-                return UniTask.FromResult<Fetched>(null);
-            }
-
-            fetch = DownloadFirstAsync(fetchKey, key, cache, server, resource, whole, this.GetCancellationTokenOnDestroy()).Preserve();
-            if (fetch.Status == UniTaskStatus.Pending)
-            {
-                _fetches[fetchKey] = fetch;
-            }
-
-            return fetch;
-        }
-
-        private async UniTask<Fetched> DownloadFirstAsync(string fetchKey, string key, SonolusPreviewCache cache, SonolusServerAddress server,
-            SonolusSrl resource, bool whole, CancellationToken cancellationToken)
-        {
-            try
-            {
-                var client = new SonolusClient(server);
-                byte[] bytes;
-                if (whole)
-                {
-                    bytes = await client.DownloadAsync(resource, MAX_BYTES, null, cancellationToken);
-                }
-                else
-                {
-                    SonolusRange head = await client.DownloadRangeAsync(resource, 0, SonolusPreviewSlice.CHUNK_BYTES - 1, MAX_BYTES, cancellationToken);
-                    if (head.Total > MAX_BYTES)
-                    {
-                        throw SonolusException.TooLarge(MAX_BYTES);
-                    }
-
-                    bytes = head.Bytes;
-                    Log(head.Start == 0 && head.Total == head.Bytes.Length && head.Bytes.Length > SonolusPreviewSlice.CHUNK_BYTES
-                        ? "range not honoured: whole clip " + head.Bytes.Length + " B in one answer"
-                        : "first chunk: " + head.Bytes.Length + " B of " + (head.Total >= 0 ? head.Total + " B" : "an unknown length"));
-                    if (!head.ReachesEnd)
-                    {
-                        string partExtension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw SonolusException.NotAudio();
-                        string part = await UniTask.RunOnThreadPool(() => cache.StorePart(server, resource, bytes, bytes.Length, partExtension),
-                            cancellationToken: cancellationToken);
-                        if (part != null)
-                        {
-                            return new Fetched { Part = part, Head = bytes, Total = head.Total };
-                        }
-
-                        // No name to keep a part under: the rest at once, as one clip.
-                        bytes = await DownloadRestAsync(client, resource, bytes, cancellationToken);
-                    }
-                }
-
-                string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw SonolusException.NotAudio();
-                // A long preview can be several megabytes: written on a worker thread.
-                string path = await UniTask.RunOnThreadPool(() => cache.Store(server, resource, bytes, extension),
-                    cancellationToken: cancellationToken);
-                return new Fetched { Whole = path };
-            }
-            catch (OperationCanceledException)
-            {
-                return null;
-            }
-            catch (Exception exception)
-            {
-                Remember(key, exception);
-                return null;
-            }
-            finally
-            {
-                _fetches.Remove(fetchKey);
-            }
-        }
-
-        /// <summary>
-        /// The cached whole clip once everything after <paramref name="head"/> is downloaded in one request and joined
-        /// to it, for a first chunk too short to play on its own; null when it could not be had. Runs on like
-        /// <see cref="FetchAsync"/>, so what was paid for lands in the cache.
-        /// </summary>
-        private UniTask<string> RestAsync(SonolusPreviewCache cache, SonolusServerAddress server, SonolusSrl resource, byte[] head)
-        {
-            string key = KeyOf(server, resource);
-            if (_rests.TryGetValue(key, out UniTask<string> rest))
-            {
-                return rest;
-            }
-
-            if (_refused.ContainsKey(key))
-            {
-                return UniTask.FromResult<string>(null);
-            }
-
-            rest = DownloadAndJoinAsync(key, cache, server, resource, head, this.GetCancellationTokenOnDestroy()).Preserve();
-            if (rest.Status == UniTaskStatus.Pending)
-            {
-                _rests[key] = rest;
-            }
-
-            return rest;
-        }
-
-        private async UniTask<string> DownloadAndJoinAsync(string key, SonolusPreviewCache cache, SonolusServerAddress server,
-            SonolusSrl resource, byte[] head, CancellationToken cancellationToken)
-        {
-            try
-            {
-                byte[] bytes = await DownloadRestAsync(new SonolusClient(server), resource, head, cancellationToken);
-                return await StoreWholeAsync(cache, server, resource, bytes, cancellationToken);
-            }
-            catch (OperationCanceledException)
-            {
-                return null;
-            }
-            catch (Exception exception)
-            {
-                Remember(key, exception);
-                return null;
-            }
-            finally
-            {
-                _rests.Remove(key);
-            }
-        }
-
-        /// <summary>The whole clip: <paramref name="head"/> and what follows it, or all of it from a server that ignores the range.</summary>
-        private static async UniTask<byte[]> DownloadRestAsync(SonolusClient client, SonolusSrl resource, byte[] head, CancellationToken cancellationToken)
-        {
-            SonolusRange rest = await client.DownloadRangeAsync(resource, head.Length, -1, MAX_BYTES, cancellationToken);
-            if (rest.Start == 0)
-            {
-                Log("rest answered with the whole clip (" + rest.Bytes.Length + " B)");
-                return rest.Bytes;
-            }
-
-            if (rest.Total >= 0 && rest.Total != head.Length + rest.Bytes.Length)
-            {
-                throw SonolusException.InvalidResponse("服务器返回的分段与请求不符。");
-            }
-
-            if (head.Length + (long)rest.Bytes.Length > MAX_BYTES)
-            {
-                throw SonolusException.TooLarge(MAX_BYTES);
-            }
-
-            var whole = new byte[head.Length + rest.Bytes.Length];
-            Buffer.BlockCopy(head, 0, whole, 0, head.Length);
-            Buffer.BlockCopy(rest.Bytes, 0, whole, head.Length, rest.Bytes.Length);
-            return whole;
-        }
-
-        /// <summary>Stores a complete clip in the cache, on a worker thread, and returns its path.</summary>
-        private static UniTask<string> StoreWholeAsync(SonolusPreviewCache cache, SonolusServerAddress server, SonolusSrl resource, byte[] bytes,
-            CancellationToken cancellationToken)
-        {
-            string extension = SonolusLevelInstaller.AudioExtension(bytes) ?? throw SonolusException.NotAudio();
-            return UniTask.RunOnThreadPool(() =>
-            {
-                string check = resource.Sha1 == null ? "no SHA-1 declared" : resource.IsVerifiedBy(bytes) ? "SHA-1 matches" : "SHA-1 DOES NOT MATCH";
-                Log("whole clip in: " + bytes.Length + " B, " + check);
-                return cache.Store(server, resource, bytes, extension);
-            }, cancellationToken: cancellationToken);
-        }
-
-        private void Remember(string key, Exception exception)
-        {
-            // Logged here: nobody may be waiting any more to see it.
-            Debug.LogWarning("[Sonolus] Preview download failed: " + exception.Message);
-            // Too large or not audio is what this address serves, not a passing failure: not asked for again while
-            // the server part is open. Anything else (the network, a busy server) is tried again when asked.
-            if (exception is SonolusException { IsTooLarge: true })
-            {
-                _refused[key] = "试听文件超过 " + SonolusClient.FormatBytes(MAX_BYTES) + "，不下载。";
-            }
-            else if (exception is SonolusException { IsNotAudio: true })
-            {
-                _refused[key] = exception.Message;
-            }
-        }
-
-        private string RefusalOf(string key) => _refused.TryGetValue(key, out string reason) ? reason : null;
-
-        private static string KeyOf(SonolusServerAddress server, SonolusSrl resource) =>
-            SonolusPreviewCache.NameOf(server, resource) ?? server.Key + "\n" + resource.Url;
-
         /// <summary>The part of a clip that has come in, playing while the next chunk is asked for and loaded.</summary>
         private sealed class PartPlay
         {
-            internal PartPlay(SonolusServerAddress server, SonolusSrl resource, string extension, byte[] bytes, long total, AudioClip clip,
-                string clipFile, float available)
+            internal PartPlay(SonolusServerAddress server, SonolusSrl resource, SonolusPreviewPiece piece, AudioClip clip, string clipFile, float available)
             {
                 Server = server;
                 Resource = resource;
-                Extension = extension;
-                Bytes = bytes;
-                Length = bytes.Length;
-                Total = total;
+                Piece = piece;
                 Clip = clip;
                 ClipFile = clipFile;
                 Available = available;
@@ -564,15 +404,9 @@ namespace OpenSekai.App.UI
 
             internal SonolusServerAddress Server { get; }
             internal SonolusSrl Resource { get; }
-            internal string Extension { get; }
 
-            /// <summary>What has come in: the first <see cref="Length"/> bytes of the clip, with room after them.</summary>
-            internal byte[] Bytes { get; set; }
-
-            internal int Length { get; set; }
-
-            /// <summary>The whole clip's length; -1 while the server has not said.</summary>
-            internal long Total { get; set; }
+            /// <summary>What has come in.</summary>
+            internal SonolusPreviewPiece Piece { get; set; }
 
             /// <summary>Chunks asked for after the first.</summary>
             internal int Chunks { get; set; }
@@ -664,116 +498,68 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
-        /// Downloads the chunk after what has come in, keeps the longer part in the cache, and loads it (or, after the
-        /// last chunk, the whole clip) for <see cref="UpdatePart"/> to switch to. The download runs on when the preview
-        /// is stopped, so what was paid for lands in the cache.
+        /// Gets the chunk after what has come in and loads the longer part (or, after the last chunk, the whole clip)
+        /// for <see cref="UpdatePart"/> to switch to. The download runs on when the preview is stopped.
         /// </summary>
         private async UniTaskVoid FetchNextAsync(PartPlay part)
         {
-            string key = KeyOf(part.Server, part.Resource);
-            SonolusPreviewCache cache = Cache;
-            CancellationToken lifetime = this.GetCancellationTokenOnDestroy();
-            string file = null;
-            bool whole = false;
+            CancellationToken cancellationToken = part.Cancel.Token;
+            string copy = null;
             try
             {
-                long from = part.Length;
-                SonolusRange chunk;
-                try
+                SonolusPreviewPiece piece = await Downloads.NextAsync(Cache, part.Server, part.Resource, part.Piece)
+                    .AttachExternalCancellation(cancellationToken);
+                if (piece.Failure != null)
                 {
-                    chunk = await new SonolusClient(part.Server).DownloadRangeAsync(part.Resource, from,
-                        from + SonolusPreviewSlice.CHUNK_BYTES - 1, MAX_BYTES, lifetime);
-                }
-                catch (SonolusException exception) when (exception.Status == 416)
-                {
-                    // Asked past the end of a clip whose length was not given: what came in is all of it.
-                    chunk = new SonolusRange(Array.Empty<byte>(), from, from);
-                }
-
-                if (chunk.Start == 0 && from > 0)
-                {
-                    Log("chunk answered with the whole clip (" + chunk.Bytes.Length + " B)");
-                    part.Bytes = chunk.Bytes;
-                    part.Length = chunk.Bytes.Length;
-                    whole = true;
-                }
-                else
-                {
-                    Append(part, chunk.Bytes);
-                    if (chunk.Total >= 0)
-                    {
-                        part.Total = chunk.Total;
-                    }
-
-                    whole = chunk.ReachesEnd || (part.Total < 0 && chunk.Bytes.Length < SonolusPreviewSlice.CHUNK_BYTES);
-                }
-
-                byte[] bytes = part.Bytes;
-                int length = part.Length;
-                if (whole)
-                {
-                    byte[] exact = length == bytes.Length ? bytes : bytes.AsSpan(0, length).ToArray();
-                    file = await StoreWholeAsync(cache, part.Server, part.Resource, exact, lifetime);
-                }
-                else
-                {
-                    await UniTask.RunOnThreadPool(() => cache.StorePart(part.Server, part.Resource, bytes, length, part.Extension),
-                        cancellationToken: lifetime);
-                    file = await WritePlayFileAsync(bytes, length, part.Extension, lifetime);
-                }
-
-                if (_part != part)
-                {
-                    // Stopped while it came in: kept in the cache, not played.
-                    if (!whole) DeletePlayFile(file);
+                    part.Failure = piece.Failure;
                     return;
                 }
 
-                AudioClip clip = await LoadClipAsync(file, part.Cancel.Token);
+                bool whole = piece.Whole != null;
+                if (!whole)
+                {
+                    // Not given up halfway, which would leave the file: stopped meanwhile, the next step deletes it.
+                    copy = await WritePlayFileAsync(piece.Bytes, piece.Length, piece.Extension, this.GetCancellationTokenOnDestroy());
+                }
+
+                AudioClip clip = await DecodeAsync(part.Server, part.Resource, copy ?? piece.Whole, cancellationToken);
+                float available = whole ? clip.length : AvailableSeconds(clip, piece);
+                Log("chunk " + part.Chunks + " in: " + (whole ? "the whole clip" : piece.Length + " B") + ", " + Seconds(available) + " to play");
+                if (!whole && available < part.Available + SonolusPreviewSlice.MIN_ADDED_SECONDS)
+                {
+                    // Broken from here on, or made to look so: each further chunk would be asked for at once, for nothing.
+                    Destroy(clip);
+                    DeletePlayFile(copy);
+                    part.Failure = "试听音乐不完整。";
+                    Downloads.Refuse(part.Server, part.Resource, part.Failure);
+                    return;
+                }
+
+                if (!whole && available < part.Available + SonolusPreviewSlice.MIN_CHUNK_SECONDS)
+                {
+                    Downloads.TakeRestNext(part.Server, part.Resource);
+                }
+
+                part.Piece = piece;
                 part.NextClip = clip;
-                part.NextFile = file;
+                part.NextFile = copy;
                 part.NextIsWhole = whole;
-                part.NextAvailable = whole ? clip.length : AvailableSeconds(clip, bytes, length, part.Extension);
-                Log("chunk " + part.Chunks + " in: " + length + " B, " + Seconds(part.NextAvailable) + " to play" + (whole ? ", the whole clip" : ""));
+                part.NextAvailable = available;
             }
             catch (OperationCanceledException)
             {
-                if (!whole) DeletePlayFile(file);
+                DeletePlayFile(copy);
             }
             catch (Exception exception)
             {
-                if (!whole) DeletePlayFile(file);
-                Remember(key, exception);
-                if (_part == part)
-                {
-                    part.Failure = RefusalOf(key) ?? (exception is SonolusException ? exception.Message : "无法下载试听音乐。");
-                }
+                DeletePlayFile(copy);
+                Debug.LogWarning("[Sonolus] Preview chunk failed: " + exception.Message);
+                part.Failure = exception is SonolusException ? exception.Message : "无法播放试听音乐。";
             }
             finally
             {
                 part.Fetching = false;
             }
-        }
-
-        /// <summary>Adds a chunk after what has come in, refusing a clip past <see cref="MAX_BYTES"/>.</summary>
-        private static void Append(PartPlay part, byte[] chunk)
-        {
-            long needed = part.Length + (long)chunk.Length;
-            if (needed > MAX_BYTES)
-            {
-                throw SonolusException.TooLarge(MAX_BYTES);
-            }
-
-            if (needed > part.Bytes.Length)
-            {
-                long capacity = part.Total >= needed ? part.Total : Math.Max(needed, part.Bytes.Length * 2L);
-                var grown = new byte[Math.Min(capacity, MAX_BYTES)];
-                Buffer.BlockCopy(part.Bytes, 0, grown, 0, part.Length);
-                part.Bytes = grown;
-            }
-
-            Buffer.BlockCopy(chunk, 0, part.Bytes, part.Length, chunk.Length);
-            part.Length = (int)needed;
         }
 
         /// <summary>

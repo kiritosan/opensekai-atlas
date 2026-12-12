@@ -29,7 +29,7 @@ Regenerate it only when a behaviour change is intended:
 
 ```powershell
 # inside the editor, after the intended change is verified by other tests
-unity command eval_file --file TestResults/restructure-p2-6-capture-sus.cs
+unity command script eval --file TestResults/restructure-p2-6-capture-sus.cs
 ```
 
 The cassette is intentionally verbose: a golden line list is what lets a

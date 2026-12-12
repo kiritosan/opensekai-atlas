@@ -66,6 +66,22 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         }
 
         [Test]
+        public void TurnedBackOnTheSameDayItHintsOnTheNextVisit()
+        {
+            var hints = new ServerSupportHints(_directory);
+            for (int day = 0; day < ServerSupportHints.HINT_DAY; day++)
+            {
+                Assert.That(hints.RecordVisit(ADDRESS, _day.AddDays(day), false), Is.False);
+            }
+
+            DateTime lastDay = _day.AddDays(ServerSupportHints.HINT_DAY - 1);
+            Assert.That(hints.RecordVisit(ADDRESS, lastDay.AddMinutes(1), true), Is.True);
+            Assert.That(hints.DaysOf(ADDRESS), Is.EqualTo(ServerSupportHints.HINT_DAY), "the day is not counted twice");
+            Assert.That(hints.RecordVisit(ADDRESS, lastDay.AddMinutes(2), true), Is.False);
+            Assert.That(new ServerSupportHints(_directory).RecordVisit(ADDRESS, _day.AddDays(20), true), Is.False, "saved as used up");
+        }
+
+        [Test]
         public void ServersCountApartAndAnAddressIsOneServerHoweverWritten()
         {
             var hints = new ServerSupportHints(_directory);

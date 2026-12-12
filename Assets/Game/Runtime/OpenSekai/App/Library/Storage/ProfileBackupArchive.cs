@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Storage;
 using OpenSekai.Shared.Playback;
 
@@ -20,17 +21,20 @@ namespace OpenSekai.App.Library
         private const string MANIFEST = "manifest.json";
         private const int HISTORY_LIMIT = 64 * 1024 * 1024;
         private const int DAN_LIMIT = 64 * 1024 * 1024;
-        internal const long MAX_ARCHIVE_BYTES = 3L * HISTORY_LIMIT + DAN_LIMIT + 1024 * 1024;
+        internal const long MAX_ARCHIVE_BYTES = 4L * HISTORY_LIMIT + DAN_LIMIT + 1024 * 1024;
+        private const string SAME_CHARTS = "SameCharts.json";
         private const int JSON_LIMIT = 16 * 1024;
         internal static readonly UTF8Encoding Utf8 = new(false, true);
 
         /// <summary>Writes a backup and returns how many history lines were left out because they cannot be read.</summary>
+        /// <param name="sameCharts">What SameChart knows; the score keys this history was played with are backed up.</param>
         internal static int Write(string destination, string historyPath, ProfileAppearance appearance, DanArchive dan,
-            AchievementClaims claims, CoinSpending spending, CancellationToken cancel = default)
+            AchievementClaims claims, CoinSpending spending, IReadOnlyDictionary<string, string> sameCharts, CancellationToken cancel = default)
         {
             int skipped = 0;
             AtomicFile.Write(destination, temp =>
             {
+                var charts = new Dictionary<string, string>(StringComparer.Ordinal);
                 using var file = File.Create(temp);
                 using var zip = new ZipArchive(file, ZipArchiveMode.Create);
                 byte[] profile = Utf8.GetBytes(JsonConvert.SerializeObject(appearance));
@@ -56,7 +60,8 @@ namespace OpenSekai.App.Library
                                 skipped++;
                                 continue;
                             }
-                            ReadHistoryRow(line, ++lineNumber);
+                            string scoreKey = ReadHistoryRow(line, ++lineNumber).Item2.ScoreKey;
+                            if (scoreKey != null && sameCharts.TryGetValue(scoreKey, out string chart)) charts[scoreKey] = chart;
                             bytes += Utf8.GetByteCount(line) + 1;
                             if (bytes > HISTORY_LIMIT) throw new InvalidDataException("History exceeds backup size limit.");
                             writer.Write(line);
@@ -74,7 +79,8 @@ namespace OpenSekai.App.Library
                     ["format"] = FORMAT, ["version"] = 3, ["danSha256"] = Hash(challenges), ["achievementsSha256"] = Hash(unlocks),
                     ["profileSha256"] = Hash(profile), ["historySha256"] = Convert.ToBase64String(digest.Hash)
                 };
-                if (spending.Count > 0)
+                // Each version adds an entry to the one before, so one with charts has the spending even when it is empty.
+                if (spending.Count > 0 || charts.Count > 0)
                 {
                     byte[] purchases = Utf8.GetBytes(JsonConvert.SerializeObject(spending));
                     if (purchases.Length > HISTORY_LIMIT) throw new InvalidDataException("Spending history exceeds backup size limit.");
@@ -83,6 +89,15 @@ namespace OpenSekai.App.Library
                     manifest["version"] = 4;
                     manifest["spendingSha256"] = Hash(purchases);
                 }
+                if (charts.Count > 0)
+                {
+                    byte[] table = Utf8.GetBytes(JsonConvert.SerializeObject(charts));
+                    if (table.Length > HISTORY_LIMIT) throw new InvalidDataException("Chart table exceeds backup size limit.");
+                    using var target = zip.CreateEntry(SAME_CHARTS).Open();
+                    target.Write(table, 0, table.Length);
+                    manifest["version"] = 5;
+                    manifest["sameChartsSha256"] = Hash(table);
+                }
                 using var metadata = new StreamWriter(zip.CreateEntry(MANIFEST).Open(), Utf8);
                 metadata.Write(manifest.ToString(Formatting.None));
                 cancel.ThrowIfCancellationRequested();
@@ -90,7 +105,7 @@ namespace OpenSekai.App.Library
             return skipped;
         }
 
-        internal static (ProfileAppearance, DanArchive, AchievementClaims, CoinSpending) Unpack(string path, string stagedHistory)
+        internal static (ProfileAppearance, DanArchive, AchievementClaims, CoinSpending, IReadOnlyDictionary<string, string>) Unpack(string path, string stagedHistory)
         {
             using var file = File.OpenRead(path);
             if (file.Length > MAX_ARCHIVE_BYTES) throw new InvalidDataException("Backup exceeds size limit.");
@@ -99,8 +114,8 @@ namespace OpenSekai.App.Library
             Copy(zip, MANIFEST, json, JSON_LIMIT);
             var manifest = Parse(Utf8.GetString(json.ToArray()));
             if ((string)manifest["format"] != FORMAT || manifest["version"]?.Type != JTokenType.Integer ||
-                (int)manifest["version"] is not (1 or 2 or 3 or 4)) throw new InvalidDataException("Unsupported player backup.");
-            // Each version adds one entry: challenges, then unlocks, then spending.
+                (int)manifest["version"] is not (1 or 2 or 3 or 4 or 5)) throw new InvalidDataException("Unsupported player backup.");
+            // Each version adds one entry: challenges, then unlocks, then spending, then the charts shared by two servers.
             int version = (int)manifest["version"];
             if (zip.Entries.Count != version + 2) throw new InvalidDataException("Unexpected player backup entries.");
             var dan = new DanArchive();
@@ -130,6 +145,15 @@ namespace OpenSekai.App.Library
                 if (Hash(bytes) != (string)manifest["spendingSha256"]) throw new InvalidDataException("Spending checksum mismatch.");
                 spending = CoinSpending.Decode(Utf8.GetString(bytes));
             }
+            IReadOnlyDictionary<string, string> sameCharts = new Dictionary<string, string>();
+            if (version >= 5)
+            {
+                json.SetLength(0);
+                Copy(zip, SAME_CHARTS, json, HISTORY_LIMIT);
+                byte[] bytes = json.ToArray();
+                if (Hash(bytes) != (string)manifest["sameChartsSha256"]) throw new InvalidDataException("Chart table checksum mismatch.");
+                sameCharts = SameChart.Decode(Utf8.GetString(bytes)) ?? throw new InvalidDataException("Invalid chart table.");
+            }
             json.SetLength(0);
             Copy(zip, PROFILE, json, JSON_LIMIT);
             byte[] profile = json.ToArray();
@@ -143,7 +167,7 @@ namespace OpenSekai.App.Library
             var fields = Parse(Utf8.GetString(profile));
             if (fields["nickname"]?.Type != JTokenType.String || fields["avatarId"]?.Type != JTokenType.String)
                 throw new InvalidDataException("Invalid player appearance.");
-            return (new ProfileAppearance((string)fields["nickname"], (string)fields["avatarId"]), dan, claims, spending);
+            return (new ProfileAppearance((string)fields["nickname"], (string)fields["avatarId"]), dan, claims, spending, sameCharts);
         }
 
         /// <summary>

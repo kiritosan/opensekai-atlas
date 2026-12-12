@@ -58,6 +58,27 @@ namespace OpenSekai.Tests.EditMode
             Assert.DoesNotThrow(() => Check(Zip(3, new string('c', 4000))));
         }
 
+        [TestCase(8, false)]
+        [TestCase(9, true)]
+        public void ThePackMayUnpackTo64Megabytes(int fullFiles, bool refused)
+        {
+            string path = Path.Combine(_root, "large.zip");
+            using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            {
+                var bytes = new byte[MaterialPackArchive.MAX_FILE_BYTES];
+                for (int i = 0; i < fullFiles; i++)
+                {
+                    using var output = zip.CreateEntry("f" + i + ".wav", CompressionLevel.Fastest).Open();
+                    output.Write(bytes, 0, bytes.Length);
+                }
+            }
+
+            // Without a pack.json even a pack within the size limit is refused, but for that reason.
+            var e = Assert.Throws<InvalidDataException>(() =>
+                MaterialPackArchive.Unpack(path, Path.Combine(_root, "stage"), null, System.Threading.CancellationToken.None));
+            Assert.That(e.Message, Does.Contain(refused ? "64 MB" : "pack.json"));
+        }
+
         [Test]
         public void TooManyEntriesAreRefusedFromTheEndRecord()
         {

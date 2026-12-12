@@ -41,7 +41,8 @@ namespace OpenSekai.App.Server
         /// <summary>
         /// Counts <paramref name="today"/> for the server at <paramref name="address"/> (a second visit on one day counts
         /// nothing) and returns whether this visit is the one to show the hint on. With <paramref name="allowHint"/> off
-        /// (the player turned hints off) days are still counted but no hint is due, and none is used up.
+        /// (the player turned hints off) days are still counted but no hint is due, and none is used up: it
+        /// shows on the next visit with hints on, even later the same day.
         /// </summary>
         public bool RecordVisit(string address, DateTime today, bool allowHint)
         {
@@ -50,11 +51,16 @@ namespace OpenSekai.App.Server
 
             string day = today.ToString(DAY_FORMAT, CultureInfo.InvariantCulture);
             _servers.TryGetValue(key, out Visits visits);
-            if (visits.LastDay == day) return false;
+            bool newDay = visits.LastDay != day;
+            if (newDay)
+            {
+                visits.Days = Math.Min(visits.Days + 1, int.MaxValue - 1);
+                visits.LastDay = day;
+            }
 
-            visits.Days = Math.Min(visits.Days + 1, int.MaxValue - 1);
-            visits.LastDay = day;
             bool hint = allowHint && !visits.Hinted && visits.Days >= HINT_DAY;
+            if (!newDay && !hint) return false;
+
             visits.Hinted |= hint;
             _servers[key] = visits;
             Forget();

@@ -9,7 +9,7 @@
 
 Open Sekai Atlas 是开源下落式音游，Android 应用显示为 OpenSekai。首页可进入曲库和服务器，游玩 Open Sekai 曲包或浏览 Sonolus 谱面。打歌素材可在设置中切换，首页资源包卡片仍为预告。项目基于上游代码进行大规模重构与扩展。 [cubeww/OpenSekai](https://github.com/cubeww/OpenSekai)
 
-- 引擎：Unity **6000.6.7f1**，URP 17.6.0
+- 引擎：Unity **6000.7.0f1**，URP 17.7.0
 - 构建场景：`Library`（首场景）→ `TransitionBlank` → `Core` → `NextSekaiLive`（Next SEKAI 引擎局，由 `PlayService` 直接从曲库进入）
 - 入口：`Assets/Game/Runtime/OpenSekai/App/Bootstrap/LibraryEntryPoint.cs` → `LibraryScreen`
 

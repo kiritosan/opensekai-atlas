@@ -169,6 +169,8 @@ namespace OpenSekai.App.UI
                     return "没有读写权限，" + action + "失败";
                 case InvalidOperationException _:
                     return "另一项备份操作尚未结束，请稍后再试";
+                case DocumentPickerUnavailableException unavailable:
+                    return unavailable.Message;
                 case IOException _:
                     return action + "失败：文件无法读写";
                 default:

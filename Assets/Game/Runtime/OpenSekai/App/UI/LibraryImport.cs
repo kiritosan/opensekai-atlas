@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.App.Library;
 using UnityEngine;
@@ -21,57 +22,44 @@ namespace OpenSekai.App.UI
             || Application.platform == RuntimePlatform.OSXEditor
             || Application.platform == RuntimePlatform.LinuxEditor;
 
-        /// <summary>Consume the selected .zip or .oskp during the callback. Cancellation yields null.</summary>
-        public static void PickZip(Action<string> onPicked, Action<Exception> onError = null)
+        /// <summary>
+        /// Picks a .zip or .oskp; null when the player chose none, an exception when the picker failed. On Android
+        /// and iOS the path is a copy the caller removes with <see cref="DiscardPicked"/>. Resumes on the main thread.
+        /// </summary>
+        /// <param name="onStage">Told on the main thread when the pick moves on; Android only.</param>
+        internal static async UniTask<string> PickZipAsync(Action<DocumentPickStage> onStage, CancellationToken cancel)
         {
-            if (onPicked == null)
-            {
-                return;
-            }
-
 #if UNITY_ANDROID && !UNITY_EDITOR
-            PickMobileZipAsync(onPicked).Forget(onError ?? Debug.LogException);
+            string path = await AndroidDocumentPicker.OpenSongPackageAsync(onStage, cancel);
 #elif UNITY_IOS && !UNITY_EDITOR
-            if (IosDocumentPicker.IsBusy)
-            {
-                onPicked(null);
-                return;
-            }
-
-            PickMobileZipAsync(onPicked).Forget(onError ?? Debug.LogException);
+            string path = await IosDocumentPicker.OpenSongPackageAsync(cancel);
 #elif UNITY_EDITOR
             // Two filters so an exported .oskp (a zip under another name) stays selectable.
             string path = EditorUtility.OpenFilePanelWithFilters(
                 "选择曲包（.zip / .oskp）", string.Empty, new[] { "曲包", "zip,oskp", "所有文件", "*" });
-            onPicked(string.IsNullOrEmpty(path) ? null : path);
 #else
-            onPicked(null);
+            string path = null;
 #endif
+            await UniTask.SwitchToMainThread();
+            if (cancel.IsCancellationRequested)
+            {
+                DiscardPicked(path);
+                throw new OperationCanceledException(cancel);
+            }
+
+            return string.IsNullOrEmpty(path) ? null : path;
         }
 
-#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
-        private static async UniTask PickMobileZipAsync(Action<string> onPicked)
+        /// <summary>Removes the copy a mobile pick made. A file the editor dialog picked is the developer's and stays.</summary>
+        internal static void DiscardPicked(string path)
         {
-#if UNITY_ANDROID
-            string path = await AndroidDocumentPicker.OpenSongPackageAsync();
-#else
-            string path = await IosDocumentPicker.OpenSongPackageAsync();
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            if (string.IsNullOrEmpty(path)) return;
+            try { File.Delete(path); }
+            catch (IOException exception) { Debug.LogWarning(exception); }
+            catch (UnauthorizedAccessException exception) { Debug.LogWarning(exception); }
 #endif
-            try
-            {
-                onPicked(path);
-            }
-            finally
-            {
-                if (path != null)
-                {
-                    try { File.Delete(path); }
-                    catch (IOException exception) { Debug.LogWarning(exception); }
-                    catch (UnauthorizedAccessException exception) { Debug.LogWarning(exception); }
-                }
-            }
         }
-#endif
 
         /// <summary>Opens a folder picker; only valid when <see cref="SupportsFolderPick"/> is true.</summary>
         public static void PickFolder(Action<string> onPicked)

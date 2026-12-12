@@ -9,7 +9,8 @@ namespace OpenSekai.App.UI
         Back, Search, Add, Refresh, Settings, List, Grid, Check, Wave, Play, More,
         Close, Minus, ChevronRight, Export, Trash, Info, Forward,
         Heart, Comment, Clock, Trophy, Tag, Globe, Download, Browser, User, Bundle, Star, Lock, Edit,
-        ModeAuto, ModePractice, ModeConstantScroll, ModeDeath
+        ModeAuto, ModePractice, ModeConstantScroll, ModeDeath,
+        ToFront
     }
 
     /// <summary>
@@ -524,6 +525,11 @@ namespace OpenSekai.App.UI
                     return Mathf.Min(
                         Mathf.Min(Line(12, 3.5f, 12, 14.5f), Mathf.Min(Line(12, 14.5f, 7.5f, 10), Line(12, 14.5f, 16.5f, 10))),
                         Line(5, 19.5f, 19, 19.5f));
+                case LibraryIcon.ToFront:
+                    // An arrow up against a bar.
+                    return Mathf.Min(
+                        Mathf.Min(Line(12, 9.5f, 12, 20.5f), Mathf.Min(Line(12, 9.5f, 7.5f, 14), Line(12, 9.5f, 16.5f, 14))),
+                        Line(5, 4.5f, 19, 4.5f));
                 case LibraryIcon.Browser:
                     return Mathf.Min(RoundedRectRing(point, new Vector2(12f, 12f), new Vector2(8.5f, 7.5f), 2f),
                         Line(3.5f, 9f, 20.5f, 9f));

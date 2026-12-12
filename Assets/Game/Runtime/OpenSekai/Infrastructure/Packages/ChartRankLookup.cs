@@ -45,13 +45,14 @@ namespace OpenSekai.Infrastructure.Packages
         private static readonly HashSet<string> _active = new();
         private static readonly Dictionary<string, DateTime> _refreshAfter = new();
 
-        internal static async UniTask<ChartRankCache.Verdict> ReadInstalledAsync(SongPackageSource source, SongPackage package)
+        /// <param name="hash">The chart file's score key when the caller has just worked it out, so it is not worked out again.</param>
+        internal static async UniTask<ChartRankCache.Verdict> ReadInstalledAsync(SongPackageSource source, SongPackage package, string hash = null)
         {
             string key = ChartRankCache.Key(source);
             var known = ChartRankCache.Read(key);
             if (known != null || !ChartRankCache.IsEveryLevelKey(key)) return known;
             if (SonolusServerAddress.TryParse(source.SonolusLevelUrl, out var server, out var name, out _))
-                await SonolusLevelInstaller.Shared.RestoreServerRankAsync(server, name, package);
+                await SonolusLevelInstaller.Shared.RestoreServerRankAsync(server, name, package, hash);
             return ChartRankCache.Read(key);
         }
 
@@ -133,7 +134,7 @@ namespace OpenSekai.Infrastructure.Packages
                 if (verified == null && known?.DataHash != null && known.DataHash == details.Level.Data?.Hash)
                     verified = known.ScoreKey;
                 var verdict = ChartRankCache.FromLevel(address, details.Level, verified);
-                SameChart.Learn(address, name, verdict);
+                SameChart.Learn(address, name, verdict, replace: true);
                 return verdict;
             }
             catch (SonolusException e) when (readingDetails && (e.Status == 404 || e.Status == 410))
@@ -153,10 +154,12 @@ namespace OpenSekai.Infrastructure.Packages
         /// declares no SHA-1 (none, or a value that is not one) is taken as it is, as installing it was: there is nothing
         /// to check it against, and a new and an old copy of it must not read differently (Ranked against Unranked).
         /// </summary>
-        internal static async UniTask<string> VerifyLocalAsync(SongPackage package, SonolusLevel level)
+        /// <param name="scoreKey">The file's score key when it is already known; worked out otherwise.</param>
+        internal static async UniTask<string> VerifyLocalAsync(SongPackage package, SonolusLevel level, string scoreKey = null)
         {
             if (level.Data == null) return null;
             string expected = level.Data.Sha1;
+            if (expected == null && !string.IsNullOrEmpty(scoreKey)) return scoreKey;
             return await UniTask.RunOnThreadPool(() =>
             {
                 using var file = File.OpenRead(package.ScorePath);
@@ -165,6 +168,7 @@ namespace OpenSekai.Infrastructure.Packages
                     using var sha = SHA1.Create();
                     string actual = Hex(sha.ComputeHash(file));
                     if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase)) return null;
+                    if (!string.IsNullOrEmpty(scoreKey)) return scoreKey;
                     file.Position = 0;
                 }
 

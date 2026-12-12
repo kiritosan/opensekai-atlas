@@ -1,7 +1,9 @@
 # iOS 构建（自签安装，不上架）
 
-iOS 只出未签名的 `.ipa`，由玩家自己签名安装，不进 App Store。每个 GitHub Release 会自动附上一个，标明没有经过
-真机测试。正式支持的发行平台仍然只有 Android，见 [ADR 0006](../decisions/0006-android-only.md) 的「修订」。
+iOS 和 Android 一样是正式支持的发行平台，最低 iOS 16.0。iOS 只出未签名的 `.ipa`，由玩家自己签名安装，不进
+App Store，每个 GitHub Release 会自动附上一个。维护者没有 iOS 设备，iOS 不做真机验收：发布前用 Actions 确认能
+编译，行为问题靠玩家反馈，Release 的 iOS 一节会写明这个版本没有在 iOS 真机上测试。见
+[ADR 0006](../decisions/0006-android-only.md) 的「修订（2026-12-11）」。
 
 ## 为什么走 GitHub Actions
 
@@ -76,7 +78,7 @@ opensekai.com 和 Sonolus 服务器都在游戏内浏览和下载，两个平台
 
 ## 在本机导出 Xcode 工程（可选）
 
-要先在 Unity Hub 里为 6000.6.7f1 安装 iOS Build Support，然后执行
+要先在 Unity Hub 里为 6000.7.0f1 安装 iOS Build Support，然后执行
 `-executeMethod OpenSekai.EditorTools.CliBuild.PerformIosBuild -buildOutput Builds/iOS/Xcode`。
 
 导出会用 iOS 的资源包覆盖 `Assets/StreamingAssets/data`。之后出 Android 包之前，先运行

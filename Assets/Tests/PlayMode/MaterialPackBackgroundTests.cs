@@ -241,6 +241,70 @@ namespace OpenSekai.Tests.PlayMode
         });
 
         [UnityTest]
+        public IEnumerator MovingStageRedrawsTheBackgroundUntilPaused([Values(false, true)] bool withPack) => UniTask.ToCoroutine(async () =>
+        {
+            string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            var boot = new FreeLiveBootData(1, "master", 0) { TemporaryJacketData = MakePng(Color.magenta) };
+            var host = new GameObject("Stage redraw test");
+            host.SetActive(false);
+            var controller = host.AddComponent<BaseLiveController>();
+            typeof(BaseLiveController).GetProperty(nameof(controller.BootData)).SetValue(controller, boot);
+            var settings = new LiveSettingData { LiveBackgroundId = LiveStages.ORBIT_TUNNEL, LiveBackgroundMotion = true };
+            typeof(BaseLiveController).GetProperty(nameof(controller.Settings)).SetValue(controller, settings);
+            var view = Object.Instantiate(Resources.Load<GameObject>("live/view/Background2DView")).GetComponent<Background2DView>();
+            try
+            {
+                if (withPack)
+                {
+                    var store = new MaterialPackStore(root);
+                    var pack = await store.ImportAsync(MakeZip(root));
+                    store.SaveBackgroundSelection(new MaterialGroupSelection { Groups = { pack.GroupReference(pack.Groups.Single().Id) } }, store.List().Revision);
+                    var prep = new MaterialAudioPreparation(new MaterialPackStore(root));
+                    boot.MaterialAudio = prep.Audio;
+                    boot.BackgroundSkin = prep.Background;
+                    await prep.PrepareAsync(new List<string>(), CancellationToken.None);
+                }
+                view.Setup(controller);
+                view.OnLoad();
+                Assert.That(view.transform.Find("Background layers") != null, Is.EqualTo(withPack));
+
+                // The stage's clock is not enough: it once ran on while no camera drew the pack's scene.
+                Assert.That(await ChangedPixels(), Is.GreaterThan(0), "the moving stage is drawn again");
+                view.Pause();
+                Assert.That(await ChangedPixels(), Is.Zero, "a paused stage stands still");
+                view.Resume(0f);
+                Assert.That(await ChangedPixels(), Is.GreaterThan(0), "the stage is drawn again after a pause");
+            }
+            finally
+            {
+                boot.ReleaseMaterialAudio();
+                foreach (var camera in view.GetComponentsInChildren<Camera>(true)) camera.targetTexture = null;
+                Object.Destroy(view.gameObject);
+                if (controller.BackgroundTexture != null)
+                {
+                    controller.BackgroundTexture.Release();
+                    Object.Destroy(controller.BackgroundTexture);
+                }
+                Object.Destroy(host);
+                Directory.Delete(root, true);
+            }
+
+            async UniTask<int> ChangedPixels()
+            {
+                await UniTask.DelayFrame(2);
+                var first = ReadFrame(controller.BackgroundTexture);
+                await UniTask.Delay(TimeSpan.FromSeconds(.5), ignoreTimeScale: true);
+                var second = ReadFrame(controller.BackgroundTexture);
+                var before = first.GetPixels32();
+                var after = second.GetPixels32();
+                Object.Destroy(first);
+                Object.Destroy(second);
+                return before.Where((color, i) => Diff(color, after[i]) > 3).Count();
+            }
+        });
+
+        [UnityTest]
         public IEnumerator OrderedImagesAndSongJacketsSurviveMissingArtAndRetry() => Exercise(false);
 
         [UnityTest]

@@ -75,6 +75,9 @@ namespace Sekai
         internal bool HasMotion => _movingPlanes.Count > 0;
         internal bool HasVisibleLayers => _planes.Count > 0 || _floorReplacesLayer;
 
+        /// <summary>The only camera that draws this scene. Off unless a moving stage keeps it on.</summary>
+        internal Camera Camera => _camera;
+
         internal LiveBackgroundComposition(Camera reference, Transform parent, Material material)
         {
             _root = new GameObject("Background layers");

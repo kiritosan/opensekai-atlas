@@ -16,8 +16,8 @@
 
 | 组件 | 要求 | 本机实际路径 |
 | --- | --- | --- |
-| Unity | 6000.6.7f1 | `C:\Program Files\Unity\Hub\Editor\6000.6.7f1` |
-| Android Build Support | 含 `AndroidPlayer`、`SDK\platforms`（34–36）、`SDK\build-tools\36.0.0`、`NDK`、`OpenJDK` | `...\Editor\Data\PlaybackEngines\AndroidPlayer\` |
+| Unity | 6000.7.0f1 | `C:\Program Files\Unity\Hub\Editor\6000.7.0f1` |
+| Android Build Support | 含 `AndroidPlayer`、`SDK\platforms`（34、36、37.0）、`SDK\build-tools\36.0.0`、`NDK`、`OpenJDK` | `...\Editor\Data\PlaybackEngines\AndroidPlayer\` |
 | adb / aapt2 | 随 SDK 提供 | `...\SDK\platform-tools\adb.exe`、`...\SDK\build-tools\36.0.0\aapt2.exe` |
 
 只装 `tools` 是不够的：Hub 的 `android-sdk-ndk-tools` 有时只解压 `sdk-tools-windows-*.zip`，导致 `platforms` / `build-tools` / `NDK` 全缺，构建会直接失败。
@@ -51,7 +51,7 @@
 ### 2. 核对产物（可选）
 
 ```powershell
-$aapt2 = "C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\build-tools\36.0.0\aapt2.exe"
+$aapt2 = "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\build-tools\36.0.0\aapt2.exe"
 & $aapt2 dump permissions Builds/1.1.3/OpenSekaiAtlas-v1.1.3.apk
 & $aapt2 dump badging   Builds/1.1.3/OpenSekaiAtlas-v1.1.3.apk | Select-String "package:|native-code|sdkVersion"
 ```

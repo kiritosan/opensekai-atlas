@@ -6,7 +6,7 @@ using UnityEngine.EventSystems;
 namespace OpenSekai.App.UI
 {
     /// <summary>
-    /// A long press on a button: held still for <see cref="HOLD_SECONDS"/> it raises
+    /// A long press on a button: held still for <see cref="HOLD_SECONDS"/>, or the time given, it raises
     /// <see cref="LongPressed"/> and the release that follows is no longer a click. Goes on the object
     /// that takes the pointer, the button's own; a drag (a scroll) or leaving it cancels.
     /// </summary>
@@ -15,12 +15,18 @@ namespace OpenSekai.App.UI
         /// <summary>As long as a history row's hold.</summary>
         internal const float HOLD_SECONDS = 0.7f;
 
+        private float _seconds = HOLD_SECONDS;
         private Coroutine _hold;
         private int _pointer;
 
         internal event Action LongPressed;
 
-        internal static LibraryLongPress Attach(GameObject host) => host.AddComponent<LibraryLongPress>();
+        internal static LibraryLongPress Attach(GameObject host, float seconds = HOLD_SECONDS)
+        {
+            LibraryLongPress press = host.AddComponent<LibraryLongPress>();
+            press._seconds = seconds;
+            return press;
+        }
 
         internal void RaiseLongPressed() => LongPressed?.Invoke();
 
@@ -38,7 +44,7 @@ namespace OpenSekai.App.UI
 
         private IEnumerator Hold(PointerEventData data)
         {
-            yield return new WaitForSecondsRealtime(HOLD_SECONDS);
+            yield return new WaitForSecondsRealtime(_seconds);
             _hold = null;
             LibraryUi.PageHidden -= OnPageHidden;
             if (data.dragging || !data.eligibleForClick) yield break;

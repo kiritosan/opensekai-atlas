@@ -16,7 +16,7 @@ namespace OpenSekai.Infrastructure.Packages
         // Archive limits apply before decoding. Each selected category also has a decoded budget.
         internal const int MAX_FILE_BYTES = 8 * 1024 * 1024;
         private const int MAX_MOC_BYTES = 24 * 1024 * 1024;
-        private const int MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
+        private const int MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
         internal const long MAX_ZIP_BYTES = MAX_ARCHIVE_BYTES + 1024 * 1024;
         private static readonly UTF8Encoding _utf8 = new(false, true);
 
@@ -49,7 +49,9 @@ namespace OpenSekai.Infrastructure.Packages
                     paths[prefix] = prefix;
                 }
                 total += entry.Length;
-                if (entry.Length > FileBudget(name) || total > MAX_ARCHIVE_BYTES || directory && entry.Length != 0
+                if (total > MAX_ARCHIVE_BYTES)
+                    throw new InvalidDataException($"资源包解压后超过 {MAX_ARCHIVE_BYTES / (1024 * 1024)} MB 上限。");
+                if (entry.Length > FileBudget(name) || directory && entry.Length != 0
                     || name == "pack.json" && entry.Length > 256 * 1024)
                     throw new InvalidDataException("资源包文件超过大小限制 " + name);
                 if (!directory) files.Add(name);

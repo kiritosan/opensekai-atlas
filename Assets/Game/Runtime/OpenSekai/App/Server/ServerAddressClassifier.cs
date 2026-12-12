@@ -57,7 +57,7 @@ namespace OpenSekai.App.Server
                 return new Classification(ServerAddressGuess.Invalid, null, null, "请输入服务器地址。");
             }
 
-            if (IsSonolusLink(text) || (sonolus && level != null))
+            if (IsSonolusLink(text, web) || (sonolus && level != null))
             {
                 return sonolus
                     ? new Classification(ServerAddressGuess.Sonolus, server, null, null)
@@ -94,8 +94,10 @@ namespace OpenSekai.App.Server
             && uri.IsDefaultPort && (string.Equals(uri.Host, "opensekai.com", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(uri.Host, "www.opensekai.com", StringComparison.OrdinalIgnoreCase));
 
-        private static bool IsSonolusLink(string text) =>
+        // The host decides for open.sonolus.com: a website may well carry that name in its path or query.
+        private static bool IsSonolusLink(string text, string web) =>
             text.StartsWith("sonolus:", StringComparison.OrdinalIgnoreCase)
-            || text.IndexOf("open.sonolus.com", StringComparison.OrdinalIgnoreCase) >= 0;
+            || (Uri.TryCreate(web, UriKind.Absolute, out Uri uri)
+                && string.Equals(uri.Host, "open.sonolus.com", StringComparison.OrdinalIgnoreCase));
     }
 }

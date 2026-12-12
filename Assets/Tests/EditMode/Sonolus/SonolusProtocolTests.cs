@@ -433,6 +433,49 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         }
 
         [Test]
+        public void TheOrderOfTheServersIsSavedWithEverythingTheyKeep()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "servers-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var registry = new ServerRegistry(root);
+                ServerEntry a = registry.TryAdd(ServerKind.Sonolus, "a", "example.com/a", out string error);
+                ServerEntry b = registry.TryAdd(ServerKind.WebView, "b", "https://example.com/b", out error);
+                ServerEntry c = registry.TryAdd(ServerKind.Sonolus, "c", "example.com/c", out error);
+                Assert.That(registry.TrySaveConfiguration(c, new[] { new KeyValuePair<string, string>("levelbg", "black") }, out error), Is.True, error);
+                int changes = 0;
+                registry.Changed += () => changes++;
+                string[] Saved() => new ServerRegistry(root).Servers.Select(server => server.Name).ToArray();
+
+                Assert.That(registry.TryReorder(new[] { b, c, a }, out error), Is.True, error);
+                Assert.That(registry.Servers, Is.EqualTo(new[] { b, c, a }));
+                Assert.That(Saved(), Is.EqualTo(new[] { "b", "c", "a" }));
+                Assert.That(changes, Is.EqualTo(1));
+
+                Assert.That(registry.TryMoveToFront(c, out error), Is.True, error);
+                Assert.That(Saved(), Is.EqualTo(new[] { "c", "b", "a" }));
+                Assert.That(new ServerRegistry(root).Servers[0].ConfigurationQuery, Has.Count.EqualTo(1), "its settings went with it");
+                Assert.That(changes, Is.EqualTo(2));
+
+                Assert.That(registry.TryMoveToFront(c, out error), Is.True, "already there");
+                Assert.That(changes, Is.EqualTo(2), "nothing changed, nothing said");
+
+                // An order that loses, repeats or adds a server is refused whole.
+                var stranger = new ServerEntry("x", ServerKind.Sonolus, "x", "https://example.com/x");
+                Assert.That(registry.TryReorder(new[] { a, b }, out error), Is.False);
+                Assert.That(registry.TryReorder(new[] { a, b, b }, out error), Is.False);
+                Assert.That(registry.TryReorder(new[] { a, b, stranger }, out error), Is.False);
+                Assert.That(registry.TryMoveToFront(stranger, out error), Is.False);
+                Assert.That(error, Is.Not.Empty);
+                Assert.That(Saved(), Is.EqualTo(new[] { "c", "b", "a" }));
+            }
+            finally
+            {
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        [Test]
         public void ServerSettingsAreSavedPerServerKeptThroughARenameAndCleared()
         {
             string root = Path.Combine(Path.GetTempPath(), "servers-" + Guid.NewGuid().ToString("N"));

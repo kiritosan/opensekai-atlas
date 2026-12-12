@@ -109,7 +109,7 @@
 #   -PlainAuto    Live frames show plain autoplay (AUTO, no combo) instead of PERFECT + combo.
 #   -Width/-Height  Default 2800x1272 (the phone). 1750x795 is the other common size.
 #   -OutDir       Default TestResults/screenshots/<yyyyMMdd-HHmmss>.
-#   -UnityExe     Editor used when none is open; default Unity 6000.6.7f1 from the Hub folder.
+#   -UnityExe     Editor used when none is open; default Unity 6000.7.0f1 from the Hub folder.
 #   -TimeoutSec   How long to wait for the run (default 900).
 
 [CmdletBinding()]
@@ -151,7 +151,7 @@ param(
     [string]$OutDir,
     [string]$Request,
     [string]$ProjectPath,
-    [string]$UnityExe = 'C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe',
+    [string]$UnityExe = 'C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe',
     [int]$TimeoutSec = 900
 )
 
@@ -366,11 +366,10 @@ if ($editorOpen) {
     $escaped = $requestPath.Replace('"', '""')
     $codePath = Join-Path $requestDir "start-$stamp.cs"
     Set-Content -LiteralPath $codePath -Encoding UTF8 -Value "return OpenSekai.EditorTools.Screenshots.ScreenshotSession.Start(@`"$escaped`");"
-    $out = Invoke-UnityCli @('command', 'script', 'eval_file', '--project-path', $ProjectPath, '--result-only', '--', '--file', $codePath)
-    $reply = $null
-    try { $reply = ConvertFrom-Json $out } catch { }
-    if (-not $reply -or -not $reply.success) { throw "The editor refused the run: $out" }
-    Write-Host "[shots] $($reply.result)"
+    # --result-only prints the returned value itself as JSON; a failure is told by the exit code.
+    $out = Invoke-UnityCli @('command', 'script', 'eval', '--project-path', $ProjectPath, '--result-only', '--', '--file', $codePath)
+    if ($LASTEXITCODE -ne 0) { throw "The editor refused the run: $out" }
+    Write-Host "[shots] $(ConvertFrom-Json $out)"
 } else {
     if (-not (Test-Path $UnityExe)) { throw "Unity not found at $UnityExe (pass -UnityExe)." }
     $log = Join-Path $ProjectPath "Logs/capture-screens-$stamp.log"

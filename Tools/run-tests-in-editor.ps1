@@ -59,6 +59,7 @@ function Wait-EditorReady {
 }
 
 # Runs `unity command <args> --result-only` and returns the parsed JSON and the raw text.
+# A command without a result prints `null`, so Json can be $null on success.
 # Errors come back on stdout as { success: false, errors: [{ code, message }] } with a
 # non-zero exit code. The codes in $RetryCodes are transient (editor reloading, dropped
 # socket, CLI request timeout), so those are retried once after the editor is ready again.
@@ -79,7 +80,7 @@ function Invoke-UnityCommand {
             throw "$commandText exited with $exitCode and did not return JSON: $raw"
         }
 
-        $isError = $json.PSObject.Properties['success'] -and $json.success -eq $false
+        $isError = $null -ne $json -and $json.PSObject.Properties['success'] -and $json.success -eq $false
         if (-not $isError -and $exitCode -eq 0) {
             return [pscustomobject]@{ Json = $json; Raw = $raw }
         }
@@ -138,12 +139,27 @@ function Get-TestArguments {
 
     $arguments = @('test', 'run', '--mode', $TestMode, '--timeout', "$TimeoutSec")
     if ($Filter) {
-        $arguments += @('--filter', $Filter, '--filter_type', $FilterType)
+        $arguments += @('--filter', $Filter, '--filter-type', $FilterType)
     }
     if ($IncludeExplicit) {
-        $arguments += @('--include_explicit', 'true')
+        $arguments += @('--include-explicit', 'true')
     }
     return $arguments
+}
+
+# Starting a second run while one is going is accepted without a word, so ask first. After a
+# cancelled, errored or empty run `test status` itself fails with that run's error until the next one.
+function Test-RunInProgress {
+    try {
+        $current = (Invoke-UnityCommand @('test', 'status') -RetryCodes @('PIPELINE_UNREACHABLE', 'EDITOR_TIMEOUT')).Json
+    }
+    catch {
+        if ("$_" -match 'COMMAND_FAILED|INVALID_COMMAND_ARGS') {
+            return $false
+        }
+        throw
+    }
+    return $current.status -eq 'running'
 }
 
 function Invoke-TestRun {
@@ -153,14 +169,11 @@ function Invoke-TestRun {
     $startedAt = [DateTime]::UtcNow
     # Only an unreachable editor proves the start request was never delivered; retrying on
     # a timeout or a dropped socket could start the same run twice.
-    $arguments = (Get-TestArguments $TestMode) + @('--async_tests', 'true')
-    $start = (Invoke-UnityCommand $arguments -RetryCodes @('PIPELINE_UNREACHABLE')).Json
-    if ($start.result -ne 'running') {
-        throw "The $modeName run did not start: $($start.message)"
-    }
+    $arguments = (Get-TestArguments $TestMode) + @('--async-tests', 'true')
+    # An accepted start has no result; a refused one throws here.
+    $null = Invoke-UnityCommand $arguments -RetryCodes @('PIPELINE_UNREACHABLE')
 
-    $statusRelative = if ($start.StatusPath) { $start.StatusPath } else { 'Temp/pipeline_test_status.json' }
-    $statusPath = Join-Path $ProjectRoot $statusRelative
+    $statusPath = Join-Path $ProjectRoot 'Temp/pipeline_test_status.json'
     $deadline = $startedAt.AddSeconds($TimeoutSec + 120)
     $noTestsSince = $null
 
@@ -279,8 +292,7 @@ function Invoke-Main {
         return 1
     }
 
-    $current = (Invoke-UnityCommand @('test', 'status')).Json
-    if ($current.status -eq 'running') {
+    if (Test-RunInProgress) {
         Add-Line 'another test run is in progress in this editor; wait for it or run `unity command test cancel`'
         return 1
     }

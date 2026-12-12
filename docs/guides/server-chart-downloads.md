@@ -38,7 +38,7 @@ sonolus.sbuga.com 和 sonolus.sekai.best 的全部谱面、opensekai.com 标为�
 
 ## 集成方式
 
-项目为 Unity 6000.6.7f1，沿用 `Assets/Plugins/Android/com/opensekai/` 的 Java 源码插件方式，由 Unity 的 Android 构建自动编译，无需额外 AAR、Android Studio 工程或场景接线。不要再导入包含相同类的 AAR。Manifest 增加了 INTERNET 权限和不可外部启动的 ChartBrowserActivity；不需要存储权限、AndroidX、OkHttp 或第三方 WebView SDK。使用项目随 Unity 安装的 JDK 和 compileSdk 36 或更高版本。
+项目为 Unity 6000.7.0f1，沿用 `Assets/Plugins/Android/com/opensekai/` 的 Java 源码插件方式，由 Unity 的 Android 构建自动编译，无需额外 AAR、Android Studio 工程或场景接线。不要再导入包含相同类的 AAR。Manifest 增加了 INTERNET 权限和不可外部启动的 ChartBrowserActivity；不需要存储权限、AndroidX、OkHttp 或第三方 WebView SDK。使用项目随 Unity 安装的 JDK 和 compileSdk 36 或更高版本。
 
 主要文件：
 

@@ -191,6 +191,7 @@ jobs:
             echo "- 文件：\`$IPA\`（$size 字节）"
             echo "- SHA-256：\`$hash\`"
             echo "- 构建：提交 \`$commit\`，[Actions 运行]($RUN_URL)"
-            echo "- 没有经过真机测试。请用 Sideloadly、AltStore 或 SideStore 以自己的 Apple ID 签名安装；免费账号每 7 天要续签一次。"
+            echo "- 需要 iOS 16.0 及以上。请用 Sideloadly、AltStore 或 SideStore 以自己的 Apple ID 签名安装，免费账号每 7 天要续签一次；支持 TrollStore 的设备可以直接安装。"
+            echo "- 维护者没有 iOS 设备，这个版本没有在 iOS 真机上测试。遇到问题请提 issue，注明机型和系统版本。"
           } >> new-notes.md
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --notes-file new-notes.md

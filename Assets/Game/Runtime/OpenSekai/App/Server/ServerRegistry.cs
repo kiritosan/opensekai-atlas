@@ -2,6 +2,7 @@ using OpenSekai.Shared.Storage;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OpenSekai.Infrastructure.Packages;
@@ -261,6 +262,51 @@ namespace OpenSekai.App.Server
             _servers.RemoveAt(index);
             RaiseChanged();
             return true;
+        }
+
+        /// <summary>
+        /// Puts the servers in the order of <paramref name="order"/>, which is also the order the list shows and the
+        /// file keeps. It has to name every saved server exactly once; an order that changes nothing is not saved again.
+        /// </summary>
+        public bool TryReorder(IReadOnlyList<ServerEntry> order, out string error)
+        {
+            error = null;
+            if (order.Count != _servers.Count || !new HashSet<ServerEntry>(order).SetEquals(_servers))
+            {
+                error = "服务器列表已经变化，请重新排序。";
+                return false;
+            }
+
+            var updated = new List<ServerEntry>(order);
+            if (updated.SequenceEqual(_servers))
+            {
+                return true;
+            }
+
+            if (!TrySave(updated, out error))
+            {
+                return false;
+            }
+
+            _servers.Clear();
+            _servers.AddRange(updated);
+            RaiseChanged();
+            return true;
+        }
+
+        /// <summary>Puts a server at the front of the list.</summary>
+        public bool TryMoveToFront(ServerEntry entry, out string error)
+        {
+            if (!_servers.Contains(entry))
+            {
+                error = "服务器已不在列表中。";
+                return false;
+            }
+
+            var order = new List<ServerEntry>(_servers);
+            order.Remove(entry);
+            order.Insert(0, entry);
+            return TryReorder(order, out error);
         }
 
         internal bool TrySaveAdvancedSearch(ServerEntry entry, string searchType,

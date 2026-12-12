@@ -700,6 +700,12 @@ namespace OpenSekai.App.UI
             return false;
         }
 
+        /// <summary>A refresh went out. What it replaces stays on screen until the answer comes, so this is all that shows.</summary>
+        protected void ShowRefreshing() => Screen.ShowToast("正在刷新…");
+
+        /// <summary>A refresh failed, and what was on screen stayed. Nothing asks again by itself.</summary>
+        protected void ShowRefreshFailed(string message) => Screen.ShowToast("没能刷新：" + message);
+
         public void Dispose()
         {
             if (_disposed)
@@ -846,13 +852,19 @@ namespace OpenSekai.App.UI
             read.TrySetResult(outcome);
         }
 
-        /// <summary>
-        /// Keeps what an announcements read found: its posts for this visit, and, when the post home page turned out
-        /// missing, a mark on the kept card so later visits ask <c>/posts/list</c> alone.
-        /// </summary>
+        /// <summary>Keeps what an announcements read found, for this visit (<see cref="KeepPostsSource"/> included).</summary>
         internal void KeepAnnouncements(SonolusAnnouncements announcements)
         {
             Announcements = announcements;
+            KeepPostsSource(announcements);
+        }
+
+        /// <summary>
+        /// When an announcements read found the post home page missing, marks the kept card so later reads ask
+        /// <c>/posts/list</c> alone, whether or not the posts themselves could be read.
+        /// </summary>
+        internal void KeepPostsSource(SonolusAnnouncements announcements)
+        {
             Info = announcements.Info;
             if (!announcements.FoundPostsList || Info.PostsFromList || Entry.Card == null) return;
             JObject marked = SonolusServerInfo.WithPostsFromList(Entry.Card);
@@ -872,18 +884,11 @@ namespace OpenSekai.App.UI
             Entry.CardRequested = true;
         }
 
-        /// <summary>
-        /// Drops the post texts read so far (the 公告 page's refresh): each is read again when it is next opened. A read
-        /// still on its way is not stopped; it finishes into the cache, and opening its post waits for it.
-        /// </summary>
-        internal void ForgetPosts()
-        {
-            _posts.Clear();
-            _postOrder.Clear();
-        }
-
         /// <summary>A post's text read on this visit, or null.</summary>
         internal SonolusPostDetails KeptPost(string name) => _posts.TryGetValue(name, out SonolusPostDetails details) ? details : null;
+
+        /// <summary>Whether showing this post asks the server nothing: its text was read, or is on its way.</summary>
+        internal bool HasPost(string name) => _posts.ContainsKey(name) || _postReads.ContainsKey(name);
 
         /// <summary>
         /// A post's text through <paramref name="read"/>, asked once per name on a visit: kept once read (at most

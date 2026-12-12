@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
@@ -14,6 +15,7 @@ namespace OpenSekai.Tests.EditMode.Packages
         private readonly Queue<string> _states = new Queue<string>();
         private int _polls;
         private int _abandoned;
+        private readonly List<DocumentPickStage> _stages = new List<DocumentPickStage>();
 
         [SetUp]
         public void SetUp()
@@ -31,10 +33,13 @@ namespace OpenSekai.Tests.EditMode.Packages
                 return _states.Count > 0 ? _states.Dequeue() : null;
             };
             _picker.AbandonPlugin = () => _abandoned++;
+            _stages.Clear();
+            _picker.OnStage = _stages.Add;
+            _picker.MarkLaunched();
         }
 
         [TearDown]
-        public void TearDown() => Object.DestroyImmediate(_host);
+        public void TearDown() => UnityEngine.Object.DestroyImmediate(_host);
 
         [Test]
         public void PickerPassesTheCompleteV4ArchiveBudgetToAndroid()
@@ -49,6 +54,7 @@ namespace OpenSekai.Tests.EditMode.Packages
         public void AnAnswerWhoseMessagesWereLostIsAskedFor()
         {
             // Neither "received" nor the answer arrived as a message: the poll finds the copy, then its file (X-G1).
+            _picker.SetFocus(false);
             _picker.SetFocus(true);
             _states.Enqueue("received");
             _picker.Tick();
@@ -64,6 +70,7 @@ namespace OpenSekai.Tests.EditMode.Packages
         [Test]
         public void APickerClosedWithoutAnAnswerIsCancelledAfterOneLastAsk()
         {
+            _picker.SetFocus(false);
             _picker.SetFocus(true);
             Advance(AndroidDocumentPicker.RESULT_GRACE_SECONDS - 0.5f);
             Assert.That(_picker.Result.IsCompleted, Is.False);
@@ -72,6 +79,55 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(_polls, Is.GreaterThan(before), "asked once more before giving up");
             Assert.That(_picker.Result.Result, Is.Null, "cancelled");
             Assert.That(_abandoned, Is.EqualTo(1), "the plugin drops the pick and anything it copies later");
+        }
+
+        [Test]
+        public void APickerThatNeverOpensFailsInsteadOfWaitingForGood()
+        {
+            // A new object is told of the focus the game has all along; that is no return from a picker.
+            _picker.SetFocus(true);
+            Advance(AndroidDocumentPicker.LAUNCH_DEADLINE_SECONDS - 1f);
+            Assert.That(_picker.Result.IsCompleted, Is.False, "a cold start of the system's picker takes seconds");
+            Advance(2f);
+            Assert.That(_picker.Result.Exception.InnerException, Is.TypeOf<DocumentPickerUnavailableException>());
+            Assert.That(_abandoned, Is.EqualTo(1));
+            Assert.That(_stages, Is.Empty);
+        }
+
+        [Test]
+        public void APickerLeftOpenIsNotHurried()
+        {
+            _picker.SetFocus(false);
+            Advance(AndroidDocumentPicker.LAUNCH_DEADLINE_SECONDS * 10f);
+            Assert.That(_picker.Result.IsCompleted, Is.False);
+        }
+
+        [Test]
+        public void AMissingPickerIsReportedInWordsForThePlayer()
+        {
+            _picker.OnDocument("unavailable");
+            Assert.That(_picker.Result.Exception.InnerException, Is.TypeOf<DocumentPickerUnavailableException>());
+        }
+
+        [Test]
+        public void ThePageIsToldEachStageOnce()
+        {
+            _picker.SetFocus(false);
+            _picker.OnDocument("received");
+            _picker.SetFocus(true);
+            _states.Enqueue("received");
+            Advance(1f);
+            Assert.That(_stages, Is.EqualTo(new[] { DocumentPickStage.Choosing, DocumentPickStage.Reading }));
+        }
+
+        [Test]
+        public void CancellingGivesThePickUpOnce()
+        {
+            _picker.OnDocument("received");
+            _picker.Cancel();
+            _picker.Cancel();
+            Assert.That(_picker.Result.Exception.InnerException, Is.InstanceOf<OperationCanceledException>());
+            Assert.That(_abandoned, Is.EqualTo(1), "the plugin stops the copy and deletes its file");
         }
 
         [Test]

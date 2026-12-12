@@ -146,7 +146,8 @@ namespace OpenSekai.App.UI
         }
 
         /// <param name="sound">Played as the card springs in.</param>
-        internal void Open(UiCue sound = UiCue.Open)
+        /// <param name="animate">False shows the card complete in its first frame.</param>
+        internal void Open(UiCue sound = UiCue.Open, bool animate = true)
         {
             UiSound.Play(sound);
             using (FrameSpans.Measure("modal.open", Root.name))
@@ -164,6 +165,14 @@ namespace OpenSekai.App.UI
             Root.SetAsLastSibling();
 
             _openMotion.TryCancel();
+            if (!animate)
+            {
+                _openMotion = default;
+                _group.alpha = 1f;
+                _card.localScale = Vector3.one;
+                return;
+            }
+
             _group.alpha = 0f;
             _card.localScale = new Vector3(0.96f, 0.96f, 1f);
             _openMotion = LSequence.Create()

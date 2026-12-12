@@ -66,7 +66,7 @@ long revision = store.SaveSelection(state.Audio, state.Revision);
 
 `ValidateAsync` 校验 ZIP 而不发布。`Resolve` 逐槽返回来源、候选组和生效原因。`Uninstall(packId, digest, revision)` 移除指定修订并清理下一局选择。修订不匹配或局内写入时调用会失败。加载时发现媒体丢失或内容摘要改变，会汇总受影响的槽位到 `PlayStartResult.MaterialPackDiagnostics` 并沿用各自原有的音效。索引和选择位于应用私有目录 `material-packs/state.json`，上一完整状态保存在同目录的 `.bak` 文件，上一状态引用的媒体会保留到下一次提交。
 
-当前音效试作的临时上限为 ZIP 256 项、单文件 8 MiB、清单 256 KiB、解压合计 32 MiB。组合预算为 32 MiB 解码采样数据，按内容摘要与采样区间去重。该值仅计算选中音效的浮点采样，真机运行峰值还包括读取缓冲、创建 clip 的临时内存及游戏自身开销。
+当前音效试作的临时上限为 ZIP 256 项、单文件 8 MiB、清单 256 KiB、解压合计 64 MiB。组合预算为 32 MiB 解码采样数据，按内容摘要与采样区间去重。该值仅计算选中音效的浮点采样，真机运行峰值还包括读取缓冲、创建 clip 的临时内存及游戏自身开销。
 
 ## 已接入的音效槽
 

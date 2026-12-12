@@ -552,6 +552,9 @@ namespace OpenSekai.Tests.EditMode.Sonolus
                 using (var sha256 = System.Security.Cryptography.SHA256.Create())
                     scoreKey = BitConverter.ToString(sha256.ComputeHash(File.ReadAllBytes(package.ScorePath))).Replace("-", "").ToLowerInvariant();
                 Assert.That(await ChartRankLookup.VerifyLocalAsync(package, details.Level), Is.EqualTo(scoreKey));
+                // M3-P2-3: a caller that has just worked the key out does not have the file read again.
+                using (File.Open(package.ScorePath, FileMode.Open, FileAccess.Read, FileShare.None))
+                    Assert.That(await ChartRankLookup.VerifyLocalAsync(package, details.Level, scoreKey), Is.EqualTo(scoreKey));
             }
             finally
             {

@@ -3,7 +3,7 @@
 > 目的：给出把工程跑起来、并在编辑器里验证一次完整打歌流程的最小步骤。
 > 适用读者：开发者、新成员。
 > 前置条件：已克隆仓库，机器上装有 Unity Hub。
-> 最后更新：2026-11-11
+> 最后更新：2026-12-11（iOS 改为正式支持的平台）
 
 ## 概述
 
@@ -14,11 +14,12 @@
 
 | 项目 | 值 | 出处 |
 | --- | --- | --- |
-| Unity 版本 | `6000.6.7f1` | `ProjectSettings/ProjectVersion.txt` |
-| 渲染管线 | URP 17.6.0 | `Packages/manifest.json` |
-| 脚本后端 | 编辑器用 Mono；Android 用 IL2CPP | `ProjectSettings/ProjectSettings.asset` |
-| 版本号 | `1.1.4`（versionCode 99） | 同上 |
+| Unity 版本 | `6000.7.0f1` | `ProjectSettings/ProjectVersion.txt` |
+| 渲染管线 | URP 17.7.0 | `Packages/manifest.json` |
+| 脚本后端 | 编辑器用 Mono；Android 和 iOS 用 IL2CPP | `ProjectSettings/ProjectSettings.asset` |
+| 版本号 | `1.1.5`（versionCode 100） | 同上 |
 | Android SDK | minSdk 26，targetSdk 随构建环境选择（0.5.0 发布包为 36） | 同上 |
+| iOS 最低版本 | 16.0 | 同上（`iOSTargetOSVersionString`） |
 | 构建场景（按序） | `Assets/Game/Scenes/Library.unity` → `Assets/Game/Scenes/TransitionBlank.unity` → `Assets/Game/Scenes/Core.unity` → `Assets/Game/Scenes/NextSekaiLive.unity` | `ProjectSettings/EditorBuildSettings.asset` |
 | 首场景入口组件 | `Assets/Game/Runtime/OpenSekai/App/Bootstrap/LibraryEntryPoint.cs` | 场景内挂载 |
 
@@ -26,7 +27,7 @@
 
 ### 首次打开
 
-1. Unity Hub 添加本目录，选择 **6000.6.7f1** 打开。
+1. Unity Hub 添加本目录，选择 **6000.7.0f1** 打开。
 2. 等待包解析与脚本编译。控制台最后一条编译时间之后不应再出现 `error CS`。
 3. 打开 `Assets/Game/Scenes/Library.unity`，按 Play。若编辑器当前只有一个未改动的无标题空场景，也可以直接按 Play，编辑器会在运行时打开曲库。停止后会回到原场景。
 
@@ -47,8 +48,9 @@
 
 ### 出包
 
-- Android：见 [Android 构建](../operations/android-build.md)。这是唯一的发行平台。
-- Windows 只作为开发时的编辑器宿主，不再产出 Player 构建（见 [决策 0006](../decisions/0006-android-only.md)）
+- Android：见 [Android 构建](../operations/android-build.md)。
+- iOS：见 [iOS 构建](../operations/ios-build.md)。由 GitHub Actions 导出 Xcode 工程并在 macOS 上编译出未签名的 ipa，本机只能导出 Xcode 工程。
+- Windows 只作为开发时的编辑器宿主，不再产出 Player 构建（见 [决策 0006](../decisions/0006-android-only.md)）。
 
 ## 示例
 

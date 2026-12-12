@@ -216,6 +216,11 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(status.text, Is.EqualTo("服务器返回了无法识别的数据。"));
                 Button retry = status.transform.parent.Find("Retry").GetComponent<Button>();
                 Assert.That(retry.gameObject.activeInHierarchy, Is.True);
+                browse.Root.Find("Modes/Mode-首页").GetComponent<Button>().onClick.Invoke();
+                Assert.That(retry.gameObject.activeInHierarchy, Is.False);
+                browse.Root.Find("Modes/Mode-搜索结果").GetComponent<Button>().onClick.Invoke();
+                Assert.That(retry.gameObject.activeInHierarchy, Is.True, "coming back shows the failure");
+                Assert.That(calls, Is.EqualTo(1), "and asks nothing");
                 retry.onClick.Invoke();
                 Assert.That(calls, Is.EqualTo(2));
                 Assert.That(status.text, Is.EqualTo("没有找到符合条件的谱面"));
@@ -790,12 +795,9 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator ReturningFromHomeRestartsTheInterruptedFirstSearchPage()
+        public IEnumerator ASearchUnderWayGoesOnBehindTheHomePage([Values("levels", "empty", "failed")] string answer, [Values(false, true)] bool back)
         {
-            var firstPage = new UniTaskCompletionSource<SonolusPage<SonolusLevel>>();
-            var resumedPage = new UniTaskCompletionSource<SonolusPage<SonolusLevel>>();
-            var requests = new List<(string keywords, int page, string cursor, CancellationToken token)>();
-            var empty = new SonolusPage<SonolusLevel>(Array.Empty<SonolusLevel>(), 0, null);
+            var requests = new List<(CancellationToken token, UniTaskCompletionSource<SonolusPage<SonolusLevel>> source)>();
             SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
             var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl);
             var session = new SonolusSession(entry, address) { LevelsInfo = SonolusLevelsInfo.From(null) };
@@ -806,9 +808,8 @@ namespace OpenSekai.Tests.PlayMode
                 screen.SetPresented(true, false);
                 browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) =>
                 {
-                    string keywords = query.Single(pair => pair.Key == "keywords").Value;
-                    requests.Add((keywords, page, cursor, token));
-                    return requests.Count == 1 ? firstPage.Task : resumedPage.Task;
+                    requests.Add((token, new UniTaskCompletionSource<SonolusPage<SonolusLevel>>()));
+                    return requests[requests.Count - 1].source.Task;
                 });
                 Button home = browse.Root.Find("Modes/Mode-首页").GetComponent<Button>();
                 Button results = browse.Root.Find("Modes/Mode-搜索结果").GetComponent<Button>();
@@ -816,31 +817,48 @@ namespace OpenSekai.Tests.PlayMode
 
                 browse.Search("test chart");
                 Assert.That(requests, Has.Count.EqualTo(1));
+                for (int i = 0; i < 3; i++)
+                {
+                    home.onClick.Invoke();
+                    Assert.That(status.isActiveAndEnabled, Is.False);
+                    if (i < 2 || back) results.onClick.Invoke();
+                }
+
+                Assert.That(status.isActiveAndEnabled, Is.EqualTo(back));
+                if (back) Assert.That(status.text, Is.EqualTo("正在加载谱面…"));
+                Assert.That(requests, Has.Count.EqualTo(1));
+                Assert.That(requests[0].token.IsCancellationRequested, Is.False);
+
+                if (answer == "failed")
+                {
+                    requests[0].source.TrySetException(new SonolusException("服务器暂时不可用（503）。"));
+                }
+                else
+                {
+                    requests[0].source.TrySetResult(new SonolusPage<SonolusLevel>(answer == "empty" ? Array.Empty<SonolusLevel>()
+                        : new[] { SonolusLevel.From(new JObject { ["name"] = "found", ["title"] = "found" }) }, 1, null));
+                }
+
+                yield return null;
+                if (!back)
+                {
+                    Assert.That(status.isActiveAndEnabled, Is.False, "the home page says nothing of it");
+                    Assert.That(Shows(browse, "found"), Is.False);
+                    results.onClick.Invoke();
+                    yield return null;
+                }
+
+                string shown = answer == "levels" ? "found" : answer == "empty" ? "没有找到符合条件的谱面" : "服务器暂时不可用（503）。";
+                Assert.That(Shows(browse, shown), Is.True);
+                Assert.That(status.isActiveAndEnabled, Is.EqualTo(answer != "levels"));
                 home.onClick.Invoke();
-                Assert.That(requests[0].token.IsCancellationRequested, Is.True);
-
                 results.onClick.Invoke();
-                Assert.That(requests, Has.Count.EqualTo(2));
-                Assert.That(requests[1].keywords, Is.EqualTo("test chart"));
-                Assert.That(requests[1].page, Is.Zero);
-                Assert.That(requests[1].cursor, Is.Null);
-                Assert.That(requests[1].token.IsCancellationRequested, Is.False);
-
-                firstPage.TrySetResult(empty);
-                Assert.That(status.text, Is.EqualTo("正在加载谱面…"));
-                resumedPage.TrySetResult(empty);
-                Assert.That(status.text, Is.EqualTo("没有找到符合条件的谱面"));
-
-                home.onClick.Invoke();
-                results.onClick.Invoke();
-                Assert.That(requests, Has.Count.EqualTo(2), "A completed empty search is preserved.");
-                Assert.That(status.isActiveAndEnabled, Is.True);
+                Assert.That(requests, Has.Count.EqualTo(1), "kept as it ended");
             }
             finally
             {
                 browse?.Dispose();
-                firstPage.TrySetCanceled();
-                resumedPage.TrySetCanceled();
+                foreach ((_, UniTaskCompletionSource<SonolusPage<SonolusLevel>> source) in requests) source.TrySetCanceled();
                 UnityEngine.Object.Destroy(screen.gameObject);
             }
 
@@ -1290,11 +1308,616 @@ namespace OpenSekai.Tests.PlayMode
             }
         }
 
+        // Review 2026-12-10 L11, L14: a refresh that fails leaves the home page as it was, and a home page that failed is
+        // asked for again only by 重试 or a refresh, not by coming back to it; pulling a list down refreshes that list even
+        // when the home page was never read.
+        [UnityTest]
+        public IEnumerator AHomePageThatFailsKeepsWhatItShowedAndIsNotAskedAgainByComingBack()
+        {
+            using var server = new FakeServer();
+            server.Answer = path => new JObject
+            {
+                ["sections"] = new JArray(new JObject
+                {
+                    ["title"] = "Newest",
+                    ["itemType"] = "level",
+                    ["items"] = new JArray(new JObject { ["name"] = "one", ["title"] = "Level one" })
+                })
+            };
+            float now = 0f;
+            SonolusSession session = server.Visit(() => now);
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            SonolusBrowsePage unread = null;
+            int listCalls = 0;
+            UniTask<SonolusPage<SonolusLevel>> List(IEnumerable<KeyValuePair<string, string>> query, int page, string cursor, CancellationToken token)
+            {
+                listCalls++;
+                return UniTask.FromResult(new SonolusPage<SonolusLevel>(new[] { SonolusLevel.From(new JObject { ["name"] = "listed" }) }, 1, null));
+            }
+
+            try
+            {
+                screen.SetPresented(true, false);
+                browse = new SonolusBrowsePage(screen, session, List);
+                browse.OnShown();
+                yield return server.Settle(1);
+                Assert.That(browse.IsHomeReady, Is.True);
+                Assert.That(Shows(browse, "Level one"), Is.True);
+
+                server.Failing = true;
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                PullToRefresh home = browse.Root.GetComponentsInChildren<PullToRefresh>(true).Single(pull => pull.transform.parent.name == "Home");
+                SonolusAnnouncementsTests.Pull(home, PullToRefresh.THRESHOLD + 10f);
+                yield return null;
+                Assert.That(Shows(browse, "Level one"), Is.True, "kept while the new page is on its way");
+                yield return server.Settle(2);
+                Assert.That(Shows(browse, "Level one"), Is.True, "kept when it fails");
+                Assert.That(ToastStartsWith(screen, "没能刷新："), Is.True);
+                Assert.That(browse.Root.Find("Body/Status").gameObject.activeSelf, Is.False);
+                browse.OnHidden();
+                browse.OnShown();
+                yield return server.Settle(2);
+
+                // A first read that fails: coming back, or tapping 首页, shows the failure and asks nothing.
+                unread = new SonolusBrowsePage(screen, server.Visit(() => now), List);
+                unread.OnShown();
+                yield return server.Settle(3);
+                GameObject retry = unread.Root.Find("Body/Status/Retry").gameObject;
+                Assert.That(retry.activeInHierarchy, Is.True);
+                unread.OnHidden();
+                unread.OnShown();
+                unread.Root.Find("Modes/Mode-首页").GetComponent<Button>().onClick.Invoke();
+                unread.ShowAllLevels();
+                yield return null;
+                Assert.That(listCalls, Is.EqualTo(1));
+                unread.ShowAllLevels();
+                Assert.That(listCalls, Is.EqualTo(1), "全部谱面 is already shown");
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(unread.Root.Find("Body/Grid/Levels").GetComponent<PullToRefresh>(), PullToRefresh.THRESHOLD + 10f);
+                yield return server.Settle(3);
+                Assert.That(listCalls, Is.EqualTo(2), "the list on screen, not the home page behind it");
+                unread.Root.Find("Modes/Mode-首页").GetComponent<Button>().onClick.Invoke();
+                yield return server.Settle(3);
+                Assert.That(retry.activeInHierarchy, Is.True);
+                unread.ShowAllLevels();
+                Assert.That(retry.activeInHierarchy, Is.False, "the home page's failure does not cover the list");
+                unread.Root.Find("Modes/Mode-首页").GetComponent<Button>().onClick.Invoke();
+                server.Failing = false;
+                retry.GetComponent<Button>().onClick.Invoke();
+                yield return server.Settle(4);
+                Assert.That(Shows(unread, "Level one"), Is.True);
+            }
+            finally
+            {
+                browse?.Dispose();
+                unread?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // Review 2026-12-10 L11, L15: a pull while a later page loads neither stops that page nor asks for anything; a
+        // refresh keeps the list until the new first page is there, and when it fails.
+        [UnityTest]
+        public IEnumerator RefreshingTheLevelsKeepsThemUntilTheNewPageComes()
+        {
+            var calls = new List<(int page, CancellationToken token, UniTaskCompletionSource<SonolusPage<SonolusLevel>> source)>();
+            SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
+            float now = 0f;
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address)
+            {
+                LevelsInfo = SonolusLevelsInfo.From(null),
+                Clock = () => now
+            };
+            SonolusPage<SonolusLevel> Page(string name, int pageCount) =>
+                new SonolusPage<SonolusLevel>(new[] { SonolusLevel.From(new JObject { ["name"] = name, ["title"] = name }) }, pageCount, null);
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            try
+            {
+                screen.SetPresented(true, false);
+                browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) =>
+                {
+                    var source = new UniTaskCompletionSource<SonolusPage<SonolusLevel>>();
+                    calls.Add((page, token, source));
+                    return source.Task;
+                });
+                browse.Search("test chart");
+                calls[0].source.TrySetResult(Page("first", 2));
+                yield return null;
+                Assert.That(calls, Has.Count.EqualTo(2));
+                Assert.That(calls[1].page, Is.EqualTo(1));
+
+                PullToRefresh pull = browse.Root.Find("Body/Grid/Levels").GetComponent<PullToRefresh>();
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                Assert.That(calls, Has.Count.EqualTo(2), "the next page is on its way");
+                Assert.That(calls[1].token.IsCancellationRequested, Is.False);
+                calls[1].source.TrySetResult(Page("second", 2));
+                yield return null;
+                Assert.That(Shows(browse, "second"), Is.True);
+
+                SonolusAnnouncementsTests.Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                Assert.That(calls, Has.Count.EqualTo(3));
+                Assert.That(calls[2].page, Is.Zero);
+                yield return null;
+                Assert.That(Shows(browse, "first") && Shows(browse, "second"), Is.True, "kept while the new page is on its way");
+                calls[2].source.TrySetException(new SonolusException("服务器暂时不可用（503）。"));
+                yield return null;
+                Assert.That(Shows(browse, "first") && Shows(browse, "second"), Is.True, "kept when it fails");
+                Assert.That(ToastStartsWith(screen, "没能刷新：服务器暂时不可用（503）。"), Is.True);
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(calls, Has.Count.EqualTo(3), "nothing is asked again by itself");
+
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                calls[3].source.TrySetResult(Page("new", 1));
+                yield return null;
+                Assert.That(Shows(browse, "new"), Is.True);
+                Assert.That(Shows(browse, "first") || Shows(browse, "second"), Is.False, "replaced, not added to");
+
+                // A refresh goes on behind the home page, and the list is still there on return meanwhile. One that fails
+                // there says nothing.
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                Assert.That(calls, Has.Count.EqualTo(5));
+                browse.Root.Find("Modes/Mode-首页").GetComponent<Button>().onClick.Invoke();
+                browse.Root.Find("Modes/Mode-搜索结果").GetComponent<Button>().onClick.Invoke();
+                yield return null;
+                Assert.That(Shows(browse, "new"), Is.True);
+                Assert.That(calls, Has.Count.EqualTo(5));
+                Assert.That(calls[4].token.IsCancellationRequested, Is.False);
+                browse.Root.Find("Modes/Mode-首页").GetComponent<Button>().onClick.Invoke();
+                screen.ShowToast("另一条提示");
+                calls[4].source.TrySetException(new SonolusException("服务器暂时不可用（503）。"));
+                yield return null;
+                Assert.That(ToastStartsWith(screen, "没能刷新："), Is.False);
+                browse.Root.Find("Modes/Mode-搜索结果").GetComponent<Button>().onClick.Invoke();
+                Assert.That(Shows(browse, "new"), Is.True);
+                Assert.That(calls, Has.Count.EqualTo(5));
+
+                // A later page that failed holds paging back for a while; a refresh that comes through pages on at once.
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                calls[5].source.TrySetResult(Page("paged", 2));
+                yield return null;
+                Assert.That(calls[6].page, Is.EqualTo(1));
+                calls[6].source.TrySetException(new SonolusException("服务器暂时不可用（503）。"));
+                for (int i = 0; i < 5; i++) yield return null;
+                Assert.That(calls, Has.Count.EqualTo(7));
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(pull, PullToRefresh.THRESHOLD + 10f);
+                calls[7].source.TrySetResult(Page("again", 2));
+                yield return null;
+                Assert.That(calls, Has.Count.EqualTo(9));
+                Assert.That(calls[8].page, Is.EqualTo(1));
+            }
+            finally
+            {
+                browse?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // Review 2026-12-10 L11: going to the home page and back to 全部谱面 asks nothing, whether the list was read, was
+        // empty or failed; only a change of the server settings in between reads it again, once.
+        [UnityTest]
+        public IEnumerator ComingBackToAllLevelsAsksNothing([Values("read", "empty", "failed")] string first)
+        {
+            using var server = new FakeServer();
+            server.Answer = path => new JObject { ["sections"] = new JArray() };
+            SonolusSession session = server.Visit(() => 0f);
+            session.LevelsInfo = SonolusLevelsInfo.From(null);
+            int calls = 0;
+            ServerScreen screen = ServerScreen.Create();
+            SonolusBrowsePage browse = null;
+            try
+            {
+                screen.SetPresented(true, false);
+                browse = new SonolusBrowsePage(screen, session, (query, page, cursor, token) =>
+                {
+                    calls++;
+                    return first == "failed"
+                        ? UniTask.FromException<SonolusPage<SonolusLevel>>(new SonolusException("服务器暂时不可用（503）。"))
+                        : UniTask.FromResult(new SonolusPage<SonolusLevel>(
+                            first == "empty" ? Array.Empty<SonolusLevel>() : new[] { SonolusLevel.From(new JObject { ["name"] = "one", ["title"] = "one" }) }, 1, null));
+                });
+                string shown = first == "read" ? "one" : first == "empty" ? "服务器上还没有谱面" : "服务器暂时不可用（503）。";
+                Button home = browse.Root.Find("Modes/Mode-首页").GetComponent<Button>();
+                Button all = browse.Root.Find("Modes/Mode-全部谱面").GetComponent<Button>();
+                all.onClick.Invoke();
+                yield return null;
+                Assert.That(calls, Is.EqualTo(1));
+                Assert.That(Shows(browse, shown), Is.True);
+                for (int i = 0; i < 2; i++)
+                {
+                    home.onClick.Invoke();
+                    Assert.That(Shows(browse, shown), Is.False);
+                    all.onClick.Invoke();
+                    yield return null;
+                    Assert.That(Shows(browse, shown), Is.True);
+                }
+
+                Assert.That(calls, Is.EqualTo(1));
+
+                // The home page is read with the new settings, and has no sections: it goes on to the list, read again too.
+                home.onClick.Invoke();
+                browse.SaveServerSettings(new List<KeyValuePair<string, string>>
+                {
+                    new KeyValuePair<string, string>("type", SonolusSearch.CONFIGURATION_TYPE),
+                    new KeyValuePair<string, string>("levelbg", "black")
+                }, true);
+                yield return server.Settle(1);
+                Assert.That(calls, Is.EqualTo(2));
+                home.onClick.Invoke();
+                all.onClick.Invoke();
+                yield return null;
+                Assert.That(calls, Is.EqualTo(2));
+
+                // Changed and changed back: the list on hand was read with these settings. The home page now has a section,
+                // so it does not go on to the list by itself.
+                server.Answer = path => new JObject
+                {
+                    ["sections"] = new JArray(new JObject
+                    {
+                        ["title"] = "Newest",
+                        ["itemType"] = "level",
+                        ["items"] = new JArray(new JObject { ["name"] = "home", ["title"] = "home" })
+                    })
+                };
+                home.onClick.Invoke();
+                foreach (string value in new[] { "white", "black" })
+                {
+                    browse.SaveServerSettings(new List<KeyValuePair<string, string>>
+                    {
+                        new KeyValuePair<string, string>("type", SonolusSearch.CONFIGURATION_TYPE),
+                        new KeyValuePair<string, string>("levelbg", value)
+                    }, true);
+                    yield return server.Settle(value == "white" ? 2 : 3);
+                }
+
+                all.onClick.Invoke();
+                yield return null;
+                Assert.That(calls, Is.EqualTo(2), "read with the settings in use");
+                Assert.That(Shows(browse, shown), Is.True);
+
+                // The same the other way round: the list is on screen, and the home page behind it stays as read.
+                foreach (string value in new[] { "white", "black" })
+                {
+                    browse.SaveServerSettings(new List<KeyValuePair<string, string>>
+                    {
+                        new KeyValuePair<string, string>("type", SonolusSearch.CONFIGURATION_TYPE),
+                        new KeyValuePair<string, string>("levelbg", value)
+                    }, true);
+                }
+
+                Assert.That(calls, Is.EqualTo(4), "the list on screen, once for each");
+                home.onClick.Invoke();
+                yield return server.Settle(3);
+                Assert.That(Shows(browse, "home"), Is.True);
+            }
+            finally
+            {
+                browse?.Dispose();
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // Review 2026-12-10 L11, L12, M2-P2-5: refreshing the comments or a leaderboard keeps the old rows until the new
+        // ones come, and when the read fails; the other leaderboards' first pages stay; a leaderboard that failed is asked
+        // for again only by 重试 or a refresh, not by tapping the tab or picking it again.
+        [UnityTest]
+        public IEnumerator RefreshingATabKeepsItsRowsAndAFailureIsNotAskedAgainByTapping()
+        {
+            using var server = new FakeServer();
+            string round = "old";
+            server.Answer = path => path.Contains("/community/")
+                ? new JObject { ["pageCount"] = 2, ["comments"] = new JArray(new JObject { ["name"] = "c", ["author"] = "x", ["content"] = round + " comment" }) }
+                : new JObject { ["pageCount"] = 2, ["records"] = new JArray(new JObject { ["name"] = "r", ["player"] = round + (path.Contains("/leaderboards/a/") ? " a" : " b") }) };
+            float now = 0f;
+            SonolusSession session = server.Visit(() => now);
+            SonolusLevelDetails details = Details("rows-" + Guid.NewGuid().ToString("N"), "a", "b", "c");
+            ServerScreen screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
+                page.OnShown();
+                PullToRefresh On(string parent) =>
+                    page.Root.GetComponentsInChildren<PullToRefresh>(true).Single(pull => pull.transform.parent.name == parent);
+
+                page.ShowTab(1);
+                yield return server.Settle(1);
+                Assert.That(Shows(page, "old comment"), Is.True);
+                server.Failing = true;
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(On("社区"), PullToRefresh.THRESHOLD + 10f);
+                yield return server.Settle(2);
+                Assert.That(Shows(page, "old comment"), Is.True, "kept when the refresh fails");
+                Assert.That(ToastStartsWith(screen, "没能刷新："), Is.True);
+                Assert.That(Shows(page, "加载更多"), Is.True, "and can still be paged");
+                server.Failing = false;
+                round = "new";
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(On("社区"), PullToRefresh.THRESHOLD + 10f);
+                Assert.That(ToastStartsWith(screen, "正在刷新…"), Is.True);
+                yield return server.Settle(3);
+                Assert.That(Shows(page, "new comment"), Is.True);
+                Assert.That(Shows(page, "old comment"), Is.False);
+
+                round = "old";
+                page.ShowTab(2);
+                yield return server.Settle(4);
+                page.SelectBoard(1);
+                yield return server.Settle(5);
+                Assert.That(Shows(page, "old b"), Is.True);
+                page.SelectBoard(0);
+                yield return server.Settle(5);
+                server.Failing = true;
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(On("Records"), PullToRefresh.THRESHOLD + 10f);
+                yield return server.Settle(6);
+                Assert.That(Shows(page, "old a"), Is.True, "kept when the refresh fails");
+                server.Failing = false;
+                round = "new";
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(On("Records"), PullToRefresh.THRESHOLD + 10f);
+                yield return server.Settle(7);
+                Assert.That(Shows(page, "new a"), Is.True);
+                Assert.That(Shows(page, "old a"), Is.False);
+                page.SelectBoard(1);
+                yield return server.Settle(7);
+                Assert.That(Shows(page, "old b"), Is.True, "leaderboard b was not refreshed, nor asked for again");
+
+                // Fails while another tab is open: that tab did not fail, so nothing is said there.
+                server.Failing = true;
+                screen.ShowToast("另一条提示");
+                page.SelectBoard(0);
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                SonolusAnnouncementsTests.Pull(On("Records"), PullToRefresh.THRESHOLD + 10f);
+                page.ShowTab(0);
+                yield return server.Settle(8);
+                Assert.That(ToastStartsWith(screen, "没能刷新："), Is.False);
+                page.ShowTab(2);
+                Assert.That(Shows(page, "new a"), Is.True);
+
+                page.SelectBoard(2);
+                yield return server.Settle(9);
+                page.ShowTab(0);
+                page.ShowTab(2);
+                page.ShowTab(2);
+                page.SelectBoard(1);
+                page.SelectBoard(2);
+                yield return server.Settle(9);
+                Button retry = page.Root.GetComponentsInChildren<Button>().Single(button => button.name == "Retry");
+                server.Failing = false;
+                retry.onClick.Invoke();
+                yield return server.Settle(10);
+                Assert.That(Shows(page, "new b"), Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // A leaderboard left while it is read is read to its end, once, however often the player goes back and forth.
+        [UnityTest]
+        public IEnumerator ALeaderboardBeingReadIsNotAskedForAgainByComingBack([Values(false, true)] bool failing)
+        {
+            using var server = new FakeServer();
+            server.Failing = failing;
+            server.Answer = path => new JObject
+            {
+                ["records"] = new JArray(new JObject { ["name"] = "r", ["player"] = path.Contains("/leaderboards/a/") ? "player of a" : "player of b" })
+            };
+            SonolusSession session = server.Visit(() => 0f);
+            SonolusLevelDetails details = Details("reading-" + Guid.NewGuid().ToString("N"), "a", "b");
+            ServerScreen screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
+                page.OnShown();
+                page.ShowTab(2);
+                while (server.Asked.Count < 1) yield return null;
+                for (int i = 0; i < 3; i++)
+                {
+                    page.SelectBoard(1);
+                    while (server.Asked.Count < 2) yield return null;
+                    page.SelectBoard(0);
+                }
+
+                yield return server.Settle(2);
+                Assert.That(Shows(page, "player of a"), Is.EqualTo(!failing));
+                Assert.That(page.Root.GetComponentsInChildren<Button>().Any(button => button.name == "Retry"), Is.EqualTo(failing));
+                page.SelectBoard(1);
+                yield return server.Settle(2);
+                Assert.That(Shows(page, "player of b"), Is.EqualTo(!failing), "read while the other was shown");
+                Assert.That(page.Root.GetComponentsInChildren<Button>().Any(button => button.name == "Retry"), Is.EqualTo(failing));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // Review 2026-12-10 L16: a refresh of the details that moves the leaderboards keeps the one shown; one that takes it
+        // away clears its rows and paging, and asks for another only on a tap.
+        [UnityTest]
+        public IEnumerator LeaderboardsThatChangeWithTheDetailsAreNotAskedForByThemselves()
+        {
+            using var server = new FakeServer();
+            server.Answer = path => new JObject
+            {
+                ["pageCount"] = 2,
+                ["records"] = new JArray(new JObject { ["name"] = "r", ["player"] = "player of " + path.Split('/').SkipWhile(part => part != "leaderboards").ElementAt(1) })
+            };
+            float now = 0f;
+            SonolusSession session = server.Visit(() => now);
+            string name = "changing-" + Guid.NewGuid().ToString("N");
+            SonolusLevelDetails details = Details(name, "a", "b");
+            ServerScreen screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
+                page.OnShown();
+                Button refresh = page.Root.GetComponentsInChildren<Button>(true).First(button => button.name == "Refresh");
+                IEnumerator Refresh(params string[] boards)
+                {
+                    details = Details(name, boards);
+                    now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                    refresh.onClick.Invoke();
+                    for (int i = 0; i < 10; i++) yield return null;
+                }
+
+                page.ShowTab(2);
+                yield return server.Settle(1);
+                Assert.That(Shows(page, "player of a"), Is.True);
+
+                yield return Refresh("b", "a");
+                yield return server.Settle(1);
+                Assert.That(Shows(page, "player of a"), Is.True, "only moved");
+                page.Root.GetComponentsInChildren<Button>().Single(button => button.name == "More").onClick.Invoke();
+                yield return server.Settle(2);
+                Assert.That(server.Asked[1], Does.Contain("/leaderboards/a/"), "加载更多 goes on with the leaderboard shown");
+
+                yield return Refresh("b");
+                yield return server.Settle(2);
+                Assert.That(Shows(page, "player of a"), Is.False);
+                page.ShowTab(2);
+                yield return server.Settle(3);
+                Assert.That(Shows(page, "player of b"), Is.True);
+
+                yield return Refresh();
+                yield return server.Settle(3);
+                Assert.That(Shows(page, "该谱面没有排行榜"), Is.True);
+                Assert.That(Shows(page, "player of b"), Is.False);
+                yield return Refresh("a");
+                page.ShowTab(2);
+                yield return server.Settle(3);
+                Assert.That(Shows(page, "player of a"), Is.True, "its first page is still kept");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // Review 2026-12-11 C5-4: leaderboards a server renames at every refresh do not pile up for the page's life.
+        [UnityTest]
+        public IEnumerator LeaderboardsThatKeepChangingAreNotAllKept()
+        {
+            using var server = new FakeServer();
+            server.Answer = path => new JObject
+            {
+                ["pageCount"] = 1,
+                ["records"] = new JArray(new JObject { ["name"] = "r", ["player"] = "player of " + path.Split('/').SkipWhile(part => part != "leaderboards").ElementAt(1) })
+            };
+            float now = 0f;
+            SonolusSession session = server.Visit(() => now);
+            string name = "renamed-" + Guid.NewGuid().ToString("N");
+            string[] Round(int round) => Enumerable.Range(0, SonolusLimits.LEADERBOARDS).Select(i => "r" + round + "-" + i).ToArray();
+            SonolusLevelDetails details = Details(name, Round(0));
+            ServerScreen screen = ServerScreen.Create();
+            try
+            {
+                screen.SetPresented(true, false);
+                using var page = new SonolusLevelPage(screen, session, details.Level, (_, __) => UniTask.FromResult(details));
+                page.OnShown();
+                page.ShowTab(2);
+                for (int round = 0; round < 2; round++)
+                {
+                    for (int i = 0; i < SonolusLimits.LEADERBOARDS; i++)
+                    {
+                        page.SelectBoard(i);
+                        for (int frame = 0; frame < 2000 && !Shows(page, "player of r" + round + "-" + i); frame++) yield return null;
+                        Assert.That(Shows(page, "player of r" + round + "-" + i), Is.True);
+                    }
+
+                    details = Details(name, Round(round + 1));
+                    now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                    page.Root.GetComponentsInChildren<Button>(true).First(button => button.name == "Refresh").onClick.Invoke();
+                    for (int i = 0; i < 10; i++) yield return null;
+                    page.ShowTab(2);
+                }
+
+                Assert.That(page.KeptBoards, Is.LessThanOrEqualTo(SonolusLimits.LEADERBOARDS + 1));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        private static SonolusLevelDetails Details(string name, params string[] boards) => SonolusLevelDetails.From(new JObject
+        {
+            ["item"] = new JObject { ["name"] = name },
+            ["hasCommunity"] = true,
+            ["leaderboards"] = new JArray(boards.Select(board => new JObject { ["name"] = board, ["title"] = board.ToUpperInvariant() }))
+        });
+
+        /// <summary>Whether a text on the page, switched on, reads exactly <paramref name="text"/>.</summary>
+        private static bool Shows(ServerPage page, string text) =>
+            page.Root.GetComponentsInChildren<TMP_Text>().Any(label => label.text == text);
+
+        private static bool ToastStartsWith(ServerScreen screen, string start) =>
+            screen.GetComponentsInChildren<TMP_Text>(true).Any(text => text.text.StartsWith(start, StringComparison.Ordinal));
+
+        /// <summary>Answers a client's JSON requests from memory, and counts them.</summary>
+        private sealed class FakeServer : IDisposable
+        {
+            private readonly string _root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "OpenSekai-Fake-" + Guid.NewGuid().ToString("N"));
+            private readonly Func<string, string> _previous = SonolusClient.CaptureResponder;
+
+            internal FakeServer()
+            {
+                System.IO.Directory.CreateDirectory(_root);
+                SonolusClient.CaptureResponder = url =>
+                {
+                    Asked.Add(new Uri(url).AbsolutePath);
+                    string file = System.IO.Path.Combine(_root, Asked.Count + ".json");
+                    // A file that is not there fails the request.
+                    if (!Failing) System.IO.File.WriteAllText(file, Answer(Asked[Asked.Count - 1]).ToString());
+                    return new Uri(file).AbsoluteUri;
+                };
+            }
+
+            internal List<string> Asked { get; } = new List<string>();
+            internal Func<string, JObject> Answer { get; set; }
+            internal bool Failing { get; set; }
+
+            /// <summary>A visit to the server, its card already read.</summary>
+            internal SonolusSession Visit(Func<float> clock)
+            {
+                SonolusServerAddress address = SonolusServerAddress.Parse("fake.test");
+                var entry = new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl) { CardRequested = true };
+                return new SonolusSession(entry, address) { Clock = clock };
+            }
+
+            /// <summary>Waits for <paramref name="count"/> requests and their answers, then checks there were no more.</summary>
+            internal IEnumerator Settle(int count)
+            {
+                yield return WaitForAnswers(Asked, count);
+                Assert.That(Asked, Has.Count.EqualTo(count));
+            }
+
+            public void Dispose()
+            {
+                SonolusClient.CaptureResponder = _previous;
+                System.IO.Directory.Delete(_root, true);
+            }
+        }
+
         private static IEnumerator WaitForAnswers(List<string> asked, int count)
         {
-            for (int i = 0; i < 120 && asked.Count < count; i++) yield return null;
-            // A few frames more for the answer to be read and shown.
-            for (int i = 0; i < 10; i++) yield return null;
+            // By the clock, not by frames: an answer's file is read off the main thread, and test frames can be very short.
+            float limit = Time.realtimeSinceStartup + 10f;
+            while (asked.Count < count && Time.realtimeSinceStartup < limit) yield return null;
+            // A little longer for the answer to be read and shown, and for any request too many to go out.
+            float settled = Time.realtimeSinceStartup + 0.3f;
+            for (int i = 0; i < 10 || Time.realtimeSinceStartup < settled; i++) yield return null;
         }
 
         /// <summary>A silent 16-bit mono WAV.</summary>

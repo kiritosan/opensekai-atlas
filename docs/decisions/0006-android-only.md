@@ -1,8 +1,8 @@
-# 0006 Android 是唯一的发行平台
+# 0006 只发行移动端（Android 与 iOS），不做桌面 Player
 
 - 状态：已采纳
 - 日期：2026-11-03
-- 相关：[构建与运行](../getting-started/build-and-run.md)、[Android 构建](../operations/android-build.md)
+- 相关：[构建与运行](../getting-started/build-and-run.md)、[Android 构建](../operations/android-build.md)、[iOS 构建](../operations/ios-build.md)
 
 ## 背景
 
@@ -16,6 +16,7 @@
 ## 决定
 
 - **发行平台只有 Android**（IL2CPP、仅 ARM64、minSdk 26；targetSdk 在 ProjectSettings 里设为自动，随构建环境选择，决定时为 36）。
+  2026-12-11 起 iOS 也是正式支持的平台，见文末的修订。
 - Windows/macOS/Linux 只作为**开发时的编辑器宿主**：编辑器里的鼠标回落、编辑器文件对话框仍然保留，因为
   调试要用它们。
 - 与桌面 Player 绑定的东西全部删除或标注为不做：
@@ -38,10 +39,24 @@
 增加一条 iOS 构建：GitHub Actions 导出 Xcode 工程并编译出未签名的 `.ipa`，由玩家自己签名安装，不上架。
 每个 GitHub Release 自动附上这个 ipa，并注明没有经过真机测试。流程和功能差异见 [iOS 构建](../operations/ios-build.md)。
 
-- 发行平台、性能基线和真机验收清单仍然只有 Android，iOS 构建不作为门禁。
+- 发行平台、性能基线和真机验收清单仍然只有 Android，iOS 构建不作为门禁。（发行平台一条已由 2026-12-11 的修订取代。）
 - iOS 的网页服务器和曲包下载入口使用原生 `WKWebView`。下载由 `WKDownload` 接管，返回游戏后自动导入。
 - 文件选择和导出走 NativeFilePicker（`IosDocumentPicker`），`LibraryImport`、`ProfileBackupPicker`、
   `LocalLogExport` 各加了 iOS 分支。
+
+## 修订（2026-12-11）：iOS 转为正式支持的平台
+
+iOS 和 Android 一样是正式支持的发行平台：README、Release 和问题反馈对两个平台同等对待，iOS 上的问题按 bug 处理，
+新功能要在两个平台上都能用（做不到的写进 [iOS 构建](../operations/ios-build.md)的差异表）。最低系统版本 iOS 16.0，
+仍然只出未签名的 ipa，由玩家自签安装，不上架 App Store。
+
+维护者手上没有 iOS 设备，所以验收方式和 Android 不同：
+
+- 发布前检查、真机门禁、性能基线和判定真机验收清单仍然只在 Android 真机上做。iOS 不做真机验收，Release 的 iOS
+  一节如实写明这个版本没有在 iOS 真机上测试。
+- 改了 `UNITY_IOS` 分支、`Assets/Plugins/iOS/` 或 `IosPlistBuildStep` 时，发布前用 `ios-build` 的 Run workflow
+  （`release_tag` 留空）出一次测试包，确认能导出和编译。
+- iOS 上的行为问题靠玩家在 issue 里反馈（注明机型和系统版本），修复后请反馈者在下一个版本确认。
 
 ## 备选方案
 

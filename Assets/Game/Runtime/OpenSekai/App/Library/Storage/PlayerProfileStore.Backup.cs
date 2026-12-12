@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
@@ -27,7 +28,9 @@ namespace OpenSekai.App.Library
         public int RetryStartsAdded { get; internal set; }
         public int PurchasesAdded { get; internal set; }
         public int PurchasesRemoved { get; internal set; }
-        public bool HasChanges => PurchasesRemoved > 0 || PurchasesAdded > 0 || RetryStartsAdded > 0 || Added > 0 || RestoresAppearance || DanDefinitionsAdded > 0 || DanAttemptsAdded > 0 || AchievementsAdded > 0;
+        /// <summary>Score keys the backup knows the chart of and this device does not: their plays join that chart's in Best 30.</summary>
+        internal int SameChartsAdded { get; set; }
+        public bool HasChanges => SameChartsAdded > 0 || PurchasesRemoved > 0 || PurchasesAdded > 0 || RetryStartsAdded > 0 || Added > 0 || RestoresAppearance || DanDefinitionsAdded > 0 || DanAttemptsAdded > 0 || AchievementsAdded > 0;
         public bool RestoresAppearance { get; internal set; }
         public PlayerProfileSnapshot Result { get; internal set; }
 
@@ -40,6 +43,7 @@ namespace OpenSekai.App.Library
         private ProfileImportPreview _preview;
         private RankingHistory _preparedHistory;
         private PlayHistorySummaryCache _preparedSummaries;
+        private IReadOnlyDictionary<string, string> _preparedCharts;
         private long _previewHistoryLength;
         private string _previewFingerprint;
         private bool _busy;
@@ -56,7 +60,7 @@ namespace OpenSekai.App.Library
         {
             RequireIdle();
             long bytes = HistoryLength();
-            LastExportSkippedRows = ProfileBackupArchive.Write(destination, HistoryPath, ReadAppearance(), DanWithoutDebugSlots(), ReadClaims(), Spending);
+            LastExportSkippedRows = ProfileBackupArchive.Write(destination, HistoryPath, ReadAppearance(), DanWithoutDebugSlots(), ReadClaims(), Spending, SameChart.Aliases);
             MarkBackupSaved(_directory, bytes);
         }
 
@@ -76,8 +80,9 @@ namespace OpenSekai.App.Library
             var dan = DanWithoutDebugSlots();
             var claims = ReadClaims();
             var spending = Spending;
+            var sameCharts = SameChart.Aliases;
             LastExportSkippedRows = await RunBackupAsync(
-                () => ProfileBackupArchive.Write(destination, history, appearance, dan, claims, spending, cancel), cancel);
+                () => ProfileBackupArchive.Write(destination, history, appearance, dan, claims, spending, sameCharts, cancel), cancel);
             return (directory, bytes);
         }
 
@@ -88,6 +93,7 @@ namespace OpenSekai.App.Library
             var before = ReadAchievements();
             var debug = DebugProfile;
             string fingerprint = LocalFingerprint();
+            _ = SameChart.Aliases; // Loaded here: the worker only reads them.
             return RunBackupAsync(() => Prepare(zipPath, bytes, fingerprint, before, debug, cancel), cancel);
         }
 
@@ -104,6 +110,7 @@ namespace OpenSekai.App.Library
             RequireIdle();
             long bytes = HistoryLength();
             var before = ReadAchievements();
+            _ = SameChart.Aliases;
             return Prepare(zipPath, bytes, LocalFingerprint(), before, DebugProfile, default);
         }
 
@@ -122,7 +129,7 @@ namespace OpenSekai.App.Library
             try
             {
                 string incoming = Path.Combine(stage, "incoming.jsonl");
-                var (appearance, incomingDan, incomingClaims, incomingSpending) = ProfileBackupArchive.Unpack(zipPath, incoming);
+                var (appearance, incomingDan, incomingClaims, incomingSpending, incomingCharts) = ProfileBackupArchive.Unpack(zipPath, incoming);
                 string merged = Path.Combine(stage, ProfileBackupArchive.HISTORY);
                 var preview = Merge(incoming, merged, cancel);
                 File.Delete(incoming);
@@ -143,7 +150,8 @@ namespace OpenSekai.App.Library
                     File.WriteAllText(Path.Combine(stage, SPENDING_FILE), JsonConvert.SerializeObject(spending));
                 if (!preview.RestoresAppearance) appearance = ReadAppearance();
                 File.WriteAllText(Path.Combine(stage, PROFILE_FILE), JsonConvert.SerializeObject(appearance));
-                var (history, summaries) = IndexHistory(merged);
+                preview.SameChartsAdded = incomingCharts.Keys.Count(key => !SameChart.Loaded.ContainsKey(key));
+                var (history, summaries) = IndexHistory(merged, incomingCharts);
                 history.DanSource = () => dan;
                 history.ClaimsSource = () => claims;
                 var after = claims.Apply(history);
@@ -159,6 +167,7 @@ namespace OpenSekai.App.Library
                 _previewFingerprint = fingerprint;
                 _preparedHistory = history;
                 _preparedSummaries = summaries;
+                _preparedCharts = incomingCharts;
                 _preview = preview;
                 return preview;
             }
@@ -188,6 +197,8 @@ namespace OpenSekai.App.Library
             }
             History.TransferPendingTo(_preparedHistory);
             ActivateHistory(previewId, _preparedHistory, _preparedSummaries);
+            // Only once the import is in. The summary snapshot that came in with it holds them too, so stopping here loses nothing.
+            SameChart.Learn(_preparedCharts);
             ForgetPreview();
             // The merge is in from here on. A failed write while settling the coins must not be
             // reported as "nothing changed": the next coin read settles them again (R-D-g3).
@@ -226,6 +237,7 @@ namespace OpenSekai.App.Library
             _preview = null;
             _preparedHistory = null;
             _preparedSummaries = null;
+            _preparedCharts = null;
         }
 
         private static void DiscardDirectory(string directory)

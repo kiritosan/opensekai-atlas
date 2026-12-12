@@ -517,26 +517,34 @@ namespace OpenSekai.Tests.EditMode
         {
             Directory.CreateDirectory(_root);
             var pack = await _store.ImportAsync(MixedPack());
-            // 2800² RGBA is just under one category's 32 MB; three fit in the 96 MB total, four do not (X-C4).
+            // 2800² RGBA is just under one category's 32 MB; six fit in the 192 MB total, seven do not (X-C4).
             var configuration = new MaterialPackConfiguration();
             var categories = new (string group, MaterialGroupSelection selection)[]
             {
-                ("numbers", configuration.Combo), ("labels", configuration.Judgment), ("effects", configuration.HitFx), ("keys", configuration.Notes)
+                ("numbers", configuration.Combo), ("labels", configuration.Judgment), ("effects", configuration.HitFx), ("keys", configuration.Notes),
+                ("track", configuration.Lane), ("overlay", configuration.Hud), ("results", configuration.ResultFx)
             };
             for (int i = 0; i < categories.Length; i++)
             {
                 foreach (var sprite in pack.Groups.Single(g => g.Id == categories[i].group).Sprites.Values)
                 {
+                    string hash = new string((char)('a' + i), 64);
+                    foreach (var layer in sprite.Layers ?? Array.Empty<MaterialEffectLayer>())
+                    {
+                        layer.Width = layer.Height = 2800;
+                        layer.Hash = hash;
+                    }
+
                     if (sprite.File == null) continue;
                     sprite.Width = sprite.Height = 2800;
-                    sprite.Hash = new string((char)('a' + i), 64);
+                    sprite.Hash = hash;
                 }
             }
-            for (int i = 0; i < 3; i++) categories[i].selection.Groups.Add(pack.GroupReference(categories[i].group));
+            for (int i = 0; i < 6; i++) categories[i].selection.Groups.Add(pack.GroupReference(categories[i].group));
             Assert.DoesNotThrow(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root));
-            configuration.Notes.Groups.Add(pack.GroupReference("keys"));
+            configuration.ResultFx.Groups.Add(pack.GroupReference("results"));
             Assert.That(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root),
-                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("合计"));
+                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("合计 209.4 MB，上限 192 MB"));
         }
 
         [Test]

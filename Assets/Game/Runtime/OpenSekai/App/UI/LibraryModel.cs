@@ -16,6 +16,12 @@ namespace OpenSekai.App.UI
         Charter
     }
 
+    internal enum LibrarySortDirection
+    {
+        Ascending,
+        Descending
+    }
+
     internal enum LibraryGroupKey
     {
         None,
@@ -95,6 +101,16 @@ namespace OpenSekai.App.UI
         private const string CLEAR_FAILED = "未通关";
         private const string CLEAR_UNPLAYED = "未游玩";
 
+        /// <summary>Stands in for everything about the 随机 entry.</summary>
+        internal const string UNKNOWN = "???";
+
+        /// <summary>
+        /// The 随机 entry at the end of the library's list. It is no package (it has no entry): its details are
+        /// all question marks, and starting it plays a song drawn from the list.
+        /// </summary>
+        internal static readonly SongPackageItem Random =
+            new SongPackageItem(null, default, true, true, true, false, default);
+
         private static readonly string[] _difficultyOrder = { "EASY", "NORMAL", "HARD", "EXPERT", "MASTER", "APPEND" };
         private static readonly string[] _levelOrder = { LEVEL_LOW, LEVEL_MID, LEVEL_HIGH, LEVEL_NONE };
         private static readonly string[] _rankOrder = { ChartRankLookup.RANKED, ChartRankLookup.UNRANKED, ChartRankLookup.PENDING };
@@ -118,7 +134,17 @@ namespace OpenSekai.App.UI
             LibraryGroupKey.Charter, LibraryGroupKey.Singer, LibraryGroupKey.ClearStatus, LibraryGroupKey.RankStatus
         };
 
+        private readonly Dictionary<LibrarySortKey, LibrarySortDirection> _directions =
+            new Dictionary<LibrarySortKey, LibrarySortDirection>();
+
         internal LibrarySortKey SortKey { get; set; } = LibrarySortKey.Title;
+
+        /// <summary>The way the current key sorts. Every key keeps its own.</summary>
+        internal LibrarySortDirection SortDirection
+        {
+            get => DirectionOf(SortKey);
+            set => SetDirection(SortKey, value);
+        }
 
         internal LibraryGroupKey GroupKey { get; private set; } = LibraryGroupKey.None;
 
@@ -133,6 +159,17 @@ namespace OpenSekai.App.UI
             GroupKey = key;
             SelectedGroup = null;
         }
+
+        internal LibrarySortDirection DirectionOf(LibrarySortKey key) =>
+            _directions.TryGetValue(key, out LibrarySortDirection direction) ? direction : DefaultDirection(key);
+
+        internal void SetDirection(LibrarySortKey key, LibrarySortDirection direction) => _directions[key] = direction;
+
+        /// <summary>Names start at A; levels, scores and times start at the highest and the latest.</summary>
+        private static LibrarySortDirection DefaultDirection(LibrarySortKey key) =>
+            key == LibrarySortKey.Title || key == LibrarySortKey.Charter
+                ? LibrarySortDirection.Ascending
+                : LibrarySortDirection.Descending;
 
         internal static string Label(LibrarySortKey key)
         {
@@ -202,8 +239,15 @@ namespace OpenSekai.App.UI
             return new LibraryListing(items.Count, matches.Count, groups, selectedGroup, visible);
         }
 
+        internal static bool IsRandom(SongPackageItem item) => ReferenceEquals(item, Random);
+
         internal static string BuildTitle(SongPackageItem item)
         {
+            if (IsRandom(item))
+            {
+                return "随机";
+            }
+
             SongPackageManifest manifest = item.Entry?.Manifest;
             if (manifest == null)
             {
@@ -215,6 +259,11 @@ namespace OpenSekai.App.UI
         /// <summary>Second line of a row: who sings and who charted, or what is missing.</summary>
         internal static string BuildMeta(SongPackageItem item)
         {
+            if (IsRandom(item))
+            {
+                return UNKNOWN + " · 谱面作者 " + UNKNOWN;
+            }
+
             if (!IsPlayable(item))
             {
                 return item.StatusText + "，无法演奏";
@@ -241,6 +290,11 @@ namespace OpenSekai.App.UI
 
         internal static string DifficultyLabel(SongPackageItem item)
         {
+            if (IsRandom(item))
+            {
+                return UNKNOWN;
+            }
+
             string type = item.Entry?.Manifest?.musicDifficultyType;
             return string.IsNullOrWhiteSpace(type) ? UNKNOWN_DIFFICULTY : type.ToUpperInvariant();
         }
@@ -248,6 +302,13 @@ namespace OpenSekai.App.UI
         internal static int PlayLevelOf(SongPackageItem item)
         {
             return item?.Entry?.Manifest != null ? item.Entry.Manifest.playLevel : 0;
+        }
+
+        /// <summary>The level as a cell shows it.</summary>
+        internal static string LevelLabel(SongPackageItem item)
+        {
+            int level = PlayLevelOf(item);
+            return IsRandom(item) ? "??" : level > 0 ? level.ToString() : "—";
         }
 
         /// <summary>Short clear badge for a cell: AP, FC or nothing.</summary>
@@ -414,40 +475,70 @@ namespace OpenSekai.App.UI
             }
         }
 
+        /// <summary>
+        /// Packages without a value for the key (never played, no level, no charter) come last either way,
+        /// and packages that tie on the key are in title order either way.
+        /// </summary>
         private int Compare(
             SongPackageItem a, SongPackageItem b,
             IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
         {
+            bool hasA = HasSortValue(a, history);
+            bool hasB = HasSortValue(b, history);
+            if (hasA != hasB)
+            {
+                return hasA ? -1 : 1;
+            }
+
             int result = 0;
+            if (hasA)
+            {
+                result = SortDirection == LibrarySortDirection.Ascending
+                    ? CompareAscending(a, b, history)
+                    : CompareAscending(b, a, history);
+            }
+
+            return result != 0 ? result : CompareTitles(a, b);
+        }
+
+        private bool HasSortValue(
+            SongPackageItem item, IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
+        {
+            switch (SortKey)
+            {
+                case LibrarySortKey.Level: return PlayLevelOf(item) > 0;
+                case LibrarySortKey.RecentlyPlayed: return LastPlayedOf(item, history).Length > 0;
+                case LibrarySortKey.BestScore: return BestScoreOf(item, history) >= 0;
+                case LibrarySortKey.Charter: return CharterOf(item).Length > 0;
+                default: return true;
+            }
+        }
+
+        private int CompareAscending(
+            SongPackageItem a, SongPackageItem b,
+            IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
+        {
             switch (SortKey)
             {
                 case LibrarySortKey.Level:
-                    result = PlayLevelOf(b).CompareTo(PlayLevelOf(a));
-                    break;
+                    return PlayLevelOf(a).CompareTo(PlayLevelOf(b));
                 case LibrarySortKey.RecentlyPlayed:
-                    result = string.CompareOrdinal(LastPlayedOf(b, history), LastPlayedOf(a, history));
-                    break;
+                    return string.CompareOrdinal(LastPlayedOf(a, history), LastPlayedOf(b, history));
                 case LibrarySortKey.Imported:
-                    result = b.ImportedAt.CompareTo(a.ImportedAt);
-                    break;
+                    return a.ImportedAt.CompareTo(b.ImportedAt);
                 case LibrarySortKey.BestScore:
-                    result = BestScoreOf(b, history).CompareTo(BestScoreOf(a, history));
-                    break;
+                    return BestScoreOf(a, history).CompareTo(BestScoreOf(b, history));
                 case LibrarySortKey.Charter:
-                    result = CompareGroupNames(CharterOf(a), CharterOf(b), Array.Empty<string>());
-                    break;
+                    return string.Compare(CharterOf(a), CharterOf(b), StringComparison.CurrentCulture);
+                default:
+                    return CompareTitles(a, b);
             }
-
-            return result != 0
-                ? result
-                : string.Compare(BuildTitle(a), BuildTitle(b), StringComparison.CurrentCulture);
         }
 
-        private static string CharterOf(SongPackageItem item)
-        {
-            string charter = item.Entry?.Manifest?.userName;
-            return string.IsNullOrWhiteSpace(charter) ? UNSET_FIELD : charter.Trim();
-        }
+        private static int CompareTitles(SongPackageItem a, SongPackageItem b) =>
+            string.Compare(BuildTitle(a), BuildTitle(b), StringComparison.CurrentCulture);
+
+        private static string CharterOf(SongPackageItem item) => item.Entry?.Manifest?.userName?.Trim() ?? string.Empty;
 
         private static string LastPlayedOf(
             SongPackageItem item, IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Newtonsoft.Json;
@@ -101,11 +102,12 @@ namespace OpenSekai.App.Library
             if (!removed) throw new InvalidOperationException("The selected run no longer exists.");
         }
 
-        private static (RankingHistory, PlayHistorySummaryCache) IndexHistory(string path)
+        // Also runs on the worker that prepares a backup's preview, so nothing here may teach SameChart.
+        private static (RankingHistory, PlayHistorySummaryCache) IndexHistory(string path, IReadOnlyDictionary<string, string> incomingCharts = null)
         {
             var summaries = new PlayHistorySummaryCache();
-            summaries.Reload(path);
-            var history = new RankingHistory(path, summaries);
+            summaries.Prepare(path, incomingCharts);
+            var history = new RankingHistory(path, summaries) { IncomingCharts = incomingCharts };
             history.Read();
             return (history, summaries);
         }

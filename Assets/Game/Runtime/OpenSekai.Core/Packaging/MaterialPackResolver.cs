@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 
@@ -107,9 +108,14 @@ namespace OpenSekai.MaterialPacks
 
         /// <summary>
         /// Decoded RGBA32 bytes the image categories of one configuration may take together: each is
-        /// decoded on its own, so nine categories at their own budget alone came to 288 MB (X-C4).
+        /// decoded on its own, so eight categories at their own budget alone came to 256 MB (X-C4). All of it is
+        /// held for the whole live; six full categories fit. Not yet measured on a phone with 2 to 3 GB of memory.
         /// </summary>
-        public const int MAX_TOTAL_TEXTURE_BYTES = 96 * 1024 * 1024;
+        public const int MAX_TOTAL_TEXTURE_BYTES = 192 * 1024 * 1024;
+
+        /// <summary>For messages; rounded up, so that a size just past a budget never reads as the budget.</summary>
+        private static string Megabytes(long bytes) =>
+            (Math.Ceiling(bytes / (1024.0 * 1024.0) * 10.0) / 10.0).ToString("0.#", CultureInfo.InvariantCulture) + " MB";
 
         public static List<MaterialAudioBinding> Resolve(IEnumerable<InstalledMaterialPack> packs, MaterialAudioSelection selection, string installedRoot) =>
             Resolve(packs, selection, installedRoot, null);
@@ -142,7 +148,7 @@ namespace OpenSekai.MaterialPacks
                 if (decoded.Add((media.Hash, media.Start, media.End))) bytes += (long)(media.End - media.Start) * media.Channels * 4;
                 if (MaterialPackAudio.AlsoUsesOneShot(binding.Slot) && decoded.Add((media.Hash, 0, media.Frames)))
                     bytes += (long)media.Frames * media.Channels * 4;
-                if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException($"{binding.Slot}：选中 PCM 数据 {bytes} 字节，预算 {MAX_DECODED_BYTES} 字节。");
+                if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException($"{binding.Slot}：所选音效解码后共 {Megabytes(bytes)}，上限 {Megabytes(MAX_DECODED_BYTES)}。");
             }
             return bindings;
         }
@@ -210,7 +216,7 @@ namespace OpenSekai.MaterialPacks
         private static void CheckTextureBudget(string category, IEnumerable<MaterialSpriteBinding> images)
         {
             long bytes = TextureBytes(images);
-            if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException($"{category} 纹理需要 {bytes} 字节，预算 {MAX_DECODED_BYTES} 字节。");
+            if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException($"{category} 所选图片解码后共 {Megabytes(bytes)}，上限 {Megabytes(MAX_DECODED_BYTES)}。");
         }
 
         /// <summary>
@@ -247,7 +253,7 @@ namespace OpenSekai.MaterialPacks
                         ? HudTextureBytes(bindings)
                         : TextureBytes(bindings.Where(b => b.Source != null).SelectMany(b => b.Images()));
             if (total > MAX_TOTAL_TEXTURE_BYTES)
-                throw new InvalidDataException($"所选资源的纹理合计需要 {total} 字节，预算 {MAX_TOTAL_TEXTURE_BYTES} 字节。");
+                throw new InvalidDataException($"各类别所选图片解码后合计 {Megabytes(total)}，上限 {Megabytes(MAX_TOTAL_TEXTURE_BYTES)}。");
         }
 
         private static List<TBinding> ResolveSlots<TMedia, TBinding>(IEnumerable<InstalledMaterialPack> packs,

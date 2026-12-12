@@ -92,7 +92,7 @@
 | 商店：上架、名称与配色、兑换卡的「使用 / 换回默认」、商品格的「使用中」、商品画面 | `ShopCatalog`、`ShopCopy.Background`、`ShopScreen.ToggleUse`、`ShopPurchasePanel`、`ShopTile`、`ShopPreview.DrawStageMark` |
 
 - 四个背景共用一张着色器，按 `_StageMode` 分支。它画在封面场景里原来显示 `default.png` 的那张精灵上，所以坐标系就是 `default.png` 的（2048 × 2048，消失点在 (1024, 516)），和轨道、封面卡的对齐关系不用再量一遍，封面卡照常叠在上面。
-- 动态背景每帧把自己的时钟（`Background2DView.Update` 里按未缩放的帧时间累加，单帧最多 0.1 秒）写进 `_StageTime`，由封面相机重画进 `BackgroundTexture`。同一音乐时刻的截图里背景帧因此不固定。关掉「背景动态」的只画一次，时间停在 `LiveStages.STILL_TIME`。
+- 动态背景每帧把自己的时钟（`Background2DView.Update` 里按未缩放的帧时间累加，单帧最多 0.1 秒）写进 `_StageTime`，由当前场景的相机重画进 `BackgroundTexture`：内置场景是封面相机，资源包场景是它自己克隆的那台（`Background2DView.SceneCamera`），滚动期间常开，暂停时关掉。同一音乐时刻的截图里背景帧因此不固定。关掉「背景动态」的只画一次，时间停在 `LiveStages.STILL_TIME`。
 - 隧道和回廊的框按透视排布：第 k 个框的半径是 `REACH / (k − 时间 × SPEED)`。`REACH` 决定同屏有几个框，`SPEED` 决定每秒过几个；现在一个框从封面卡走到屏幕边约三秒。
 - 背景的优先级：2DMV 视频（资源包背景填了 `preferVideo: false` 时不播）> 场景。场景是资源包背景的图层，没有就是内置封面场景。选用的商店背景只换掉场景的**最底层**：内置场景里换掉默认背景图；资源包背景里换掉第一层（是普通图时），封面、封面框等其余图层照常叠在上面。资源包第一层是封面时不替换，商店背景垫在所有图层下面。
 - 商店背景在资源包场景里按内置默认背景的位置和大小画（`LiveStageFloor`），不按资源包第一层的布局，这样它的透视仍对着轨道的消失点。
@@ -122,6 +122,7 @@
 - 导入用 `Tools/import-all-art.ps1`；`default.png` 在 AssetBundle 里，导入后要在编辑器里重建资源包才看得到。
 - 商店用 `Tools/capture-screens.ps1 -ShopPage` 拍，其中 `shop-listed-backgrounds`、`shop-in-use`、`shop-card-in-use` 三张是背景的。
 - 实机画面用 `Tools/capture-screens.ps1 -Live <秒> -Package baseline_tap` 拍。要看某个商店背景，先把 `LiveSettingData.LiveBackgroundId` 设成它的 id。截图按编辑器当前的资源包设置拍：背景和 HUD 两类如果选了资源包，拍到的就不是内置素材。
+- 改动态背景的渲染或相机后跑 PlayMode 的 `MaterialPackBackgroundTests`。`MovingStageRedrawsTheBackgroundUntilPaused` 比较两个时刻的像素，有无资源包背景各一遍；只看 `_StageTime` 查不出画面停住（1.1.4 就是这样漏掉的）。
 
 ## 相关文档
 

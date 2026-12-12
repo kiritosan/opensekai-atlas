@@ -31,7 +31,7 @@ namespace OpenSekai.EditorTools
 
         public static void PerformBuild()
         {
-            // The file carries its version, as the release asset does: OpenSekaiAtlas-v1.1.4.apk.
+            // The file carries its version, as the release asset does: OpenSekaiAtlas-v1.1.5.apk.
             string version = PlayerSettings.bundleVersion;
             OpenSekaiAssetBundleBuildPipeline.BuildForTarget(BuildTarget.Android, true);
             Build(BuildTarget.Android, ResolveOutputPath($"Builds/{version}/OpenSekaiAtlas-v{version}.apk"));

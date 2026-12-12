@@ -86,8 +86,10 @@ namespace OpenSekai.App.UI
         private int _commentPage;
         private string _commentCursor;
         private bool _commentsMore;
+        private int _commentCount;
         private Button _commentsMoreButton;
         private int _board = -1;
+        private bool _recordsStarted;
         private int _recordPage;
         private string _recordCursor;
         private bool _recordsMore;
@@ -97,6 +99,16 @@ namespace OpenSekai.App.UI
 
         /// <summary>Each leaderboard's first page as shown, for this level page's life.</summary>
         private readonly Dictionary<string, KeptRecords> _firstRecords = new Dictionary<string, KeptRecords>(StringComparer.Ordinal);
+
+        /// <summary>Why a leaderboard's first page could not be read, until 重试 or a refresh asks for it again.</summary>
+        private readonly Dictionary<string, string> _recordErrors = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>The first pages on their way, by leaderboard. They are read to their end whichever leaderboard is shown.</summary>
+        private readonly Dictionary<string, UniTaskCompletionSource<KeptRecords>> _firstReads =
+            new Dictionary<string, UniTaskCompletionSource<KeptRecords>>(StringComparer.Ordinal);
+
+        /// <summary>Ends <see cref="_firstReads"/> with the page.</summary>
+        private readonly CancellationTokenSource _closed = new CancellationTokenSource();
 
         internal SonolusLevelPage(ServerScreen screen, SonolusSession session, SonolusLevel level,
             Func<string, CancellationToken, UniTask<SonolusLevelDetails>> getDetails = null) : base(screen, "SonolusLevel")
@@ -257,6 +269,9 @@ namespace OpenSekai.App.UI
 
         internal bool HasDetails => _details != null;
 
+        /// <summary>Leaderboards whose first page is kept.</summary>
+        internal int KeptBoards => _firstRecords.Count;
+
         internal bool IsTabLoaded => _tab == 0 || (_tab == 1 ? _commentLoad == null : _recordLoad == null);
 
         internal void ShowTab(int index) => SelectTab(index, false);
@@ -305,6 +320,8 @@ namespace OpenSekai.App.UI
             Cancel(ref _install);
             Cancel(ref _commentLoad);
             Cancel(ref _recordLoad);
+            _closed.Cancel();
+            _closed.Dispose();
             _mismatch?.Dispose();
             _detailStatus.Dispose();
             _commentsStatus.Dispose();
@@ -444,7 +461,9 @@ namespace OpenSekai.App.UI
         /// would only ask for them again, and one soon after the last waits (<see cref="SonolusSession.CanRefresh"/>).</summary>
         private void RefreshDetails()
         {
-            if (_detailLoad == null && MayRefresh(_session, DetailsList)) LoadDetails(_refreshDetails);
+            if (_detailLoad != null || !MayRefresh(_session, DetailsList)) return;
+            if (_details != null) ShowRefreshing();
+            LoadDetails(_refreshDetails);
         }
 
         /// <summary>After a failure: asks again at once, with no wait.</summary>
@@ -484,6 +503,8 @@ namespace OpenSekai.App.UI
                 await Screen.Installer.CheckLegacyInstallationAsync(_session.Address, details.Level, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 Release(ref _detailLoad);
+                bool first = _details == null;
+                string board = ShownBoard;
                 _details = details;
                 _detailStatus.Hide();
                 // Only a new address restarts the cover: a changed declaration alone would abort the
@@ -492,17 +513,19 @@ namespace OpenSekai.App.UI
                 ShowLevel(details.Level);
                 TryAutoPreview();
                 ShowDescription();
+                KeepBoard(board);
                 SetupBoards();
                 if (coverChanged || !_cover.enabled)
                 {
                     LoadCover();
                 }
 
-                if (_tab == 1)
+                // A tab picked before there were details starts now. Refreshed details start nothing more.
+                if (first && _tab == 1)
                 {
                     StartComments();
                 }
-                else if (_tab == 2)
+                else if (first && _tab == 2)
                 {
                     StartRecords();
                 }
@@ -521,9 +544,9 @@ namespace OpenSekai.App.UI
                     ShowDetailStatus();
                     UpdateActions();
                 }
-                else
+                else if (_presented)
                 {
-                    Screen.ShowToast(message);
+                    ShowRefreshFailed(message);
                 }
             }
         }
@@ -982,12 +1005,27 @@ namespace OpenSekai.App.UI
             }
         }
 
-        /// <summary>Pulling the 评论 tab down: the comments again from the first page, unless a page is on its way.</summary>
+        /// <summary>
+        /// Pulling the 社区 tab down: the comments again from the first page, unless a page is on its way. Those on screen
+        /// stay until the new ones come, and for good when that fails.
+        /// </summary>
         private void RefreshComments()
         {
             if (_details == null || !_commentsStarted || _commentLoad != null || !MayRefresh(_session, CommentsList)) return;
+            if (_commentPage == 0 || !_details.HasCommunity)
+            {
+                RestartComments();
+                return;
+            }
+
+            ShowRefreshing();
+            _session.MarkAsked(CommentsList);
+            LoadComments(true);
+        }
+
+        private void RestartComments()
+        {
             _commentsStarted = false;
-            _commentsMoreButton = null;
             StartComments();
         }
 
@@ -999,36 +1037,49 @@ namespace OpenSekai.App.UI
             }
 
             _commentsStarted = true;
+            _commentPage = 0;
+            _commentCursor = null;
+            _commentCount = 0;
+            _commentsMoreButton = null;
+            Clear(_commentsContent);
             if (!_details.HasCommunity)
             {
                 _commentsStatus.ShowMessage("该谱面没有开放社区");
                 return;
             }
 
-            _commentPage = 0;
-            _commentCursor = null;
-            _commentsMore = true;
-            Clear(_commentsContent);
             _commentsStatus.ShowLoading("正在加载评论…");
             _session.MarkAsked(CommentsList);
-            LoadComments();
+            LoadComments(false);
         }
 
-        private void LoadComments()
+        /// <param name="refresh">The first page again, in place of what is shown; otherwise the next page, after it.</param>
+        private void LoadComments(bool refresh)
         {
             Cancel(ref _commentLoad);
             _commentLoad = new CancellationTokenSource();
-            LoadCommentsAsync(_commentLoad.Token).Forget();
+            LoadCommentsAsync(refresh, _commentLoad.Token).Forget();
         }
 
-        private async UniTaskVoid LoadCommentsAsync(CancellationToken cancellationToken)
+        private async UniTaskVoid LoadCommentsAsync(bool refresh, CancellationToken cancellationToken)
         {
+            int index = refresh ? 0 : _commentPage;
+            string cursor = refresh ? null : _commentCursor;
             SetMoreButton(_commentsMoreButton, "加载中…", false);
             try
             {
-                SonolusPage<SonolusComment> page = await _session.Client.ListCommentsAsync(_level.Name, _commentPage, _commentCursor, cancellationToken);
-                _commentLoad?.Dispose();
-                _commentLoad = null;
+                SonolusPage<SonolusComment> page = await _session.Client.ListCommentsAsync(_level.Name, index, cursor, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                Release(ref _commentLoad);
+                if (refresh)
+                {
+                    Clear(_commentsContent);
+                    _commentsMoreButton = null;
+                    _commentCount = 0;
+                    _commentsScroll.StopMovement();
+                    _commentsScroll.verticalNormalizedPosition = 1f;
+                }
+
                 if (_commentsMoreButton != null)
                 {
                     UnityEngine.Object.Destroy(_commentsMoreButton.transform.parent.gameObject);
@@ -1041,12 +1092,12 @@ namespace OpenSekai.App.UI
                 }
 
                 // Each page is a tap, yet rows still end: at a cursor that does not move or past the row limit (P2-11).
-                _commentsMore = page.Items.Count > 0 && page.HasMoreAfter(_commentPage)
-                    && !(page.UsesCursor && string.Equals(page.Cursor, _commentCursor, StringComparison.Ordinal))
-                    && _commentsContent.childCount < SonolusLimits.DETAIL_ROWS;
+                _commentsMore = page.Items.Count > 0 && page.HasMoreAfter(index)
+                    && !(page.UsesCursor && string.Equals(page.Cursor, cursor, StringComparison.Ordinal))
+                    && _commentCount < SonolusLimits.DETAIL_ROWS;
                 _commentCursor = page.UsesCursor ? page.Cursor : null;
-                _commentPage++;
-                if (_commentsContent.childCount == 0)
+                _commentPage = index + 1;
+                if (_commentCount == 0)
                 {
                     _commentsStatus.ShowMessage("还没有评论");
                 }
@@ -1057,7 +1108,7 @@ namespace OpenSekai.App.UI
 
                 if (_commentsMore)
                 {
-                    _commentsMoreButton = AddMoreButton(_commentsContent, LoadComments);
+                    _commentsMoreButton = AddMoreButton(_commentsContent, () => LoadComments(false));
                 }
             }
             catch (OperationCanceledException)
@@ -1065,16 +1116,18 @@ namespace OpenSekai.App.UI
             }
             catch (Exception exception)
             {
-                _commentLoad?.Dispose();
-                _commentLoad = null;
+                if (cancellationToken.IsCancellationRequested) return;
+                Release(ref _commentLoad);
                 string message = SonolusException.MessageOf(exception);
-                if (_commentsContent.childCount == 0)
+                if (refresh)
                 {
-                    _commentsStatus.ShowError(message, () =>
-                    {
-                        _commentsStarted = false;
-                        StartComments();
-                    });
+                    SetMoreButton(_commentsMoreButton, "加载更多", true);
+                    // On another tab it would read as that tab's failure.
+                    if (_presented && _tab == 1) ShowRefreshFailed(message);
+                }
+                else if (_commentPage == 0)
+                {
+                    _commentsStatus.ShowError(message, RestartComments);
                 }
                 else
                 {
@@ -1086,6 +1139,7 @@ namespace OpenSekai.App.UI
 
         private void AddComment(SonolusComment comment)
         {
+            _commentCount++;
             RectTransform item = LibraryUi.CreateRect("Comment", _commentsContent);
             var layout = item.gameObject.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(24, 24, 18, 20);
@@ -1111,6 +1165,58 @@ namespace OpenSekai.App.UI
             ServerWidgets.Paragraph(item, "Content", comment.Content, 21f, LibraryTheme.Colors.TextSecondary);
         }
 
+        /// <summary>The leaderboard picked, by name; null when the level has none.</summary>
+        private string ShownBoard =>
+            _details != null && _board >= 0 && _board < _details.Leaderboards.Count ? _details.Leaderboards[_board].Name : null;
+
+        /// <summary>
+        /// After the details were read again: the leaderboard on screen stays, with its rows and paging, wherever it stands
+        /// in the new list. One that is gone takes its rows along, and the first one left is read when the player asks for it.
+        /// </summary>
+        private void KeepBoard(string shown)
+        {
+            // Boards that come and go stay kept, but not without end when the server renames them at every refresh.
+            if (_firstRecords.Count > SonolusLimits.LEADERBOARDS) ForgetMissingBoards(_firstRecords);
+            if (_recordErrors.Count > SonolusLimits.LEADERBOARDS) ForgetMissingBoards(_recordErrors);
+            _board = 0;
+            for (int i = 0; shown != null && i < _details.Leaderboards.Count; i++)
+            {
+                if (string.Equals(_details.Leaderboards[i].Name, shown, StringComparison.Ordinal))
+                {
+                    _board = i;
+                    return;
+                }
+            }
+
+            if (!_recordsStarted) return;
+            ResetRecords();
+            if (_tab != 2) return;
+            string first = ShownBoard;
+            if (first == null || _firstRecords.ContainsKey(first) || _recordErrors.ContainsKey(first))
+            {
+                // Nothing to ask for.
+                StartRecords();
+            }
+            else
+            {
+                _recordsStatus.ShowError("榜单有变化。", StartRecords, "查看");
+            }
+        }
+
+        private void ForgetMissingBoards<T>(Dictionary<string, T> kept)
+        {
+            foreach (string name in new List<string>(kept.Keys))
+            {
+                bool listed = false;
+                foreach (SonolusLeaderboard board in _details.Leaderboards)
+                {
+                    listed |= string.Equals(board.Name, name, StringComparison.Ordinal);
+                }
+
+                if (!listed) kept.Remove(name);
+            }
+        }
+
         private void SetupBoards()
         {
             IReadOnlyList<SonolusLeaderboard> boards = _details?.Leaderboards;
@@ -1127,11 +1233,6 @@ namespace OpenSekai.App.UI
                 titles.Add(SonolusText.Localize(board.Title, _session.Address));
             }
 
-            if (_board < 0 || _board >= boards.Count)
-            {
-                _board = 0;
-            }
-
             _boardDropdown.SetOptions(titles, _board, SelectBoard);
             _boardDropdown.SetAccent(_accent);
         }
@@ -1143,33 +1244,69 @@ namespace OpenSekai.App.UI
             {
                 _board = index;
                 SetupBoards();
-                RestartRecords();
+                ResetRecords();
+                StartRecords();
             }
         }
 
         /// <summary>
-        /// Pulling the 排行榜 tab down: the shown leaderboard again from the first page, unless a page is on its way. The
-        /// first pages kept for the other leaderboards are dropped too, so each is read again when picked.
+        /// Pulling the 排行榜 tab down: the shown leaderboard again from the first page, unless a page is on its way. Its
+        /// rows stay until the new ones come, and for good when that fails; the other leaderboards' first pages stay kept.
         /// </summary>
         private void RefreshRecords()
         {
-            if (_details == null || _recordLoad != null || !MayRefresh(_session, RecordsList)) return;
-            _firstRecords.Clear();
-            RestartRecords();
+            if (ShownBoard == null || _recordLoad != null || !MayRefresh(_session, RecordsList)) return;
+            if (_recordPage == 0)
+            {
+                RestartRecords();
+                return;
+            }
+
+            ShowRefreshing();
+            LoadRecords(true);
         }
 
+        /// <summary>
+        /// Opening the tab, or picking a leaderboard: shows what is known of it, and asks only when nothing is. A first page
+        /// that failed shows its error again; 重试 and a refresh ask again (<see cref="RestartRecords"/>).
+        /// </summary>
         private void StartRecords()
         {
-            if (_recordLoad != null || _recordCount > 0 || _recordPage > 0)
+            if (_recordsStarted)
             {
                 return;
             }
 
-            RestartRecords();
+            _recordsStarted = true;
+            string board = ShownBoard;
+            if (board == null)
+            {
+                _recordsStatus.ShowMessage("该谱面没有排行榜");
+                return;
+            }
+
+            if (_recordErrors.TryGetValue(board, out string error))
+            {
+                _recordsStatus.ShowError(error, RestartRecords);
+                return;
+            }
+
+            _recordsStatus.ShowLoading("正在加载排行榜…");
+            LoadRecords(false);
         }
 
         private void RestartRecords()
         {
+            string board = ShownBoard;
+            if (board != null) _recordErrors.Remove(board);
+            ResetRecords();
+            StartRecords();
+        }
+
+        /// <summary>Takes the rows off the tab and stops what was loading into them; a first page is still read and kept.</summary>
+        private void ResetRecords()
+        {
+            _recordsStarted = false;
             Cancel(ref _recordLoad);
             Clear(_recordsContent);
             _recordsMoreButton = null;
@@ -1177,55 +1314,54 @@ namespace OpenSekai.App.UI
             _recordCursor = null;
             _recordCount = 0;
             _boardInfo.text = string.Empty;
-            if (_details.Leaderboards.Count == 0)
-            {
-                _recordsStatus.ShowMessage("该谱面没有排行榜");
-                return;
-            }
-
-            _recordsStatus.ShowLoading("正在加载排行榜…");
-            _session.MarkAsked(RecordsList);
-            LoadRecords();
         }
 
-        private void LoadRecords()
+        /// <param name="refresh">The first page again, in place of what is shown; otherwise the next page, after it.</param>
+        private void LoadRecords(bool refresh)
         {
             Cancel(ref _recordLoad);
             _recordLoad = new CancellationTokenSource();
-            LoadRecordsAsync(_details.Leaderboards[_board].Name, _recordLoad.Token).Forget();
+            LoadRecordsAsync(ShownBoard, refresh, _recordLoad.Token).Forget();
         }
 
-        private async UniTaskVoid LoadRecordsAsync(string board, CancellationToken cancellationToken)
+        private async UniTaskVoid LoadRecordsAsync(string board, bool refresh, CancellationToken cancellationToken)
         {
+            int index = refresh ? 0 : _recordPage;
+            string cursor = refresh ? null : _recordCursor;
             SetMoreButton(_recordsMoreButton, "加载中…", false);
             try
             {
                 SonolusPage<SonolusRecord> page;
                 IReadOnlyList<SonolusRecord> records;
-                if (_recordPage == 0 && _firstRecords.TryGetValue(board, out KeptRecords kept))
+                if (index == 0)
                 {
                     // Switching back to a leaderboard shows what it showed, empty or not, without asking again (P3-22).
-                    page = kept.Page;
-                    records = kept.Records;
+                    if (refresh || !_firstRecords.TryGetValue(board, out KeptRecords first))
+                    {
+                        first = await ReadFirstRecordsAsync(board).AttachExternalCancellation(cancellationToken);
+                    }
+
+                    page = first.Page;
+                    records = first.Records;
                 }
                 else
                 {
-                    page = await _session.Client.ListRecordsAsync(_level.Name, board, _recordPage, _recordCursor, cancellationToken);
+                    page = await _session.Client.ListRecordsAsync(_level.Name, board, index, cursor, cancellationToken);
                     records = page.Items;
-                    if (records.Count == 0 && _recordPage == 0)
-                    {
-                        // Some servers only fill the leaderboard's top records: for them this is the only source.
-                        records = await _session.Client.GetTopRecordsAsync(_level.Name, board, cancellationToken);
-                    }
-
-                    if (_recordPage == 0)
-                    {
-                        _firstRecords[board] = new KeptRecords(page, records);
-                    }
                 }
 
-                _recordLoad?.Dispose();
-                _recordLoad = null;
+                cancellationToken.ThrowIfCancellationRequested();
+
+                Release(ref _recordLoad);
+                if (refresh)
+                {
+                    Clear(_recordsContent);
+                    _recordsMoreButton = null;
+                    _recordCount = 0;
+                    _recordsScroll.StopMovement();
+                    _recordsScroll.verticalNormalizedPosition = 1f;
+                }
+
                 if (_recordsMoreButton != null)
                 {
                     UnityEngine.Object.Destroy(_recordsMoreButton.transform.parent.gameObject);
@@ -1237,11 +1373,11 @@ namespace OpenSekai.App.UI
                     AddRecord(record);
                 }
 
-                _recordsMore = page.Items.Count > 0 && page.HasMoreAfter(_recordPage)
-                    && !(page.UsesCursor && string.Equals(page.Cursor, _recordCursor, StringComparison.Ordinal))
+                _recordsMore = page.Items.Count > 0 && page.HasMoreAfter(index)
+                    && !(page.UsesCursor && string.Equals(page.Cursor, cursor, StringComparison.Ordinal))
                     && _recordCount < SonolusLimits.DETAIL_ROWS;
                 _recordCursor = page.UsesCursor ? page.Cursor : null;
-                _recordPage++;
+                _recordPage = index + 1;
                 _boardInfo.text = _recordCount > 0
                     ? _recordCount + " 条记录" + (page.PageCount > 0 ? "  ·  共 " + page.PageCount + " 页" : string.Empty)
                     : string.Empty;
@@ -1256,7 +1392,7 @@ namespace OpenSekai.App.UI
 
                 if (_recordsMore)
                 {
-                    _recordsMoreButton = AddMoreButton(_recordsContent, LoadRecords);
+                    _recordsMoreButton = AddMoreButton(_recordsContent, () => LoadRecords(false));
                 }
             }
             catch (OperationCanceledException)
@@ -1264,17 +1400,71 @@ namespace OpenSekai.App.UI
             }
             catch (Exception exception)
             {
-                _recordLoad?.Dispose();
-                _recordLoad = null;
+                if (cancellationToken.IsCancellationRequested) return;
+                Release(ref _recordLoad);
                 string message = SonolusException.MessageOf(exception);
-                if (_recordCount == 0)
+                if (refresh)
                 {
+                    SetMoreButton(_recordsMoreButton, "加载更多", true);
+                    if (_presented && _tab == 2) ShowRefreshFailed(message);
+                }
+                else if (_recordPage == 0)
+                {
+                    _recordErrors[board] = message;
                     _recordsStatus.ShowError(message, RestartRecords);
                 }
                 else
                 {
                     SetMoreButton(_recordsMoreButton, "重试", true);
                     Screen.ShowToast(message);
+                }
+            }
+        }
+
+        /// <summary>
+        /// A leaderboard's first page from the server, or the read of it already on its way. It is kept, or why it failed,
+        /// even when the player has gone to another leaderboard by then: coming back asks for nothing.
+        /// </summary>
+        private UniTask<KeptRecords> ReadFirstRecordsAsync(string board)
+        {
+            if (_firstReads.TryGetValue(board, out UniTaskCompletionSource<KeptRecords> started))
+            {
+                return started.Task;
+            }
+
+            var source = new UniTaskCompletionSource<KeptRecords>();
+            _firstReads[board] = source;
+            _session.MarkAsked(RecordsList);
+            ReadAsync(_closed.Token).Forget();
+            return source.Task;
+
+            async UniTaskVoid ReadAsync(CancellationToken closed)
+            {
+                try
+                {
+                    SonolusPage<SonolusRecord> page = await _session.Client.ListRecordsAsync(_level.Name, board, 0, null, closed);
+                    IReadOnlyList<SonolusRecord> records = page.Items;
+                    if (records.Count == 0)
+                    {
+                        // Some servers only fill the leaderboard's top records: for them this is the only source.
+                        records = await _session.Client.GetTopRecordsAsync(_level.Name, board, closed);
+                    }
+
+                    closed.ThrowIfCancellationRequested();
+                    var first = new KeptRecords(page, records);
+                    _firstRecords[board] = first;
+                    _firstReads.Remove(board);
+                    source.TrySetResult(first);
+                }
+                catch (Exception exception)
+                {
+                    _firstReads.Remove(board);
+                    if (!closed.IsCancellationRequested && !_firstRecords.ContainsKey(board))
+                    {
+                        _recordErrors[board] = SonolusException.MessageOf(exception);
+                    }
+
+                    source.TrySetException(exception);
                 }
             }
         }

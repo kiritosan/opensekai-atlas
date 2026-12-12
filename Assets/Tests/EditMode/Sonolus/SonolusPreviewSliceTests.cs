@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
@@ -39,6 +40,42 @@ namespace OpenSekai.Tests.EditMode.Sonolus
 
             // What came in so far, at the start of a larger buffer.
             Assert.That(SonolusPreviewSlice.Mp3Seconds(mpeg1, 3 * 417 + 10), Is.EqualTo(3 * 1152f / 44100).Within(1e-5));
+        }
+
+        // review-final L4: a cover in the tags can be longer than a chunk. Only a file that is still whole up to its cut is
+        // worth asking for the rest of.
+        [Test]
+        public void AFirstPartThatIsAllTagsHoldsNoAudio()
+        {
+            byte[] mp3 = new byte[300];
+            Encoding.ASCII.GetBytes("ID3").CopyTo(mp3, 0);
+            mp3[8] = 2;
+            mp3[9] = 34;
+            Assert.That(SonolusPreviewSlice.IsOnlyTags(mp3, 300, ".mp3"), Is.True, "a tag of 290 bytes after its 10-byte header");
+            mp3[9] = 33;
+            Assert.That(SonolusPreviewSlice.IsOnlyTags(mp3, 300, ".mp3"), Is.False);
+            Assert.That(SonolusPreviewSlice.IsOnlyTags(new byte[300], 300, ".mp3"), Is.False);
+
+            byte[] headers = Page(0, 30).Concat(Page(-1, 255 * 200)).ToArray();
+            byte[] audio = headers.Concat(Page(0, 40)).Concat(Page(1024, 100)).ToArray();
+            Assert.That(SonolusPreviewSlice.IsOnlyTags(headers, headers.Length, ".ogg"), Is.True);
+            Assert.That(SonolusPreviewSlice.IsOnlyTags(headers, 1000, ".ogg"), Is.True, "cut within a header page");
+            Assert.That(SonolusPreviewSlice.IsOnlyTags(audio, audio.Length - 1, ".ogg"), Is.True, "cut within the first page of audio");
+            Assert.That(SonolusPreviewSlice.IsOnlyTags(audio, audio.Length, ".ogg"), Is.False);
+            audio[Page(0, 30).Length] = 0;
+            Assert.That(SonolusPreviewSlice.IsOnlyTags(audio, audio.Length, ".ogg"), Is.False, "broken, not cut");
+            Assert.That(SonolusPreviewSlice.IsOnlyTags(Encoding.ASCII.GetBytes("RIFF1234WAVE"), 12, ".wav"), Is.False);
+
+            static byte[] Page(long granule, int length)
+            {
+                int segments = length / 255 + 1;
+                var page = new byte[27 + segments + length];
+                Encoding.ASCII.GetBytes("OggS").CopyTo(page, 0);
+                BitConverter.GetBytes(granule).CopyTo(page, 6);
+                page[26] = (byte)segments;
+                for (int i = 0; i < segments; i++) page[27 + i] = (byte)(i < segments - 1 ? 255 : length % 255);
+                return page;
+            }
         }
 
         [Test]

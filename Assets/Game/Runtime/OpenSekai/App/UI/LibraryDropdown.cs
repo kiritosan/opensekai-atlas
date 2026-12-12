@@ -22,10 +22,32 @@ namespace OpenSekai.App.UI
         private const float OPTION_SPACING = 2f;
         private const float MARK_SIZE = 22f;
 
+        // The direction switch above the options, and the hairline between them.
+        private const float SWITCH_HEIGHT = 52f;
+        private const float SWITCH_INSET = 4f;
+        private const float SWITCH_GAP = 8f;
+        private const float SEGMENT_WIDTH = (POPUP_WIDTH - POPUP_PADDING * 2f - SWITCH_INSET * 2f) * 0.5f;
+
+        private const float BUTTON_PADDING = 22f;
+        private const float CAPTION_GAP = 10f;
+
+        /// <summary>Right of the choice: the chevron and the air around it, tighter once the caption is hidden.</summary>
+        private const float VALUE_RIGHT = 46f;
+        private const float VALUE_RIGHT_NARROW = 42f;
+
+        private static readonly (LibrarySortDirection Direction, string Label)[] _directions =
+        {
+            (LibrarySortDirection.Ascending, "升序"),
+            (LibrarySortDirection.Descending, "降序")
+        };
+
         private readonly List<Option> _options = new List<Option>();
         private RectTransform _overlay;
         private Image _background;
+        private TextMeshProUGUI _caption;
+        private float _captionWidth;
         private TextMeshProUGUI _value;
+        private float _valueWidth;
         private RectTransform _chevron;
         private GameObject _popup;
         private RectTransform _panel;
@@ -36,7 +58,21 @@ namespace OpenSekai.App.UI
         private Action<int> _onPick;
         private Color32 _accent = LibraryTheme.Colors.DefaultAccent;
 
+        private Image _arrow;
+        private LibrarySortDirection _direction;
+        private Action<LibrarySortDirection> _onDirection;
+        private RectTransform _switchHighlight;
+        private TextMeshProUGUI[] _switchLabels;
+        private MotionHandle _switchMotion;
+
         internal bool IsOpen => _popup != null && _popup.activeSelf;
+
+        /// <summary>The button was given another size.</summary>
+        internal Action Resized { get; set; }
+
+        /// <summary>The button is wide enough for its caption and the whole current choice.</summary>
+        internal bool FitsCaption =>
+            ((RectTransform)transform).rect.width >= BUTTON_PADDING + _captionWidth + CAPTION_GAP + _valueWidth + VALUE_RIGHT;
 
         internal static void AttachActions(Button button, RectTransform overlay,
             IReadOnlyList<string> labels, Action<int> onPick)
@@ -72,20 +108,21 @@ namespace OpenSekai.App.UI
             button.onClick.AddListener(dropdown.Toggle);
             LibraryPressFeedback.Attach(background.gameObject);
 
-            const float PADDING = 22f;
             TextMeshProUGUI captionText = LibraryWidgets.Label(
                 "Caption", background.transform, caption, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
             float captionWidth = captionText.GetPreferredValues(caption).x;
+            dropdown._caption = captionText;
+            dropdown._captionWidth = captionWidth;
             LibraryWidgets.Place(
                 captionText.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(PADDING, 0f), new Vector2(captionWidth + 2f, height));
+                new Vector2(BUTTON_PADDING, 0f), new Vector2(captionWidth + 2f, height));
 
             dropdown._value = LibraryWidgets.Label(
                 "Value", background.transform, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary,
                 FontStyles.Bold);
             // Options can be a server's leaderboard titles, shown as written (P3-23); no local option uses tags.
             dropdown._value.richText = false;
-            LibraryWidgets.Inset(dropdown._value.rectTransform, PADDING + captionWidth + 10f, 0f, 46f, 0f);
+            dropdown.ShowCaption(true);
 
             Image chevron = LibraryUi.CreateImage("Chevron", background.transform, LibraryTheme.Colors.TextSecondary);
             chevron.sprite = LibraryShapes.Chevron();
@@ -103,10 +140,48 @@ namespace OpenSekai.App.UI
             _selected = selected;
             _onPick = onPick;
             _value.text = selected >= 0 && selected < _labels.Count ? _labels[selected] : string.Empty;
+            _valueWidth = Mathf.Ceil(_value.GetPreferredValues(_value.text).x);
             if (IsOpen)
             {
                 RefreshOptions();
             }
+        }
+
+        /// <summary>
+        /// Makes this a sort dropdown: an arrow for the direction takes the chevron's place on the button,
+        /// and 升序 / 降序 sit above the options. Switching leaves the list open, so the result shows behind it.
+        /// Called before the list first opens.
+        /// </summary>
+        internal void SetDirection(LibrarySortDirection direction, Action<LibrarySortDirection> onPick)
+        {
+            if (_arrow == null)
+            {
+                _arrow = LibraryWidgets.Icon(transform, LibraryIcon.Forward, LibraryTheme.Colors.TextSecondary, MARK_SIZE);
+                _arrow.name = "Direction";
+                LibraryWidgets.Place(
+                    _arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-28f, 0f), new Vector2(MARK_SIZE, MARK_SIZE));
+                _chevron.gameObject.SetActive(false);
+            }
+
+            _onDirection = onPick;
+            _direction = direction;
+            // The icon points right.
+            _arrow.rectTransform.localEulerAngles = new Vector3(0f, 0f, direction == LibrarySortDirection.Ascending ? 90f : -90f);
+            if (IsOpen)
+            {
+                RefreshSwitch(animate: true);
+            }
+        }
+
+        /// <summary>
+        /// Shows the caption, or gives its room to the choice. Only colors and insets change, since this can
+        /// run while the layout is being rebuilt, when nothing may be switched off.
+        /// </summary>
+        internal void ShowCaption(bool shown)
+        {
+            _caption.color = shown ? LibraryTheme.Colors.TextMuted : new Color32(0, 0, 0, 0);
+            float left = shown ? BUTTON_PADDING + _captionWidth + CAPTION_GAP : BUTTON_PADDING;
+            LibraryWidgets.Inset(_value.rectTransform, left, 0f, shown ? VALUE_RIGHT : VALUE_RIGHT_NARROW, 0f);
         }
 
         /// <summary>Color of the current choice in the open list.</summary>
@@ -140,6 +215,8 @@ namespace OpenSekai.App.UI
         {
             Close();
         }
+
+        private void OnRectTransformDimensionsChange() => Resized?.Invoke();
 
         // The page went away with its canvas switched off rather than its objects.
         private void OnCanvasHierarchyChanged()
@@ -185,6 +262,7 @@ namespace OpenSekai.App.UI
             }
 
             RefreshOptions();
+            RefreshSwitch(animate: false);
 
             // The list hangs from the button's bottom-left corner, in the overlay's space.
             var buttonRect = (RectTransform)transform;
@@ -255,7 +333,96 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Shadow(_panel, 20f, 40f, 16f, 150);
             Image outline = LibraryWidgets.Shape("Outline", _panel, LibraryShapes.Ring(20f, 1f), LibraryTheme.Colors.Hairline);
             LibraryUi.Stretch(outline.rectTransform);
+            if (_onDirection != null)
+            {
+                BuildSwitch();
+            }
         }
+
+        private void BuildSwitch()
+        {
+            Image track = LibraryWidgets.Panel("Direction", _panel, LibraryTheme.Radius.Pill(SWITCH_HEIGHT), LibraryTheme.Colors.Control);
+            LibraryWidgets.TopStrip(track.rectTransform, POPUP_PADDING, POPUP_PADDING, POPUP_PADDING, SWITCH_HEIGHT);
+            LibraryWidgets.Outline(track, SWITCH_HEIGHT * 0.5f);
+
+            const float INNER = SWITCH_HEIGHT - SWITCH_INSET * 2f;
+            Vector2 left = new Vector2(0f, 0.5f);
+            Image highlight = LibraryWidgets.Panel("Selected", track.transform, LibraryTheme.Radius.Pill(INNER), LibraryTheme.Colors.TextPrimary);
+            _switchHighlight = highlight.rectTransform;
+            LibraryWidgets.Place(_switchHighlight, left, left, new Vector2(SWITCH_INSET, 0f), new Vector2(SEGMENT_WIDTH, INNER));
+
+            _switchLabels = new TextMeshProUGUI[_directions.Length];
+            for (int i = 0; i < _directions.Length; i++)
+            {
+                LibrarySortDirection direction = _directions[i].Direction;
+                Image hit = LibraryUi.CreateImage(direction.ToString(), track.transform, new Color32(0, 0, 0, 0));
+                LibraryWidgets.Place(
+                    hit.rectTransform, left, left, new Vector2(SWITCH_INSET + SEGMENT_WIDTH * i, 0f), new Vector2(SEGMENT_WIDTH, SWITCH_HEIGHT));
+                Button button = hit.gameObject.AddComponent<Button>();
+                button.targetGraphic = hit;
+                button.transition = Selectable.Transition.None;
+                button.onClick.AddListener(() => PickDirection(direction));
+                _switchLabels[i] = LibraryWidgets.Label(
+                    "Label", hit.transform, _directions[i].Label, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary,
+                    FontStyles.Normal, TextAlignmentOptions.Center);
+                LibraryUi.Stretch(_switchLabels[i].rectTransform);
+            }
+
+            Image line = LibraryUi.CreateImage("DirectionLine", _panel, LibraryTheme.Colors.Hairline);
+            line.raycastTarget = false;
+            LibraryWidgets.TopStrip(line.rectTransform, POPUP_PADDING, POPUP_PADDING, POPUP_PADDING + SWITCH_HEIGHT + SWITCH_GAP, 1f);
+        }
+
+        private void PickDirection(LibrarySortDirection direction)
+        {
+            if (direction == _direction)
+            {
+                return;
+            }
+
+            UiSound.Play(UiCue.Select);
+            // The host draws again and hands the new direction back through SetDirection.
+            _onDirection?.Invoke(direction);
+        }
+
+        private void RefreshSwitch(bool animate)
+        {
+            if (_switchHighlight == null)
+            {
+                return;
+            }
+
+            int selected = 0;
+            for (int i = 0; i < _directions.Length; i++)
+            {
+                bool current = _directions[i].Direction == _direction;
+                if (current)
+                {
+                    selected = i;
+                }
+
+                _switchLabels[i].color = current ? LibraryTheme.Colors.TextOnAccent : LibraryTheme.Colors.TextSecondary;
+                LibraryUi.ApplyCjkTextStyle(_switchLabels[i], current ? FontStyles.Bold : FontStyles.Normal);
+            }
+
+            float x = SWITCH_INSET + SEGMENT_WIDTH * selected;
+            _switchMotion.TryCancel();
+            _switchMotion = default;
+            if (animate)
+            {
+                _switchMotion = LMotion.Create(_switchHighlight.anchoredPosition.x, x, LibraryTheme.Motion.STANDARD)
+                    .WithEase(LibraryTheme.Motion.ENTER_EASE)
+                    .BindToAnchoredPositionX(_switchHighlight);
+            }
+            else
+            {
+                _switchHighlight.anchoredPosition = new Vector2(x, 0f);
+            }
+        }
+
+        /// <summary>Where the options start, below the direction switch when there is one.</summary>
+        private float OptionsTop =>
+            POPUP_PADDING + (_onDirection != null ? SWITCH_HEIGHT + SWITCH_GAP * 2f + 1f : 0f);
 
         private void RefreshOptions()
         {
@@ -283,7 +450,7 @@ namespace OpenSekai.App.UI
                 option.Mark.enabled = current;
             }
 
-            float height = POPUP_PADDING * 2f + _labels.Count * OPTION_HEIGHT + Mathf.Max(0, _labels.Count - 1) * OPTION_SPACING;
+            float height = OptionsTop + POPUP_PADDING + _labels.Count * OPTION_HEIGHT + Mathf.Max(0, _labels.Count - 1) * OPTION_SPACING;
             _panel.sizeDelta = new Vector2(POPUP_WIDTH, height);
         }
 
@@ -293,7 +460,7 @@ namespace OpenSekai.App.UI
             background.raycastTarget = true;
             LibraryWidgets.TopStrip(
                 background.rectTransform, POPUP_PADDING, POPUP_PADDING,
-                POPUP_PADDING + index * (OPTION_HEIGHT + OPTION_SPACING), OPTION_HEIGHT);
+                OptionsTop + index * (OPTION_HEIGHT + OPTION_SPACING), OPTION_HEIGHT);
 
             Button button = background.gameObject.AddComponent<Button>();
             button.targetGraphic = background;
@@ -325,6 +492,8 @@ namespace OpenSekai.App.UI
         {
             _openMotion.TryCancel();
             _openMotion = default;
+            _switchMotion.TryCancel();
+            _switchMotion = default;
         }
 
         private sealed class Option

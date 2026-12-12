@@ -70,7 +70,7 @@ namespace OpenSekai.App.UI
             _noCandidates = noCandidates ?? NO_DAN_CANDIDATES;
             _pick = pick;
             _loadHistory = loadHistory ?? CustomMusicScorePlayHistoryStorage.LoadSummaries;
-            _model.SortKey = LibraryPresenter.ReadPreference(SORT_PREFERENCE, _model.SortKey);
+            LibraryPresenter.ReadSortPreferences(SORT_PREFERENCE, _model);
             _model.SetGroupKey(LibraryPresenter.ReadPreference(GROUP_PREFERENCE, _model.GroupKey));
             _viewMode = LibraryPresenter.ReadPreference(VIEW_PREFERENCE, LibraryViewMode.List);
             _browser = new LibraryBrowser(this, GRID_COLUMNS, onCard: true);
@@ -217,7 +217,7 @@ namespace OpenSekai.App.UI
         {
             if (acrossFrames) DeferBinding(true);
             LibraryListing listing = _model.Build(_items, _history);
-            _browser.Render(new LibraryViewState(listing, _model.GroupKey, _model.SortKey, _viewMode, _selected, _history));
+            _browser.Render(new LibraryViewState(listing, _model.GroupKey, _model.SortKey, _model.SortDirection, _viewMode, _selected, _history));
             if (acrossFrames) BindAcrossFramesAsync(++_bindings).Forget();
         }
 
@@ -256,6 +256,13 @@ namespace OpenSekai.App.UI
         {
             _model.SortKey = key;
             LibraryPresenter.WritePreference(SORT_PREFERENCE, key);
+            Render();
+        }
+
+        void ILibraryBrowseHost.SetSortDirection(LibrarySortDirection direction)
+        {
+            _model.SortDirection = direction;
+            LibraryPresenter.WriteSortDirection(SORT_PREFERENCE, _model);
             Render();
         }
 

@@ -11,9 +11,31 @@ $definitions = Get-ChildItem (Join-Path $assets Game), (Join-Path $assets Tests)
 if (!$definitions) { throw "No OpenSekai assembly definitions found under $assets." }
 
 function Invoke-Editor([string]$code) {
-    $reply = & unity command script eval --project-path $root --result-only $code | ConvertFrom-Json
-    if ($LASTEXITCODE -ne 0 -or !$reply.success) { throw "Editor evaluation failed: $($reply | ConvertTo-Json -Depth 5)" }
-    return $reply.result
+    # --result-only prints the returned value itself as JSON; a failure is told by the exit code.
+    $reply = & unity command script eval --project-path $root --result-only $code | Out-String
+    if ($LASTEXITCODE -ne 0) { throw "Editor evaluation failed: $reply" }
+    return $reply | ConvertFrom-Json
+}
+
+function Get-ModuleId([string]$path) {
+    $pe = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($path))
+    try {
+        $metadata = [Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
+        return $metadata.GetGuid($metadata.GetModuleDefinition().Mvid)
+    } finally { $pe.Dispose() }
+}
+
+# The compiler's own output with this module ID. Unity's IL post-processing keeps the ID but can
+# rewrite the PDB without the sources that have no method bodies (enums, interfaces), so the PDB in
+# ScriptAssemblies may miss inputs. Returns nothing when Library/Bee no longer holds that build.
+function Find-CompilerOutput([string]$name, [guid]$id) {
+    $artifacts = Join-Path $root 'Library/Bee/artifacts'
+    if (![IO.Directory]::Exists($artifacts)) { return }
+    foreach ($file in Get-ChildItem -LiteralPath $artifacts -Recurse -File -Filter "$name.dll") {
+        if ($file.Directory.Name -eq 'post-processed') { continue }
+        if (![IO.File]::Exists([IO.Path]::ChangeExtension($file.FullName, '.pdb'))) { continue }
+        if ((Get-ModuleId $file.FullName) -eq $id) { return $file.FullName }
+    }
 }
 
 function Get-StaleInputs {
@@ -28,12 +50,13 @@ return string.Join("\n", AppDomain.CurrentDomain.GetAssemblies()
     foreach ($definition in $definitions) {
         $name = (Get-Content -LiteralPath $definition.FullName -Raw | ConvertFrom-Json).name
         $dll = Join-Path $root "Library/ScriptAssemblies/$name.dll"
+        $id = Get-ModuleId $dll
+        if ($loaded[$name] -ne $id.ToString()) { throw "Editor has not loaded $dll ($id)." }
+        $compiled = Find-CompilerOutput $name $id
+        if ($compiled) { $dll = $compiled }
         $pe = [Reflection.PortableExecutable.PEReader]::new([IO.File]::OpenRead($dll))
         $symbols = $null
         try {
-            $metadata = [Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
-            $id = $metadata.GetGuid($metadata.GetModuleDefinition().Mvid)
-            if ($loaded[$name] -ne $id.ToString()) { throw "Editor has not loaded $dll ($id)." }
             $pdbPath = $null
             $openFile = [Func[string,IO.Stream]]{ param($path) [IO.File]::OpenRead($path) }
             if (!$pe.TryOpenAssociatedPortablePdb($dll, $openFile, [ref]$symbols, [ref]$pdbPath)) {

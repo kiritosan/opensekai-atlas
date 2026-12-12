@@ -2,7 +2,6 @@ using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.Text;
-using LitMotion;
 using OpenSekai.App.Library;
 using TMPro;
 using UnityEngine;
@@ -301,64 +300,6 @@ namespace OpenSekai.App.UI
                 _lock.gameObject.SetActive(Giver != null);
                 _coin.gameObject.SetActive(Price > 0);
             }
-        }
-    }
-
-    /// <summary>A backup on its way out or in: what is happening, a breathing status line and 取消.</summary>
-    internal sealed class ProfileBusyPanel : IDisposable
-    {
-        private readonly RectTransform _root;
-        private readonly LibraryModal _modal;
-        private readonly TextMeshProUGUI _status;
-        private readonly CanvasGroup _pulse;
-        private readonly Button _cancel;
-        private MotionHandle _breathe;
-        private Action _onCancel;
-
-        internal ProfileBusyPanel(RectTransform layer)
-        {
-            _root = LibraryUi.CreateRect("ProfileBusy", layer);
-            LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(780f, 380f), string.Empty, null, withSubtitle: true);
-            _status = LibraryWidgets.Label("Status", _modal.Body, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.TopStrip(_status.rectTransform, 0f, 0f, 24f, 30f);
-            _pulse = _status.gameObject.AddComponent<CanvasGroup>();
-            _cancel = ServerWidgets.LabelledButton(_modal.Body, "Cancel", "取消", LibraryIcon.Close, () => _onCancel?.Invoke(),
-                220f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Cancel);
-            LibraryWidgets.Place((RectTransform)_cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero,
-                new Vector2(220f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT));
-            _root.gameObject.SetActive(false);
-        }
-
-        internal bool IsOpen => _modal.IsOpen;
-
-        internal void Show(string title, string subtitle, string status, Action cancel)
-        {
-            _modal.Title.text = title;
-            _modal.Subtitle.text = subtitle;
-            _status.text = status;
-            _onCancel = cancel;
-            _cancel.gameObject.SetActive(cancel != null);
-            _modal.Open(UiCue.None);
-            _breathe.TryCancel();
-            _breathe = LMotion.Create(0f, Mathf.PI * 2f, 1.6f)
-                .WithLoops(-1)
-                .WithScheduler(HomeMotion.Scheduler)
-                .Bind(phase => _pulse.alpha = 0.5f + 0.5f * (0.5f + 0.5f * Mathf.Cos(phase)));
-        }
-
-        internal void Hide()
-        {
-            _breathe.TryCancel();
-            _breathe = default;
-            _onCancel = null;
-            _modal.Close();
-        }
-
-        public void Dispose()
-        {
-            _breathe.TryCancel();
-            _modal.Dispose();
         }
     }
 

@@ -1,6 +1,7 @@
 package com.opensekai;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -144,6 +145,10 @@ public class ShareExportHelper {
                 intent.setType(anyType ? "*/*" : "application/zip");
                 if (source != null) intent.putExtra(Intent.EXTRA_TITLE, new File(source).getName());
                 activity.startActivityForResult(intent, code);
+            } catch (ActivityNotFoundException e) {
+                // The system's file app is disabled or removed; the game says so in its own words.
+                pending = null;
+                request.finish("unavailable");
             } catch (Exception e) {
                 pending = null;
                 request.finish("error:" + e.getMessage());

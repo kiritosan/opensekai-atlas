@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -28,15 +29,17 @@ namespace OpenSekai.App.Library
         /// <summary>Whether a pick or an export is still waiting for its answer.</summary>
         internal static bool IsBusy => _active != null || NativeFilePicker.IsFilePickerBusy();
 
-        internal static Task<string> OpenSongPackageAsync() => PickAsync(ZIP_TYPE, SONG_PACKAGE_TYPE);
+        internal static Task<string> OpenSongPackageAsync(CancellationToken cancel = default) => PickAsync(cancel, ZIP_TYPE, SONG_PACKAGE_TYPE);
 
-        internal static Task<string> OpenZipAsync() => PickAsync(ZIP_TYPE);
+        internal static Task<string> OpenZipAsync(CancellationToken cancel = default) => PickAsync(cancel, ZIP_TYPE);
 
-        private static Task<string> PickAsync(params string[] types)
+        private static async Task<string> PickAsync(CancellationToken cancel, params string[] types)
         {
+            cancel.ThrowIfCancellationRequested();
             EnsureIdle();
             var watch = new IosPickWatch<string>(null);
-            return Run(watch, () => NativeFilePicker.PickFile(path => watch.Complete(string.IsNullOrEmpty(path) ? null : path), types));
+            using CancellationTokenRegistration registration = cancel.Register(watch.Abandon);
+            return await Run(watch, () => NativeFilePicker.PickFile(path => watch.Complete(string.IsNullOrEmpty(path) ? null : path), types));
         }
 
         /// <summary>Offers the file to the system's export sheet; true once the player saved it somewhere.</summary>
@@ -183,6 +186,12 @@ namespace OpenSekai.App.Library
         internal Task<T> Result => _result.Task;
 
         internal void Complete(T value) => _result.TrySetResult(value);
+
+        /// <summary>The player stopped waiting for a picker that did not come up.</summary>
+        internal void Abandon()
+        {
+            if (!_result.Task.IsCompleted) GiveUp("[Documents] The iOS pick was cancelled in the game.");
+        }
 
         internal async UniTaskVoid WatchAsync()
         {

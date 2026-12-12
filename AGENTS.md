@@ -2,7 +2,7 @@
 
 ## 项目概况
 
-Open Sekai Atlas：以社区自制谱面为主的下落式音游，基于上游 cubeww/OpenSekai 大规模重构。Unity **6000.6.7f1**，URP，Android 是唯一发行平台（ARM64、IL2CPP，ADR 0006）。Windows 只用作编辑器宿主。
+Open Sekai Atlas：以社区自制谱面为主的下落式音游，基于上游 cubeww/OpenSekai 大规模重构。Unity **6000.7.0f1**，URP，发行平台是 Android 和 iOS（都是 ARM64、IL2CPP，ADR 0006）。iOS 由 GitHub Actions 出未签名 ipa，维护者没有 iOS 设备，真机验收和发布前检查只在 Android 上做。Windows 只用作编辑器宿主。
 
 - 文档在 `docs/`，用中文写。全部文档的索引在 `docs/INDEX.md`。`archive/`、`history/`、`changelog/`、`plans/` 记录的是当时的状态，里面的待办要先对照当前代码核实。
 - 架构文档里的文件路径有些已经过时（例如还写着 `Runtime/Sekai/Core/Live/...`）。以 `git ls-files` 和最近的 `.asmdef` 为准。
@@ -99,7 +99,7 @@ Library 场景（首页、曲库，代码构建的 UI）→ `PlayService` 生成
 | NextRUSH+ / Sonolus | `docs/architecture/native-next-rush.md`、`next-rush-compatibility.md`、`server-screen.md`（Sonolus 画面含第三方内容，截图不要提交） |
 | 档案、成就、商店 | `docs/reference/achievement-rules.md`（判定口径）、`docs/architecture/achievement-api.md`、`docs/plans/player-profile-and-results.md`（Best 30 与备份格式） |
 | AssetBundle、字体、包依赖 | `docs/architecture/asset-bundles.md`、`docs/reference/fonts.md`；改 `Packages/manifest.json` 前看 ADR 0003 的「踩坑」 |
-| 出包与发布 | `docs/operations/android-build.md`（Gradle 缓存的坑）、`release.md`（`AndroidBundleVersionCode` 只增不减） |
+| 出包与发布 | `docs/operations/android-build.md`（Gradle 缓存的坑）、`ios-build.md`（Actions 出 ipa、iOS 与 Android 的差异）、`release.md`（`AndroidBundleVersionCode` 只增不减） |
 
 ## 约定
 

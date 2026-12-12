@@ -98,10 +98,10 @@ namespace OpenSekai.Tests.PlayMode
 
         // review-1 (2026-12-09) P2-1, P2-2, P3-2: switching A → B → A while A loads asks for A once; a post read stays
         // read for the visit, past the page; refresh (the button or a pull) reads the list again, not the server's card,
-        // and drops the post texts, read again only when opened; a second refresh while it loads does nothing, and one within
-        // the cooldown of the last read only says how long to wait.
+        // and keeps the post texts (review 2026-12-10 L13); a second refresh while it loads does nothing, and one within the
+        // cooldown of the last read only says how long to wait.
         [UnityTest]
-        public IEnumerator PostsAreAskedOnceAVisitAndRefreshReadsThemAgainOnlyWhenOpened()
+        public IEnumerator PostsAreAskedOnceAVisitAndRefreshReadsOnlyTheList()
         {
             SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
             var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address);
@@ -181,12 +181,9 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(session.Info, Is.SameAs(info), "the server's card is kept");
                 announcementCalls[1].TrySetResult(new SonolusAnnouncements(info, posts, null));
                 yield return null;
-                Assert.That(postCalls, Is.EqualTo(new[] { "a", "b" }), "nothing is read before it is opened");
                 again.Select(1);
-                Assert.That(postCalls, Is.EqualTo(new[] { "a", "b", "a" }), "the post texts were dropped");
-                pending["a"].TrySetResult(Details("new text of A"));
-                yield return null;
-                Assert.That(again.ArticleText, Does.Contain("new text of A"));
+                Assert.That(postCalls, Is.EqualTo(new[] { "a", "b" }), "the post texts are kept");
+                Assert.That(again.ArticleText, Does.Contain("text of A"));
 
                 // Pulling the list down: a short pull does nothing; past the mark it refreshes, and again while that
                 // loads, nothing.
@@ -204,8 +201,69 @@ namespace OpenSekai.Tests.PlayMode
                 yield return null;
                 Assert.That(again.EntryCount, Is.EqualTo(3));
                 again.Select(1);
-                Assert.That(postCalls, Is.EqualTo(new[] { "a", "b", "a", "a" }));
+                Assert.That(postCalls, Is.EqualTo(new[] { "a", "b" }));
                 Assert.That(session.Info, Is.SameAs(info));
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(screen.gameObject);
+            }
+        }
+
+        // Review 2026-12-10 L11: a refresh that fails, as an error or as posts that could not be read, keeps the posts and
+        // the text on screen, and says so.
+        [UnityTest]
+        public IEnumerator AFailedRefreshKeepsThePosts()
+        {
+            SonolusServerAddress address = SonolusServerAddress.Parse("example.com");
+            float now = 0f;
+            var session = new SonolusSession(new ServerEntry("test", ServerKind.Sonolus, "Test server", address.BaseUrl), address) { Clock = () => now };
+            SonolusServerInfo info = SonolusServerInfo.From(JObject.Parse(@"{ ""title"": ""Example"", ""buttons"": [ { ""type"": ""post"" } ] }"));
+            List<SonolusPost> posts = SonolusPost.ListFrom(JArray.Parse(@"[ { ""name"": ""a"", ""title"": ""A"" } ]"), 20);
+            var kept = new SonolusAnnouncements(info, posts, null);
+            UniTaskCompletionSource<SonolusAnnouncements> answer = null;
+            int postCalls = 0;
+            ServerScreen screen = ServerScreen.Create();
+            try
+            {
+                screen.SupportHints = null;
+                screen.SetPresented(true, false);
+                var page = new SonolusAnnouncementsPage(screen, session, token => (answer = new UniTaskCompletionSource<SonolusAnnouncements>()).Task,
+                    (name, token) =>
+                    {
+                        postCalls++;
+                        return UniTask.FromResult(SonolusPostDetails.From(new JObject { ["item"] = new JObject { ["name"] = name }, ["description"] = "text of A" }));
+                    });
+                screen.Push(page, false);
+                answer.TrySetResult(kept);
+                yield return null;
+                page.Select(1);
+                Button refresh = page.Root.GetComponentsInChildren<Button>(true).First(button => button.name == "Refresh");
+
+                foreach (bool thrown in new[] { true, false })
+                {
+                    now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                    refresh.onClick.Invoke();
+                    yield return null;
+                    Assert.That(page.EntryCount, Is.EqualTo(2), "kept while the new list is on its way");
+                    Assert.That(page.ArticleText, Does.Contain("text of A"));
+                    if (thrown) answer.TrySetException(new SonolusException("服务器暂时不可用（503）。"));
+                    else answer.TrySetResult(new SonolusAnnouncements(info, null, "服务器暂时不可用（502）。"));
+                    yield return null;
+                    Assert.That(page.EntryCount, Is.EqualTo(2), "kept when it fails");
+                    Assert.That(page.ArticleText, Does.Contain("text of A"));
+                    Assert.That(session.Announcements, Is.SameAs(kept), "for the next page of this visit too");
+                    Assert.That(ToastShows(screen, "没能刷新：服务器暂时不可用（" + (thrown ? "503" : "502") + "）。"), Is.True);
+                }
+
+                // One that succeeds keeps the post being read on screen, without asking for it again.
+                now += SonolusSession.REFRESH_COOLDOWN_SECONDS;
+                refresh.onClick.Invoke();
+                answer.TrySetResult(new SonolusAnnouncements(info, SonolusPost.ListFrom(JArray.Parse(@"[ { ""name"": ""b"", ""title"": ""B"" }, { ""name"": ""a"", ""title"": ""A"" } ]"), 20), null));
+                yield return null;
+                Assert.That(page.EntryCount, Is.EqualTo(3));
+                Assert.That(page.ArticleText, Does.Contain("text of A"));
+                Assert.That(postCalls, Is.EqualTo(1));
             }
             finally
             {

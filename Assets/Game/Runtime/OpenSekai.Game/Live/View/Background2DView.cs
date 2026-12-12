@@ -193,25 +193,32 @@ namespace Sekai.Live
 			}
 		}
 
+		/// <summary>
+		/// The camera that draws the scene on show: a resource pack's scene has its own, and the built-in one sits
+		/// under the jacket root, which is off while a pack's scene is up.
+		/// </summary>
+		private Camera SceneCamera => _composition != null ? _composition.Camera : jacketCamera;
+
 		private void SetContinuousStageCameraEnabled(bool active)
 		{
-			if (jacketCamera == null)
+			Camera sceneCamera = SceneCamera;
+			if (sceneCamera == null)
 			{
 				return;
 			}
 
 			if (active && _stageMaterial != null && _baseController?.BackgroundTexture != null)
 			{
-				jacketCamera.targetTexture = _baseController.BackgroundTexture;
-				if (jacketCamera.depth >= 0f)
+				sceneCamera.targetTexture = _baseController.BackgroundTexture;
+				if (sceneCamera.depth >= 0f)
 				{
-					jacketCamera.depth = -50f;
+					sceneCamera.depth = -50f;
 				}
-				jacketCamera.enabled = true;
+				sceneCamera.enabled = true;
 			}
 			else
 			{
-				jacketCamera.enabled = false;
+				sceneCamera.enabled = false;
 			}
 		}
 
@@ -283,9 +290,10 @@ namespace Sekai.Live
 			string bgInfo = bg != null ? bg.width + "x" + bg.height + "(d" + bg.depth + ")" : "null";
 			string glowInfo = _stageGlowTexture != null ? _stageGlowTexture.width + "x" + _stageGlowTexture.height : "none";
 			int renderRes = _baseController?.Settings?.RenderResolution ?? -1;
-			bool camEnabled = jacketCamera != null && jacketCamera.enabled;
-			bool camHdr = jacketCamera != null && jacketCamera.allowHDR;
-			bool camMsaa = jacketCamera != null && jacketCamera.allowMSAA;
+			Camera sceneCamera = SceneCamera;
+			bool camEnabled = sceneCamera != null && sceneCamera.isActiveAndEnabled;
+			bool camHdr = sceneCamera != null && sceneCamera.allowHDR;
+			bool camMsaa = sceneCamera != null && sceneCamera.allowMSAA;
 			LiveTrace.WritePerformance("[StageDiag] stage=" + stageId
 				+ " mode=" + stageMode
 				+ " motion=" + (_backgroundMoving ? 1 : 0)
@@ -294,7 +302,7 @@ namespace Sekai.Live
 				+ " bgRT=" + bgInfo
 				+ " screen=" + Screen.width + "x" + Screen.height
 				+ " renderRes=" + renderRes
-				+ " jacketCam=" + (camEnabled ? 1 : 0)
+				+ " sceneCam=" + (camEnabled ? 1 : 0)
 				+ "(hdr=" + (camHdr ? 1 : 0) + ",msaa=" + (camMsaa ? 1 : 0) + ")"
 				+ " comp=" + (_composition != null ? 1 : 0));
 		}
@@ -446,7 +454,7 @@ namespace Sekai.Live
 					BakeStageGlow();
 				}
 
-				// Let URP render jacketCamera on its normal frame schedule instead of calling Camera.Render()
+				// Let URP render the scene's camera on its normal frame schedule instead of calling Camera.Render()
 				// inside Update(), which triggered a separate synchronous RenderGraph pass every frame.
 				if (resized)
 				{

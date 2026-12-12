@@ -48,19 +48,21 @@ namespace OpenSekai.App.Library
 #endif
         }
 
-        public static async Task<ProfileImportPreview> PickImportAsync(CancellationToken cancel = default, PlayerProfileStore store = null)
+        /// <param name="onStage">Told on the main thread when the pick moves on; Android only.</param>
+        internal static async Task<ProfileImportPreview> PickImportAsync(CancellationToken cancel = default, PlayerProfileStore store = null,
+            Action<DocumentPickStage> onStage = null)
         {
             store ??= PlayerProfileStore.Local;
 #if UNITY_EDITOR
             string path = UnityEditor.EditorUtility.OpenFilePanel("导入备份", "", "zip");
             return string.IsNullOrEmpty(path) ? null : await store.PreviewBackupAsync(path, cancel);
 #elif UNITY_ANDROID
-            string path = await AndroidDocumentPicker.OpenPlayerBackupAsync();
+            string path = await AndroidDocumentPicker.OpenPlayerBackupAsync(onStage, cancel);
             if (path == null) return null;
             try { return await store.PreviewBackupAsync(path, cancel); }
             finally { File.Delete(path); }
 #elif UNITY_IOS
-            string path = await IosDocumentPicker.OpenZipAsync();
+            string path = await IosDocumentPicker.OpenZipAsync(cancel);
             if (path == null) return null;
             try { return await store.PreviewBackupAsync(path, cancel); }
             finally { File.Delete(path); }

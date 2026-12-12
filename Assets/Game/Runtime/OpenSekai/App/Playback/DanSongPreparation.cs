@@ -93,7 +93,7 @@ namespace OpenSekai.App.Playback
             UnityEngine.Object.Destroy(clip);
             string title = copy.Manifest.scoreTitle;
             var original = SongPackageStorage.LoadEntry(local);
-            var verdict = await ChartRankLookup.ReadInstalledAsync(SongPackageSource.Read(original), original);
+            var verdict = await ChartRankLookup.ReadInstalledAsync(SongPackageSource.Read(original), original, hash);
             int playLevel = copy.Manifest.playLevel;
             var song = new PreparedDanSong(pinned, string.IsNullOrWhiteSpace(title) ? fallbackTitle : title,
                 hash, verdict?.Matches(hash, playLevel) == true, playLevel);

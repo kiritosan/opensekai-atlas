@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using OpenSekai.App.Library;
+using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 
@@ -115,6 +116,7 @@ namespace OpenSekai.Tests.EditMode.Packages
             var live = settings.Load();
             live.LiveBackgroundId = stage;
             settings.Save(live);
+            SpacePurchases(Path.Combine(_sourceRoot, PlayerProfileStore.SPENDING_FILE), "first", "second", "third");
 
             store = new PlayerProfileStore(_sourceRoot, settings);
             Assert.That(store.Read().Coins, Is.EqualTo(18030));
@@ -214,6 +216,90 @@ namespace OpenSekai.Tests.EditMode.Packages
             Assert.That(restarted.ReadHistory(0, 10).TotalCount, Is.EqualTo(1));
             Assert.Throws<InvalidOperationException>(() => restarted.ConfirmImport(abandoned.Id));
             Assert.That(restarted.PreviewBackup(_backup).Result.Best30.Total, Is.EqualTo(948));
+        }
+
+        // M3-P1-3: plays from before runs recorded their chart are told apart on a new device by the table in the backup.
+        [Test]
+        public void ABackupTellsTheNewDeviceWhichChartItsOldPlaysWereOn()
+        {
+            string previous = SameChart.FilePath;
+            try
+            {
+                SameChart.FilePath = Path.Combine(_root, "old-device.json");
+                SameChart.Learn("A", "pjsk-1-master");
+                SameChart.Learn("never played", "pjsk-9-master");
+                _source.ExportBackup(_backup);
+
+                SameChart.FilePath = Path.Combine(_root, "new-device.json");
+                SameChart.Learn("C", "pjsk-1-master");
+                Save(_target, "c", "C");
+                Assert.That(_target.Read().Best30.Entries.Count, Is.EqualTo(1));
+                var cancelled = _target.PreviewBackup(_backup);
+                Assert.That(cancelled.SameChartsAdded, Is.EqualTo(1));
+                Assert.That(cancelled.Result.Best30.Entries.Count, Is.EqualTo(2), "a and c are one chart");
+                _target.CancelImport(cancelled.Id);
+                Assert.That(SameChart.Aliases.Keys, Is.EqualTo(new[] { "C" }), "a preview teaches nothing");
+
+                var preview = _target.PreviewBackup(_backup);
+                var result = _target.ConfirmImport(preview.Id);
+                Assert.That(SameChart.Aliases.Keys, Is.EquivalentTo(new[] { "A", "C" }));
+                Assert.That(_target.Read().Best30.Total, Is.EqualTo(result.Best30.Total));
+                Assert.That(_target.Read().Best30.Entries.Count, Is.EqualTo(2));
+                string journal = Path.Combine(SongPackageStorage.ActivePlayerDirectory(_targetRoot), "PlayHistory.jsonl");
+                Assert.That(_target.Summaries.Load(journal)["pjsk-1-master"].PlayCount, Is.EqualTo(2));
+                Assert.That(_target.PreviewBackup(_backup).HasChanges, Is.False);
+
+                // The plays are here already, from a backup without the table: the table alone is worth merging.
+                SameChart.FilePath = Path.Combine(_root, "third-device.json");
+                Assert.That(_target.PreviewBackup(_backup).HasChanges, Is.True);
+            }
+            finally { SameChart.FilePath = previous; }
+        }
+
+        // check-1: an import that could not be written changes nothing, and one that was written keeps its charts by itself.
+        [Test]
+        public void TheChartsOfABackupComeInTogetherWithItsPlays()
+        {
+            string previous = SameChart.FilePath;
+            try
+            {
+                SameChart.FilePath = Path.Combine(_root, "old-device.json");
+                SameChart.Learn("A", "pjsk-1-master");
+                _source.ExportBackup(_backup);
+                SameChart.FilePath = Path.Combine(_root, "new-device.json");
+                var preview = _target.PreviewBackup(_backup);
+                string pointer = Path.Combine(_targetRoot, "PlayerArchives", "active");
+                Directory.CreateDirectory(pointer);
+                Assert.Catch<IOException>(() => _target.ConfirmImport(preview.Id));
+                Assert.That(SameChart.Aliases, Is.Empty);
+                Directory.Delete(pointer);
+                _target.ConfirmImport(preview.Id);
+                Assert.That(SameChart.Aliases["A"], Is.EqualTo("pjsk-1-master"));
+
+                // As if the game stopped, or the table could not be written, right after the switch.
+                SameChart.FilePath = Path.Combine(_root, "not-written.json");
+                string journal = Path.Combine(SongPackageStorage.ActivePlayerDirectory(_targetRoot), "PlayHistory.jsonl");
+                Assert.That(new PlayerProfileStore(_targetRoot).Summaries.Load(journal).Keys, Does.Contain("pjsk-1-master"));
+            }
+            finally { SameChart.FilePath = previous; }
+        }
+
+        [TestCase(false, 3)]
+        [TestCase(true, 5)]
+        public void ABackupWithoutSharedChartsStaysReadableByOlderVersions(bool shared, int version)
+        {
+            string previous = SameChart.FilePath;
+            try
+            {
+                SameChart.FilePath = Path.Combine(_root, "charts.json");
+                SameChart.Learn(shared ? "A" : "unplayed", "pjsk-1-master");
+                _source.ExportBackup(_backup);
+                using (var zip = ZipFile.OpenRead(_backup))
+                using (var reader = new StreamReader(zip.GetEntry("manifest.json").Open()))
+                    Assert.That((int)Newtonsoft.Json.Linq.JObject.Parse(reader.ReadToEnd())["version"], Is.EqualTo(version));
+                Assert.That(_target.PreviewBackup(_backup).Added, Is.EqualTo(2));
+            }
+            finally { SameChart.FilePath = previous; }
         }
 
         [TestCase("modified")]
@@ -480,6 +566,19 @@ namespace OpenSekai.Tests.EditMode.Packages
             var empty = new PlayerProfileStore(_targetRoot);
             empty.History.Preload();
             Assert.That(empty.ReadHistory(0, 10).TotalCount, Is.Zero);
+        }
+
+        /// <summary>
+        /// Dates the saved purchases a minute apart, oldest first. Purchases made back to back can share one
+        /// tick of the system clock, and the newest is then no longer told by its time.
+        /// </summary>
+        private static void SpacePurchases(string path, params string[] oldestFirst)
+        {
+            var spending = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path));
+            var start = new DateTimeOffset(2026, 11, 22, 0, 0, 0, TimeSpan.Zero);
+            for (int i = 0; i < oldestFirst.Length; i++)
+                spending["transactions"][oldestFirst[i]]["time"] = start.AddMinutes(i);
+            File.WriteAllText(path, spending.ToString());
         }
 
         private static void Save(PlayerProfileStore store, string id, string chart, int score = 1000000,

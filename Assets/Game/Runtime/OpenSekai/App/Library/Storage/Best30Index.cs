@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 
@@ -37,17 +38,16 @@ namespace OpenSekai.App.Library
     {
         private const int CAPACITY = 30;
         private static readonly IComparer<Best30Entry> _order = Comparer<Best30Entry>.Create(Compare);
-        private static readonly IReadOnlyDictionary<string, string> _noAliases = new Dictionary<string, string>(StringComparer.Ordinal);
         private readonly Dictionary<string, Best30Entry> _best = new(StringComparer.Ordinal);
         private readonly List<Best30Entry> _top = new(CAPACITY + 1);
         private long _total;
         private readonly IReadOnlyDictionary<string, string> _aliases;
 
-        /// <param name="aliases">Score keys known to be one chart on two servers (SameChart); a run with a chart key needs none.</param>
+        /// <param name="aliases">Score keys known to be one chart on two servers (SameChart).</param>
         internal Best30Index(IReadOnlyDictionary<string, string> aliases = null) => _aliases = aliases;
 
         /// <summary>What a run counts toward: its chart, which copies of one chart on two servers share.</summary>
-        private string KeyOf(CustomMusicScorePlayHistoryRecord play) => CustomMusicScorePlayHistoryStorage.SummaryKeyOf(play, _aliases ?? _noAliases);
+        private string KeyOf(CustomMusicScorePlayHistoryRecord play) => SameChart.Resolve(_aliases, play.ScoreKey);
 
         internal Best30Snapshot Snapshot() => new(_total, _top.ToArray());
 

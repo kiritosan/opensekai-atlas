@@ -2,7 +2,7 @@
 
 > 目的：不上真机，直接把打歌画面、曲目信息页、曲库、设置页、结算页渲染成 PNG，用来快速检查素材改动（音符皮肤、HUD、判定特效、界面）。
 > 适用读者：美术、改界面/素材的开发者、写回归的测试者。
-> 前置条件：工程能在 Unity 6000.6.7f1 里打开且无编译错误；用户数据目录里至少装有一首曲包（或用 `Tools/fixtures/` 里的样例）。
+> 前置条件：工程能在 Unity 6000.7.0f1 里打开且无编译错误；用户数据目录里至少装有一首曲包（或用 `Tools/fixtures/` 里的样例）。
 > 最后更新：2026-12-02
 
 ## 概述
@@ -70,7 +70,7 @@
 | `-Width` / `-Height` | 分辨率。真机是 `2800x1272`，另一常用尺寸 `1750x795` | `2800` / `1272` |
 | `-OutDir` | 输出目录（相对工程或绝对路径） | `TestResults/screenshots/<yyyyMMdd-HHmmss>` |
 | `-Request` | 直接使用自己写的请求 JSON（忽略上面所有拍摄参数） | — |
-| `-UnityExe` | 没有打开的编辑器时用哪个 Unity | Hub 下的 6000.6.7f1 |
+| `-UnityExe` | 没有打开的编辑器时用哪个 Unity | Hub 下的 6000.7.0f1 |
 | `-TimeoutSec` | 最长等待秒数 | `900` |
 
 退出码：全部成功 `0`，否则 `1`（失败原因打印在末尾，也写在 `report.json`）。
@@ -244,13 +244,13 @@ OpenSekai.EditorTools.Screenshots.ScreenshotSession.Start(@"E:\path\to\request.j
 
 ```bash
 # 没有打开的编辑器：拍完自动退出，全部成功退出码 0
-"C:/Program Files/Unity/Hub/Editor/6000.6.7f1/Editor/Unity.exe" -projectPath . -executeMethod OpenSekai.EditorTools.Screenshots.ScreenshotSession.CaptureFromCommandLine -shotRequest Temp/OpenSekaiShots/my-request.json -logFile Logs/shots.log
+"C:/Program Files/Unity/Hub/Editor/6000.7.0f1/Editor/Unity.exe" -projectPath . -executeMethod OpenSekai.EditorTools.Screenshots.ScreenshotSession.CaptureFromCommandLine -shotRequest Temp/OpenSekaiShots/my-request.json -logFile Logs/shots.log
 ```
 
 通过 Unity CLI 驱动已打开的编辑器（脚本内部就是这么做的）：
 
 ```bash
-unity command script eval_file --project-path . --result-only -- --file Temp/OpenSekaiShots/start.cs
+unity command script eval --project-path . --result-only -- --file Temp/OpenSekaiShots/start.cs
 ```
 
 `start.cs` 内容就是上面那行 `ScreenshotSession.Start(...)`，前面加 `return`。
@@ -259,9 +259,9 @@ unity command script eval_file --project-path . --result-only -- --file Temp/Ope
 
 请求里没有的画面（例如九宫格加练习模式、某个标签的特写），在开着的编辑器里用 eval 摆出状态，再渲染相机：
 
-1. 编辑器没开时，先 `Start-Process "C:\Program Files\Unity\Hub\Editor\6000.6.7f1\Editor\Unity.exe" -ArgumentList '-projectPath', <工程路径>` 启动，然后 `unity status --until-ready`。
+1. 编辑器没开时，先 `Start-Process "C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe" -ArgumentList '-projectPath', <工程路径>` 启动，然后 `unity status --until-ready`。
 2. 进 Play：`unity command editor.playmode start`，等几秒让首页建好。
-3. 把 C# 片段写进临时目录的 `.cs` 文件，用 `unity command script eval_file --result-only -- --file <路径>` 执行，用 `return` 返回结果。
+3. 把 C# 片段写进临时目录的 `.cs` 文件，用 `unity command script eval --result-only -- --file <路径>` 执行，用 `return` 返回结果。
    - eval 编在单独的程序集里，`internal` 成员（例如 `HomeScreen.Current`、`LibraryScreen._presenter` / `_view`、`LibraryModes`、`LibraryTheme.Colors`）都要通过反射拿。
    - 找对象用 `FindAnyObjectByType`（`FindFirstObjectByType` 在 eval 里报过时）。
    - 曲库的几个入口：`HomeScreen.ShowLibraryImmediately()`、presenter 的 `SetViewMode` / `Select` / `SetSearch`、`LibraryModes.Toggle` 之后调 view 的 `RefreshModes`。

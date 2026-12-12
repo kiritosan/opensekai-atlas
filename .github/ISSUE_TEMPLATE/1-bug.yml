@@ -17,8 +17,8 @@ body:
   - type: input
     id: device
     attributes:
-      label: 设备型号与 Android 版本
-      placeholder: 例如 小米 14，Android 15
+      label: 设备型号与系统版本
+      placeholder: 例如 小米 14，Android 15；iPhone 15，iOS 18
     validations:
       required: true
   - type: textarea

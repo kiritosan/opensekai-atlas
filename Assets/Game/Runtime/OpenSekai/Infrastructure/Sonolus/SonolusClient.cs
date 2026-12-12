@@ -58,6 +58,8 @@ namespace OpenSekai.Infrastructure.Sonolus
         internal static SonolusException TooLarge(long maxBytes) =>
             new SonolusException("资源超过大小限制（" + SonolusClient.FormatBytes(maxBytes) + "）。") { IsInvalidResponse = true, IsTooLarge = true };
 
+        internal static SonolusException WrongPart() => InvalidResponse("服务器返回的分段与请求不符。");
+
         internal static SonolusException NotAudio() =>
             new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。") { IsInvalidResponse = true, IsNotAudio = true };
 
@@ -84,11 +86,12 @@ namespace OpenSekai.Infrastructure.Sonolus
     /// <summary>What a range request brought back: some bytes of a resource and where they start in it.</summary>
     internal readonly struct SonolusRange
     {
-        internal SonolusRange(byte[] bytes, long start, long total)
+        internal SonolusRange(byte[] bytes, long start, long total, string url = null)
         {
             Bytes = bytes;
             Start = start;
             Total = total;
+            Url = url;
         }
 
         internal byte[] Bytes { get; }
@@ -98,6 +101,9 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         /// <summary>The whole resource's length; -1 when the server did not say.</summary>
         internal long Total { get; }
+
+        /// <summary>The address that answered, after any redirects: the next range can be asked for there directly.</summary>
+        internal string Url { get; }
 
         /// <summary>Whether these bytes run to the end of the resource.</summary>
         internal bool ReachesEnd => Total >= 0 && Start + Bytes.Length >= Total;
@@ -453,12 +459,14 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// <summary>
         /// Asks for the bytes of a resource from <paramref name="from"/> to <paramref name="to"/> (inclusive; -1 for the
         /// rest). A server that ignores the range answers with the whole resource, which comes back as it is, so
-        /// <see cref="SonolusRange.Start"/> says which one arrived. <paramref name="maxBytes"/> limits either answer.
+        /// <see cref="SonolusRange.Start"/> says which one arrived. <paramref name="maxBytes"/> limits the whole resource:
+        /// such an answer, or <paramref name="from"/> and what follows it. A part is cut off once it is longer than asked for.
         /// </summary>
+        /// <param name="answeredFrom">The <see cref="SonolusRange.Url"/> an earlier range came from, to skip the redirects that led there.</param>
         internal async UniTask<SonolusRange> DownloadRangeAsync(
-            SonolusSrl resource, long from, long to, long maxBytes, CancellationToken cancellationToken)
+            SonolusSrl resource, long from, long to, long maxBytes, CancellationToken cancellationToken, string answeredFrom = null)
         {
-            string url = resource != null ? Address.Resolve(resource.Url) : null;
+            string url = answeredFrom ?? (resource != null ? Address.Resolve(resource.Url) : null);
             if (url == null)
             {
                 throw new SonolusException("服务器没有提供该资源，或资源地址不是 HTTPS。");
@@ -472,20 +480,20 @@ namespace OpenSekai.Infrastructure.Sonolus
                 get.timeout = DOWNLOAD_TIMEOUT_SECONDS;
                 get.SetRequestHeader("Range", range);
                 return get;
-            }, maxBytes, null, cancellationToken);
+            }, maxBytes, null, cancellationToken, maxPartBytes: to >= 0 ? to - from + 1 : maxBytes - from, answered: hop => url = hop);
             byte[] data = request.downloadHandler.data ?? Array.Empty<byte>();
             if (request.responseCode != 206)
             {
-                return new SonolusRange(data, 0, data.Length);
+                return new SonolusRange(data, 0, data.Length, url);
             }
 
             if (!TryParseContentRange(request.GetResponseHeader("Content-Range"), out long start, out long end, out long total)
                 || start != from || end - start + 1 != data.Length)
             {
-                throw SonolusException.InvalidResponse("服务器返回的分段与请求不符。");
+                throw SonolusException.WrongPart();
             }
 
-            return new SonolusRange(data, start, total);
+            return new SonolusRange(data, start, total, url);
         }
 
         /// <summary>Reads <c>bytes first-last/total</c>; the total is -1 when the server wrote <c>*</c>.</summary>
@@ -663,16 +671,19 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// hops (<see cref="MAX_REDIRECTS"/> unless the caller allows fewer), never one back to an address already asked
         /// on the way, and never from HTTPS to plain HTTP.
         /// </summary>
+        /// <param name="maxPartBytes">A lower limit for a 206, whose length the caller knows better than the resource's.</param>
+        /// <param name="answered">Told the address of the hop that answered.</param>
         internal static async UniTask<UnityWebRequest> SendAsync(
             string url, Func<string, UnityWebRequest> create, long maxBytes, Action<float> progress,
-            CancellationToken cancellationToken, SonolusRequestGate gate = null, int redirects = MAX_REDIRECTS)
+            CancellationToken cancellationToken, SonolusRequestGate gate = null, int redirects = MAX_REDIRECTS,
+            long maxPartBytes = long.MaxValue, Action<string> answered = null)
         {
             var visited = new HashSet<string>(StringComparer.Ordinal) { url };
             gate ??= SonolusRequestGate.Shared;
             // One allowance for the whole download, not one per hop: the bytes and the time a request may take are
             // shared by every redirect it goes through. (The editor's curl backend ends a redirect hop at its headers,
             // so only the time is spent there; the bytes count wherever a backend reads a redirect's body.)
-            var allowance = new Allowance(maxBytes);
+            var allowance = new Allowance(maxBytes, maxPartBytes);
             for (int hops = 0; ; hops++)
             {
                 string sent = url;
@@ -686,6 +697,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                     string next = await SendOnceAsync(request, gate, allowance, progress, cancellationToken);
                     if (next == null)
                     {
+                        answered?.Invoke(url);
                         return request;
                     }
 
@@ -712,11 +724,15 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// <summary>What is left of one download's size limit and time limit as it goes through redirects.</summary>
         private sealed class Allowance
         {
-            internal Allowance(long maxBytes)
+            internal Allowance(long maxBytes, long maxPartBytes)
             {
                 MaxBytes = maxBytes;
+                MaxPartBytes = maxPartBytes;
                 Bytes = maxBytes;
             }
+
+            /// <summary>The limit for a 206, the part that was asked for.</summary>
+            internal long MaxPartBytes { get; }
 
             /// <summary>The limit, for messages.</summary>
             internal long MaxBytes { get; }
@@ -726,6 +742,20 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             /// <summary>When the download must have finished, on <see cref="_clock"/>; 0 before the first hop starts, or with no timeout.</summary>
             internal double Deadline { get; set; }
+
+            /// <summary>Refuses <paramref name="bytes"/> received or declared by an answer with <paramref name="status"/>.</summary>
+            internal void Check(long status, long bytes)
+            {
+                if (bytes > Bytes)
+                {
+                    throw SonolusException.TooLarge(MaxBytes);
+                }
+
+                if (status == 206 && bytes > MaxPartBytes)
+                {
+                    throw SonolusException.WrongPart();
+                }
+            }
 
             /// <summary>
             /// Gives <paramref name="request"/> the time left: the first hop sets the deadline from its own timeout, a
@@ -758,7 +788,6 @@ namespace OpenSekai.Infrastructure.Sonolus
         private static async UniTask<string> SendOnceAsync(
             UnityWebRequest request, SonolusRequestGate gate, Allowance allowance, Action<float> progress, CancellationToken cancellationToken)
         {
-            long maxBytes = allowance.Bytes;
             request.redirectLimit = 0;
             request.SetRequestHeader("User-Agent", "OpenSekaiAtlas/" + Application.version);
             // Every request to a server passes the one gate; a local file (the editor's sample answers) does not.
@@ -779,23 +808,20 @@ namespace OpenSekai.Infrastructure.Sonolus
                 }
 
                 ulong received = request.downloadedBytes;
-                if ((long)received > maxBytes)
+                string declared = request.GetResponseHeader("Content-Length");
+                if (declared == null || !long.TryParse(declared, NumberStyles.Integer, CultureInfo.InvariantCulture, out long length))
                 {
-                    request.Abort();
-                    throw SonolusException.TooLarge(allowance.MaxBytes);
+                    length = -1;
                 }
 
-                string declared = request.GetResponseHeader("Content-Length");
-                long length = -1;
-                if (declared != null && long.TryParse(declared, NumberStyles.Integer, CultureInfo.InvariantCulture, out long declaredLength))
+                try
                 {
-                    if (declaredLength > maxBytes)
-                    {
-                        request.Abort();
-                        throw SonolusException.TooLarge(allowance.MaxBytes);
-                    }
-
-                    length = declaredLength;
+                    allowance.Check(request.responseCode, Math.Max((long)received, length));
+                }
+                catch (SonolusException)
+                {
+                    request.Abort();
+                    throw;
                 }
 
                 if (progress != null && TryProgress(request.responseCode, length, received, out float done))
@@ -836,10 +862,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             // A file download keeps no bytes in memory to measure; its received count is the size.
             long held = request.downloadHandler is DownloadHandlerFile ? 0 : request.downloadHandler.nativeData.Length;
-            if (request.downloadedBytes > (ulong)maxBytes || held > maxBytes)
-            {
-                throw SonolusException.TooLarge(allowance.MaxBytes);
-            }
+            allowance.Check(request.responseCode, Math.Max((long)request.downloadedBytes, held));
 
             progress?.Invoke(1f);
             return null;

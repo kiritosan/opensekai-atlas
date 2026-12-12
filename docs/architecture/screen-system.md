@@ -3,7 +3,7 @@
 > 目的：说明引擎自带的 `ScreenManager` 页面栈怎么工作、现在还剩哪些页面、曲库页为什么不在这个系统里。
 > 适用读者：开发者（加页面、改页面栈行为、排查「界面没出来」）。
 > 前置条件：读过 [模块划分](modules.md)。
-> 最后更新：2026-11-17
+> 最后更新：2026-12-11
 
 ## 概述
 
@@ -47,6 +47,14 @@ PushUIScreen(type)  →  screenMap 查不到 → LogError("Not Found ScreenLayer
 
 开局前检查曲库是否就绪的是 `LegacyPlayPorts.IsLibraryReady`：首页正显示服务器页或剪辑页时直接算就绪；否则看 `LibraryPageRegistry.Current` 的 `IsReady`，为空才回退到旧的
 `IsActiveScreen(MenuScreenType.MusicScoreMakerTop)`（该页面已删除，回退分支实际不会命中）。
+
+### 曲库末尾的「随机」
+
+列表里只要有能演奏的歌，最后就多一项「随机」（`LibraryModel.Random`，没有曲包的占位条目），信息全是问号，不计入曲数。曲库页通过 `LibraryViewState.OffersRandom` 打开它，剪辑和段位的选曲卡没有。
+
+- 选中它点「开始演奏」：`LibraryPresenter` 从当前列表抽一首能演奏的歌（搜索和分组会缩小范围），`LibraryBrowser.SpinTo` 让列表接着往下滚，停在抽中的歌上，右侧显示它的信息 0.8 秒后开局。当前开着的模式照常生效。
+- 滚动时列表首尾相接，索引超出曲数就从头取，所以只有几首歌也能滚。滚动距离固定，与曲库大小无关，中途在滚得最快时跳到抽中的歌附近。只飞过去的封面不解码。
+- 滚动期间整页不接受点击，返回键取消并回到「随机」。曲库在滚动中重新载入也会取消。
 
 ### 首页与开屏也不在页面系统里
 

@@ -21,6 +21,12 @@ namespace OpenSekai.App.UI
 
         private static readonly string[] _extensions = { ".mp3", ".ogg", ".wav" };
 
+        /// <summary>
+        /// Held while clips are written and trimmed, on worker threads: downloads of several clips can end at once, and one
+        /// deleting a file another has just found would look like a disk that cannot be written to.
+        /// </summary>
+        private readonly object _writing = new object();
+
         internal SonolusPreviewCache(string directory, long limitBytes = DEFAULT_LIMIT_BYTES)
         {
             Directory = directory;
@@ -124,10 +130,13 @@ namespace OpenSekai.App.UI
             string name = (resource != null && resource.IsVerifiedBy(bytes) ? resource.VerifiedCacheKey : NameOf(server, resource))
                 ?? Guid.NewGuid().ToString("N");
             string path = Path.Combine(Directory, name + extension);
-            AtomicFile.Write(path, temporary => File.WriteAllBytes(temporary, bytes));
-            DeletePart(server, resource);
+            lock (_writing)
+            {
+                AtomicFile.Write(path, temporary => File.WriteAllBytes(temporary, bytes));
+                DeletePart(server, resource);
+                Trim(path);
+            }
 
-            Trim(path);
             return path;
         }
 
@@ -138,8 +147,9 @@ namespace OpenSekai.App.UI
         internal string FindPart(SonolusServerAddress server, SonolusSrl resource) => FindNamed(PartNameOf(server, resource));
 
         /// <summary>
-        /// Writes the first <paramref name="length"/> bytes of a clip as its part, replacing a shorter one, and trims the
-        /// cache. Returns its path, or null when the clip has no name.
+        /// Writes the first <paramref name="length"/> bytes of a clip as its part, replacing a shorter one but not a
+        /// longer one, and trims the cache. The one before stays when that fails. Returns the kept part's path, or null
+        /// when the clip has no name.
         /// </summary>
         internal string StorePart(SonolusServerAddress server, SonolusSrl resource, byte[] bytes, int length, string extension)
         {
@@ -149,19 +159,28 @@ namespace OpenSekai.App.UI
                 return null;
             }
 
-            DeletePart(server, resource);
-            string path = Path.Combine(Directory, name + extension);
-            AtomicFile.Write(path, temporary =>
+            lock (_writing)
             {
-                using FileStream file = File.Create(temporary);
-                file.Write(bytes, 0, length);
-            });
-            Trim(path);
-            return path;
+                if (FindNamed(name) is string kept && new FileInfo(kept).Length >= length)
+                {
+                    return kept;
+                }
+
+                string path = Path.Combine(Directory, name + extension);
+                AtomicFile.Write(path, temporary =>
+                {
+                    using FileStream file = File.Create(temporary);
+                    file.Write(bytes, 0, length);
+                });
+                DeletePart(server, resource, except: extension);
+                Trim(path);
+                return path;
+            }
         }
 
         /// <summary>Deletes the first part of a clip, if there is one and nothing is reading it.</summary>
-        internal void DeletePart(SonolusServerAddress server, SonolusSrl resource)
+        /// <param name="except">The extension of the one to keep, if any.</param>
+        private void DeletePart(SonolusServerAddress server, SonolusSrl resource, string except = null)
         {
             string name = PartNameOf(server, resource);
             if (name == null)
@@ -171,6 +190,11 @@ namespace OpenSekai.App.UI
 
             foreach (string extension in _extensions)
             {
+                if (extension == except)
+                {
+                    continue;
+                }
+
                 try
                 {
                     File.Delete(Path.Combine(Directory, name + extension));

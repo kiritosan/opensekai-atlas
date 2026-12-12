@@ -437,6 +437,32 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [UnityTest]
+        public IEnumerator APickedPackageIsUnpackedInTheBackgroundAndCanBeCancelledBeforeItIsPublished()
+        {
+            var manager = new SongPackageManager(Path.Combine(_root, "library"));
+            string zip = Path.Combine(_root, "picked.oskp");
+            System.IO.Compression.ZipFile.CreateFromDirectory(Path.GetFullPath("Tools/fixtures/baseline_tap"), zip);
+
+            using (var cancellation = new System.Threading.CancellationTokenSource())
+            {
+                var cancelled = manager.ImportZipAsync(zip, () =>
+                {
+                    cancellation.Cancel();
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    return default;
+                }, cancellation.Token);
+                while (!cancelled.IsCompleted) yield return null;
+                Assert.That(cancelled.IsCanceled, Is.True);
+                Assert.That(manager.LoadItems(), Is.Empty);
+            }
+
+            var task = manager.ImportZipAsync(zip);
+            while (!task.IsCompleted) yield return null;
+            Assert.That(task.Result.Manifest.id, Is.EqualTo("codexbaseline20261101tap"));
+            Assert.That(manager.LoadItems().Count, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator RejectsManifestReferencesOutsideThePackage()
         {
             var manager = new SongPackageManager(Path.Combine(_root, "library"));

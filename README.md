@@ -2,11 +2,11 @@
 
 # Open Sekai Atlas
 
-Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。你可以在游戏里搜索、试听并下载谱面，也可以导入自己的曲包。下载到曲库的谱面可以离线游玩。全部功能免费，没有广告和会员。
+Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。你可以在游戏里搜索、试听并下载谱面，也可以导入自己的曲包。下载到曲库的谱面可以离线游玩。支持 Android 和 iOS / iPadOS，全部功能免费，没有广告和会员。
 
 本项目基于上游 [cubeww/OpenSekai](https://github.com/cubeww/OpenSekai) 进行大规模重构与扩展。
 
-**当前项目版本 1.1.4** · [Android 下载](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
+**当前项目版本 1.1.5** · [下载（Android / iOS）](https://github.com/Whirlw/opensekai-atlas/releases) · [游玩指南](docs/guides/play-a-chart.md)
 
 ## 游戏功能
 
@@ -30,7 +30,7 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 
 ### 资源包与手感
 
-导入资源包，按类别替换音符、打击特效、判定、轨道、HUD、音效和背景，也可以混搭不同资源包。可以调节音符流速、判定延迟、同时押线、2D MV 亮度、音乐与音效音量。帧率可跟随屏幕，也可设为 90、120、144、165、185 或 240 FPS，实际表现取决于设备。 [资源包页面](docs/architecture/resource-pack-screen.md) · [设置项](docs/reference/live-settings.md)
+导入资源包，按类别替换音符、打击特效、判定、轨道、HUD、音效和背景，也可以混搭不同资源包。可以调节音符流速、判定延迟、同时押线、2D MV 亮度、音乐与音效音量。帧率可跟随屏幕，也可设为 90、120、144、165、185 或 240 FPS，实际表现取决于设备；iPhone 和 iPad 的 ProMotion 机型可以跑到 120 Hz。 [资源包页面](docs/architecture/resource-pack-screen.md) · [设置项](docs/reference/live-settings.md)
 
 <img src="docs/images/promo/skins.gif" width="640" alt="资源包：音符、打击特效、判定和背景" />
 
@@ -58,13 +58,15 @@ Open Sekai Atlas 是一款以社区自制谱面为主的开源下落式音游。
 
 ## 开始游玩
 
-1. 在 [GitHub Releases](https://github.com/Whirlw/opensekai-atlas/releases) 下载已发布的 APK。Android 版面向 Android 8.0（API 26）及以上的 ARM64 设备。
-2. 已有曲包时，从首页打开「曲库」并选择「导入 ZIP」。想找新谱时，从首页打开「服务器」，添加你使用的 Sonolus 服务器，然后打开谱面详情下载或游玩。 [服务器使用指南](docs/guides/server-chart-downloads.md)
+1. 在 [GitHub Releases](https://github.com/Whirlw/opensekai-atlas/releases) 下载对应平台的安装包。
+   - **Android**：下载 `OpenSekaiAtlas-v<版本>.apk` 直接安装，面向 Android 8.0（API 26）及以上的 ARM64 设备。
+   - **iOS / iPadOS**：下载 `OpenSekaiAtlas-v<版本>-unsigned.ipa`，需要 iOS 16.0 及以上。游戏不上架 App Store，ipa 未签名，请用 Sideloadly、AltStore 或 SideStore 以自己的 Apple ID 签名安装（免费账号每 7 天要续签一次）；支持 TrollStore 的设备可以直接安装。 [iOS 安装说明](docs/operations/ios-build.md#安装)
+2. 已有曲包时，从首页打开「曲库」，点「导入」选择 `.zip` 或 `.oskp` 文件。想找新谱时，从首页打开「服务器」，添加你使用的 Sonolus 服务器，然后打开谱面详情下载或游玩。 [服务器使用指南](docs/guides/server-chart-downloads.md)
 3. 在曲库选择「手动」或「自动」。第一次游玩时可在「设置」里调整流速和判定延迟。
 
 ## 从源码运行
 
-用 **Unity 6000.6.7f1** 打开仓库，打开 `Assets/Game/Scenes/Library.unity` 并点击 Play。 [环境与运行](docs/getting-started/build-and-run.md) · [Android 构建](docs/operations/android-build.md) · [开发文档](docs/README.md) · [参与贡献与提 issue](CONTRIBUTING.md)
+用 **Unity 6000.7.0f1** 打开仓库，打开 `Assets/Game/Scenes/Library.unity` 并点击 Play。 [环境与运行](docs/getting-started/build-and-run.md) · [Android 构建](docs/operations/android-build.md) · [iOS 构建](docs/operations/ios-build.md) · [开发文档](docs/README.md) · [参与贡献与提 issue](CONTRIBUTING.md)
 
 ## 许可
 

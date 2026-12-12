@@ -212,6 +212,22 @@ namespace OpenSekai.App.UI
             Refresh();
         }
 
+        internal int Columns => _layout.Columns;
+
+        /// <summary>How far the content is scrolled down.</summary>
+        internal float Offset => _content.anchoredPosition.y;
+
+        /// <summary>The offset that puts an item in the middle of the viewport, as far as the content reaches.</summary>
+        internal float OffsetToCenter(int index) => _layout.OffsetToCenter(index, _viewportSize.y, _itemCount);
+
+        internal void SetOffset(float offset)
+        {
+            _scroll.velocity = Vector2.zero;
+            _content.anchoredPosition = new Vector2(_content.anchoredPosition.x, offset);
+            ClampScroll();
+            Refresh();
+        }
+
         /// <summary>The live cell showing an index, or null when that index is off screen.</summary>
         internal RectTransform CellAt(int index)
         {

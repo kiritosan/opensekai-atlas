@@ -24,7 +24,7 @@ try {
     # Substitute the editor's loaded-module response while exercising the complete disk and PDB check.
     function unity {
         $global:LASTEXITCODE = 0
-        @{ success = $true; result = "OpenSekai.Sample=$($module.ModuleVersionId)" } | ConvertTo-Json
+        "OpenSekai.Sample=$($module.ModuleVersionId)" | ConvertTo-Json
     }
     & $verifier
     [IO.File]::Move($original, $renamed)

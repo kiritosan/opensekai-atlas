@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using LitMotion;
-using LitMotion.Extensions;
 using OpenSekai.App.Server;
 using TMPro;
 using UnityEngine;
@@ -11,23 +9,20 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// The first page of the server part: one card per saved server (a Sonolus server opens in
     /// the game's own pages, a website in the WebView), a button to add one, and a way to edit or
-    /// remove one. Cards use the home page's card frame, so the part looks like where it was opened from.
+    /// remove one. Cards use the home page's card frame, so the part looks like where it was opened from. They stand in
+    /// the order the player puts them in (<see cref="ServerCardGrid"/>), which is the order they are saved in.
     /// </summary>
     internal sealed class ServerListPage : ServerPage
     {
-        private const int COLUMNS = 3;
-        private const float CARD_HEIGHT = 312f;
-        private const float GAP = 28f;
-        private const float ART_SIZE = 150f;
+        private const string KINDS_HINT = "Sonolus 服务器支持试听、临时游玩和下载。网页服务器提供曲包下载。";
+        private const string ORDER_HINT = "长按卡片可拖动排序。";
 
-        private RectTransform _content;
-        private ScrollRect _scroll;
+        private ServerCardGrid _grid;
         private TextMeshProUGUI _count;
+        private TextMeshProUGUI _hint;
         private RectTransform _empty;
-        private readonly List<Card> _cards = new List<Card>();
         private ServerAddPanel _addPanel;
         private ServerActionsPanel _actions;
-        private MotionHandle _enter;
         private Coroutine _rebuild;
         private int _generation;
 
@@ -47,12 +42,13 @@ namespace OpenSekai.App.UI
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             RectTransform body = LibraryUi.CreateRect("Body", Root);
             LibraryWidgets.Inset(body, margin - 24f, 0f, margin - 24f, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
-            _content = ServerWidgets.VerticalList(body, out _scroll, 0f, stack: false);
+            ServerWidgets.VerticalList(body, out ScrollRect scroll, 0f, stack: false);
+            _grid = ServerCardGrid.Attach(scroll);
+            _grid.Dropped += OnDropped;
 
-            TextMeshProUGUI hint = LibraryWidgets.Label("Hint", Root,
-                "Sonolus 服务器支持试听、临时游玩和下载。网页服务器提供曲包下载。",
+            _hint = LibraryWidgets.Label("Hint", Root, KINDS_HINT,
                 LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Center);
-            LibraryWidgets.BottomStrip(hint.rectTransform, margin, margin, 18f, 28f);
+            LibraryWidgets.BottomStrip(_hint.rectTransform, margin, margin, 18f, 28f);
 
             yield return null;
             _empty = BuildEmptyState(body);
@@ -66,25 +62,20 @@ namespace OpenSekai.App.UI
             foreach (object step in RebuildSteps()) yield return step;
         }
 
-        internal override void PlayEnter()
-        {
-            _enter.TryCancel();
-            var targets = new List<Card>(_cards);
-            _enter = LMotion.Create(0f, 1f, 0.6f)
-                .WithScheduler(HomeMotion.Scheduler)
-                .WithOnComplete(() => targets.ForEach(card => card.SetEnter(1f)))
-                .WithOnCancel(() => targets.ForEach(card => card.SetEnter(1f)))
-                .Bind(time =>
-                {
-                    for (int i = 0; i < targets.Count; i++)
-                    {
-                        targets[i].SetEnter(HomeMotion.Span(time, 0.05f + i * 0.05f, 0.4f, Ease.OutCubic));
-                    }
-                });
-        }
+        internal override void PlayEnter() => _grid.PlayEnter();
+
+        // Covered or leaving with a card still under the finger: nothing would hear the finger lift.
+        internal override void OnHidden() => _grid.Cancel();
 
         internal override bool TryHandleBack()
         {
+            if (_grid.IsLifting)
+            {
+                _grid.Cancel();
+                UiSound.Play(UiCue.Cancel);
+                return true;
+            }
+
             if (_addPanel.IsOpen)
             {
                 _addPanel.Close();
@@ -104,8 +95,8 @@ namespace OpenSekai.App.UI
 
         protected override void OnDispose()
         {
-            _enter.TryCancel();
             StopRebuild();
+            if (_grid != null) _grid.StopMotions();
             Screen.Registry.Changed -= OnRegistryChanged;
             _addPanel?.Dispose();
             _actions?.Dispose();
@@ -150,7 +141,21 @@ namespace OpenSekai.App.UI
             return empty;
         }
 
-        private void OnRegistryChanged() => Rebuild();
+        /// <summary>The player let a card go in another place: keeps the order, or shows the old one again if it cannot be saved.</summary>
+        private void OnDropped(IReadOnlyList<ServerEntry> order)
+        {
+            if (Screen.Registry.TryReorder(order, out string error)) return;
+            UiSound.Play(UiCue.Error);
+            Screen.ShowToast(error);
+            OnRegistryChanged();
+        }
+
+        private void OnRegistryChanged()
+        {
+            _grid.Cancel();
+            // Only the order changed: the cards move, with nothing to build again.
+            if (!_grid.TryArrange(Screen.Registry.Servers)) Rebuild();
+        }
 
         /// <summary>
         /// Lays the cards out again after the list changed, a card a frame when the screen can run it (P3-18).
@@ -182,34 +187,14 @@ namespace OpenSekai.App.UI
         private IEnumerable<object> RebuildSteps()
         {
             int generation = ++_generation;
-            // The cascade holds the cards about to go; it must not touch them once they are destroyed.
-            _enter.TryCancel();
             var servers = new List<ServerEntry>(Screen.Registry.Servers);
             _count.text = servers.Count > 0 ? servers.Count + " 个服务器" : string.Empty;
+            _hint.text = servers.Count > 1 ? KINDS_HINT + ORDER_HINT : KINDS_HINT;
             _empty.gameObject.SetActive(servers.Count == 0);
-            foreach (Card card in _cards)
-            {
-                Object.Destroy(card.Root.gameObject);
-            }
-
-            _cards.Clear();
-            // Columns are fractions of the width, so the grid follows the screen without a relayout.
-            const float PAD = 24f;
+            _grid.Clear();
             for (int i = 0; i < servers.Count; i++)
             {
-                var card = new Card(_content, servers[i], Screen.OpenServer, _actions.Open);
-                int row = i / COLUMNS;
-                int column = i % COLUMNS;
-                RectTransform rect = card.Root;
-                float top = -(PAD + row * (CARD_HEIGHT + GAP));
-                rect.anchorMin = new Vector2((float)column / COLUMNS, 1f);
-                rect.anchorMax = new Vector2((float)(column + 1) / COLUMNS, 1f);
-                rect.pivot = new Vector2(0.5f, 1f);
-                float left = column == 0 ? PAD : GAP * 0.5f;
-                float right = column == COLUMNS - 1 ? PAD : GAP * 0.5f;
-                rect.offsetMin = new Vector2(left, top - CARD_HEIGHT);
-                rect.offsetMax = new Vector2(-right, top);
-                _cards.Add(card);
+                _grid.Add(servers[i], Screen.OpenServer, _actions.Open);
                 if (i < servers.Count - 1)
                 {
                     yield return null;
@@ -217,64 +202,11 @@ namespace OpenSekai.App.UI
                 }
             }
 
-            int rows = (servers.Count + COLUMNS - 1) / COLUMNS;
-            _content.sizeDelta = new Vector2(0f, PAD * 2f + rows * CARD_HEIGHT + Mathf.Max(0, rows - 1) * GAP);
-        }
-
-        /// <summary>One server, as a card in the home page's look.</summary>
-        private sealed class Card
-        {
-            private readonly HomeCardFrame _frame;
-
-            internal Card(RectTransform parent, ServerEntry entry, System.Action<ServerEntry> open, System.Action<ServerEntry> more)
-            {
-                bool sonolus = entry.Kind == ServerKind.Sonolus;
-                Color32 tint = sonolus ? HomeTheme.Colors.Periwinkle : HomeTheme.Colors.Rose;
-                Root = LibraryUi.CreateRect("Server-" + entry.Id, parent);
-                _frame = new HomeCardFrame(Root, "Card", HomeTheme.Layout.CARD_RADIUS, () => open(entry), 0.975f);
-                LibraryUi.Stretch(_frame.Root);
-                RectTransform content = _frame.Content;
-
-                Image glow = LibraryUi.CreateImage("Glow", content, HomeTheme.Colors.WithAlpha(tint, 36));
-                glow.sprite = LibraryShapes.Glow();
-                glow.raycastTarget = false;
-                LibraryWidgets.Place(glow.rectTransform, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-90f, -70f), new Vector2(520f, 520f));
-                Image art = LibraryWidgets.Icon(content, sonolus ? LibraryIcon.Globe : LibraryIcon.Browser, HomeTheme.Colors.WithAlpha(tint, 70), ART_SIZE);
-                LibraryWidgets.Place(art.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-34f, -70f), new Vector2(ART_SIZE, ART_SIZE));
-
-                float pad = 36f;
-                TextMeshProUGUI eyebrow = LibraryWidgets.Label("Eyebrow", content, sonolus ? "SONOLUS" : "WEB", 20f, tint);
-                LibraryUi.UseSpacedCondensedFont(eyebrow, 26f);
-                LibraryWidgets.TopStrip(eyebrow.rectTransform, pad, pad + 120f, pad - 4f, 28f);
-
-                TextMeshProUGUI title = ServerWidgets.ServerLabel("Title", content, entry.Name, 40f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-                LibraryWidgets.TopStrip(title.rectTransform, pad, pad + 100f, pad + 34f, 54f);
-                TextMeshProUGUI address = ServerWidgets.ServerLabel("Address", content, entry.DisplayAddress, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
-                LibraryWidgets.TopStrip(address.rectTransform, pad, pad + 100f, pad + 94f, 30f);
-
-                string what = sonolus ? "游戏内浏览 · 高级搜索 · 下载"
-                    : Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer
-                        ? "曲包下载后自动导入"
-                        : "网页浏览 · 曲包下载";
-                RectTransform chip = ServerWidgets.Chip(content, what, sonolus ? LibraryIcon.Search : LibraryIcon.Download,
-                    HomeTheme.Colors.Chip, LibraryTheme.Colors.TextSecondary, out float chipWidth, 44f);
-                LibraryWidgets.Place(chip, Vector2.zero, Vector2.zero, new Vector2(pad, pad - 6f), new Vector2(chipWidth, 44f));
-
-                Button moreButton = ServerWidgets.IconButton(content, "More", LibraryIcon.More, () => more(entry), UiCue.None, 60f);
-                LibraryWidgets.Place((RectTransform)moreButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-pad + 8f, pad - 14f), new Vector2(60f, 60f));
-            }
-
-            internal RectTransform Root { get; }
-
-            internal void SetEnter(float progress)
-            {
-                _frame.Group.alpha = progress;
-                _frame.Root.anchoredPosition = new Vector2(0f, -HomeTheme.Motion.ENTER_RISE * 0.6f * (1f - progress));
-            }
+            _grid.Finish();
         }
     }
 
-    /// <summary>The card a server's ⋯ button opens: open it, edit it in the 添加服务器 card, or remove it from the list.</summary>
+    /// <summary>The card a server's ⋯ button opens: open it, move it to the front of the list, edit it in the 添加服务器 card, or remove it.</summary>
     internal sealed class ServerActionsPanel : System.IDisposable
     {
         private const float WIDTH = 760f;
@@ -284,6 +216,7 @@ namespace OpenSekai.App.UI
         private readonly LibraryModal _modal;
         private readonly Button _remove;
         private readonly Button _edit;
+        private readonly Button _toFront;
         private readonly TextMeshProUGUI _removeLabel;
         private ServerEntry _entry;
         private bool _confirming;
@@ -306,6 +239,9 @@ namespace OpenSekai.App.UI
                 _screen.OpenServer(entry);
             }, 300f, button, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.TopStrip((RectTransform)open.transform, 0f, 0f, 30f, button);
+
+            _toFront = ServerWidgets.LabelledButton(_modal.Body, "ToFront", "移到最前", LibraryIcon.ToFront, OnToFront, 300f, button,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None);
 
             _edit = ServerWidgets.LabelledButton(_modal.Body, "Edit", "编辑", LibraryIcon.Edit, () =>
             {
@@ -336,10 +272,18 @@ namespace OpenSekai.App.UI
             _modal.Title.text = entry.Name;
             _modal.Subtitle.text = (entry.Kind == ServerKind.Sonolus ? "Sonolus 服务器" : "网页服务器") + "  ·  " + entry.DisplayAddress;
             float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            // 打开, 编辑 and 从列表中移除, one row each.
-            _modal.Resize(new Vector2(WIDTH, HeightFor(3)));
-            LibraryWidgets.TopStrip((RectTransform)_edit.transform, 0f, 0f, 30f + button + ROW_GAP, button);
-            LibraryWidgets.TopStrip((RectTransform)_remove.transform, 0f, 0f, 30f + (button + ROW_GAP) * 2, button);
+            // 打开, 移到最前 (but for the first server), 编辑 and 从列表中移除, one row each.
+            bool movable = _screen.Registry.Servers.Count > 0 && _screen.Registry.Servers[0] != entry;
+            int rows = 1;
+            _toFront.gameObject.SetActive(movable);
+            if (movable) PlaceRow(_toFront);
+            PlaceRow(_edit);
+            PlaceRow(_remove);
+            _modal.Resize(new Vector2(WIDTH, HeightFor(rows)));
+
+            void PlaceRow(Button row) =>
+                LibraryWidgets.TopStrip((RectTransform)row.transform, 0f, 0f, 30f + (button + ROW_GAP) * rows++, button);
+
             ServerWidgets.SetLabelledButton(_remove, "从列表中移除", LibraryIcon.Trash,
                 LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
             _modal.Open();
@@ -348,6 +292,21 @@ namespace OpenSekai.App.UI
         internal void Close() => _modal.Close();
 
         public void Dispose() => _modal.Dispose();
+
+        private void OnToFront()
+        {
+            ServerEntry entry = _entry;
+            if (!_screen.Registry.TryMoveToFront(entry, out string error))
+            {
+                UiSound.Play(UiCue.Error);
+                _screen.ShowToast(error);
+                return;
+            }
+
+            Close();
+            UiSound.Play(UiCue.Select);
+            _screen.ShowToast("已将 " + entry.Name + " 移到最前");
+        }
 
         private void OnRemove()
         {

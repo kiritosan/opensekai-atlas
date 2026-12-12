@@ -10,6 +10,7 @@ namespace OpenSekai.Tests.EditMode.Sonolus
     {
         [TestCase("sonolus://untitledcharts.com/levels/UnCh-1acf28f11b564a13a3d13bae634e92dc")]
         [TestCase("https://open.sonolus.com/untitledcharts.com/levels/UnCh-1acf28f11b564a13a3d13bae634e92dc")]
+        [TestCase("open.sonolus.com/untitledcharts.com")]
         [TestCase("https://untitledcharts.com/levels/UnCh-1acf28f11b564a13a3d13bae634e92dc")]
         public void SonolusLinksAreOnlySonolus(string input)
         {
@@ -22,6 +23,9 @@ namespace OpenSekai.Tests.EditMode.Sonolus
         [TestCase("untitledcharts.com", "https://untitledcharts.com")]
         [TestCase("https://coconut.sonolus.com/next-sekai", "https://coconut.sonolus.com/next-sekai")]
         [TestCase("charts.example", "https://charts.example")]
+        [TestCase("https://charts.example/?ref=open.sonolus.com", "https://charts.example")]
+        [TestCase("https://charts.example/open.sonolus.com/guide", "https://charts.example/open.sonolus.com/guide")]
+        [TestCase("https://open.sonolus.com.example", "https://open.sonolus.com.example")]
         public void PlainAddressesAreAskedForTheirSonolusCard(string input, string sonolus)
         {
             var result = ServerAddressClassifier.Classify(input);

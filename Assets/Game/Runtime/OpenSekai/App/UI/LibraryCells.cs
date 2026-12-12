@@ -24,6 +24,7 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _coverLoad;
         private MotionHandle _enterMotion;
         private bool _playable;
+        private TextMeshProUGUI _mystery;
 
         protected LibraryCell(RectTransform parent, string name, Action<LibraryCell> onClick)
         {
@@ -51,8 +52,13 @@ namespace OpenSekai.App.UI
         /// <summary>The image that shows the jacket; disabled while there is none to show.</summary>
         protected abstract Image Cover { get; }
 
+        /// <summary>Font size of the question mark on the 随机 entry's cover.</summary>
+        protected abstract float MysterySize { get; }
+
+        /// <param name="loadCover">False shows the jacket only when it is already in memory.</param>
         internal void Bind(
-            SongPackageItem item, CustomMusicScorePlayHistorySummary summary, bool selected, JacketThumbnails thumbnails)
+            SongPackageItem item, CustomMusicScorePlayHistorySummary summary, bool selected, JacketThumbnails thumbnails,
+            bool loadCover = true)
         {
             CancelCover();
             KillEnter();
@@ -62,6 +68,7 @@ namespace OpenSekai.App.UI
             Palette = JacketPalette.Default;
             Cover.enabled = false;
             Cover.sprite = null;
+            ShowMystery(LibraryModel.IsRandom(item));
             OnBind(item, summary);
             ApplySelection(false);
             Group.alpha = RestAlpha;
@@ -76,6 +83,11 @@ namespace OpenSekai.App.UI
             if (thumbnails.TryGetLoaded(jacketPath, version, out JacketThumbnail loaded))
             {
                 ShowThumbnail(loaded);
+                return;
+            }
+
+            if (!loadCover)
+            {
                 return;
             }
 
@@ -167,6 +179,22 @@ namespace OpenSekai.App.UI
             Cover.enabled = thumbnail.Sprite != null;
             Palette = thumbnail.Palette;
             ApplySelection(false);
+        }
+
+        /// <summary>The question mark is made by the first cell that needs one.</summary>
+        private void ShowMystery(bool shown)
+        {
+            if (_mystery == null)
+            {
+                if (!shown)
+                {
+                    return;
+                }
+
+                _mystery = LibraryWidgets.QuestionMark(Cover.transform.parent, MysterySize);
+            }
+
+            _mystery.gameObject.SetActive(shown);
         }
 
         private void CancelCover()
@@ -280,6 +308,7 @@ namespace OpenSekai.App.UI
         }
 
         protected override Image Cover => _cover;
+        protected override float MysterySize => 52f;
 
         // On a card the rows take the lift of its fields and buttons; the selected one lifts further.
         private Color32 RestColor => _raised ? LibraryTheme.Colors.Control : LibraryTheme.Colors.Surface;
@@ -294,8 +323,7 @@ namespace OpenSekai.App.UI
             _ranked.Show(LibraryModel.IsRanked(item));
             _difficulty.text = LibraryModel.DifficultyLabel(item);
             _difficulty.color = LibraryTheme.Colors.Difficulty(item.Entry?.Manifest?.musicDifficultyType);
-            int level = LibraryModel.PlayLevelOf(item);
-            _level.text = level > 0 ? level.ToString() : "—";
+            _level.text = LibraryModel.LevelLabel(item);
             LayoutLabels();
         }
 
@@ -437,14 +465,14 @@ namespace OpenSekai.App.UI
         }
 
         protected override Image Cover => _cover;
+        protected override float MysterySize => 120f;
 
         protected override void OnBind(SongPackageItem item, CustomMusicScorePlayHistorySummary summary)
         {
             _title.text = LibraryModel.BuildTitle(item);
             _difficulty.text = LibraryModel.DifficultyLabel(item);
             _difficulty.color = LibraryTheme.Colors.Difficulty(item.Entry?.Manifest?.musicDifficultyType);
-            int level = LibraryModel.PlayLevelOf(item);
-            _level.text = level > 0 ? level.ToString() : "—";
+            _level.text = LibraryModel.LevelLabel(item);
             _ranked.Show(LibraryModel.IsRanked(item));
             _award.Show(LibraryModel.ClearBadge(summary));
 

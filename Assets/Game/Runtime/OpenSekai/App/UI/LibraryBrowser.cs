@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Diagnostics;
@@ -15,6 +16,9 @@ namespace OpenSekai.App.UI
     {
         void SetGroupMode(LibraryGroupKey key);
         void SetSort(LibrarySortKey key);
+
+        /// <summary>Which way the current sort key runs.</summary>
+        void SetSortDirection(LibrarySortDirection direction);
         void SetViewMode(LibraryViewMode mode);
 
         /// <summary>A group chip; null for 全部.</summary>
@@ -48,12 +52,24 @@ namespace OpenSekai.App.UI
         private const float GROUP_DROPDOWN_WIDTH = 216f;
         private const float SORT_DROPDOWN_WIDTH = 236f;
 
+        // Holds a choice of four characters, such as 最近游玩, once the caption is hidden. A 4:3 screen has
+        // no more than this for each dropdown when the library counts in the thousands.
+        private const float DROPDOWN_MIN_WIDTH = 146f;
+
         // The list's viewport reaches past its column so a selected row can slide and a selected
         // tile can grow without being clipped; the layout pads the cells back into the column.
         private const float VIEWPORT_BLEED_LEFT = 8f;
         private const float VIEWPORT_BLEED_RIGHT = 24f;
         private const float LIST_PADDING_BOTTOM = 0f;
         private const int MAX_STAGGERED_CELLS = 16;
+
+        private const float SPIN_SECONDS = 2.4f;
+        private const int SPIN_ROWS = 40;
+        private const int SPIN_GRID_ROWS = 16;
+
+        /// <summary>The part of a spin that speeds up; the rest slows down to the stop.</summary>
+        private const float SPIN_RISE = 0.12f;
+        private const float SPIN_TICK_SECONDS = 0.07f;
 
         private readonly ILibraryBrowseHost _host;
         private readonly int _gridColumns;
@@ -65,6 +81,17 @@ namespace OpenSekai.App.UI
         private SongPackageItem _selected;
         private LibraryViewMode? _viewMode;
         private float _movingUntil;
+
+        // While the list spins it runs past its end: an index beyond the items wraps around to the first.
+        private bool _spinning;
+        private bool _spinLanded;
+        private int _spinTarget;
+        private int _spinSeam;
+        private int _spinShift;
+        private int _spinCoversFrom;
+        private int _spinTickRow;
+        private float _spinTickAt;
+        private MotionHandle _spinMotion;
 
         private TextMeshProUGUI _countText;
         private RectTransform _browseControls;
@@ -158,10 +185,11 @@ namespace OpenSekai.App.UI
             layout.childForceExpandHeight = false;
 
             _groupDropdown = LibraryDropdown.Create(_browseControls, overlay, "分组", GROUP_DROPDOWN_WIDTH, HEIGHT);
-            SetBrowseControlWidth(_groupDropdown.gameObject, 140f, GROUP_DROPDOWN_WIDTH);
+            SetBrowseControlWidth(_groupDropdown.gameObject, DROPDOWN_MIN_WIDTH, GROUP_DROPDOWN_WIDTH);
             SetBrowseControlWidth(LibraryUi.CreateRect("DropdownGap", _browseControls).gameObject, 10f, 10f);
             _sortDropdown = LibraryDropdown.Create(_browseControls, overlay, "排序", SORT_DROPDOWN_WIDTH, HEIGHT);
-            SetBrowseControlWidth(_sortDropdown.gameObject, 152f, SORT_DROPDOWN_WIDTH);
+            SetBrowseControlWidth(_sortDropdown.gameObject, DROPDOWN_MIN_WIDTH, SORT_DROPDOWN_WIDTH);
+            _groupDropdown.Resized = _sortDropdown.Resized = UpdateCaptions;
             LayoutElement space = LibraryUi.CreateRect("Space", _browseControls).gameObject.AddComponent<LayoutElement>();
             space.minWidth = 6f;
             space.flexibleWidth = 1f;
@@ -257,9 +285,12 @@ namespace OpenSekai.App.UI
         /// <summary>Redraws the count, the controls, the group chips and the list; the list scrolls to the selection.</summary>
         internal void Render(LibraryViewState state)
         {
+            StopSpin();
             bool modeChanged = _viewMode != state.ViewMode;
             _viewMode = state.ViewMode;
-            _items = state.Listing.Items;
+            _items = state.OffersRandom
+                ? new List<SongPackageItem>(state.Listing.Items) { LibraryModel.Random }
+                : state.Listing.Items;
             _selected = state.Selected;
             _history = state.History;
             _indexByItem.Clear();
@@ -319,20 +350,131 @@ namespace OpenSekai.App.UI
             }
 
             VirtualListView list = ActiveList;
-            for (int i = 0; i < _items.Count; i++)
+            for (int i = list.FirstActiveIndex; i < list.EndActiveIndex; i++)
             {
-                SongPackageItem item = _items[i];
-                if (!matches(item))
-                {
-                    continue;
-                }
-
                 RectTransform root = list.CellAt(i);
-                if (root != null && _cells.TryGetValue(root, out LibraryCell cell))
+                if (root != null && _cells.TryGetValue(root, out LibraryCell cell) && cell.Item != null && matches(cell.Item))
                 {
-                    cell.UpdateLabels(LibraryModel.SummaryOf(item, _history));
+                    cell.UpdateLabels(LibraryModel.SummaryOf(cell.Item, _history));
                 }
             }
+        }
+
+        /// <summary>True until a spin has stopped on its package.</summary>
+        internal bool IsSpinning => _spinning && !_spinLanded;
+
+        /// <summary>
+        /// Runs the list on from where it stands, round and round, until it stops with <paramref name="pick"/> in
+        /// the middle, selected. It stays there until <see cref="EndSpin"/> or the next render.
+        /// </summary>
+        internal void SpinTo(SongPackageItem pick)
+        {
+            if (!_indexByItem.TryGetValue(pick, out int index))
+            {
+                return;
+            }
+
+            StopSpin();
+            CellOf(_selected)?.SetSelected(false, true);
+            VirtualListView list = ActiveList;
+            int columns = list.Columns;
+            int shown = Mathf.Max(columns, list.EndActiveIndex - list.FirstActiveIndex);
+            int rows = Mathf.Max(_viewMode == LibraryViewMode.Grid ? SPIN_GRID_ROWS : SPIN_ROWS, shown / columns * 3);
+
+            // Every spin runs the same distance however long the list is: on the way, while the rows fly past,
+            // it skips to the songs just before the drawn one.
+            _spinTarget = (list.FirstActiveIndex / columns + rows) * columns + index % columns;
+            _spinSeam = (list.EndActiveIndex + _spinTarget) / 2;
+            _spinShift = index - _spinTarget;
+            _spinCoversFrom = _spinTarget - shown * 2;
+            _spinning = true;
+            list.AppendItems(Mathf.Max(_items.Count, _spinTarget + shown * 2));
+
+            float from = list.Offset;
+            _spinTickRow = -1;
+            _spinMotion = LMotion.Create(0f, 1f, SPIN_SECONDS)
+                .WithEase(Ease.Linear)
+                .WithScheduler(HomeMotion.Scheduler)
+                .WithOnComplete(LandSpin)
+                .Bind(time =>
+                {
+                    list.SetOffset(Mathf.LerpUnclamped(from, list.OffsetToCenter(_spinTarget), SpinProgress(time)));
+                    TickSpin(list.FirstActiveIndex / columns);
+                });
+        }
+
+        /// <summary>Puts the list back to its own length, around <paramref name="selected"/>.</summary>
+        internal void EndSpin(SongPackageItem selected)
+        {
+            if (!_spinning)
+            {
+                return;
+            }
+
+            StopSpin();
+            _selected = selected;
+            VirtualListView list = ActiveList;
+            list.SetItemCount(_items.Count);
+            if (selected != null && _indexByItem.TryGetValue(selected, out int index))
+            {
+                list.SetOffset(list.OffsetToCenter(index));
+            }
+        }
+
+        private void StopSpin()
+        {
+            _spinMotion.TryCancel();
+            _spinMotion = default;
+            _spinning = false;
+            _spinLanded = false;
+        }
+
+        private void LandSpin()
+        {
+            _spinLanded = true;
+            _selected = ItemAt(_spinTarget);
+            RectTransform root = ActiveList.CellAt(_spinTarget);
+            if (root != null) _cells[root].SetSelected(true, true);
+        }
+
+        /// <summary>A soft tick as rows go by, no faster than the ear can follow.</summary>
+        private void TickSpin(int row)
+        {
+            if (row == _spinTickRow || Time.unscaledTime < _spinTickAt)
+            {
+                return;
+            }
+
+            _spinTickRow = row;
+            _spinTickAt = Time.unscaledTime + SPIN_TICK_SECONDS;
+            UiSound.Play(UiCue.Select);
+        }
+
+        /// <summary>Share of the way covered at a point in time: a short run-up, then a long slow-down.</summary>
+        internal static float SpinProgress(float time)
+        {
+            const float RISE_AREA = SPIN_RISE * 0.5f;
+            const float FALL_AREA = (1f - SPIN_RISE) / 3f;
+            time = Mathf.Clamp01(time);
+            if (time < SPIN_RISE)
+            {
+                return time * time / (2f * SPIN_RISE) / (RISE_AREA + FALL_AREA);
+            }
+
+            float left = (1f - time) / (1f - SPIN_RISE);
+            return (RISE_AREA + FALL_AREA * (1f - left * left * left)) / (RISE_AREA + FALL_AREA);
+        }
+
+        private SongPackageItem ItemAt(int index)
+        {
+            if (!_spinning)
+            {
+                return _items[index];
+            }
+
+            int count = _items.Count;
+            int wrapped = (index < _spinSeam ? index : index + _spinShift) % count;
+            return _items[wrapped < 0 ? wrapped + count : wrapped];
         }
 
         /// <summary>Color of the current choice in the open dropdown lists.</summary>
@@ -399,6 +541,7 @@ namespace OpenSekai.App.UI
         /// <summary>Stops whatever the cells still load or animate, before the page goes.</summary>
         internal void Release()
         {
+            StopSpin();
             foreach (LibraryCell cell in _cells.Values)
             {
                 cell.Release();
@@ -413,8 +556,12 @@ namespace OpenSekai.App.UI
 
         private void BindCell(RectTransform root, int index)
         {
-            SongPackageItem item = _items[index];
-            _cells[root].Bind(item, LibraryModel.SummaryOf(item, _history), ReferenceEquals(item, _selected), Thumbnails);
+            SongPackageItem item = ItemAt(index);
+            bool selected = _spinning ? _spinLanded && index == _spinTarget : ReferenceEquals(item, _selected);
+            // Jackets that only fly past are not worth decoding; those around the stop are ready by then.
+            _cells[root].Bind(
+                item, LibraryModel.SummaryOf(item, _history), selected, Thumbnails,
+                loadCover: !_spinning || index >= _spinCoversFrom);
         }
 
         private void ReleaseCell(RectTransform root)
@@ -468,9 +615,19 @@ namespace OpenSekai.App.UI
             }
 
             _sortDropdown.SetOptions(sortLabels, selected, index => _host.SetSort(LibraryModel.SortKeys[index]));
+            _sortDropdown.SetDirection(state.SortDirection, _host.SetSortDirection);
+            UpdateCaptions();
 
             ShowModeButton(_listModeButton, _listModeIcon, state.ViewMode == LibraryViewMode.List);
             ShowModeButton(_gridModeButton, _gridModeIcon, state.ViewMode == LibraryViewMode.Grid);
+        }
+
+        /// <summary>分组 and 排序 show together, and only where both choices still read in full beside them.</summary>
+        private void UpdateCaptions()
+        {
+            bool shown = _groupDropdown.FitsCaption && _sortDropdown.FitsCaption;
+            _groupDropdown.ShowCaption(shown);
+            _sortDropdown.ShowCaption(shown);
         }
 
         private static void ShowModeButton(Button button, Image icon, bool active)

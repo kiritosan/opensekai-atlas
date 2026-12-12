@@ -37,13 +37,16 @@ namespace OpenSekai.App.UI
         private IReadOnlyList<SongPackageItem> _items = Array.Empty<SongPackageItem>();
         internal IReadOnlyList<SongPackageItem> AtlasItems => _items;
         // The page's own copy, so a recorded run can update one package without touching the loader's.
-        private Dictionary<string, CustomMusicScorePlayHistorySummary> _history =
+        private readonly Dictionary<string, CustomMusicScorePlayHistorySummary> _history =
             new Dictionary<string, CustomMusicScorePlayHistorySummary>(StringComparer.Ordinal);
         private LibraryListing _listing;
         private SongPackageItem _selected;
         private LibraryViewMode _viewMode = LibraryViewMode.List;
         private CancellationTokenSource _playbackCts;
+        private CancellationTokenSource _importCts;
+        private readonly Func<int, int> _draw;
         private bool _isStartingPlayback;
+        private bool _drawing;
         private bool _disposed;
 
         /// <param name="view">The page to draw on.</param>
@@ -54,6 +57,7 @@ namespace OpenSekai.App.UI
         /// <param name="loudness">Measures songs left without a loudness after each reload; none when null.</param>
         /// <param name="persistBrowsePreferences">Whether to read and write this device's library preferences.</param>
         /// <param name="searchPause">Waits out a pause in typing; <see cref="SEARCH_PAUSE_MS"/> of real time by default.</param>
+        /// <param name="draw">Which of this many songs 随机 plays, from 0; random by default.</param>
         internal LibraryPresenter(
             ILibraryView view,
             SongPackageManager packages,
@@ -62,7 +66,8 @@ namespace OpenSekai.App.UI
             Action reloadHistory = null,
             LibraryLoudnessScanner loudness = null,
             bool persistBrowsePreferences = false,
-            Func<CancellationToken, UniTask> searchPause = null)
+            Func<CancellationToken, UniTask> searchPause = null,
+            Func<int, int> draw = null)
         {
             _view = view;
             _packages = packages;
@@ -71,16 +76,18 @@ namespace OpenSekai.App.UI
             _reloadHistory = reloadHistory ?? (() => CustomMusicScorePlayHistoryStorage.ReloadSummaries());
             _loudness = loudness;
             _persistBrowsePreferences = persistBrowsePreferences;
+            _draw = draw ?? new System.Random().Next;
             _searchPause = searchPause ??
                 (token => UniTask.Delay(SEARCH_PAUSE_MS, DelayType.Realtime, PlayerLoopTiming.Update, token));
             if (_persistBrowsePreferences)
             {
-                _model.SortKey = ReadPreference(SORT_PREFERENCE, _model.SortKey);
+                ReadSortPreferences(SORT_PREFERENCE, _model);
                 _model.SetGroupKey(ReadPreference(GROUP_PREFERENCE, _model.GroupKey));
                 _viewMode = ReadPreference(VIEW_PREFERENCE, _viewMode);
             }
             CustomMusicScorePlayHistoryStorage.Recorded += OnScoreRecorded;
             ChartRankCache.Changed += OnRankChanged;
+            SameChart.Changed += OnSameChartsChanged;
         }
 
         private void OnRankChanged(string key)
@@ -92,6 +99,40 @@ namespace OpenSekai.App.UI
                 if (_model.GroupKey == LibraryGroupKey.RankStatus) Render();
                 _view.RefreshRank(key);
                 return;
+            }
+        }
+
+        /// <summary>
+        /// The game learned or was corrected which chart a score key is, so summaries moved to other keys: reads them again
+        /// from memory and redraws the scores. Like a recorded run, this leaves the order to the next refresh.
+        /// </summary>
+        private void OnSameChartsChanged()
+        {
+            // A refresh reads the history after this, and the read itself can teach the game charts.
+            if (!_historyRead) return;
+            ReadHistory();
+            _view.RefreshScores();
+        }
+
+        private bool _historyRead;
+
+        /// <summary>Fills the history in place: the state the view was last given holds it.</summary>
+        private void ReadHistory()
+        {
+            _historyRead = false;
+            try
+            {
+                IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> loaded = _loadHistory();
+                if (loaded == null) return;
+                _history.Clear();
+                foreach (KeyValuePair<string, CustomMusicScorePlayHistorySummary> pair in loaded)
+                {
+                    _history[pair.Key] = pair.Value;
+                }
+            }
+            finally
+            {
+                _historyRead = true;
             }
         }
 
@@ -115,6 +156,13 @@ namespace OpenSekai.App.UI
         {
             _model.SortKey = key;
             SavePreference(SORT_PREFERENCE, key);
+            Render();
+        }
+
+        internal void SetSortDirection(LibrarySortDirection direction)
+        {
+            _model.SortDirection = direction;
+            if (_persistBrowsePreferences) WriteSortDirection(SORT_PREFERENCE, _model);
             Render();
         }
 
@@ -179,6 +227,7 @@ namespace OpenSekai.App.UI
 
         void ILibraryBrowseHost.SetGroupMode(LibraryGroupKey key) => SetGroupMode(key);
         void ILibraryBrowseHost.SetSort(LibrarySortKey key) => SetSort(key);
+        void ILibraryBrowseHost.SetSortDirection(LibrarySortDirection direction) => SetSortDirection(direction);
         void ILibraryBrowseHost.SetViewMode(LibraryViewMode mode) => SetViewMode(mode);
         void ILibraryBrowseHost.SelectGroup(string group) => SelectGroup(group);
         void ILibraryBrowseHost.Select(SongPackageItem item) => Select(item);
@@ -195,6 +244,23 @@ namespace OpenSekai.App.UI
             PlayerPrefs.SetString(key, value.ToString());
             PlayerPrefs.Save();
         }
+
+        /// <summary>The sort key saved under <paramref name="preference"/>, and the direction each key was left in.</summary>
+        internal static void ReadSortPreferences(string preference, LibraryModel model)
+        {
+            model.SortKey = ReadPreference(preference, model.SortKey);
+            foreach (LibrarySortKey key in LibraryModel.SortKeys)
+            {
+                model.SetDirection(key, ReadPreference(DirectionPreference(preference, key), model.DirectionOf(key)));
+            }
+        }
+
+        /// <summary>Saves the direction of the model's current sort key.</summary>
+        internal static void WriteSortDirection(string preference, LibraryModel model) =>
+            WritePreference(DirectionPreference(preference, model.SortKey), model.SortDirection);
+
+        /// <summary>Where a key's direction is saved, e.g. library.sort.Level.</summary>
+        internal static string DirectionPreference(string preference, LibrarySortKey key) => preference + "." + key;
 
         private void SavePreference<T>(string key, T value) where T : struct, Enum
         {
@@ -225,9 +291,11 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             _disposed = true;
+            _importCts?.Cancel();
             CancelPendingSearch();
             CustomMusicScorePlayHistoryStorage.Recorded -= OnScoreRecorded;
             ChartRankCache.Changed -= OnRankChanged;
+            SameChart.Changed -= OnSameChartsChanged;
             _loudness?.Dispose();
             _playbackCts?.Cancel();
             _playbackCts?.Dispose();
@@ -325,6 +393,7 @@ namespace OpenSekai.App.UI
 
             try
             {
+                _historyRead = false;
                 _items = _packages.LoadItems();
             }
             catch (Exception exception)
@@ -336,15 +405,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> loaded = _loadHistory();
-            if (loaded != null)
-            {
-                _history = new Dictionary<string, CustomMusicScorePlayHistorySummary>(StringComparer.Ordinal);
-                foreach (KeyValuePair<string, CustomMusicScorePlayHistorySummary> pair in loaded)
-                {
-                    _history[pair.Key] = pair.Value;
-                }
-            }
+            ReadHistory();
             Render();
             _view.SetStatus(_items.Count == 0
                 ? "还没有曲包。点「导入」添加，或把曲包文件夹放到 CustomMusicScores 目录后点「刷新」。"
@@ -359,9 +420,13 @@ namespace OpenSekai.App.UI
         {
             // Whatever redraws now already filters by the latest text.
             CancelPendingSearch();
+            // The song being drawn may have just left the list.
+            if (_drawing) OnCancelPlayback();
             _listing = _model.Build(_items, _history);
-            _selected = KeepSelection(_listing.Items, _selected);
-            _view.Render(new LibraryViewState(_listing, _model.GroupKey, _model.SortKey, _viewMode, _selected, _history));
+            bool offersRandom = PlayableItems().Count > 0;
+            if (!offersRandom || !LibraryModel.IsRandom(_selected)) _selected = KeepSelection(_listing.Items, _selected);
+            _view.Render(new LibraryViewState(
+                _listing, _model.GroupKey, _model.SortKey, _model.SortDirection, _viewMode, _selected, _history, offersRandom));
         }
 
         /// <summary>
@@ -489,26 +554,81 @@ namespace OpenSekai.App.UI
             _view.SetStatus("设置已保存。");
         }
 
+        /// <summary>Picks a package and imports it; a second call while one is under way does nothing.</summary>
         internal void ImportZip()
         {
-            _view.SetStatus("请选择曲包文件（.zip / .oskp）…");
-            LibraryImport.PickZip(path =>
-            {
-                if (_disposed) return;
-                if (string.IsNullOrEmpty(path))
-                {
-                    _view.SetStatus("已取消导入。");
-                    return;
-                }
+            if (_importCts != null) return;
+            PickAndImportAsync().Forget();
+        }
 
-                StartImport(path, false);
-            }, exception =>
+        /// <summary>
+        /// One card covers the whole import, on screen before the picker is asked for: the game stops drawing
+        /// while the picker comes up, and that can take seconds.
+        /// </summary>
+        private async UniTaskVoid PickAndImportAsync()
+        {
+            var cancellation = new CancellationTokenSource();
+            _importCts = cancellation;
+            Action cancel = () => cancellation.Cancel();
+            string path = null;
+            try
+            {
+                _view.SetStatus("请选择曲包文件（.zip / .oskp）…");
+                _view.ShowImport(FileTaskPanel.Describe(DocumentPickStage.Opening, "曲包"), cancel);
+                await FileTaskPanel.DrawnAsync(cancellation.Token);
+                path = await LibraryImport.PickZipAsync(stage =>
+                {
+                    if (!_disposed) _view.ShowImport(FileTaskPanel.Describe(stage, "曲包"), cancel);
+                }, cancellation.Token);
+                if (_disposed) return;
+                if (path == null) _view.SetStatus("已取消导入。");
+                else await ImportZipAsync(path, cancellation.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                if (!_disposed) _view.SetStatus("已取消导入。");
+            }
+            catch (Exception exception)
             {
                 if (_disposed) return;
                 Debug.LogWarning("[LibraryImport] " + exception);
-                _view.SetStatus("无法打开或读取曲包文件：" + exception.Message);
+                _view.SetStatus(exception is DocumentPickerUnavailableException
+                    ? exception.Message + "。"
+                    : "无法打开或读取曲包文件：" + exception.Message);
                 UiSound.Play(UiCue.Error);
-            });
+            }
+            finally
+            {
+                LibraryImport.DiscardPicked(path);
+                _importCts = null;
+                cancellation.Dispose();
+                if (!_disposed) _view.HideImport();
+            }
+        }
+
+        /// <summary>Imports a package file with its progress on the import card, unpacking it off the main thread.</summary>
+        internal async UniTask ImportZipAsync(string path, CancellationToken token)
+        {
+            _view.SetStatus("正在导入曲包…");
+            _view.ShowImport("正在解压曲包…", () => _importCts?.Cancel());
+            SongPackage package;
+            try
+            {
+                package = await _packages.ImportZipAsync(path, async () =>
+                {
+                    // What is left runs on the main thread and stops the card: it says so first.
+                    if (_disposed) return;
+                    _view.ShowImport("正在写入曲库…", null);
+                    await FileTaskPanel.DrawnAsync(token);
+                }, token);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                if (!_disposed) ReportImportFailure(exception);
+                return;
+            }
+
+            if (!_disposed) ReportImported(package);
         }
 
         internal void ImportFolder()
@@ -531,39 +651,101 @@ namespace OpenSekai.App.UI
             _view.SetStatus("正在导入曲包…");
             try
             {
-                SongPackage package = isFolder
-                    ? _packages.ImportFolder(path)
-                    : _packages.ImportZip(path);
-                if (package == null)
-                {
-                    _view.SetStatus("无法导入曲包，请检查文件是否完整，以及是否包含有效的 manifest.json。");
-                    UiSound.Play(UiCue.Error);
-                    return;
-                }
-
-                string name = package.Manifest != null && !string.IsNullOrWhiteSpace(package.Manifest.title)
-                    ? package.Manifest.title
-                    : "未命名曲包";
-                _view.SetStatus("已导入曲包：" + name);
-                Refresh();
-                SelectPlayed(package.RootDirectory);
-                UiSound.Play(UiCue.Success);
+                ReportImported(isFolder ? _packages.ImportFolder(path) : _packages.ImportZip(path));
             }
             catch (Exception exception)
             {
-                _view.SetStatus(LibraryImport.DescribeFailure(exception));
-                UiSound.Play(UiCue.Error);
+                ReportImportFailure(exception);
             }
+        }
+
+        private void ReportImported(SongPackage package)
+        {
+            if (package == null)
+            {
+                _view.SetStatus("无法导入曲包，请检查文件是否完整，以及是否包含有效的 manifest.json。");
+                UiSound.Play(UiCue.Error);
+                return;
+            }
+
+            string name = package.Manifest != null && !string.IsNullOrWhiteSpace(package.Manifest.title)
+                ? package.Manifest.title
+                : "未命名曲包";
+            _view.SetStatus("已导入曲包：" + name);
+            Refresh();
+            SelectPlayed(package.RootDirectory);
+            UiSound.Play(UiCue.Success);
+        }
+
+        private void ReportImportFailure(Exception exception)
+        {
+            _view.SetStatus(LibraryImport.DescribeFailure(exception));
+            UiSound.Play(UiCue.Error);
         }
 
         internal void StartPlayback(SongPackageItem item, bool isAuto)
         {
+            if (!_isStartingPlayback && LibraryModel.IsRandom(item))
+            {
+                DrawAndPlayAsync(isAuto).Forget();
+                return;
+            }
+
             if (_isStartingPlayback || item?.Entry == null)
             {
                 return;
             }
 
             StartPlayback(item.Entry.RootDirectory, LibraryModel.BuildTitle(item), isAuto);
+        }
+
+        /// <summary>The songs 随机 draws from: what the list shows now, so a search or a group narrows them.</summary>
+        private List<SongPackageItem> PlayableItems()
+        {
+            var playable = new List<SongPackageItem>();
+            foreach (SongPackageItem item in _listing.Items)
+            {
+                if (LibraryModel.IsPlayable(item)) playable.Add(item);
+            }
+
+            return playable;
+        }
+
+        /// <summary>Draws a song, lets the list spin to it, and plays it.</summary>
+        private async UniTaskVoid DrawAndPlayAsync(bool isAuto)
+        {
+            List<SongPackageItem> playable = PlayableItems();
+            if (playable.Count == 0)
+            {
+                return;
+            }
+
+            SongPackageItem pick = playable[_draw(playable.Count)];
+            _playbackCts?.Dispose();
+            _playbackCts = new CancellationTokenSource();
+            _isStartingPlayback = _drawing = true;
+            // Decoding a song to measure it would make the list stutter.
+            _loudness?.Stop();
+            try
+            {
+                _view.SetStatus("正在随机抽取…");
+                await _view.SpinToAsync(pick, _playbackCts.Token);
+                _drawing = false;
+            }
+            catch (Exception exception)
+            {
+                _isStartingPlayback = _drawing = false;
+                if (_disposed) return;
+                bool cancelled = exception is OperationCanceledException;
+                if (!cancelled) Debug.LogException(exception);
+                _view.SetStatus(cancelled ? "已取消随机选曲。" : "随机选曲失败，请检查运行日志。");
+                _loudness?.Start();
+                return;
+            }
+
+            if (_disposed) return;
+            _selected = pick;
+            StartPlayback(pick.Entry.RootDirectory, LibraryModel.BuildTitle(pick), isAuto);
         }
 
         /// <summary>Starts a session for a package directory; used by rows and by 重试.</summary>
