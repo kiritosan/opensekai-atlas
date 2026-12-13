@@ -13,6 +13,24 @@ namespace OpenSekai.Tests.EditMode
     public sealed class AtlasUpgradeTests
     {
         [Test]
+        public void DeviceProfileRoundTripRestoresCalibrationWithoutChangingRules()
+        {
+            var source = new Sekai.LiveSettingData { AudioLatencyMs = 85, VisualLatencyMs = -10, JudgeOffsetMs = 12,
+                StageOffsetX = .1f, NoteSpeed = 9.5f, NoteShowRate = .75f, FrameRateLimit = 120 };
+            var target = new Sekai.LiveSettingData { IsMirror = true, UseLegacyJudgeTiming = true };
+            var json = Newtonsoft.Json.JsonConvert.SerializeObject(DeviceProfile.Capture(source));
+            Newtonsoft.Json.JsonConvert.DeserializeObject<DeviceProfile>(json).Apply(target);
+            Assert.That(target.AudioLatencyMs, Is.EqualTo(85));
+            Assert.That(target.VisualLatencyMs, Is.EqualTo(-10));
+            Assert.That(target.JudgeOffsetMs, Is.EqualTo(12));
+            Assert.That(target.NoteShowRate, Is.EqualTo(.75f));
+            Assert.That(target.NoteSpeed, Is.EqualTo(9.5f));
+            Assert.That(target.StageOffsetX, Is.EqualTo(.1f));
+            Assert.That(target.FrameRateLimit, Is.EqualTo(120));
+            Assert.That(target.IsMirror && target.UseLegacyJudgeTiming, Is.True);
+        }
+
+        [Test]
         public void TrainingBackupRoundTripsAndPrefersBetterGhost()
         {
             string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

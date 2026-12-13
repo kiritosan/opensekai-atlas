@@ -429,7 +429,58 @@ namespace OpenSekai.App.UI
                 () => _settings.PreferNoteFaceOnSameBeat,
                 value => { _settings.PreferNoteFaceOnSameBeat = value; SaveSettings(); });
             float left = LibrarySettingRows.SectionHeight(2) + TimingPreviewEntry.HEIGHT;
-            content.sizeDelta = new Vector2(0f, Mathf.Max(left, LibrarySettingRows.SectionHeight(3)) + 8f);
+            float top = LibrarySettingRows.SectionHeight(3) + LibraryTheme.Layout.SECTION_GAP;
+            var devices = _rows.AddSection(content, "设备方案", 1, RightColumn, 0f, top);
+            int slot = 0;
+            float confirmUntil = -1;
+            TextMeshProUGUI message = null;
+            void UpdateLabel()
+            {
+                if (message == null) return;
+                var profile = DeviceProfiles.Read(slot);
+                message.text = profile == null ? "空槽 · 请保存当前设置" :
+                    $"音频 {profile.Audio:0}  画面 {profile.Visual:0}  判定 {profile.Judge:0} ms";
+            }
+            _rows.AddSegmented(devices, "方案", DeviceProfiles.Names, () => slot,
+                index => { slot = index; confirmUntil = -1; UpdateLabel(); }, 83f);
+            var block = devices.AddBlock("DeviceActions", 116);
+            message = LibraryWidgets.Label("Status", block, "", 19, LibraryTheme.Colors.TextSecondary,
+                alignment: TextAlignmentOptions.Center);
+            LibraryWidgets.TopStrip(message.rectTransform, 10, 10, 2, 40);
+            UpdateLabel();
+            void Add(string title, float x, UnityEngine.Events.UnityAction action)
+            {
+                var button = LibraryWidgets.PillButton(title, block, title, action, 195, 54,
+                    LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 21);
+                var anchor = new Vector2(.5f, 1);
+                LibraryWidgets.Place((RectTransform)button.transform, anchor, anchor, new Vector2(x, -48), new Vector2(195, 54));
+            }
+            Add("保存当前", -105, () =>
+            {
+                if (DeviceProfiles.Read(slot) != null && Time.unscaledTime > confirmUntil)
+                {
+                    confirmUntil = Time.unscaledTime + 4;
+                    message.text = $"4 秒内再次点击覆盖「{DeviceProfiles.Names[slot]}」";
+                    return;
+                }
+                confirmUntil = -1;
+                DeviceProfiles.Save(slot, _settings);
+                UpdateLabel();
+            });
+            Add("应用方案", 105, () =>
+            {
+                confirmUntil = -1;
+                var profile = DeviceProfiles.Read(slot);
+                if (profile == null) { UpdateLabel(); return; }
+                profile.Apply(_settings);
+                _settings.FrameRateLimit = FramerateUtility.SanitizeLimit(_settings.FrameRateLimit);
+                FramerateUtility.ApplyFrameRateLimit(_settings.FrameRateLimit);
+                bool saved = LiveSettingsStore.Shared.Save(_settings);
+                foreach (var rows in _tabRows) rows?.Refresh();
+                _onChanged?.Invoke();
+                message.text = saved ? $"已应用「{DeviceProfiles.Names[slot]}」" : "已应用，写入磁盘失败";
+            });
+            content.sizeDelta = new Vector2(0f, Mathf.Max(left, top + LibrarySettingRows.SectionHeight(1) + 116) + 8f);
         }
 
         private void BuildDisplayPage(RectTransform content, RectTransform overlay)
