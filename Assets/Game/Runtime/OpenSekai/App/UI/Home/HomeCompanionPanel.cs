@@ -6,6 +6,7 @@ using OpenSekai.App.Playback;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Settings;
+using OpenSekai.MaterialPacks;
 using Sekai.Live;
 using TMPro;
 using UnityEngine;
@@ -75,7 +76,33 @@ namespace OpenSekai.App.UI
             }
             catch (Exception error) { Debug.LogWarning("[Companion] " + error.Message); }
         }
-        private CompanionPreferences.Interaction Current => _preferences.ActionAt(_index);
+        private CompanionEventPanel _editor;
+        private CompanionScript _script;
+        private readonly CompanionPicker _picker = new();
+        private int _variant;
+        private CompanionPreferences.Interaction Current => _preferences.Options(_index, _script)[_variant];
+
+        private int Hit(Vector2 uv)
+        {
+            if (!_preferences.Zoned || _stage == null || _script?.Regions.Length is not > 0)
+                return _preferences.EventAt(uv.y);
+            if (_preferences.Mirrored) uv.x = 1 - uv.x;
+            var point = _stage.Point(uv);
+            return _script.Hit(point.x, point.y);
+        }
+
+        private void Select(int index, int variant, bool preview)
+        {
+            _index = index;
+            _variant = variant;
+            if (!preview) Save();
+            else
+            {
+                Refresh();
+                Play(index, preview: true);
+            }
+        }
+
         internal bool IsOpen => _modal.IsOpen;
 
         internal HomeCompanionPanel(Transform parent, RawImage dock)
@@ -87,7 +114,7 @@ namespace OpenSekai.App.UI
             _field = LibraryUi.CreateRect("CompanionBounds", _header.parent);
             LibraryWidgets.Inset(_field, 14, HomeTheme.Layout.FOOTER_HEIGHT, 14, HomeTheme.Layout.HEADER_HEIGHT);
             var touch = dock.gameObject.AddComponent<CompanionTouch>();
-            touch.Tap = y => Open(_preferences.EventAt(y));
+            touch.Tap = y => Open(Hit(y));
             touch.Move = MoveDock;
             touch.Save = () =>
             {
@@ -100,7 +127,7 @@ namespace OpenSekai.App.UI
             _screen = LibraryUi.CreateRect("Portrait", portrait.transform.parent).gameObject.AddComponent<RawImage>();
             LibraryUi.Stretch(_screen.rectTransform);
             _screen.raycastTarget = true;
-            _screen.gameObject.AddComponent<CompanionTouch>().Tap = y => Play(_preferences.EventAt(y));
+            _screen.gameObject.AddComponent<CompanionTouch>().Tap = y => Play(Hit(y));
             _screen.enabled = false;
             _screen.transform.SetAsFirstSibling();
             LibraryWidgets.TopStrip(portrait.rectTransform, 0, 0, 314, 40);
@@ -119,7 +146,7 @@ namespace OpenSekai.App.UI
             _zones = Button("Zones", "", 0, 415, 174, () =>
             {
                 _preferences.Zoned = !_preferences.Zoned;
-                if (!_preferences.Zoned && _index is >= 4 and < 7) _index = 1;
+                if (!_preferences.Zoned && _index is >= 4 and < 7) { _index = 1; _variant = 0; }
                 Save();
                 _status.text = _preferences.Zoned ? "在事件中选择上部、中部或下部，分别设置动作、语音和台词。" : "已恢复整幅点击";
             }, 43);
@@ -139,22 +166,19 @@ namespace OpenSekai.App.UI
             });
             _event = Button("Event", "", 390, 140, 204, () =>
             {
-                _index = (_index + 1) % _events.Length;
-                if (!_preferences.Zoned && _index == 4) _index = CompanionPreferences.IDLE;
-                Refresh();
-                Play(_index);
+                (_editor ??= new CompanionEventPanel(_parent, _events, Select)).Open(_preferences, _script, _index, _variant);
             });
             _pose = Button("Pose", "", 610, 140, 204, () =>
             {
-                Current.Pose = (LiveCompanionPose)(((int)Current.Pose + 1) % _poses.Length);
+                _preferences.Edit(_index, _script)[_variant].Pose = (LiveCompanionPose)(((int)Current.Pose + 1) % _poses.Length);
                 Save();
-                Play(_index);
+                Play(_index, preview: true);
             });
             _voice = Button("Voice", "", 830, 140, 210, () =>
             {
-                Current.Voice = (Current.Voice + 1) % _voices.Length;
+                _preferences.Edit(_index, _script)[_variant].Voice = (Current.Voice + 1) % _voices.Length;
                 Save();
-                Play(_index);
+                Play(_index, preview: true);
             });
             _line = LibraryWidgets.TextField("CustomLine", _modal.Body, 54, "自定义台词，留空恢复默认");
             _line.characterLimit = 30;
@@ -162,9 +186,10 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(_line.GetComponent<RectTransform>(), 390, 0, 208, 54);
             _line.onEndEdit.AddListener(text =>
             {
-                Current.Line = text.Trim();
+                if (text.Trim() == (Current.Line ?? "")) return;
+                _preferences.Edit(_index, _script)[_variant].Line = text.Trim();
                 Save();
-                Play(_index);
+                Play(_index, preview: true);
             });
             _slot = Button("Slot", "", 390, 276, 204, () => { _number = _number % 3 + 1; Refresh(); });
             Button("Save", "保存预设", 610, 276, 204, SavePreset);
@@ -255,7 +280,7 @@ namespace OpenSekai.App.UI
         {
             _book = PlayerProfileStore.Local.ReadCompanions();
             _preferences = _book.Preferences ?? new CompanionPreferences();
-            _index = 0;
+            _index = _variant = 0;
             _modal.Open();
             Refresh();
             if (_stage != null)
@@ -277,9 +302,9 @@ namespace OpenSekai.App.UI
             _modal.Subtitle.text = $"{_bond.Title}  ·  {key}  ·  Lv.{1 + xp / 10}  ·  {xp % 10} / 10    演奏 {_bond.Sessions} 局  ·  掌握 {_bond.Masteries} 次";
         }
 
-        private void Play(int index, bool idle = false)
+        private void Play(int index, bool idle = false, bool preview = false)
         {
-            var action = _preferences.ActionAt(index);
+            var action = preview ? Current : _picker.Pick(_preferences, _script, index);
             if (!idle) _idle.Advance(0, true, _random);
             string feedback = index == 2 ? CompanionPreferences.Feedback(TrainingJournal.Progress, AtlasFootprintView.GameToday) : "";
             string line = index switch
@@ -304,6 +329,7 @@ namespace OpenSekai.App.UI
         private void Refresh()
         {
             _confirm = false;
+            _variant = Math.Min(_variant, _preferences.Options(_index, _script).Count - 1);
             ApplyLayout();
             _size.text = $"尺寸 {_sizes[_preferences.Size]}";
             _alpha.text = $"显 {100 - 20 * _preferences.Transparency}%";
@@ -311,7 +337,7 @@ namespace OpenSekai.App.UI
             _zones.text = _preferences.Zoned ? "分区互动 · 开" : "分区互动 · 关";
             _idleToggle.text = _preferences.IdleEnabled ? "待机互动 · 开" : "待机互动 · 关";
             _pin.text = _preferences.Pinned ? "首页常驻 · 开" : "首页常驻 · 关";
-            _event.text = "事件 · " + _events[_index];
+            _event.text = "事件 · " + _events[_index] + (_variant == 0 ? "" : $" {_variant + 1}");
             _pose.text = "动作 · " + _poses[(int)Current.Pose];
             _voice.text = "语音 · " + _voices[Current.Voice];
             _tier.text = "画质 · " + _quality[_preferences.Quality];
@@ -366,7 +392,9 @@ namespace OpenSekai.App.UI
             _load = new CancellationTokenSource();
             _fps.text = "等待采样";
             _status.text = "正在准备伙伴…";
-            Play(0);
+            _script = null;
+            _variant = 0;
+            _dialogue.text = _book.Greeting(_bond, AtlasFootprintView.GameToday, DateTime.Now.Hour);
             Load(_load.Token, message).Forget();
         }
 
@@ -380,8 +408,9 @@ namespace OpenSekai.App.UI
                 token.ThrowIfCancellationRequested();
                 _store = store;
                 var source = store.Bind(store.List().ActiveConfiguration());
+                _script = CompanionStage.Script(source);
+                if (IsOpen) Refresh();
                 ShowBond(CompanionBook.Identity(source));
-                Play(0);
                 bool light = (_preferences.Quality == 0 && _reduced) || _preferences.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 for (;;)
                 {
@@ -411,6 +440,7 @@ namespace OpenSekai.App.UI
                     pending = null;
                     light = true;
                 }
+                Play(0);
                 _status.text = message + "  未找到可用形象。请启用带伙伴姿态图的资源包，或尝试高清模式。";
             }
             catch (OperationCanceledException) { }
@@ -425,7 +455,7 @@ namespace OpenSekai.App.UI
         {
             if (_preferences?.IdleEnabled == true && (IsOpen || _stage != null))
             {
-                int index = _idle.Advance(Time.unscaledDeltaTime, !Application.isFocused || _album?.IsOpen == true ||
+                int index = _idle.Advance(Time.unscaledDeltaTime, !Application.isFocused || _editor?.IsOpen == true || _album?.IsOpen == true ||
                     _line.isFocused || Bootstrap.MenuIdleFramerate.HasUserActivity(), _random);
                 if (index >= 0) Play(index, true);
             }
@@ -450,6 +480,7 @@ namespace OpenSekai.App.UI
 
         internal void Close()
         {
+            if (_editor?.IsOpen == true) { _editor.Close(); return; }
             if (_album?.IsOpen == true) { _album.Close(); return; }
             if (_preferences?.Pinned != true) { Hide(); return; }
             _modal.Close();
@@ -458,6 +489,7 @@ namespace OpenSekai.App.UI
 
         internal void Hide()
         {
+            _editor?.Close();
             _album?.Close();
             Release();
             _modal.Close();
@@ -466,6 +498,7 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             Release();
+            _editor?.Dispose();
             _album?.Dispose();
             _modal.Dispose();
         }

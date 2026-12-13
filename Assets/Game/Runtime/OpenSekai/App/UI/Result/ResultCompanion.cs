@@ -21,6 +21,7 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _loading;
         private CompanionStage _stage;
         private int _eventIndex;
+        private static readonly CompanionPicker _picker = new();
         private (string Caption, string Line, LiveCompanionPose Pose, int Voice) _reaction;
         private static string _lastChart;
         private static WeakReference<PlayResult> _last;
@@ -120,8 +121,7 @@ namespace OpenSekai.App.UI
             _panel.gameObject.SetActive(true);
             _caption.text = "收起 · 查看封面";
             var prefs = ReadPreferences() ?? new CompanionPreferences();
-            var action = prefs.ActionAt(_eventIndex);
-            _line.text = string.IsNullOrWhiteSpace(action.Line) ? _reaction.Line : action.Line;
+            _line.text = _reaction.Line;
             _loading = new CancellationTokenSource();
             Load(_loading.Token, prefs).Forget();
         }
@@ -135,6 +135,8 @@ namespace OpenSekai.App.UI
                 var store = await MaterialPackStore.OpenSharedAsync();
                 token.ThrowIfCancellationRequested();
                 var bindings = store.Bind(store.List().ActiveConfiguration());
+                var action = _picker.Pick(prefs, CompanionStage.Script(bindings), _eventIndex);
+                _line.text = string.IsNullOrWhiteSpace(action.Line) ? _reaction.Line : action.Line;
                 bool light = prefs.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 for (;;)
                 {
@@ -144,7 +146,6 @@ namespace OpenSekai.App.UI
                         token.ThrowIfCancellationRequested();
                         _stage = pending;
                         pending = null;
-                        var action = prefs.ActionAt(_eventIndex);
                         _stage.React(action.Pose, action.Voice);
                         return;
                     }

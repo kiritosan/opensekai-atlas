@@ -16,6 +16,33 @@ namespace OpenSekai.Tests.EditMode
     public sealed class AtlasUpgradeTests
     {
         [Test]
+        public void CompanionChoicesAvoidRepeatsAndPreserveCustomEdits()
+        {
+            var script = new CompanionScript();
+            script.Events[1] = new[] { new CompanionScript.Option { Line = "A" }, new CompanionScript.Option { Line = "B" } };
+            var picker = new CompanionPicker();
+            var prefs = new CompanionPreferences();
+            string previous = null;
+            for (int i = 0; i < 20; i++)
+            {
+                var current = picker.Pick(prefs, script, 1);
+                Assert.That(current.Line, Is.Not.EqualTo(previous));
+                previous = current.Line;
+            }
+            prefs.ActionAt(1).Line = "legacy";
+            Assert.That(picker.Pick(prefs, script, 1).Line, Is.EqualTo("legacy"));
+            prefs.ResetEvent(1);
+            prefs.Edit(1, script)[0].Line = "custom";
+            var book = new CompanionBook { Preferences = prefs };
+            var copy = CompanionBook.Decode(book.Encode()).Preferences;
+            Assert.That(copy.Options(1, script)[0].Line, Is.EqualTo("custom"));
+            copy.ResetEvent(1);
+            Assert.That(copy.Options(1, script)[0].Line, Is.EqualTo("A"));
+            copy.Edit(1, script).Clear();
+            Assert.That(copy.Valid, Is.False);
+        }
+
+        [Test]
         public void IdleHasCooldownAndStopsAfterReminder()
         {
             var idle = new CompanionIdle();
@@ -133,6 +160,11 @@ namespace OpenSekai.Tests.EditMode
                                 ["opensekai.companion"] = new Dictionary<string, object>
                                 {
                                     [MaterialHudSlots.COMPANION_IDLE] = new { file = "idle.png" }
+                                },
+                                ["opensekai.companionScript"] = new
+                                {
+                                    events = new Dictionary<string, object> { ["1"] = new[] { new { line = id, voice = 2, pose = 3 } } },
+                                    regions = new[] { new { @event = 4, points = new[] { new[] { 0, 0 }, new[] { 1, 0 }, new[] { 0, 1 } } } }
                                 }
                             } } }
                     };
@@ -154,6 +186,10 @@ namespace OpenSekai.Tests.EditMode
                 store.SaveConfiguration(mix, state.Revision);
                 var active = store.ActiveCompanionFiles();
                 Assert.That(active.Digest, Is.EqualTo(guest.Digest));
+                var script = CompanionStage.Script(store.Bind(store.List().ActiveConfiguration()));
+                Assert.That(script.Events[1][0].Line, Is.EqualTo("guest"));
+                Assert.That(script.Hit(.1, .1), Is.EqualTo(4));
+                Assert.That(script.Hit(.9, .9), Is.EqualTo(1));
                 string path = Path.Combine(root, "partner.zip");
                 CustomizationArchive.ExportPack(path, active.Root, active.Digest, default);
                 var restored = await store.ValidateAsync(path);

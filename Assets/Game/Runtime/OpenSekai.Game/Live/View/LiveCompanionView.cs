@@ -302,6 +302,25 @@ namespace Sekai.Live
             return true;
         }
 
+        // Only used on preview clicks. Undo the sprite's animated translation, lean and scale.
+        public Vector2 PreviewPoint(Camera camera, Vector2 uv)
+        {
+            float z = camera.WorldToViewportPoint(_anchor).z;
+            var world = camera.ViewportToWorldPoint(new Vector3(uv.x, uv.y, z));
+            if (_showModel)
+            {
+                var size = _model.FramingSize;
+                if (size.x <= 0 || size.y <= 0) size = new Vector2(_maxWidth, _maxHeight);
+                var delta = (world - _anchor) / _scale;
+                return new Vector2(.5f + delta.x / size.x, .5f - delta.y / size.y);
+            }
+            var sprite = _renderer.sprite;
+            if (!sprite) return new Vector2(-1, -1);
+            var point = _renderer.transform.InverseTransformPoint(world);
+            return new Vector2(point.x / _renderer.size.x + sprite.pivot.x / sprite.rect.width,
+                1 - point.y / _renderer.size.y - sprite.pivot.y / sprite.rect.height);
+        }
+
         public void Draw(float seconds)
         {
             State.Advance(seconds);

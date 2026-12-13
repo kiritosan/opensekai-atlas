@@ -49,6 +49,7 @@ namespace OpenSekai.MaterialPacks
 
         /// <summary>Optional app-local model for the companion's idle slot.</summary>
         public string CompanionModel { get; set; }
+        public CompanionScript Script { get; set; }
 
         public MaterialCompanionAsset CompanionAsset { get; set; }
 
@@ -62,6 +63,7 @@ namespace OpenSekai.MaterialPacks
 
         internal bool IsValid(string slot)
         {
+            if (Script != null && (slot != MaterialHudSlots.COMPANION_IDLE || !Script.Valid())) return false;
             if ((CompanionVoiceGroup != null || CompanionModel != null || CompanionAsset != null)
                 && slot != MaterialHudSlots.COMPANION_IDLE) return false;
             if (CompanionAsset != null && (CompanionModel != null || !CompanionAsset.IsValid())) return false;

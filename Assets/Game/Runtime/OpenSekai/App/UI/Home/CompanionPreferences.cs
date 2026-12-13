@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using OpenSekai.MaterialPacks;
 using OpenSekai.Shared.Scoring;
 using Sekai;
@@ -51,6 +52,38 @@ namespace OpenSekai.App.UI
         internal Interaction ActionAt(int index) => index < 4 ? Events[index] :
             index < IDLE ? Zones[index - 4] : Extras[index - IDLE];
 
+        private static readonly CompanionPreferences _defaults = new();
+        public Dictionary<int, List<Interaction>> Variants { get; set; } = new();
+
+        internal List<Interaction> Options(int index, CompanionScript script)
+        {
+            if (Variants.TryGetValue(index, out var local)) return local;
+            var old = ActionAt(index);
+            var original = _defaults.ActionAt(index);
+            if (string.IsNullOrEmpty(old.Line) && old.Pose == original.Pose && old.Voice == original.Voice &&
+                script != null && script.Events.TryGetValue(index, out var options))
+                return options.Select(o => new Interaction { Pose = (LiveCompanionPose)o.Pose, Voice = o.Voice, Line = o.Line }).ToList();
+            return new List<Interaction> { old };
+        }
+
+        internal List<Interaction> Edit(int index, CompanionScript script)
+        {
+            if (!Variants.TryGetValue(index, out var local))
+                Variants[index] = local = Options(index, script).Select(o =>
+                    new Interaction { Pose = o.Pose, Voice = o.Voice, Line = o.Line }).ToList();
+            return local;
+        }
+
+        internal void ResetEvent(int index)
+        {
+            Variants.Remove(index);
+            var old = ActionAt(index);
+            var original = _defaults.ActionAt(index);
+            old.Pose = original.Pose;
+            old.Voice = original.Voice;
+            old.Line = null;
+        }
+
         internal void ResetLayout()
         {
             FreePosition = Mirrored = false;
@@ -69,9 +102,13 @@ namespace OpenSekai.App.UI
             new() { Pose = LiveCompanionPose.Memory, Voice = 6 }
         };
 
-        internal bool Valid => (uint)Quality < 3 && Events?.Length == 4 &&
+        internal bool Valid => Variants != null && Variants.All(v => (uint)v.Key < 17 && v.Value?.Count is >= 1 and <= 8 &&
+            v.Value.All(ValidAction)) && (uint)Quality < 3 && Events?.Length == 4 &&
             Zones?.Length == 3 && Extras?.Length == 10 && (uint)Size < 4 && (uint)Transparency < 4 &&
-            X >= 0 && X <= 1 && Y >= 0 && Y <= 1 && Events.Concat(Zones).Concat(Extras).All(e => e != null && (uint)e.Pose <= (uint)LiveCompanionPose.Memory && (uint)e.Voice <= 6 && !(e.Line?.Length > 30));
+            X >= 0 && X <= 1 && Y >= 0 && Y <= 1 && Events.Concat(Zones).Concat(Extras).All(ValidAction);
+
+        private static bool ValidAction(Interaction e) => e != null && (uint)e.Pose <= (uint)LiveCompanionPose.Memory &&
+            (uint)e.Voice <= 6 && !(e.Line?.Length > 30);
 
         internal bool Light(int memory, int processors) => Quality == 2 ||
             (Quality == 0 && ((memory > 0 && memory <= 4096) || (processors > 0 && processors <= 4)));
@@ -87,6 +124,22 @@ namespace OpenSekai.App.UI
             var problem = log.Problems().FirstOrDefault(x => !x.Latest.Mastered && x.Times > 1);
             return problem.Latest == null ? "看看今天的训练清单，选一个目标吧。" :
                 $"有片段已入选错题本 {problem.Times} 次，试试自适应练习吧。";
+        }
+    }
+
+    internal sealed class CompanionPicker
+    {
+        private readonly Random _random = new();
+        private readonly int[] _last = new int[17];
+
+        internal CompanionPreferences.Interaction Pick(CompanionPreferences prefs, CompanionScript script, int index)
+        {
+            var options = prefs.Options(index, script);
+            int prior = _last[index] - 1;
+            int next = _random.Next(options.Count - ((uint)prior < options.Count && options.Count > 1 ? 1 : 0));
+            if (options.Count > 1 && prior >= 0 && next >= prior) next++;
+            _last[index] = next + 1;
+            return options[next];
         }
     }
 

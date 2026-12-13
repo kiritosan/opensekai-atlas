@@ -188,6 +188,18 @@ namespace OpenSekai.MaterialPacks
                         result.Sprites.Add(pose.Name, ParseSprite("hud", pose, images));
                     }
                 }
+                if (result.Category == "hud" && group["extensions"]?["opensekai.companionScript"] is JToken script)
+                {
+                    if (script is not JObject obj || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var sprite))
+                        throw Error(script, "伙伴互动需要待机图和配置对象");
+                    Fields(obj, "events", "regions");
+                    try { sprite.Script = obj.ToObject<CompanionScript>(); }
+                    catch (Exception e) when (e is JsonException or FormatException or OverflowException)
+                    {
+                        throw Error(script, "伙伴互动格式无效");
+                    }
+                    if (!sprite.Script.Valid()) throw Error(script, "伙伴互动或热区超出范围");
+                }
                 if (result.Category == "hud" && group["extensions"]?["opensekai.companionModel"] is JToken model)
                 {
                     if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))

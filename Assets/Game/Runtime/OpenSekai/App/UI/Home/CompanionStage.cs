@@ -79,6 +79,11 @@ namespace OpenSekai.App.UI
             screen.enabled = true;
         }
 
+        internal static CompanionScript Script(MaterialPackBindings source) =>
+            source.Hud.FirstOrDefault(x => x.Slot == MaterialHudSlots.COMPANION_IDLE)?.Media?.Script;
+
+        internal Vector2 Point(Vector2 uv) => _view.PreviewPoint(_camera, uv);
+
         internal void Tick() => _view?.Draw(Time.unscaledDeltaTime);
         internal void React(LiveCompanionPose pose, int voice) => _view?.Preview(pose, voice);
 
