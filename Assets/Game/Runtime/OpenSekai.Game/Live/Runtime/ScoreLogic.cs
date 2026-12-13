@@ -152,7 +152,7 @@ namespace Sekai.Core.Live
 			_mistakeCount = 0;
 			_mistakeOverflow = false;
 			if (bootData is FreeLiveBootData free && !free.IsAuto && _dan == null
-				&& (free.Practice == null || free.Practice.Review != null)
+				&& (free.Practice == null || free.Practice.Review != null || free.Practice.Adaptive != null)
 				&& free.ReturnScene == SceneManager.Scene.Library)
 			{
 				if (_mistakes == null || _mistakes.Length < totalCombo)
@@ -260,7 +260,8 @@ namespace Sekai.Core.Live
 			}
 
 			int? hold = note is HoldPointNote && note.Result == NoteResult.Miss ? note.ParentNote?.Id : null;
-			_mistakes[_mistakeCount++] = new MistakeSample(note.MusicScoreInfo.time, note.Result, 100 - ScoreFor(note.Result, 100), offset, hold);
+			_mistakes[_mistakeCount++] = new MistakeSample(note.MusicScoreInfo.time, note.Result, 100 - ScoreFor(note.Result, 100), offset, hold,
+				note is NextRushDamageNote ? NoteCategory.Error : note.Category);
 		}
 
 		internal MistakeTimeline SummarizeMistakes(double start, double end) =>

@@ -16,6 +16,8 @@ namespace OpenSekai.App.UI
         internal const float ROLL_SECONDS = 0.28f;
         private const float ROLL_DISTANCE = 72f;
 
+        private OpenSekai.Shared.Scoring.AdaptivePractice _progress;
+        private TextMeshProUGUI _feedback;
         private IPracticeControls _controls;
         private CanvasGroup _group;
         private TextMeshProUGUI _rate;
@@ -23,11 +25,15 @@ namespace OpenSekai.App.UI
         private double _shownRate = double.NaN;
         private float _roll = 1f;
 
-        internal static void Create(Transform parent, IPracticeControls controls)
+        internal static void Create(Transform parent, IPracticeControls controls) => Create(parent, controls, null);
+
+        internal static void Create(Transform parent, IPracticeControls controls, OpenSekai.Shared.Scoring.AdaptivePractice progress)
         {
             var root = new GameObject("ClipPassOverlay", typeof(RectTransform));
             root.transform.SetParent(parent, false);
-            root.AddComponent<ClipPassOverlay>().Build(controls);
+            var overlay = root.AddComponent<ClipPassOverlay>();
+            overlay._progress = progress;
+            overlay.Build(controls);
         }
 
         private void Build(IPracticeControls controls)
@@ -50,6 +56,13 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(dim.rectTransform);
             _rate = RateLabel("Rate");
             _previous = RateLabel("PreviousRate");
+            if (_progress != null)
+            {
+                _feedback = LibraryWidgets.Label("PassFeedback", transform, "", 32f, LibraryTheme.Colors.TextSecondary,
+                    alignment: TextAlignmentOptions.Center);
+                LibraryWidgets.Place(_feedback.rectTransform, Vector2.one * .5f, Vector2.one * .5f,
+                    new Vector2(0, -136), new Vector2(1100, 64));
+            }
             Refresh();
         }
 
@@ -74,6 +87,12 @@ namespace OpenSekai.App.UI
                 _shownRate = _controls.Rate;
                 _rate.text = Format(_shownRate);
                 _previous.text = string.Empty;
+                if (_progress != null)
+                {
+                    string status = !_progress.Passed ? "未达标" : _progress.Streak == 0
+                        ? "连续达标 2 遍，提速" : $"连续达标 {_progress.Streak} 遍";
+                    _feedback.text = $"第 {_progress.Passes} 遍  ·  {_progress.LastAccuracy:P1}  ·  {status}";
+                }
                 _roll = 1f;
             }
             else if (_controls.Rate != _shownRate)

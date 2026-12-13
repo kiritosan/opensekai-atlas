@@ -86,8 +86,15 @@ namespace OpenSekai.App.UI
                 _view.ShowAtlasModes(true);
                 return;
             }
+            if (TrainingJournal.TakeReturn() is string message)
+            {
+                FinishBuild();
+                _view.ShowTraining(message);
+                return;
+            }
             var result = PlayResultHandoff.Take();
             if (result == null) return;
+            TrainingJournal.Record(result);
             using (FrameSpans.Measure("library.finishBuild")) FinishBuild();
             using (FrameSpans.Measure("library.showResult")) ShowResult(result);
         }

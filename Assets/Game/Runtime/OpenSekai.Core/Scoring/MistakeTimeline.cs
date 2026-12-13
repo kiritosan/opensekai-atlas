@@ -6,13 +6,14 @@ namespace OpenSekai.Shared.Scoring
 {
     public readonly struct MistakeSample
     {
-        public MistakeSample(double seconds, NoteResult result, int lossWeight, float? offsetMs, int? missedHold)
+        public MistakeSample(double seconds, NoteResult result, int lossWeight, float? offsetMs, int? missedHold, NoteCategory category = NoteCategory.Error)
         {
             Seconds = seconds;
             Result = result;
             LossWeight = lossWeight;
             OffsetMs = offsetMs;
             MissedHold = missedHold;
+            Category = category;
         }
 
         public double Seconds { get; }
@@ -20,6 +21,7 @@ namespace OpenSekai.Shared.Scoring
         public int LossWeight { get; }
         public float? OffsetMs { get; }
         public int? MissedHold { get; }
+        public NoteCategory Category { get; }
     }
 
     public struct MistakeStats
@@ -61,6 +63,7 @@ namespace OpenSekai.Shared.Scoring
 
     public sealed class MistakeTimeline
     {
+        public SkillCounts Skills { get; private set; }
         public const int MAX_SECTIONS = 3;
         public const int HEAT_CELLS = 24;
         private const double SECTION_SECONDS = 8d;
@@ -82,6 +85,7 @@ namespace OpenSekai.Shared.Scoring
         {
             if (samples.IsEmpty || !(end > start)) return null;
 
+            var skills = new SkillCounts();
             var heat = new int[HEAT_CELLS];
             var stats = new MistakeStats[(int)Math.Ceiling((end - start) / SECTION_SECONDS)];
             var weights = new int[stats.Length];
@@ -90,6 +94,7 @@ namespace OpenSekai.Shared.Scoring
             {
                 if (sample.Seconds < start || sample.Seconds >= end) continue;
                 double elapsed = sample.Seconds - start;
+                skills.Add(sample, elapsed >= (end - start) * .75);
                 int section = (int)(elapsed / SECTION_SECONDS);
                 stats[section].Add(sample, onTimeMs);
                 if (sample.LossWeight == 0) continue;
@@ -120,7 +125,7 @@ namespace OpenSekai.Shared.Scoring
                 sections.Add(new MistakeSection(from, Math.Min(end, from + SECTION_SECONDS), stats[best]));
                 weights[best] = 0;
             }
-            return new MistakeTimeline(start, end, heat, sections.ToArray());
+            return new MistakeTimeline(start, end, heat, sections.ToArray()) { Skills = skills };
         }
 
         public static MistakeStats Summarize(ReadOnlySpan<MistakeSample> samples, MistakeSection section, float onTimeMs)

@@ -1,6 +1,7 @@
 using System;
 using NUnit.Framework;
 using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Scoring;
 using Sekai.Core.Live;
 
 namespace OpenSekai.Tests.EditMode.Live
@@ -29,6 +30,32 @@ namespace OpenSekai.Tests.EditMode.Live
                 rate => _rate = rate, end => _boundary = end, () => _audioPlaying = false,
                 () => _audioPlaying = true, () => _exits++);
             _player.Restart();
+        }
+
+        [Test]
+        public void AdaptiveClipChangesRateOnlyBetweenPassesAndStopsOnMastery()
+        {
+            var adaptive = new AdaptiveClip();
+            var plan = new PracticePlan(10, 15, new PracticeTemplate("adaptive", new[] { PracticeStep.Play(.8f) }),
+                (_, __) => { }, kind: PracticePlanKind.Clip) { Adaptive = adaptive };
+            var player = new PracticePlayback(plan, 0, 30, () => _position,
+                (position, _) => _position = position, rate => _rate = rate, _ => { }, () => { }, () => { }, () => { });
+            var stats = MistakeTimeline.Summarize(new[] { new MistakeSample(11, Sekai.Live.NoteResult.Perfect, 0, null, null) },
+                new MistakeSection(10, 15, default), 8);
+            player.Restart();
+            foreach (double expected in new[] { .8, .8, .9, .9, 1, 1, 1 })
+            {
+                Assert.That(player.Completed, Is.False);
+                Assert.That(_rate, Is.EqualTo(expected).Within(.001));
+                _position = 15;
+                adaptive.Progress.FinishPass(stats, 1);
+                Assert.That(player.Tick(.01), Is.True);
+            }
+            Assert.That(player.Completed, Is.True);
+            Assert.That(adaptive.Progress.Mastered, Is.True);
+            player.Restart();
+            Assert.That(adaptive.Progress.Passes, Is.Zero);
+            Assert.That(player.Completed, Is.False);
         }
 
         [Test]
@@ -300,7 +327,7 @@ namespace OpenSekai.Tests.EditMode.Live
         [Test]
         public void GeneratedClipUsesTheProtectedStartAndARealSecondOfLeadInAtEachRate()
         {
-            const double firstNote = 10d;
+            const double FIRST_NOTE = 10d;
             double judgedStart = 0;
             var template = new PracticeTemplate("dense", new[] { PracticeStep.Play(0.8f), PracticeStep.Play(0.9f), PracticeStep.Play(1f) });
             var plan = new PracticePlan(12d, 18d, template, (_, _) => { }, kind: PracticePlanKind.Clip)
@@ -309,7 +336,7 @@ namespace OpenSekai.Tests.EditMode.Live
                 (_, _) => Assert.Fail("Expected separate clock and judgment starts"),
                 rate => _rate = rate, _ => { }, () => _audioPlaying = false, () => _audioPlaying = true, () => { }, 3d,
                 jumpWithLeadIn: (clock, start, playing) => { _position = clock; judgedStart = start; _audioPlaying = playing; },
-                rangeStart: firstNote);
+                rangeStart: FIRST_NOTE);
             player.Restart();
 
             for (int pass = 0; pass < template.Steps.Count; pass++)
@@ -317,8 +344,8 @@ namespace OpenSekai.Tests.EditMode.Live
                 Run(player, PracticePlayback.SWITCH_SECONDS + 0.2d);
                 Assert.That(player.CountingIn, Is.True);
                 Assert.That(_audioPlaying, Is.False);
-                Assert.That(judgedStart, Is.EqualTo(firstNote));
-                Assert.That((firstNote - _position) / _rate, Is.EqualTo(1d).Within(1e-9));
+                Assert.That(judgedStart, Is.EqualTo(FIRST_NOTE));
+                Assert.That((FIRST_NOTE - _position) / _rate, Is.EqualTo(1d).Within(1e-9));
                 player.Tick(3d);
                 Assert.That(_audioPlaying, Is.True);
                 Assert.That(_position, Is.LessThan(judgedStart));

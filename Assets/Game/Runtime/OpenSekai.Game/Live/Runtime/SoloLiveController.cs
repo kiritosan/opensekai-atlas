@@ -274,7 +274,7 @@ namespace Sekai.Core.Live
 			}
 			if (_practice?.Completed == true && PracticePlan.Kind == PracticePlanKind.Clip && state == LiveControllerState.Playing)
 			{
-				if (PracticePlan.Review != null)
+				if (PracticePlan.Review != null || PracticePlan.Adaptive != null)
 				{
 					_practice.Quit();
 					return;
@@ -322,6 +322,8 @@ namespace Sekai.Core.Live
 			if (_practice != null && _practice.AtSegmentEnd)
 			{
 				FinishPracticeFrame();
+				if (PracticePlan.Adaptive is { } adaptive)
+					adaptive.Progress.FinishPass(_liveLogic.scoreLogic.SummarizeSection(adaptive.Target), adaptive.Expected);
 				if (PracticePlan.Review is { } review && _practice.Rate == 1d)
 					review.Complete(_liveLogic.scoreLogic.SummarizeSection(review.PracticeSection));
 				_practice.Tick(Time.unscaledDeltaTime);
@@ -872,6 +874,7 @@ namespace Sekai.Core.Live
 			LiveViewExt.Finish3D(_liveViews);
 			LiveViewExt.OnUnload(_liveViews);
 			SceneManager.Scene returnScene = (BootData as FreeLiveBootData)?.ReturnScene ?? SceneManager.Scene.Library;
+			var adaptive = PracticePlan?.Adaptive;
 			MistakePracticeReview review = PracticePlan?.Review;
 			base.OnExit();
 			if (DanSong != null)
@@ -881,6 +884,11 @@ namespace Sekai.Core.Live
 			}
 			else
 			{
+				if (adaptive != null)
+				{
+					try { adaptive.OnExit?.Invoke(adaptive.Progress); }
+					catch (System.Exception error) { Debug.LogException(error); }
+				}
 				if (review != null)
 					PlayResultHandoff.Publish(review.Original.WithMistakePractice(review));
 				SceneManager.Instance.RequestScene(returnScene);

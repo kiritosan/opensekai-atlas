@@ -154,6 +154,9 @@ namespace OpenSekai.App.Playback
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsRequestSceneReady(request))
                     return Result(PlayStartStatus.Failed, "当前界面已切换，请返回后重试。");
+                if (request.Practice?.Adaptive is { } adaptive &&
+                    (stageLevel != null || request.IsAuto || !string.Equals(adaptive.Chart, chartHash, StringComparison.Ordinal)))
+                    return Result(PlayStartStatus.Failed, "自适应练习需要原生引擎和记录时的谱面版本。");
                 if (request.Practice?.Review is { } review &&
                     !string.Equals(review.PracticeChartHash, chartHash, StringComparison.Ordinal))
                     return Result(PlayStartStatus.Failed, "谱面已更新，请重新打歌后再练习难段。");

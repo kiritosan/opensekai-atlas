@@ -19,12 +19,13 @@ using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
-    internal sealed class AtlasModesPanel : IDisposable
+    internal sealed partial class AtlasModesPanel : IDisposable
     {
         private const int EXPEDITION = 0;
         private const int GHOST = 1;
         private const int PATTERNS = 2;
         private const int FOOTPRINT = 3;
+        private const int TRAINING = 4;
         private const int PAGE_ROWS = 4;
         private static readonly string[] _patternNames = { "最密片段", "三键以上同押", "长条接划", "后段爆发" };
 
@@ -84,7 +85,7 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary, sound: UiCue.Back);
             PlaceTopRight((RectTransform)close.transform, 30, 24, 170, 53);
             _closeLabel = close.GetComponentInChildren<TextMeshProUGUI>();
-            _tabs = new HomePageTabs(body, new[] { "谱面远征", "异步幽灵", "按手法找谱", "打歌足迹" }, SetTab, 174f, 52f, 22f);
+            _tabs = new HomePageTabs(body, new[] { "谱面远征", "异步幽灵", "按手法找谱", "打歌足迹", "训练中心" }, SetTab, 148f, 52f, 22f);
             LibraryWidgets.Place(_tabs.Root, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(36f, -89f), _tabs.Root.sizeDelta);
             _search = LibraryWidgets.TextField("Filter", body, 54f, "搜索曲名或作者", LibraryIcon.Search);
@@ -99,6 +100,7 @@ namespace OpenSekai.App.UI
                     new Vector2(36f + i * 204f, -211f), new Vector2(188, 52));
             }
             for (int i = 0; i < _rows.Length; i++) _rows[i] = new AtlasRow(body, 277f + i * 79f);
+            _radar = new TrainingRadar(body);
             _footprints = new AtlasFootprintView(body);
             _dailyRow = new AtlasRow(body, 204f, left: 244f);
             for (int i = 0; i < _revisitRows.Length; i++)
@@ -197,16 +199,18 @@ namespace OpenSekai.App.UI
             foreach (var row in _rows) row.Hide();
             foreach (var row in _revisitRows) row.Hide();
             _dailyRow.Hide();
+            _radar.Hide();
             if (_tab != FOOTPRINT) _footprints.Hide();
             _previous.gameObject.SetActive(false);
             _next.gameObject.SetActive(false);
-            _search.gameObject.SetActive(_tab == GHOST || (_tab == PATTERNS && !_specialty.HasValue));
+            _search.gameObject.SetActive(_tab == GHOST || (_tab == TRAINING && !_showRadar) || (_tab == PATTERNS && !_specialty.HasValue));
             switch (_tab)
             {
                 case EXPEDITION: BindExpedition(); break;
                 case GHOST: BindGhosts(); break;
                 case PATTERNS: BindPatterns(); break;
                 case FOOTPRINT: BindFootprint(); break;
+                case TRAINING: BindTraining(); break;
             }
         }
 

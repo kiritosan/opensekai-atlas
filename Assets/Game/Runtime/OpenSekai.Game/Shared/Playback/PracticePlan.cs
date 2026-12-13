@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using OpenSekai.Shared.Scoring;
 
 namespace OpenSekai.Shared.Playback
 {
@@ -49,7 +50,17 @@ namespace OpenSekai.Shared.Playback
         public double? EndSeconds { get; }
         public PracticeTemplate Template { get; }
         public Action<Transform, IPracticeControls> CreateControls { get; }
+        public AdaptiveClip Adaptive { get; init; }
         public MistakePracticeReview Review { get; init; }
+    }
+
+    public sealed class AdaptiveClip
+    {
+        public string Chart { get; init; }
+        public MistakeSection Target { get; init; }
+        public int Expected { get; init; }
+        public AdaptivePractice Progress { get; } = new();
+        public Action<AdaptivePractice> OnExit { get; init; }
     }
 
     public interface IPracticeControls

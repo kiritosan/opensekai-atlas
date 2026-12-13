@@ -933,6 +933,8 @@ namespace OpenSekai.App.UI
             search.onValueChanged.AddListener(_presenter.SetSearch);
         }
 
+        internal void ShowTraining(string message) => GetAtlasModes().OpenTraining(_presenter.AtlasItems, message);
+
         internal void ShowAtlasModes(bool returning) => GetAtlasModes().Open(_presenter.AtlasItems, returning);
 
         private void ShowRelatedPractice(PlayResult result, MistakeSection section) =>

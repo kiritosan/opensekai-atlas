@@ -106,7 +106,8 @@ namespace Sekai.Core.Live
                 return;
             }
 
-            _sequence = new PracticeSequence(_plan.Template, start, end);
+            _plan.Adaptive?.Progress.Reset();
+            _sequence = new PracticeSequence(_plan.Template, start, end, repeat: _plan.Adaptive != null);
             _setBoundary(end);
             if (Resting) _jump(start, false);
             ApplyStep();
@@ -264,7 +265,14 @@ namespace Sekai.Core.Live
                 return true;
             }
 
+            if (_plan.Adaptive?.Progress.Finished == true)
+            {
+                Completed = true;
+                _hold();
+                return true;
+            }
             if (!_sequence.Advance(_position(), deltaSeconds)) return false;
+            if (_plan.Adaptive is { } adaptive) _sequence.SetSpeed((float)adaptive.Progress.Rate);
             ApplyStep();
             return true;
         }

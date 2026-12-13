@@ -1,0 +1,72 @@
+using System;
+using Newtonsoft.Json;
+using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Scoring;
+using UnityEngine;
+
+namespace OpenSekai.App.Playback
+{
+    internal static class TrainingJournal
+    {
+        private const string KEY = "atlas.training.v1";
+        private static TrainingProgress _progress;
+        private static string _returnMessage;
+        internal static TrainingProgress Progress => _progress ??= Load();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset()
+        {
+            _progress = null;
+            _returnMessage = null;
+        }
+
+        private static TrainingProgress Load()
+        {
+            try
+            {
+                var data = JsonConvert.DeserializeObject<TrainingProgress>(PlayerPrefs.GetString(KEY, "{}"));
+                if (data?.Recent != null && data.Recent.TrueForAll(run => run?.Samples?.Length == SkillCounts.AXES
+                    && run.Perfects?.Length == SkillCounts.AXES && run.Sections != null
+                    && run.Sections.TrueForAll(problem => problem != null))) return data;
+            }
+            catch (JsonException error) { Debug.LogWarning(error.Message); }
+            return new TrainingProgress();
+        }
+
+        private static void Save()
+        {
+            PlayerPrefs.SetString(KEY, JsonConvert.SerializeObject(Progress));
+            PlayerPrefs.Save();
+        }
+
+        internal static void Record(PlayResult result)
+        {
+            if (result.Kind != PlayResultKind.Completed || result.IsPractice || result.IsAuto || result.HasRate
+                || result.ConstantScroll || result.DeathMode || result.PerfectMode || result.AutoCount > 0
+                || result.Mistakes == null || result.LastMistakePractice != null || string.IsNullOrEmpty(result.MistakeChartHash)) return;
+            try
+            {
+                Progress.Record(result.MistakeChartHash, result.Mistakes);
+                Save();
+            }
+            catch (Exception error) { Debug.LogWarning(error.Message); }
+        }
+
+        internal static void Finish(TrainingProgress.Problem problem, AdaptivePractice session)
+        {
+            string comparison = session.LastAccuracy.HasValue && session.LastRate == 1
+                ? $"  ·  原局 {problem.Accuracy:P1} → 末遍 {session.LastAccuracy:P1}" : "";
+            _returnMessage = $"已练 {session.Passes} 遍  ·  " + (session.Mastered ? "已掌握" : "可继续复习") + comparison;
+            if (!session.Mastered) return;
+            problem.Mastered = true;
+            Save();
+        }
+
+        internal static string TakeReturn()
+        {
+            string message = _returnMessage;
+            _returnMessage = null;
+            return message;
+        }
+    }
+}
