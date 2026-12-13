@@ -23,7 +23,7 @@ namespace OpenSekai.App.Playback
         private readonly IReadOnlyList<MaterialSpriteBinding> _noteSprites;
         private readonly IReadOnlyList<MaterialSpriteBinding> _laneSprites;
         private readonly MaterialBackgroundBinding _background;
-        internal LiveBackgroundSkin Background { get; }
+        internal LiveBackgroundSkin Background { get; private set; }
         private readonly IReadOnlyList<MaterialSpriteBinding> _hudSprites;
         private readonly IReadOnlyList<MaterialSpriteBinding> _resultSprites;
         internal LiveResultEffectSkin ResultFx { get; }
@@ -74,7 +74,7 @@ namespace OpenSekai.App.Playback
             Audio = new LiveMaterialAudio(release);
         }
 
-        internal async Task PrepareAsync(List<string> diagnostics, CancellationToken token, LiveSettingData settings = null)
+        internal async Task PrepareAsync(List<string> diagnostics, CancellationToken token, LiveSettingData settings = null, string galleryChart = null)
         {
             if (Hud != null)
             {
@@ -115,7 +115,19 @@ namespace OpenSekai.App.Playback
                 }
                 await PrepareSpritesAsync(hudArt, Hud, diagnostics, token);
             }
-            if (Background != null) await PrepareSpritesAsync(_background.Images().ToArray(), Background, diagnostics, token);
+            LiveBackgroundSkin gallery = null;
+            if (!string.IsNullOrEmpty(galleryChart))
+            {
+                try { gallery = await BackgroundGallery.ForChart(galleryChart, token); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception error) { diagnostics.Add("图库背景不可用，已恢复默认 · " + error.Message); }
+            }
+            if (gallery != null)
+            {
+                Background?.Dispose();
+                Background = gallery;
+            }
+            else if (Background != null) await PrepareSpritesAsync(_background.Images().ToArray(), Background, diagnostics, token);
             await PrepareSpritesAsync(_laneSprites, Lane, diagnostics, token);
             await PrepareSpritesAsync(_noteSprites, Notes, diagnostics, token);
             await PrepareSpritesAsync(_sprites, Combo, diagnostics, token);

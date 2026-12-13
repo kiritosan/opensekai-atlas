@@ -62,6 +62,9 @@ namespace OpenSekai.App.Library
         // and deletes its file.
         internal static Task<string> OpenSongPackageAsync(Action<DocumentPickStage> onStage = null, CancellationToken cancel = default) =>
             PickAsync("OpenSongPackage", receiver => new object[] { receiver, nameof(OnDocument) }, onStage, cancel);
+        internal static Task<string> OpenBackgroundAsync(long limit, CancellationToken cancel) =>
+            PickAsync("OpenBackground", receiver => new object[] { receiver, nameof(OnDocument), limit }, null, cancel);
+
         internal static Task<string> OpenResourcePackAsync(Action<DocumentPickStage> onStage = null, CancellationToken cancel = default) =>
             PickAsync("OpenResourcePack", receiver => new object[] { receiver, nameof(OnDocument), MaterialPackArchive.MAX_ZIP_BYTES },
                 onStage, cancel);

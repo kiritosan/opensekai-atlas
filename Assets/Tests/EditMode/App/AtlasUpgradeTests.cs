@@ -14,6 +14,55 @@ namespace OpenSekai.Tests.EditMode
     public sealed class AtlasUpgradeTests
     {
         [Test]
+        public void GalleryPrioritizesBindingsAndCleansReferencesAndBoundsCrop()
+        {
+            var gallery = new BackgroundGallery();
+            var a = new BackgroundGallery.Photo();
+            var b = new BackgroundGallery.Photo { X = 1, Y = 0, Zoom = 4 };
+            gallery.Images.AddRange(new[] { a, b });
+            var random = new Random(5);
+            Assert.That(gallery.Select("chart", null, random), Is.Null);
+            gallery.Global = a.Id;
+            gallery.Bindings["chart"] = b.Id;
+            Assert.That(gallery.Select("chart", null, random), Is.SameAs(b));
+            Assert.That(gallery.Select("other", null, random), Is.SameAs(a));
+            gallery.Shuffle = true;
+            Assert.That(gallery.Select("other", a.Id, random), Is.SameAs(b));
+            Assert.That(b.Crop(1600, 1000, 2), Is.EqualTo(new[] { 800, 0, 800, 400 }));
+            Assert.That(a.Crop(1600, 1000, 2), Is.EqualTo(new[] { 0, 100, 1600, 800 }));
+            gallery.Remove(b);
+            Assert.That(gallery.Bindings, Is.Empty);
+            Assert.That(gallery.Select("chart", a.Id, random), Is.SameAs(a));
+            gallery.Remove(a);
+            Assert.That(gallery.Global, Is.Null);
+            Assert.That(gallery.Shuffle, Is.False);
+            Assert.Throws<InvalidDataException>(() => new BackgroundGallery.Photo { Id = "../bad" }.FileAt("root"));
+        }
+
+        [Test]
+        public void GalleryIndexRoundTripsAndRejectsOversizedImages()
+        {
+            string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            try
+            {
+                var gallery = new BackgroundGallery();
+                var photo = new BackgroundGallery.Photo { Brightness = 4 };
+                gallery.Images.Add(photo);
+                gallery.Bindings["chart"] = photo.Id;
+                gallery.Save(root);
+                var restored = BackgroundGallery.Read(root);
+                Assert.That(restored.Select("chart", null, new Random()).Brightness, Is.EqualTo(4));
+                byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
+                File.WriteAllBytes(photo.FileAt(root), png);
+                Assert.That(BackgroundGallery.ReadImage(photo.FileAt(root)), Is.EqualTo(png));
+                png[18] = 20;
+                File.WriteAllBytes(photo.FileAt(root), png);
+                Assert.Throws<InvalidDataException>(() => BackgroundGallery.ReadImage(photo.FileAt(root)));
+            }
+            finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        }
+
+        [Test]
         public void LayoutAndTouchRegionsRoundTripWithoutChangingLegacyActions()
         {
             var prefs = new CompanionPreferences { Mirrored = true, X = .2f, FreePosition = true, Size = 2 };

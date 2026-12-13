@@ -31,6 +31,8 @@ namespace OpenSekai.App.Library
 
         internal static Task<string> OpenSongPackageAsync(CancellationToken cancel = default) => PickAsync(cancel, ZIP_TYPE, SONG_PACKAGE_TYPE);
 
+        internal static Task<string> OpenBackgroundAsync(CancellationToken cancel) => PickAsync(cancel, "public.png", "public.jpeg");
+
         internal static Task<string> OpenZipAsync(CancellationToken cancel = default) => PickAsync(cancel, ZIP_TYPE);
 
         private static async Task<string> PickAsync(CancellationToken cancel, params string[] types)

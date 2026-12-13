@@ -19,6 +19,7 @@ public class ShareExportHelper {
     private static final int REQUEST_CODE_OPEN = 2002;
     private static final int REQUEST_CODE_SONG_PACKAGE = 2003;
     private static final int REQUEST_CODE_RESOURCE_PACK = 2004;
+    private static final int REQUEST_CODE_BACKGROUND = 2005;
     public static void SaveAndShare(String sourcePath, String callbackObject, String callbackMethod) {
         pick(REQUEST_CODE_SAVE, sourcePath, callbackObject, callbackMethod, Long.MAX_VALUE);
     }
@@ -33,6 +34,10 @@ public class ShareExportHelper {
 
     public static void OpenSongPackage(String callbackObject, String callbackMethod) {
         pick(REQUEST_CODE_SONG_PACKAGE, null, callbackObject, callbackMethod, Long.MAX_VALUE);
+    }
+
+    public static void OpenBackground(String callbackObject, String callbackMethod, long maxBytes) {
+        pick(REQUEST_CODE_BACKGROUND, null, callbackObject, callbackMethod, maxBytes);
     }
 
     public static void OpenResourcePack(String callbackObject, String callbackMethod, long maxZipBytes) {
@@ -142,7 +147,12 @@ public class ShareExportHelper {
                 // Providers may assign an unknown MIME type to .oskp or a downloaded resource pack (often
                 // application/octet-stream). The importer validates the archive contents.
                 boolean anyType = code == REQUEST_CODE_SONG_PACKAGE || code == REQUEST_CODE_RESOURCE_PACK;
-                intent.setType(anyType ? "*/*" : "application/zip");
+                if (code == REQUEST_CODE_BACKGROUND) {
+                    intent.setType("image/*");
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"image/png", "image/jpeg"});
+                } else {
+                    intent.setType(anyType ? "*/*" : "application/zip");
+                }
                 if (source != null) intent.putExtra(Intent.EXTRA_TITLE, new File(source).getName());
                 activity.startActivityForResult(intent, code);
             } catch (ActivityNotFoundException e) {
@@ -184,7 +194,7 @@ public class ShareExportHelper {
                     }
                     request.finish("success");
                 } else {
-                    temporary = File.createTempFile("opensekai-import-", ".zip", activity.getCacheDir());
+                    temporary = File.createTempFile("opensekai-import-", code == REQUEST_CODE_BACKGROUND ? ".img" : ".zip", activity.getCacheDir());
                     try (InputStream input = resolver.openInputStream(uri);
                          OutputStream output = new FileOutputStream(temporary)) {
                         copy(input, output, request);

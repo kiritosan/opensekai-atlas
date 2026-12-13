@@ -121,7 +121,7 @@ namespace Sekai.Live
 		private void SetupScene()
 		{
 			LiveStage stage = LiveStages.Find(_baseController?.Settings?.LiveBackgroundId);
-			if (stage != null && TrySetupStage(stage))
+			if (_skin?.IsGallery != true && stage != null && TrySetupStage(stage))
 			{
 				return;
 			}

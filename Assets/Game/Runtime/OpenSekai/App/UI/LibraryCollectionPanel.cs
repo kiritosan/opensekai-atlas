@@ -17,6 +17,7 @@ namespace OpenSekai.App.UI
     internal sealed class LibraryCollectionPanel : IDisposable
     {
         private readonly LibraryModal _modal, _trend;
+        private BackgroundGalleryPanel _gallery;
         private readonly VectorGraphic _graph;
         private readonly TextMeshProUGUI[] _points = new TextMeshProUGUI[10];
         private readonly LibraryPresenter _presenter;
@@ -69,6 +70,11 @@ namespace OpenSekai.App.UI
             _next = Add("Next", "下一个", 524, 238, 112, () => Move(1));
             _delete = Add("DeleteList", "删除歌单", 648, 238, 152, Delete);
             _message = Label("Notice", 318);
+            LibraryWidgets.TopStrip(_message.rectTransform, 0, 212, 318, 38);
+            _message.enableAutoSizing = true;
+            _message.fontSizeMax = 23;
+            Add("Backgrounds", "背景图库", 600, 311, 200,
+                () => (_gallery ??= new BackgroundGalleryPanel(parent)).Open(_item.ScoreKey));
             _modal.Close();
         }
 
@@ -241,6 +247,7 @@ namespace OpenSekai.App.UI
 
         internal void Close()
         {
+            if (_gallery?.IsOpen == true) { _gallery.Close(); return; }
             if (_trend.IsOpen) { _trend.Close(); return; }
             _load?.Cancel();
             _modal.Close();
@@ -249,6 +256,7 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             _load?.Cancel();
+            _gallery?.Dispose();
             _trend.Dispose();
             _modal.Dispose();
         }

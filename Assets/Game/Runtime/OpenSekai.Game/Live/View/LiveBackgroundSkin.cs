@@ -13,6 +13,21 @@ namespace Sekai
         private readonly MaterialBackgroundScene _scene;
 
         public LiveBackgroundSkin(MaterialBackgroundScene scene) => _scene = scene;
+        internal bool IsGallery { get; private set; }
+
+        public static LiveBackgroundSkin FromGallery(Texture2D texture, int[] crop, float brightness)
+        {
+            var layer = new MaterialBackgroundLayer
+            {
+                Type = "image", Fit = "cover", Color = new[] { brightness, brightness, brightness, 1f }
+            };
+            var skin = new LiveBackgroundSkin(new MaterialBackgroundScene { PreferVideo = false, Layers = new[] { layer } })
+                { IsGallery = true };
+            skin.Bind(MaterialBackgroundScene.LayerKey(0), texture, new MaterialSpriteSlot
+                { Width = texture.width, Height = texture.height, Rect = crop });
+            return skin;
+        }
+
         internal bool PreferVideo => _scene.PreferVideo;
         internal bool UsesJacket => _scene.Layers.Any(layer => layer.Type == "jacket");
 
