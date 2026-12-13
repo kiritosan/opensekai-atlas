@@ -211,6 +211,16 @@ Ranked 曲包带金色的「RANKED」标签，AP / FC 的曲包带彩色徽章�
 - 画质只影响首页伙伴。自动档在内存不超过 4096 MB 或处理器数不超过 4 时采用 320 像素姿态图预览，其余采用 640 像素并跟随陪伴显示设置。无法显示模型时尝试姿态图。看不到模型时可尝试高清，并确认安装包具备 Cubism 支持。
 - 制作者可在原有 `opensekai.companion` 中加入 `hud.companion.hello`、`hud.companion.coach`、`hud.companion.memory` 三个姿态或表情图，在 `opensekai.companionModel.motions` 中配置同名后缀的进入和循环动作。音频组支持 `audio.companionHello`、`audio.companionCoach`、`audio.companionMemory`。缺少专用资源时使用待机、已有鼓励语音或静音。
 
+### 伙伴资源包工坊
+
+在 Windows 上安装带 Tk 的 Python 3.10 或更高版本，在项目根目录执行 `python Tools/companion_studio.py`。工坊独立运行，无需启动 Unity。
+
+1. 设定稳定的资源包 ID（如 `my.buddy`）和版本。生成的伙伴组固定为 `buddy`，不同角色请使用不同包 ID。
+2. 选择「待机」并绑定一张 PNG，再切换姿态，按需添加其他图片。左侧预览当前图片，未指定时显示待机图。
+3. 可选中 Cubism 的 `.model3.json`，保留同目录和子目录中的模型、贴图等依赖。按姿态选择进入与循环动作（`.motion3.json`）。工坊不渲染 Cubism，动作效果请在游戏里检查。
+4. 切换语音类别，绑定 44.1 或 48 kHz 的 16 位 PCM WAV（单声道或双声道），点「试听」。只使用自己制作或获得许可的素材。
+5. 「保存工程」写入含本机素材路径的 `.buddy.json`，供下次继续编辑。分享时只发送「导出 ZIP」生成的资源包。游戏内从「资源包」导入并启用，再到「伙伴」查看。也可运行 `python Tools/companion_studio.py my.buddy.json buddy.zip` 重建 ZIP，同名输出会被替换。
+
 ## 详细说明
 
 ### 分数怎么算
