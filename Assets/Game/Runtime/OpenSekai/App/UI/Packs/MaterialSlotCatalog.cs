@@ -104,6 +104,9 @@ namespace OpenSekai.App.UI
             ["audio.allPerfect"] = new SlotInfo("ALL PERFECT", "倒数与结算"),
             [MaterialPackAudio.COMPANION_COMBO] = new SlotInfo("连击语音", "陪玩角色"),
             [MaterialPackAudio.COMPANION_COMBO_ALT] = new SlotInfo("备用连击语音", "陪玩角色"),
+            [MaterialPackAudio.COMPANION_HELLO] = new SlotInfo("见面语音", "陪玩角色"),
+            [MaterialPackAudio.COMPANION_COACH] = new SlotInfo("训练语音", "陪玩角色"),
+            [MaterialPackAudio.COMPANION_MEMORY] = new SlotInfo("纪念语音", "陪玩角色"),
             [MaterialPackAudio.COMPANION_BREAK] = new SlotInfo("断连语音", "陪玩角色"),
         };
 
@@ -263,6 +266,9 @@ namespace OpenSekai.App.UI
 
         private static SlotInfo HudSlot(string slot)
         {
+            if (slot == MaterialHudSlots.COMPANION_HELLO) return new SlotInfo("问候姿态", "陪伴角色");
+            if (slot == MaterialHudSlots.COMPANION_COACH) return new SlotInfo("指导姿态", "陪伴角色");
+            if (slot == MaterialHudSlots.COMPANION_MEMORY) return new SlotInfo("纪念姿态", "陪伴角色");
             if (slot == MaterialHudSlots.COMPANION_IDLE) return new SlotInfo("陪伴角色", "陪伴角色");
             string[] parts = Parts(slot, "hud.");
             if (parts.Length == 0) return new SlotInfo(slot, "其他");

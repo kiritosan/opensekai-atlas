@@ -60,6 +60,7 @@ namespace OpenSekai.App.UI
         private GraphicRaycaster _raycaster;
         private HomeBackdrop _backdrop;
         private HomeView _view;
+        private HomeCompanionPanel _companion;
         private HomeSplash _splash;
         private BrandEmblem _emblem;
         private HomeAboutPanel _about;
@@ -527,7 +528,11 @@ namespace OpenSekai.App.UI
             var root = (RectTransform)_canvasRoot.transform;
             _backdrop = new HomeBackdrop(root);
             _view = new HomeView(root, OpenLibrary, OpenAbout, OpenSettings, ShowComingSoon, OpenServer, OpenPacks, OpenProfile, OpenDan,
-                OpenAchievements, OpenClips, OpenShop);
+                OpenAchievements, OpenClips, OpenShop, () =>
+                {
+                    if (_navigating || !_homeShown || !_view.IsPageSettled) return;
+                    (_companion ??= new HomeCompanionPanel(root)).Open();
+                });
             if (ServerChartDownloads.Current != null)
             {
                 ServerChartDownloads.Current.StatusChanged += ShowServerStatus;
@@ -708,7 +713,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (_navigating || !_view.IsPageSettled || _about.IsOpen || _settings?.IsOpen == true) return;
+            if (_navigating || !_view.IsPageSettled || _companion?.IsOpen == true || _about.IsOpen || _settings?.IsOpen == true) return;
             if (_preparingPage != _view.Page)
             {
                 _preparingPage = _view.Page;
@@ -930,7 +935,7 @@ namespace OpenSekai.App.UI
             if (_homeShown)
             {
                 if (_splash.IsPlaying || _openingDestination != null) return ClipboardImport.Place.Waiting;
-                return _about.IsOpen || (_settings != null && _settings.IsOpen) ? ClipboardImport.Place.Elsewhere : ClipboardImport.Place.Home;
+                return _companion?.IsOpen == true || _about.IsOpen || (_settings != null && _settings.IsOpen) ? ClipboardImport.Place.Elsewhere : ClipboardImport.Place.Home;
             }
 
             if (IsDanShown) return _dan.HasOpenCard ? ClipboardImport.Place.Elsewhere : ClipboardImport.Place.Dan;
@@ -1404,6 +1409,7 @@ namespace OpenSekai.App.UI
             _idle.TryCancel();
             _idle = default;
             _about.Hide();
+            _companion?.Close();
             _settings?.Hide();
             _camera.enabled = false;
             using (FrameSpans.Measure("home.hide")) SetCanvasShown(false);
@@ -1413,6 +1419,7 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
+            _companion?.Tick();
             if (_shopAfterRebuild != null)
             {
                 // Back while the shop is still being built again goes where back from the shop goes: home.
@@ -1562,6 +1569,12 @@ namespace OpenSekai.App.UI
             if (_settings != null && _settings.IsOpen)
             {
                 _settings.Back();
+                return;
+            }
+
+            if (_companion?.IsOpen == true)
+            {
+                _companion.Close();
                 return;
             }
 
@@ -1915,6 +1928,7 @@ namespace OpenSekai.App.UI
 
         private void OnDestroy()
         {
+            _companion?.Dispose();
             LibraryUi.SaveGlyphCache();
             if (ServerChartDownloads.Current != null)
             {

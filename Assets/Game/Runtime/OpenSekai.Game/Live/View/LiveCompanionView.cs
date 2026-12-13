@@ -8,7 +8,7 @@ namespace Sekai.Live
 {
     public enum LiveCompanionPose
     {
-        Idle, Celebrate, Break, LowLife, Clear, FullCombo, AllPerfect, Failure
+        Idle, Celebrate, Break, LowLife, Clear, FullCombo, AllPerfect, Failure, Hello, Coach, Memory
     }
 
     /// <summary>Consumes the live's displayed score. A practice jump establishes a new baseline.</summary>
@@ -89,7 +89,7 @@ namespace Sekai.Live
             if (_result.HasValue) _reaction = null;
         }
 
-        private void React(LiveCompanionPose pose, float seconds)
+        internal void React(LiveCompanionPose pose, float seconds)
         {
             _reaction = pose;
             _until = Time + seconds;
@@ -97,7 +97,7 @@ namespace Sekai.Live
     }
 
     /// <summary>Draws a pack companion in the space beside the lane and inside the safe area.</summary>
-    internal sealed class LiveCompanionView : IDisposable
+    public sealed class LiveCompanionView : IDisposable
     {
         private const float VOICE_INTERVAL = 5f;
         private readonly SpriteRenderer _renderer;
@@ -112,6 +112,7 @@ namespace Sekai.Live
         private float _scale;
         private float _poseAt;
         private float _alpha = 1f;
+        private readonly bool _packModel;
         private bool _showModel;
         private LiveCompanionPose? _shown;
         private CriAtomExPlayback _voicePlayback;
@@ -127,6 +128,7 @@ namespace Sekai.Live
             _voiceAudio = audio;
             _poses = poses;
             _useModel = useModel;
+            _packModel = skin.CompanionAsset != null;
             if (poses != null)
             {
                 foreach (var pose in poses)
@@ -156,7 +158,7 @@ namespace Sekai.Live
             Draw(0f);
         }
 
-        internal static LiveCompanionView Create(Transform root, LiveHudSkin skin, LiveMaterialAudio audio = null,
+        public static LiveCompanionView Create(Transform root, LiveHudSkin skin, LiveMaterialAudio audio = null,
             LiveSettingData settings = null)
         {
             if (root == null || skin == null) return null;
@@ -178,19 +180,50 @@ namespace Sekai.Live
                 skin.Resolve(MaterialHudSlots.COMPANION_CLEAR, null),
                 skin.Resolve(MaterialHudSlots.COMPANION_FULL_COMBO, null),
                 skin.Resolve(MaterialHudSlots.COMPANION_ALL_PERFECT, null),
-                skin.Resolve(MaterialHudSlots.COMPANION_FAILURE, null)
+                skin.Resolve(MaterialHudSlots.COMPANION_FAILURE, null),
+                skin.Resolve(MaterialHudSlots.COMPANION_HELLO, null),
+                skin.Resolve(MaterialHudSlots.COMPANION_COACH, null),
+                skin.Resolve(MaterialHudSlots.COMPANION_MEMORY, null)
             }, skin, false, audio, settings);
         }
 
         internal void Combo(int value)
         {
-            var reaction = State.Combo(value);
+            Speak(State.Combo(value));
+        }
+
+        public bool Visible => _showModel || _renderer.enabled;
+
+        public void Preview(LiveCompanionPose pose, int voice)
+        {
+            if ((uint)pose > (uint)LiveCompanionPose.Memory) return;
+            // Bundled prefabs predate home events and have eight animation entries.
+            if (_showModel && !_packModel && pose > LiveCompanionPose.Failure)
+                pose = pose == LiveCompanionPose.Hello ? LiveCompanionPose.Idle : LiveCompanionPose.Celebrate;
+            _shown = null;
+            State.React(pose, Mathf.Max(2f, _model != null ? _model.ReactionDuration(pose) : 0f));
+            Draw(0f);
+            if (voice == 0) return;
+            _preferAlternateVoice = voice == 2;
+            Speak(voice == 3 ? LiveCompanionPose.Break : LiveCompanionPose.Celebrate, voice);
+        }
+
+        private void Speak(LiveCompanionPose? reaction, int voice = 0)
+        {
             if (reaction == null || _voiceAudio == null || !_settings.CompanionVoiceEnabled || _settings.CompanionVoiceVolume <= 0f
                 || (!_showModel && !_renderer.enabled) || State.Time < _voiceReadyAt
                 || _voicePlayback.GetStatus() is CriAtomExPlayback.Status.Prep or CriAtomExPlayback.Status.Playing) return;
 
             string slot = reaction == LiveCompanionPose.Break ? MaterialPackAudio.COMPANION_BREAK
                 : _preferAlternateVoice ? MaterialPackAudio.COMPANION_COMBO_ALT : MaterialPackAudio.COMPANION_COMBO;
+            string special = voice switch
+            {
+                4 => MaterialPackAudio.COMPANION_HELLO,
+                5 => MaterialPackAudio.COMPANION_COACH,
+                6 => MaterialPackAudio.COMPANION_MEMORY,
+                _ => null
+            };
+            if (special != null && _voiceAudio.Contains(MaterialPackAudio.Cue(special))) slot = special;
             string cue = MaterialPackAudio.Cue(slot);
             if (reaction == LiveCompanionPose.Celebrate && !_voiceAudio.Contains(cue))
             {
@@ -219,7 +252,7 @@ namespace Sekai.Live
             _voicePlayback = CriAtomExPlayback.Invalid;
         }
 
-        internal void Place(Camera camera, Rect safeArea)
+        public void Place(Camera camera, Rect safeArea)
         {
             if (camera == null || camera.pixelWidth <= 0 || camera.pixelHeight <= 0) return;
             Rect viewport = camera.pixelRect;
@@ -269,7 +302,7 @@ namespace Sekai.Live
             return true;
         }
 
-        internal void Draw(float seconds)
+        public void Draw(float seconds)
         {
             State.Advance(seconds);
             var pose = State.Pose;

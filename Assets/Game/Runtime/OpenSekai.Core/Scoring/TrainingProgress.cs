@@ -71,6 +71,19 @@ namespace OpenSekai.Shared.Scoring
     public sealed class TrainingProgress
     {
         public const int HISTORY_LIMIT = 30;
+        public int Sessions { get; set; }
+        public int Masteries { get; set; }
+        public DateTime FirstSession { get; set; }
+        public DateTime FirstMastery { get; set; }
+        public DateTime FirstPerfect { get; set; }
+
+        public void CelebrateSession(DateTime day, bool perfect)
+        {
+            Sessions++;
+            if (FirstSession == default) FirstSession = day.Date;
+            if (perfect && FirstPerfect == default) FirstPerfect = day.Date;
+        }
+
         public DateTime MasteryDay { get; set; }
         public int MasteredToday { get; set; }
 
@@ -79,6 +92,8 @@ namespace OpenSekai.Shared.Scoring
             if (MasteryDay != day.Date) MasteredToday = 0;
             MasteryDay = day.Date;
             MasteredToday++;
+            Masteries++;
+            if (FirstMastery == default) FirstMastery = day.Date;
         }
 
         public List<Run> Recent { get; set; } = new();

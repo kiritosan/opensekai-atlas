@@ -45,9 +45,10 @@ namespace OpenSekai.App.Playback
         /// Prepares <paramref name="bindings"/>; <paramref name="release"/> runs when the audio is
         /// disposed (null for the resource pack page's demo, which holds nothing).
         /// </summary>
-        internal MaterialAudioPreparation(MaterialPackBindings bindings, Action release)
+        internal MaterialAudioPreparation(MaterialPackBindings bindings, Action release, bool homePreview = false)
         {
-            _bindings = bindings.Audio;
+            _bindings = homePreview ? bindings.Audio : bindings.Audio.Where(x => x.Slot is not
+                (MaterialPackAudio.COMPANION_HELLO or MaterialPackAudio.COMPANION_COACH or MaterialPackAudio.COMPANION_MEMORY)).ToArray();
             _sprites = bindings.Combo;
             var layout = bindings.ComboLayout;
             _judgmentSprites = bindings.Judgment;
@@ -55,7 +56,8 @@ namespace OpenSekai.App.Playback
             _noteSprites = bindings.Notes;
             _laneSprites = bindings.Lane;
             _background = bindings.Background;
-            _hudSprites = bindings.Hud;
+            _hudSprites = homePreview ? bindings.Hud : bindings.Hud.Where(x => x.Slot is not
+                (MaterialHudSlots.COMPANION_HELLO or MaterialHudSlots.COMPANION_COACH or MaterialHudSlots.COMPANION_MEMORY)).ToArray();
             _resultSprites = bindings.ResultFx;
             // The bindings were taken under one lock, so the sets match the groups.
             Builtin = bindings.Builtin.Copy();

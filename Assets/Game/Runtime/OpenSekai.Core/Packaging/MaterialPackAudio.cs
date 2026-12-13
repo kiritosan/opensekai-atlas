@@ -11,9 +11,14 @@ namespace OpenSekai.MaterialPacks
         public const string COMPANION_COMBO_ALT = "audio.companionComboAlt";
         public const string COMPANION_BREAK = "audio.companionBreak";
 
-        internal static IReadOnlyList<string> CompanionSlots { get; } = new[]
+        public const string COMPANION_HELLO = "audio.companionHello";
+        public const string COMPANION_COACH = "audio.companionCoach";
+        public const string COMPANION_MEMORY = "audio.companionMemory";
+
+        public static IReadOnlyList<string> CompanionSlots { get; } = new[]
         {
-            COMPANION_COMBO, COMPANION_COMBO_ALT, COMPANION_BREAK
+            COMPANION_COMBO, COMPANION_COMBO_ALT, COMPANION_BREAK,
+            COMPANION_HELLO, COMPANION_COACH, COMPANION_MEMORY
         };
 
         // Slot IDs describe live uses. In particular, an empty tap and a Perfect hit are distinct.
@@ -38,6 +43,9 @@ namespace OpenSekai.MaterialPacks
             ["audio.allPerfect"] = "se_live_all_perfect",
             [COMPANION_COMBO] = "se_live_companion_combo",
             [COMPANION_COMBO_ALT] = "se_live_companion_combo_alt",
+            [COMPANION_HELLO] = "se_home_companion_hello",
+            [COMPANION_COACH] = "se_home_companion_coach",
+            [COMPANION_MEMORY] = "se_home_companion_memory",
             [COMPANION_BREAK] = "se_live_companion_break"
         };
 

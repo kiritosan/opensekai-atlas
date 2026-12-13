@@ -47,6 +47,7 @@ namespace OpenSekai.App.Playback
             try
             {
                 Progress.Record(result.MistakeChartHash, result.Mistakes, result.PlayLevel, result.Timing);
+                Progress.CelebrateSession(DateTime.Now.AddHours(-4), result.IsAllPerfectClear);
                 Save();
             }
             catch (Exception error) { Debug.LogWarning(error.Message); }

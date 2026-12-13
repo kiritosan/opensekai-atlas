@@ -84,7 +84,7 @@ namespace OpenSekai.App.UI
         /// <param name="openClips">The 剪辑 card was tapped.</param>
         internal HomeView(RectTransform parent, Action openLibrary, Action openAbout, Action openSettings, Action<string> comingSoon,
             Action openServer = null, Action openPacks = null, Action openProfile = null, Action openDan = null,
-            Action openAchievements = null, Action openClips = null, Action openShop = null)
+            Action openAchievements = null, Action openClips = null, Action openShop = null, Action openCompanion = null)
         {
             _root = LibraryUi.CreateRect("Home", parent);
             LibraryUi.Stretch(_root);
@@ -97,7 +97,7 @@ namespace OpenSekai.App.UI
             _headerRect = LibraryUi.CreateRect("Header", _root);
             LibraryWidgets.TopStrip(_headerRect, margin, margin, 0f, HomeTheme.Layout.HEADER_HEIGHT);
             _header = _headerRect.gameObject.AddComponent<CanvasGroup>();
-            BuildHeader(_headerRect, openAbout, openSettings);
+            BuildHeader(_headerRect, openAbout, openSettings, openCompanion);
 
             RectTransform footer = LibraryUi.CreateRect("Footer", _root);
             LibraryWidgets.BottomStrip(footer, margin, margin, 22f, 48f);
@@ -644,7 +644,7 @@ namespace OpenSekai.App.UI
             return grid;
         }
 
-        private void BuildHeader(RectTransform header, Action openAbout, Action openSettings)
+        private void BuildHeader(RectTransform header, Action openAbout, Action openSettings, Action openCompanion)
         {
             Vector2 leftCenter = new Vector2(0f, 0.5f);
             float emblem = HomeTheme.Layout.BRAND_EMBLEM_SIZE;
@@ -669,6 +669,14 @@ namespace OpenSekai.App.UI
 
             float size = LibraryTheme.Layout.CONTROL_HEIGHT;
             float right = LibraryView.AddSettingsButton(header, () => openSettings());
+            if (openCompanion != null)
+            {
+                var buddy = LibraryWidgets.PillButton("Companion", header, "伙伴", () => openCompanion(), 112, size,
+                    LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 23);
+                var edge = new Vector2(1, .5f);
+                LibraryWidgets.Place((RectTransform)buddy.transform, edge, edge,
+                    new Vector2(-right - size - 14, 0), new Vector2(112, size));
+            }
             Button about = LibraryWidgets.PillButton("About", header, string.Empty, () => openAbout?.Invoke(), size, size,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary, sound: UiCue.None);
             LibraryWidgets.Outline((Image)about.targetGraphic, size * 0.5f);

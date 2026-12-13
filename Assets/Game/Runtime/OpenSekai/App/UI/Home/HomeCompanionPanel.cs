@@ -1,0 +1,280 @@
+using System;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using Newtonsoft.Json;
+using OpenSekai.App.Playback;
+using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Settings;
+using Sekai.Live;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace OpenSekai.App.UI
+{
+    internal sealed class HomeCompanionPanel : IDisposable
+    {
+        private const string KEY = "atlas.companion.v1";
+        private static readonly string[] _events = { "见面", "点击", "训练", "纪念" };
+        private static readonly string[] _poses = { "待机", "庆祝", "断连", "担心", "通关", "全连", "完美", "失败", "问候", "指导", "纪念" };
+        private static readonly string[] _voices = { "静音", "鼓励一", "鼓励二", "安慰", "问候", "指导", "纪念" };
+        private static readonly string[] _quality = { "自动", "高清", "轻量" };
+        private readonly LibraryModal _modal;
+        private readonly RawImage _screen;
+        private readonly TextMeshProUGUI _dialogue, _status, _event, _pose, _voice, _tier, _slot, _memories;
+        private readonly TMP_InputField _line;
+        private CompanionPreferences _preferences;
+        private MaterialPackStore _store;
+        private CompanionStage _stage;
+        private CancellationTokenSource _load;
+        private int _index, _number = 1;
+        private bool _confirm;
+        private string SlotKey => KEY + ".slot." + _number;
+        private CompanionPreferences.Interaction Current => _preferences.Events[_index];
+        internal bool IsOpen => _modal.IsOpen;
+
+        internal HomeCompanionPanel(Transform parent)
+        {
+            var root = LibraryUi.CreateRect("CompanionRoom", parent);
+            LibraryUi.Stretch(root);
+            _modal = new LibraryModal(root, new Vector2(1120, 636), "伙伴", Close, withSubtitle: true);
+            var portrait = Button("Talk", "点击互动", 0, 0, 360, () => Play(1), 360);
+            _screen = LibraryUi.CreateRect("Portrait", portrait.transform).gameObject.AddComponent<RawImage>();
+            LibraryUi.Stretch(_screen.rectTransform);
+            _screen.raycastTarget = false;
+            _screen.enabled = false;
+            _screen.transform.SetAsFirstSibling();
+            LibraryWidgets.TopStrip(portrait.rectTransform, 0, 0, 314, 40);
+            _memories = Label("Memories", 0, 365, 360, 88, 18);
+            _dialogue = Label("Dialogue", 390, 0, 650, 64, 23);
+            Button("Training", "训练建议", 390, 72, 204, () => Play(2));
+            Button("Milestone", "纪念回顾", 610, 72, 204, () => Play(3));
+            _tier = Button("Tier", "", 830, 72, 210, () =>
+            {
+                _preferences.Quality = (_preferences.Quality + 1) % 3;
+                Save();
+                Reload();
+            });
+            _event = Button("Event", "", 390, 140, 204, () =>
+            {
+                _index = (_index + 1) % 4;
+                Refresh();
+                Play(_index);
+            });
+            _pose = Button("Pose", "", 610, 140, 204, () =>
+            {
+                Current.Pose = (LiveCompanionPose)(((int)Current.Pose + 1) % _poses.Length);
+                Save();
+                Play(_index);
+            });
+            _voice = Button("Voice", "", 830, 140, 210, () =>
+            {
+                Current.Voice = (Current.Voice + 1) % _voices.Length;
+                Save();
+                Play(_index);
+            });
+            _line = LibraryWidgets.TextField("CustomLine", _modal.Body, 54, "自定义台词，留空恢复默认");
+            _line.characterLimit = 30;
+            _line.richText = false;
+            LibraryWidgets.TopStrip(_line.GetComponent<RectTransform>(), 390, 0, 208, 54);
+            _line.onEndEdit.AddListener(text =>
+            {
+                Current.Line = text.Trim();
+                Save();
+                Play(_index);
+            });
+            _slot = Button("Slot", "", 390, 276, 204, () => { _number = _number % 3 + 1; Refresh(); });
+            Button("Save", "保存预设", 610, 276, 204, SavePreset);
+            Button("Apply", "应用为混搭", 830, 276, 210, ApplyPreset);
+            _status = Label("Status", 390, 340, 650, 66, 20);
+            Label("Tip", 390, 410, 650, 40, 18).text = "预设包含资源组合、陪伴设置与互动。动作及声音取决于资源包。";
+            _modal.Close();
+        }
+
+        private TextMeshProUGUI Label(string id, float x, float y, float width, float height, int size)
+        {
+            var label = LibraryWidgets.Label(id, _modal.Body, "", size, LibraryTheme.Colors.TextPrimary);
+            LibraryWidgets.Place(label.rectTransform, Vector2.up, Vector2.up, new Vector2(x, -y), new Vector2(width, height));
+            label.richText = false;
+            label.textWrappingMode = TextWrappingModes.Normal;
+            label.enableAutoSizing = true;
+            label.fontSizeMax = size;
+            label.fontSizeMin = 15;
+            return label;
+        }
+
+        private TextMeshProUGUI Button(string id, string title, float x, float y, float width,
+            UnityEngine.Events.UnityAction onClick, float height = 54)
+        {
+            var button = LibraryWidgets.PillButton(id, _modal.Body, title, onClick, width, height,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 21);
+            LibraryWidgets.Place((RectTransform)button.transform, Vector2.up, Vector2.up,
+                new Vector2(x, -y), new Vector2(width, height));
+            return button.GetComponentInChildren<TextMeshProUGUI>();
+        }
+
+        internal void Open()
+        {
+            try { _preferences = JsonConvert.DeserializeObject<CompanionPreferences>(PlayerPrefs.GetString(KEY)); }
+            catch (JsonException) { _preferences = null; }
+            if (_preferences?.Valid != true) _preferences = new CompanionPreferences();
+            _index = 0;
+            var log = TrainingJournal.Progress;
+            int xp = log.Sessions + 3 * log.Masteries;
+            _modal.Subtitle.text = $"同行 Lv.{1 + xp / 10}  ·  {xp % 10} / 10    手动演奏 {log.Sessions} 局  ·  掌握 {log.Masteries} 次";
+            string Date(DateTime date) => date == default ? "待解锁" : date.ToString("yyyy-MM-dd");
+            _memories.text = $"首次同行    {Date(log.FirstSession)}\n首次掌握    {Date(log.FirstMastery)}\n首次 AP      {Date(log.FirstPerfect)}";
+            _modal.Open();
+            Refresh();
+            Reload();
+        }
+
+        private void Play(int index)
+        {
+            var action = _preferences.Events[index];
+            var log = TrainingJournal.Progress;
+            string feedback = index == 2 ? CompanionPreferences.Feedback(log, AtlasFootprintView.GameToday) : "";
+            string line = index switch
+            {
+                0 => "欢迎回来！今天想练哪首曲子？",
+                1 => "我在听。再点一下，或者看看训练建议吧。",
+                2 => feedback,
+                _ => log.FirstSession == default ? "一起完成第一局，解锁同行纪念吧。" :
+                    $"从 {log.FirstSession:yyyy-MM-dd} 开始，我们已经一起完成 {log.Sessions} 局啦！"
+            };
+            _dialogue.text = string.IsNullOrWhiteSpace(action.Line) ? line : action.Line + (index == 2 ? "  " + feedback : "");
+            _stage?.React(action.Pose, action.Voice);
+        }
+
+        private void Refresh()
+        {
+            _confirm = false;
+            _event.text = "事件 · " + _events[_index];
+            _pose.text = "动作 · " + _poses[(int)Current.Pose];
+            _voice.text = "语音 · " + _voices[Current.Voice];
+            _tier.text = "画质 · " + _quality[_preferences.Quality];
+            _slot.text = "预设 " + _number + (PlayerPrefs.HasKey(SlotKey) ? " · 已存" : " · 空");
+            _line.SetTextWithoutNotify(Current.Line ?? "");
+        }
+
+        private void Save()
+        {
+            PlayerPrefs.SetString(KEY, JsonConvert.SerializeObject(_preferences));
+            PlayerPrefs.Save();
+            Refresh();
+        }
+
+        private void SavePreset()
+        {
+            if (_store == null) { _status.text = "资源库尚未就绪"; return; }
+            if (PlayerPrefs.HasKey(SlotKey) && !_confirm)
+            {
+                _confirm = true;
+                _status.text = $"再次保存将覆盖预设 {_number}";
+                return;
+            }
+            var snapshot = CompanionPreset.Capture(_store.List().ActiveConfiguration(), _preferences, LiveSettingsStore.Shared.Load());
+            PlayerPrefs.SetString(SlotKey, JsonConvert.SerializeObject(snapshot));
+            PlayerPrefs.Save();
+            Refresh();
+            _status.text = $"已保存预设 {_number}";
+        }
+
+        private void ApplyPreset()
+        {
+            _confirm = false;
+            if (_store == null || !PlayerPrefs.HasKey(SlotKey)) { _status.text = "请先保存预设并等待资源库就绪"; return; }
+            try
+            {
+                var snapshot = JsonConvert.DeserializeObject<CompanionPreset>(PlayerPrefs.GetString(SlotKey));
+                if (snapshot?.Packs == null || snapshot.Preferences?.Valid != true) { _status.text = "预设损坏"; return; }
+                _store.SaveConfiguration(snapshot.Packs, _store.List().Revision);
+                var live = LiveSettingsStore.Shared.Load();
+                snapshot.Apply(live);
+                _preferences = snapshot.Preferences;
+                Save();
+                bool saved = LiveSettingsStore.Shared.Save(live);
+                Reload(saved ? $"已应用预设 {_number}" : "混搭已应用，陪伴设置未能写入磁盘");
+            }
+            catch (Exception error) { _status.text = "应用失败 · " + error.Message; }
+        }
+
+        private void Reload(string message = "")
+        {
+            Release();
+            _load = new CancellationTokenSource();
+            _status.text = "正在准备伙伴…";
+            Play(0);
+            Load(_load.Token, message).Forget();
+        }
+
+        private async UniTaskVoid Load(CancellationToken token, string message)
+        {
+            CompanionStage pending = null;
+            try
+            {
+                await UniTask.NextFrame(cancellationToken: token);
+                var store = await MaterialPackStore.OpenSharedAsync();
+                token.ThrowIfCancellationRequested();
+                _store = store;
+                var source = store.Bind(store.List().ActiveConfiguration());
+                bool light = _preferences.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
+                for (;;)
+                {
+                    pending = new CompanionStage();
+                    bool ready;
+                    try { ready = await pending.Load(source, _screen, light, token); }
+                    catch (Exception error) when (!light && !token.IsCancellationRequested)
+                    {
+                        Debug.LogWarning("[Home] 伙伴高清预览失败，改用姿态图 · " + error.Message);
+                        ready = false;
+                    }
+                    if (ready)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        _stage = pending;
+                        pending = null;
+                        _status.text = message + (light ? "  轻量 · 姿态图" : "  高清 · 跟随陪伴设置");
+                        Play(0);
+                        return;
+                    }
+                    token.ThrowIfCancellationRequested();
+                    if (light) break;
+                    pending.Dispose();
+                    pending = null;
+                    light = true;
+                }
+                _status.text = message + "  未找到可用形象。请启用带伙伴姿态图的资源包，或尝试高清模式。";
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception error)
+            {
+                if (!token.IsCancellationRequested) _status.text = message + "  伙伴加载失败 · " + error.Message;
+            }
+            finally { pending?.Dispose(); }
+        }
+
+        internal void Tick() => _stage?.Tick();
+
+        private void Release()
+        {
+            _load?.Cancel();
+            _load?.Dispose();
+            _load = null;
+            _stage?.Dispose();
+            _stage = null;
+        }
+
+        internal void Close()
+        {
+            Release();
+            _modal.Close();
+        }
+
+        public void Dispose()
+        {
+            Release();
+            _modal.Dispose();
+        }
+    }
+}

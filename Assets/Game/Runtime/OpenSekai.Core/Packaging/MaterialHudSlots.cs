@@ -70,12 +70,16 @@ namespace OpenSekai.MaterialPacks
         public const string COMPANION_CLEAR = "hud.companion.clear";
         public const string COMPANION_FULL_COMBO = "hud.companion.fullCombo";
         public const string COMPANION_ALL_PERFECT = "hud.companion.allPerfect";
+        public const string COMPANION_HELLO = "hud.companion.hello";
+        public const string COMPANION_COACH = "hud.companion.coach";
+        public const string COMPANION_MEMORY = "hud.companion.memory";
         public const string COMPANION_FAILURE = "hud.companion.failure";
 
         private static readonly HashSet<string> _companionSlots = new(StringComparer.Ordinal)
         {
             COMPANION_IDLE, COMPANION_CELEBRATE, COMPANION_BREAK, COMPANION_LOW_LIFE,
-            COMPANION_CLEAR, COMPANION_FULL_COMBO, COMPANION_ALL_PERFECT, COMPANION_FAILURE
+            COMPANION_CLEAR, COMPANION_FULL_COMBO, COMPANION_ALL_PERFECT, COMPANION_FAILURE,
+            COMPANION_HELLO, COMPANION_COACH, COMPANION_MEMORY
         };
 
         private static readonly HashSet<string> _slots = new(Nodes.Keys.Concat(_companionSlots).Concat(

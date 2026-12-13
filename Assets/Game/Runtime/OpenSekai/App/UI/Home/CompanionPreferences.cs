@@ -1,0 +1,79 @@
+using System;
+using System.Linq;
+using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Scoring;
+using Sekai;
+using Sekai.Live;
+
+namespace OpenSekai.App.UI
+{
+    internal sealed class CompanionPreferences
+    {
+        internal sealed class Interaction
+        {
+            public LiveCompanionPose Pose { get; set; }
+            public int Voice { get; set; }
+            public string Line { get; set; }
+        }
+
+        public int Quality { get; set; }
+        public Interaction[] Events { get; set; } =
+        {
+            new() { Pose = LiveCompanionPose.Hello },
+            new() { Pose = LiveCompanionPose.Celebrate, Voice = 1 },
+            new() { Pose = LiveCompanionPose.Coach, Voice = 5 },
+            new() { Pose = LiveCompanionPose.Memory, Voice = 6 }
+        };
+
+        internal bool Valid => (uint)Quality < 3 && Events?.Length == 4 &&
+            Events.All(e => e != null && (uint)e.Pose <= (uint)LiveCompanionPose.Memory && (uint)e.Voice <= 6 && !(e.Line?.Length > 30));
+
+        internal bool Light(int memory, int processors) => Quality == 2 ||
+            (Quality == 0 && ((memory > 0 && memory <= 4096) || (processors > 0 && processors <= 4)));
+
+        internal static string Feedback(TrainingProgress log, DateTime day)
+        {
+            if (log.MasteryDay == day && log.MasteredToday > 0)
+                return $"今天已经掌握 {log.MasteredToday} 个片段，试试放回整曲吧。";
+            var recent = log.Recent.FirstOrDefault();
+            if (recent == null) return "完成一次普通手动演奏，我就能给你训练建议。";
+            if (recent.TimingCount >= 30 && Math.Abs(recent.Mean) >= 5)
+                return $"上一局平均偏{(recent.Mean < 0 ? "早" : "晚")} {Math.Abs(recent.Mean):F1} ms，先看看偏移趋势吧。";
+            var problem = log.Problems().FirstOrDefault(x => !x.Latest.Mastered && x.Times > 1);
+            return problem.Latest == null ? "看看今天的训练清单，选一个目标吧。" :
+                $"有片段已入选错题本 {problem.Times} 次，试试自适应练习吧。";
+        }
+    }
+
+    internal sealed class CompanionPreset
+    {
+        public MaterialPackConfiguration Packs { get; set; }
+        public CompanionPreferences Preferences { get; set; }
+        public LiveSettingData.CompanionDisplayType Display { get; set; }
+        public LiveSettingData.CompanionLayerType Layer { get; set; }
+        public float Scale { get; set; }
+        public float X { get; set; }
+        public float Y { get; set; }
+        public bool Voice { get; set; }
+        public float Volume { get; set; }
+
+        internal static CompanionPreset Capture(MaterialPackConfiguration packs, CompanionPreferences preferences,
+            LiveSettingData live) => new()
+        {
+            Packs = packs.Copy(), Preferences = preferences, Display = live.CompanionDisplay,
+            Layer = live.CompanionLayer, Scale = live.CompanionScale, X = live.CompanionPositionX,
+            Y = live.CompanionPositionY, Voice = live.CompanionVoiceEnabled, Volume = live.CompanionVoiceVolume
+        };
+
+        internal void Apply(LiveSettingData live)
+        {
+            live.CompanionDisplay = Display;
+            live.CompanionLayer = Layer;
+            live.CompanionScale = Scale;
+            live.CompanionPositionX = X;
+            live.CompanionPositionY = Y;
+            live.CompanionVoiceEnabled = Voice;
+            live.CompanionVoiceVolume = Volume;
+        }
+    }
+}
