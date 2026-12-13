@@ -8,7 +8,7 @@ import wave
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from companion_studio import build
+from companion_studio import build, check_script, interactions
 
 
 def fixture(root):
@@ -38,6 +38,78 @@ class StudioTests(unittest.TestCase):
             hud, audio = json.loads(archive.read("pack.json"))["groups"]
             self.assertEqual(hud["extensions"]["opensekai.companionModel"]["voiceGroup"], audio["id"])
             self.assertIn("audio.companionCoach", audio["slots"])
+
+    def test_all_events_and_overlapping_regions(self):
+        script = {"events": {str(i): [dict(pose=8, voice=5, line="你好"), dict(pose=1, voice=0, line="")]
+                             for i in range(17)},
+                  "regions": [dict(event=4, points=[[0, 0], [1, 0], [1, 1], [0, 1]]),
+                              dict(event=6, points=[[0, 0], [0.5, 0], [0, 1]])]}
+        self.project["script"] = script
+        build(json.loads(json.dumps(self.project)), self.out)
+        with ZipFile(self.out) as archive:
+            hud = json.loads(archive.read("pack.json"))["groups"][0]
+            self.assertEqual(hud["extensions"]["opensekai.companionScript"], script)
+
+    def test_invalid_script(self):
+        option = dict(pose=8, voice=1, line="hello")
+        for invalid in ({"events": {"17": [option]}}, {"events": {"1": [option] * 9}},
+                        {"events": {"1": [{**option, "line": "🎵" * 16}]}},
+                        {"events": {"1": [{**option, "voice": -1}]}},
+                        {"regions": [dict(event=6, points=[[0, 0], [1, 1], [0.5, 0.5]])]},
+                        {"regions": [dict(event=4, points=[[0, 0], [1, -1], [1, 1]])]}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                check_script(invalid)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows desktop editor")
+    def test_editor_draw_and_apply(self):
+        import tkinter as tk
+        from tkinter import ttk
+        root = tk.Tk()
+        root.attributes("-alpha", 0)
+        root.geometry("1x1+0+0")
+        root.update()
+        self.addCleanup(root.destroy)
+        errors = []
+        root.report_callback_exception = lambda _, error, trace: errors.append(error)
+        window = interactions(root, self.project)
+        window.attributes("-alpha", 0)
+        root.update()
+
+        def controls(parent):
+            for child in parent.winfo_children():
+                yield child
+                yield from controls(child)
+
+        widgets = list(controls(window))
+        buttons = {b.cget("text"): b for b in widgets if isinstance(b, ttk.Button)}
+        combo = [c for c in widgets if isinstance(c, ttk.Combobox)]
+        entry = next(c for c in widgets if type(c) is ttk.Entry)
+        tabs = next(c for c in widgets if isinstance(c, ttk.Notebook))
+        canvas = next(c for c in widgets if isinstance(c, tk.Canvas))
+        entry.insert(0, "第一句")
+        buttons["新增组合"].invoke()
+        entry.delete(0, "end")
+        entry.insert(0, "第二句")
+        tabs.select(1)
+        root.update()
+        self.assertTrue(canvas.winfo_ismapped())
+        self.assertTrue(canvas.find_all())
+        canvas.event_generate("<Button-1>", x=10, y=10)
+        canvas.event_generate("<ButtonRelease-1>", x=90, y=100)
+        combo[4].current(1)
+        combo[5].current(2)
+        for x, y in [(130, 110), (200, 250), (300, 200)]:
+            canvas.event_generate("<Button-1>", x=x, y=y)
+        buttons["完成多边形"].invoke()
+        from unittest.mock import patch
+        with patch("tkinter.messagebox.showerror") as show_error:
+            buttons["应用到工程"].invoke()
+            show_error.assert_not_called()
+        self.assertEqual(errors, [])
+        script = self.project["script"]
+        self.assertEqual([o["line"] for o in script["events"]["0"]], ["第一句", "第二句"])
+        self.assertEqual([(r["event"], len(r["points"])) for r in script["regions"]], [(4, 4), (6, 3)])
+        build(self.project, self.out)
 
     def test_reject_bad_pack_without_replacing_previous(self):
         self.out.write_bytes(b"previous")

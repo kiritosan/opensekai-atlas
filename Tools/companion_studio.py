@@ -26,6 +26,37 @@ def valid_path(name):
                 r"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)", p) for p in name.split("/")))
 
 
+EVENTS = "见面 点击 训练 纪念 上部 中部 下部 待机一 待机二 休息提醒 AP FC 积分新高 近全连 通关 失败 连续失败".split()
+DEFAULTS = [(8, 0), (1, 1), (9, 5), (10, 6), (8, 4), (1, 1), (9, 5), (8, 4), (1, 1),
+            (9, 5), (6, 6), (5, 2), (1, 1), (9, 5), (4, 1), (7, 3), (9, 5)]
+
+
+def check_script(script):
+    require(isinstance(script, dict) and set(script) <= {"events", "regions"}, "互动配置无效")
+    events, regions = script.get("events", {}), script.get("regions", [])
+    require(isinstance(events, dict), "事件列表无效")
+    for key, options in events.items():
+        require(key in {str(i) for i in range(len(EVENTS))} and isinstance(options, list)
+                and 1 <= len(options) <= 8, "事件编号无效或组合超过 8 组")
+        for item in options:
+            require(isinstance(item, dict) and set(item) == {"pose", "voice", "line"}
+                    and type(item["pose"]) is int and 0 <= item["pose"] < len(POSES)
+                    and type(item["voice"]) is int and 0 <= item["voice"] <= len(VOICES)
+                    and isinstance(item["line"], str) and len(item["line"].encode("utf-16-le")) <= 60,
+                    "动作或语音无效，台词最多 30 字（表情符号可能占两字）")
+    require(isinstance(regions, list) and len(regions) <= 16, "最多 16 个热区")
+    for region in regions:
+        require(isinstance(region, dict) and set(region) == {"event", "points"}
+                and type(region["event"]) is int and 4 <= region["event"] <= 6, "热区需绑定上部、中部或下部")
+        points = region["points"]
+        require(isinstance(points, list) and 3 <= len(points) <= 16 and all(
+            isinstance(p, list) and len(p) == 2 and all(type(v) in (int, float) and 0 <= v <= 1 for v in p)
+            for p in points), "热区需要图片内 3 到 16 个顶点")
+        area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:] + points[:1]))
+        require(abs(area) > .000001, "热区面积过小，请重新绘制")
+    return script
+
+
 def build(project, out):
     out = Path(out)
     pack_id = project["packId"].strip()
@@ -71,6 +102,10 @@ def build(project, out):
         if path := project.get(key + ".wav"):
             voices["audio.companion" + key] = {"file": add(f"voices/{key}.wav", path, ".wav")}
     ext = {"opensekai.companion": sprites}
+    if project.get("script") is not None:
+        script = check_script(project["script"])
+        if script.get("events") or script.get("regions"):
+            ext["opensekai.companionScript"] = script
     groups = [{"id": "buddy", "category": "hud", "extensions": ext}]
     if voices:
         groups.append({"id": "voices", "category": "audio", "slots": voices})
@@ -116,6 +151,7 @@ def build(project, out):
         ext["opensekai.companionModel"] = model
     manifest = dict(schemaVersion=1, packId=pack_id, version=version, groups=groups)
     files["pack.json"] = json.dumps(manifest, ensure_ascii=False).encode("utf-8")
+    require(len(files["pack.json"]) <= 256 * 1024 and len(files) <= 256, "清单或文件数量超过资源包限制")
     require(total + len(files["pack.json"]) <= 64 * MB, "资源包超过 64 MiB")
     require(out.suffix.lower() == ".zip", "输出文件应为 ZIP")
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
@@ -125,6 +161,247 @@ def build(project, out):
                 archive.writestr(name, data)
         temp.replace(out)
     return manifest
+
+
+def interactions(app, project):
+    import copy
+    import tkinter as tk
+    from tkinter import messagebox, ttk
+
+    window = tk.Toplevel(app)
+    window.title("伙伴工坊 · 互动与热区")
+    window.transient(app)
+    window.grab_set()
+    script = copy.deepcopy(project.get("script", {}))
+    events = script.setdefault("events", {})
+    regions = script.setdefault("regions", [])
+    frame = ttk.Frame(window, padding=16)
+    frame.pack()
+    canvas = tk.Canvas(frame, width=420, height=420, bg="#24283b", highlightthickness=0)
+    canvas.grid(row=0, column=0, padx=(0, 16))
+    tabs = ttk.Notebook(frame, width=396, height=412)
+    tabs.grid(row=0, column=1, sticky="nsew")
+    editor, drawing = (ttk.Frame(tabs, padding=12) for _ in range(2))
+    tabs.add(editor, text="互动事件")
+    tabs.add(drawing, text="触摸热区")
+    status = tk.StringVar()
+    ttk.Label(frame, textvariable=status, wraplength=410).grid(row=1, column=0, sticky="w")
+    footer = ttk.Frame(frame)
+    footer.grid(row=1, column=1, sticky="e", pady=(12, 0))
+    pending = []
+    bounds = None
+    active = 0
+    number = 0
+    loading = False
+    image_path = None
+    pose_names = list(POSES.values())
+    voice_names = ["静音", *VOICES.values()]
+
+    def field(parent, title, choices):
+        ttk.Label(parent, text=title).pack(anchor="w")
+        box = ttk.Combobox(parent, state="readonly", values=choices, height=17)
+        box.pack(fill="x", pady=(2, 8))
+        box.current(0)
+        return box
+
+    event = field(editor, "事件", EVENTS)
+    option = field(editor, "随机组合", ["游戏默认"])
+    pose = field(editor, "动作", pose_names)
+    voice = field(editor, "语音", voice_names)
+    line = tk.StringVar()
+    ttk.Label(editor, text="台词 · 留空使用游戏文案").pack(anchor="w")
+    ttk.Entry(editor, textvariable=line).pack(fill="x", pady=4)
+    buttons = ttk.Frame(editor)
+    buttons.pack(fill="x", pady=8)
+    ttk.Label(editor, text="编辑即覆盖本事件。删除最后一组可恢复游戏默认。", wraplength=360).pack(anchor="w")
+
+    mode = field(drawing, "绘制方式", ["矩形 · 拖动", "多边形 · 逐点点击"])
+    target = field(drawing, "响应事件", EVENTS[4:7])
+    listing = tk.Listbox(drawing, height=7, exportselection=False)
+    listing.pack(fill="x")
+    tools = ttk.Frame(drawing)
+    tools.pack(fill="x", pady=8)
+    ttk.Label(drawing, text="在待机图上绘制。多边形最多 16 个顶点，点击完成闭合。"
+              "可绘制 16 个热区，重叠时后画的优先。游戏中需开启分区互动。", wraplength=355).pack(anchor="w")
+
+    def redraw():
+        canvas.delete("region")
+        if not bounds or tabs.index("current") != 1:
+            return
+        x, y, w, h = bounds
+        for i, item in enumerate(regions):
+            coords = [(x + u * w, y + v * h) for u, v in item["points"]]
+            color = ("#64e2e8", "#ff9eb4", "#f7dc73")[item["event"] - 4]
+            canvas.create_polygon(coords, outline=color, fill="", width=4 if i in listing.curselection() else 2, tags="region")
+            canvas.create_text(*coords[0], text=str(i + 1), anchor="nw", fill=color, tags="region")
+        points = [(x + u * w, y + v * h) for u, v in pending]
+        if len(points) > 1:
+            canvas.create_line(points, fill="white", width=2, tags="region")
+        for px, py in points:
+            canvas.create_oval(px - 3, py - 3, px + 3, py + 3, fill="white", tags="region")
+
+    def preview(*_):
+        nonlocal bounds, image_path
+        draw = tabs.index("current") == 1
+        path = project.get("idle.png")
+        if not draw:
+            path = project.get(list(POSES)[pose.current()] + ".png") or path
+        if path != image_path or not bounds:
+            image_path = path
+            canvas.delete("all")
+            bounds = None
+            try:
+                if not path:
+                    raise ValueError()
+                image = tk.PhotoImage(file=path)
+                factor = max(1, math.ceil(max(image.width(), image.height()) / 420))
+                zoom = max(1, 420 // max(image.width(), image.height()))
+                canvas.pic = image.zoom(zoom) if zoom > 1 else image.subsample(factor)
+                width, height = canvas.pic.width(), canvas.pic.height()
+                bounds = ((420 - width) // 2, (420 - height) // 2, width, height)
+                canvas.create_image(*bounds[:2], image=canvas.pic, anchor="nw")
+                x, y, w, h = bounds
+                canvas.create_rectangle(x, y, x + w, y + h, outline="#888fa8")
+            except (ValueError, tk.TclError):
+                canvas.create_text(210, 210, text="请先选择有效的待机 PNG", fill="white")
+        status.set("待机图 · 仅在图片边框内绘制" if draw else line.get() or "使用游戏默认台词")
+        redraw()
+
+    def load(index, selected):
+        nonlocal active, number, loading
+        loading = True
+        active, number = index, selected
+        choices = events.get(str(index), [])
+        option.configure(values=[f"第 {i + 1} 组" for i in range(len(choices))] or ["游戏默认"])
+        option.current(number)
+        p, v = DEFAULTS[index]
+        item = choices[number] if choices else dict(pose=p, voice=v, line="")
+        pose.current(item["pose"])
+        voice.current(item["voice"])
+        line.set(item["line"])
+        loading = False
+        preview()
+
+    def update(*_):
+        if loading:
+            return
+        choices = events.setdefault(str(active), [])
+        if not choices:
+            choices.append({})
+            option.configure(values=["第 1 组"])
+            option.current(0)
+        choices[number] = dict(pose=pose.current(), voice=voice.current(), line=line.get())
+        preview()
+
+    def add():
+        choices = events.setdefault(str(active), [])
+        if len(choices) == 8:
+            status.set("每个事件最多 8 组")
+            return
+        choices.append(dict(pose=pose.current(), voice=voice.current(), line=line.get()))
+        load(active, len(choices) - 1)
+
+    def remove():
+        choices = events.get(str(active))
+        if choices:
+            choices.pop(number)
+            if not choices:
+                del events[str(active)]
+            load(active, max(0, number - 1))
+
+    def listen():
+        try:
+            import winsound
+            if not voice.current():
+                winsound.PlaySound(None, 0)
+                status.set("此组为静音")
+                return
+            path = project.get(list(VOICES)[voice.current() - 1] + ".wav")
+            require(path, "请先在主窗口绑定此语音")
+            winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+        except Exception as err:
+            status.set(str(err))
+
+    def refresh_regions():
+        listing.delete(0, "end")
+        for i, region in enumerate(regions):
+            listing.insert("end", f'{i + 1}   {EVENTS[region["event"]]}   ·   {len(region["points"])} 个顶点')
+        redraw()
+
+    def finish():
+        if not pending:
+            return
+        region = dict(event=target.current() + 4, points=pending.copy())
+        try:
+            check_script({"regions": regions + [region]})
+        except ValueError as err:
+            status.set(str(err))
+            return
+        regions.append(region)
+        pending.clear()
+        status.set("热区已添加")
+        refresh_regions()
+
+    def pointer(e, phase):
+        if not bounds or tabs.index("current") != 1:
+            return
+        x, y, w, h = bounds
+        u, v = (e.x - x) / w, (e.y - y) / h
+        if phase == "start" and not (0 <= u <= 1 and 0 <= v <= 1):
+            return
+        point = [max(0, min(1, u)), max(0, min(1, v))]
+        if mode.current():
+            if phase == "start":
+                if len(pending) < 16:
+                    pending.append(point)
+                else:
+                    status.set("已达 16 个顶点，请先完成多边形")
+        elif phase == "start":
+            pending[:] = [point]
+        elif pending:
+            a, b = pending[0]
+            pending[1:] = [[point[0], b], point, [a, point[1]]]
+            if phase == "end":
+                finish()
+                pending.clear()
+        redraw()
+
+    def undo():
+        if pending:
+            pending.pop()
+        redraw()
+
+    def delete():
+        if listing.curselection():
+            regions.pop(listing.curselection()[0])
+            refresh_regions()
+
+    def apply():
+        try:
+            require(not pending, "请先完成或撤销正在绘制的热区")
+            project["script"] = check_script(script)
+            window.destroy()
+        except ValueError as err:
+            messagebox.showerror("无法应用", str(err), parent=window)
+
+    for parent, actions in [(buttons, [("新增组合", add), ("删除当前", remove), ("试听", listen)]),
+                            (tools, [("完成多边形", finish), ("撤销点", undo), ("删除选区", delete)]),
+                            (footer, [("取消", window.destroy), ("应用到工程", apply)])]:
+        for title, command in actions:
+            ttk.Button(parent, text=title, command=command).pack(side="left", padx=4)
+    event.bind("<<ComboboxSelected>>", lambda _: load(event.current(), 0))
+    option.bind("<<ComboboxSelected>>", lambda _: load(active, option.current()))
+    pose.bind("<<ComboboxSelected>>", update)
+    voice.bind("<<ComboboxSelected>>", update)
+    line.trace_add("write", update)
+    mode.bind("<<ComboboxSelected>>", lambda _: (pending.clear(), redraw()))
+    listing.bind("<<ListboxSelect>>", lambda _: redraw())
+    tabs.bind("<<NotebookTabChanged>>", preview)
+    for sequence, state in [("<Button-1>", "start"), ("<B1-Motion>", "move"), ("<ButtonRelease-1>", "end")]:
+        canvas.bind(sequence, lambda e, phase=state: pointer(e, phase))
+    refresh_regions()
+    load(0, 0)
+    return window
 
 
 def studio():
@@ -204,7 +481,8 @@ def studio():
                 path = dialog.askopenfilename(filetypes=[("伙伴工程", "*.buddy.json")])
                 if path:
                     values = json.loads(Path(path).read_text(encoding="utf-8"))
-                    require(isinstance(values, dict) and all(isinstance(v, str) for v in values.values()), "工程格式错误")
+                    require(isinstance(values, dict) and all(isinstance(v, str) for k, v in values.items() if k != "script"), "工程格式错误")
+                    check_script(values.get("script", {}))
                     pack_id.set(values["packId"])
                     version.set(values["version"])
                     project.clear()
@@ -225,6 +503,7 @@ def studio():
 
     footer = ttk.Frame(body)
     footer.grid(row=10, column=0, columnspan=2, pady=12)
+    ttk.Button(footer, text="互动与热区", command=lambda: interactions(app, project)).pack(side="left", padx=6)
     for action in ("试听", "打开工程", "保存工程", "导出 ZIP"):
         ttk.Button(footer, text=action, command=lambda a=action: run(a)).pack(side="left", padx=6)
     ttk.Label(body, text="姿态图即时预览  ·  仅待机 PNG 必填  ·  Live2D 动作请在游戏内检查").grid(row=11, columnspan=2)
