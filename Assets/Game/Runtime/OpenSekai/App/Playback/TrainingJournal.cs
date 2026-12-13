@@ -1,5 +1,6 @@
 using System;
 using Newtonsoft.Json;
+using OpenSekai.App.Library;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
 using UnityEngine;
@@ -11,11 +12,26 @@ namespace OpenSekai.App.Playback
         private const string KEY = "atlas.training.v1";
         private static TrainingProgress _progress;
         private static string _returnMessage;
+        internal static string Companion { get; set; }
+
+        private static void RecordBond(bool mastery, bool perfect)
+        {
+            try
+            {
+                var store = PlayerProfileStore.Local;
+                var book = store.ReadCompanions();
+                book.For(Companion ?? CompanionBook.DEFAULT).Record(DateTime.Now.AddHours(-4), mastery, perfect);
+                store.SaveCompanions(book);
+            }
+            catch (Exception error) { Debug.LogWarning("[Companion] " + error.Message); }
+        }
+
         internal static TrainingProgress Progress => _progress ??= Load();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
         {
+            Companion = null;
             _progress = null;
             _returnMessage = null;
         }
@@ -47,6 +63,7 @@ namespace OpenSekai.App.Playback
             try
             {
                 Progress.Record(result.MistakeChartHash, result.Mistakes, result.PlayLevel, result.Timing);
+                RecordBond(false, result.IsAllPerfectClear);
                 Progress.CelebrateSession(DateTime.Now.AddHours(-4), result.IsAllPerfectClear);
                 Save();
             }
@@ -59,7 +76,11 @@ namespace OpenSekai.App.Playback
                 ? $"  ·  原局 {problem.Accuracy:P1} → 末遍 {session.LastAccuracy:P1}" : "";
             _returnMessage = $"已练 {session.Passes} 遍  ·  " + (session.Mastered ? "已掌握" : "可继续复习") + comparison;
             if (!session.Mastered) return;
-            if (!problem.Mastered) Progress.CountMastery(DateTime.Now.AddHours(-4).Date);
+            if (!problem.Mastered)
+            {
+                RecordBond(true, false);
+                Progress.CountMastery(DateTime.Now.AddHours(-4).Date);
+            }
             problem.Mastered = true;
             Save();
         }

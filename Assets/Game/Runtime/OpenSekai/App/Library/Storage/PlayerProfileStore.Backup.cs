@@ -30,7 +30,8 @@ namespace OpenSekai.App.Library
         public int PurchasesRemoved { get; internal set; }
         /// <summary>Score keys the backup knows the chart of and this device does not: their plays join that chart's in Best 30.</summary>
         internal int SameChartsAdded { get; set; }
-        public bool HasChanges => SameChartsAdded > 0 || PurchasesRemoved > 0 || PurchasesAdded > 0 || RetryStartsAdded > 0 || Added > 0 || RestoresAppearance || DanDefinitionsAdded > 0 || DanAttemptsAdded > 0 || AchievementsAdded > 0;
+        public bool CompanionsChanged { get; internal set; }
+        public bool HasChanges => CompanionsChanged || SameChartsAdded > 0 || PurchasesRemoved > 0 || PurchasesAdded > 0 || RetryStartsAdded > 0 || Added > 0 || RestoresAppearance || DanDefinitionsAdded > 0 || DanAttemptsAdded > 0 || AchievementsAdded > 0;
         public bool RestoresAppearance { get; internal set; }
         public PlayerProfileSnapshot Result { get; internal set; }
 
@@ -129,10 +130,14 @@ namespace OpenSekai.App.Library
             try
             {
                 string incoming = Path.Combine(stage, "incoming.jsonl");
-                var (appearance, incomingDan, incomingClaims, incomingSpending, incomingCharts) = ProfileBackupArchive.Unpack(zipPath, incoming);
+                var (appearance, incomingDan, incomingClaims, incomingSpending, incomingCharts, incomingCompanions) = ProfileBackupArchive.Unpack(zipPath, incoming);
                 string merged = Path.Combine(stage, ProfileBackupArchive.HISTORY);
                 var preview = Merge(incoming, merged, cancel);
                 File.Delete(incoming);
+                var companions = ReadCompanions();
+                preview.CompanionsChanged = companions.Merge(incomingCompanions);
+                if (HasCompanions || preview.CompanionsChanged)
+                    File.WriteAllText(Path.Combine(stage, COMPANION_FILE), companions.Encode());
                 var dan = LoadDanArchive();
                 if (dan.Definitions.Count != 0 || dan.Attempts.Count != 0) preview.RestoresAppearance = false;
                 dan.Merge(incomingDan, preview);
@@ -256,7 +261,7 @@ namespace OpenSekai.App.Library
         private string LocalFingerprint()
         {
             var parts = new List<string>();
-            foreach (string path in new[] { HistoryPath, DanPath, ClaimsPath, SpendingPath, ProfilePath })
+            foreach (string path in new[] { HistoryPath, DanPath, ClaimsPath, SpendingPath, ProfilePath, CompanionPath })
             {
                 var file = new FileInfo(path);
                 parts.Add(file.Exists ? file.Length + ":" + file.LastWriteTimeUtc.Ticks : "-");

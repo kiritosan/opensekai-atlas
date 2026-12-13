@@ -542,6 +542,7 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_emblem.Root);
             _splash = new HomeSplash(root, _backdrop, _emblem, _view);
             _about = new HomeAboutPanel(root);
+            HomeCompanionPanel.Migrate();
             _clipboard = gameObject.AddComponent<ClipboardImport>();
             _clipboard.Where = ClipboardPlace;
             _clipboard.IsSaved = definition => IsDanSaved(definition);

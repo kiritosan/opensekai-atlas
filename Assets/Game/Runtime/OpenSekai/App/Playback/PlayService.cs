@@ -296,6 +296,7 @@ namespace OpenSekai.App.Playback
                 // registration slot, never through a Game -> App reference.
                 PlayHistoryRecorder.Current = _playHistory;
                 recorderPublished = true;
+                TrainingJournal.Companion = material?.CompanionKey;
                 using (FrameSpans.Measure("play.publish")) _boot.Publish(boot);
                 bootPublished = true;
                 using (FrameSpans.Measure("play.enter"))

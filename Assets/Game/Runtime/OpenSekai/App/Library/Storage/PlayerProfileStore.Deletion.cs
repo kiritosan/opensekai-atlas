@@ -64,6 +64,7 @@ namespace OpenSekai.App.Library
                 }
                 if (File.Exists(DanPath)) File.Copy(DanPath, Path.Combine(stage, DAN_FILE));
                 if (File.Exists(SpendingPath)) File.Copy(SpendingPath, Path.Combine(stage, SPENDING_FILE));
+                if (HasCompanions) File.Copy(CompanionPath, Path.Combine(stage, COMPANION_FILE));
                 if (File.Exists(ProfilePath)) File.Copy(ProfilePath, Path.Combine(stage, PROFILE_FILE));
                 var (history, summaries) = IndexHistory(path);
                 history.DanSource = ReadDanArchive;

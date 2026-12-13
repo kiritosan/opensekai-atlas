@@ -17,6 +17,7 @@ namespace OpenSekai.App.Playback
         private readonly IReadOnlyList<MaterialAudioBinding> _bindings;
         private readonly IReadOnlyList<MaterialSpriteBinding> _sprites;
         internal LiveMaterialAudio Audio { get; }
+        internal string CompanionKey { get; }
         private readonly IReadOnlyList<MaterialSpriteBinding> _judgmentSprites;
         private readonly IReadOnlyList<MaterialSpriteBinding> _hitSprites;
         private readonly IReadOnlyList<MaterialSpriteBinding> _noteSprites;
@@ -47,6 +48,7 @@ namespace OpenSekai.App.Playback
         /// </summary>
         internal MaterialAudioPreparation(MaterialPackBindings bindings, Action release, bool homePreview = false)
         {
+            CompanionKey = OpenSekai.App.Library.CompanionBook.Identity(bindings);
             _bindings = homePreview ? bindings.Audio : bindings.Audio.Where(x => x.Slot is not
                 (MaterialPackAudio.COMPANION_HELLO or MaterialPackAudio.COMPANION_COACH or MaterialPackAudio.COMPANION_MEMORY)).ToArray();
             _sprites = bindings.Combo;

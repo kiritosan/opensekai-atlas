@@ -35,6 +35,26 @@ namespace OpenSekai.Tests.EditMode.Packages
         public void TearDown() => Directory.Delete(_root, true);
 
         [Test]
+        public void CompanionOnlyImportWaitsForConfirmationAndDetectsLocalChanges()
+        {
+            _source.ExportBackup(_backup);
+            _target.ConfirmImport(_target.PreviewBackup(_backup).Id);
+            var book = new CompanionBook();
+            book.For("pack/a").Record(DateTime.Today, false, false);
+            _source.SaveCompanions(book);
+            _source.ExportBackup(_backup);
+            var preview = _target.PreviewBackup(_backup);
+            Assert.That(preview.CompanionsChanged, Is.True);
+            Assert.That(_target.HasCompanions, Is.False);
+            _target.CancelImport(preview.Id);
+            preview = _target.PreviewBackup(_backup);
+            _target.SaveCompanions(new CompanionBook());
+            Assert.Throws<InvalidOperationException>(() => _target.ConfirmImport(preview.Id));
+            _target.ConfirmImport(_target.PreviewBackup(_backup).Id);
+            Assert.That(_target.ReadCompanions().Bonds["pack/a"].Sessions, Is.EqualTo(1));
+        }
+
+        [Test]
         public void RestoreReopenAppendAndRepeatUseSameRankingAndHistory()
         {
             _source.ExportBackup(_backup);

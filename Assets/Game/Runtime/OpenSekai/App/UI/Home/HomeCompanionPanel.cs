@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
 using OpenSekai.App.Playback;
+using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Settings;
 using Sekai.Live;
@@ -29,7 +30,38 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _load;
         private int _index, _number = 1;
         private bool _confirm;
-        private string SlotKey => KEY + ".slot." + _number;
+        private CompanionBook _book;
+        private CompanionBond _bond;
+        private CompanionPreset Slot => _book.Slots[_number - 1];
+
+        internal static void Migrate()
+        {
+            try
+            {
+                var store = PlayerProfileStore.Local;
+                if (store.HasCompanions) return;
+                var book = new CompanionBook();
+                T Read<T>(string key) where T : class
+                {
+                    try { return JsonConvert.DeserializeObject<T>(PlayerPrefs.GetString(key)); }
+                    catch (JsonException) { return null; }
+                }
+                var prefs = Read<CompanionPreferences>(KEY);
+                if (prefs?.Valid == true) book.Preferences = prefs;
+                for (int i = 0; i < 3; i++)
+                {
+                    var slot = Read<CompanionPreset>(KEY + ".slot." + (i + 1));
+                    if (slot?.Preferences?.Valid == true && slot.Packs != null) book.Slots[i] = slot;
+                }
+                var log = TrainingJournal.Progress;
+                if (log.Sessions + log.Masteries > 0)
+                    book.Bonds[CompanionBook.DEFAULT] = new CompanionBond { Sessions = log.Sessions, Masteries = log.Masteries,
+                        First = log.FirstSession, Perfect = log.FirstPerfect, Mastery = log.FirstMastery };
+                if (book.Bonds.Count > 0 || book.Preferences != null || Array.Exists(book.Slots, slot => slot != null))
+                    store.SaveCompanions(book);
+            }
+            catch (Exception error) { Debug.LogWarning("[Companion] " + error.Message); }
+        }
         private CompanionPreferences.Interaction Current => _preferences.Events[_index];
         internal bool IsOpen => _modal.IsOpen;
 
@@ -115,18 +147,23 @@ namespace OpenSekai.App.UI
 
         internal void Open()
         {
-            try { _preferences = JsonConvert.DeserializeObject<CompanionPreferences>(PlayerPrefs.GetString(KEY)); }
-            catch (JsonException) { _preferences = null; }
-            if (_preferences?.Valid != true) _preferences = new CompanionPreferences();
+            _book = PlayerProfileStore.Local.ReadCompanions();
+            _preferences = _book.Preferences ?? new CompanionPreferences();
             _index = 0;
-            var log = TrainingJournal.Progress;
-            int xp = log.Sessions + 3 * log.Masteries;
-            _modal.Subtitle.text = $"同行 Lv.{1 + xp / 10}  ·  {xp % 10} / 10    手动演奏 {log.Sessions} 局  ·  掌握 {log.Masteries} 次";
-            string Date(DateTime date) => date == default ? "待解锁" : date.ToString("yyyy-MM-dd");
-            _memories.text = $"首次同行    {Date(log.FirstSession)}\n首次掌握    {Date(log.FirstMastery)}\n首次 AP      {Date(log.FirstPerfect)}";
+            ShowBond(CompanionBook.DEFAULT);
             _modal.Open();
             Refresh();
             Reload();
+        }
+
+        private void ShowBond(string key)
+        {
+            _bond = _book.Bonds.TryGetValue(key, out var bond) ? bond : new CompanionBond();
+            int xp = _bond.Experience;
+            _modal.Subtitle.richText = false;
+            _modal.Subtitle.text = $"{key}  ·  Lv.{1 + xp / 10}  ·  {xp % 10} / 10    演奏 {_bond.Sessions} 局  ·  掌握 {_bond.Masteries} 次";
+            string Date(DateTime date) => date == default ? "待解锁" : date.ToString("yyyy-MM-dd");
+            _memories.text = $"首次同行    {Date(_bond.First)}\n首次掌握    {Date(_bond.Mastery)}\n首次 AP      {Date(_bond.Perfect)}";
         }
 
         private void Play(int index)
@@ -139,8 +176,8 @@ namespace OpenSekai.App.UI
                 0 => "欢迎回来！今天想练哪首曲子？",
                 1 => "我在听。再点一下，或者看看训练建议吧。",
                 2 => feedback,
-                _ => log.FirstSession == default ? "一起完成第一局，解锁同行纪念吧。" :
-                    $"从 {log.FirstSession:yyyy-MM-dd} 开始，我们已经一起完成 {log.Sessions} 局啦！"
+                _ => _bond.First == default ? "一起完成第一局，解锁同行纪念吧。" :
+                    $"从 {_bond.First:yyyy-MM-dd} 开始，我们已经一起完成 {_bond.Sessions} 局啦！"
             };
             _dialogue.text = string.IsNullOrWhiteSpace(action.Line) ? line : action.Line + (index == 2 ? "  " + feedback : "");
             _stage?.React(action.Pose, action.Voice);
@@ -153,40 +190,39 @@ namespace OpenSekai.App.UI
             _pose.text = "动作 · " + _poses[(int)Current.Pose];
             _voice.text = "语音 · " + _voices[Current.Voice];
             _tier.text = "画质 · " + _quality[_preferences.Quality];
-            _slot.text = "预设 " + _number + (PlayerPrefs.HasKey(SlotKey) ? " · 已存" : " · 空");
+            _slot.text = "预设 " + _number + (Slot != null ? " · 已存" : " · 空");
             _line.SetTextWithoutNotify(Current.Line ?? "");
         }
 
         private void Save()
         {
-            PlayerPrefs.SetString(KEY, JsonConvert.SerializeObject(_preferences));
-            PlayerPrefs.Save();
+            _book.Preferences = _preferences;
+            PlayerProfileStore.Local.SaveCompanions(_book);
             Refresh();
         }
 
         private void SavePreset()
         {
             if (_store == null) { _status.text = "资源库尚未就绪"; return; }
-            if (PlayerPrefs.HasKey(SlotKey) && !_confirm)
+            if (Slot != null && !_confirm)
             {
                 _confirm = true;
                 _status.text = $"再次保存将覆盖预设 {_number}";
                 return;
             }
             var snapshot = CompanionPreset.Capture(_store.List().ActiveConfiguration(), _preferences, LiveSettingsStore.Shared.Load());
-            PlayerPrefs.SetString(SlotKey, JsonConvert.SerializeObject(snapshot));
-            PlayerPrefs.Save();
-            Refresh();
+            _book.Slots[_number - 1] = JsonConvert.DeserializeObject<CompanionPreset>(JsonConvert.SerializeObject(snapshot));
+            Save();
             _status.text = $"已保存预设 {_number}";
         }
 
         private void ApplyPreset()
         {
             _confirm = false;
-            if (_store == null || !PlayerPrefs.HasKey(SlotKey)) { _status.text = "请先保存预设并等待资源库就绪"; return; }
+            if (_store == null || Slot == null) { _status.text = "请先保存预设并等待资源库就绪"; return; }
             try
             {
-                var snapshot = JsonConvert.DeserializeObject<CompanionPreset>(PlayerPrefs.GetString(SlotKey));
+                var snapshot = JsonConvert.DeserializeObject<CompanionPreset>(JsonConvert.SerializeObject(Slot));
                 if (snapshot?.Packs == null || snapshot.Preferences?.Valid != true) { _status.text = "预设损坏"; return; }
                 _store.SaveConfiguration(snapshot.Packs, _store.List().Revision);
                 var live = LiveSettingsStore.Shared.Load();
@@ -218,6 +254,8 @@ namespace OpenSekai.App.UI
                 token.ThrowIfCancellationRequested();
                 _store = store;
                 var source = store.Bind(store.List().ActiveConfiguration());
+                ShowBond(CompanionBook.Identity(source));
+                Play(0);
                 bool light = _preferences.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 for (;;)
                 {

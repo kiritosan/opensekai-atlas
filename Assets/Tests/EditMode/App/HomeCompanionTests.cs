@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.IO;
+using OpenSekai.App.Library;
 using Newtonsoft.Json;
 using NUnit.Framework;
 using OpenSekai.App.UI;
@@ -12,6 +14,40 @@ namespace OpenSekai.Tests.EditMode
 {
     public sealed class HomeCompanionTests
     {
+        [Test]
+        public void BackupStagesCompanionsAndMergesWithoutDoubling()
+        {
+            string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var from = new PlayerProfileStore(Path.Combine(root, "a"));
+                var to = new PlayerProfileStore(Path.Combine(root, "b"));
+                var book = new CompanionBook { Preferences = new CompanionPreferences() };
+                book.For("pack/a").Record(new DateTime(2026, 12, 1), false, true);
+                book.For("pack/b").Record(new DateTime(2026, 12, 2), true, false);
+                book.Slots[0] = CompanionPreset.Capture(new MaterialPackConfiguration(), book.Preferences, new LiveSettingData());
+                from.SaveCompanions(book);
+                string zip = Path.Combine(root, "profile.zip");
+                string history = Path.Combine(OpenSekai.Shared.Packages.SongPackageStorage.ActivePlayerDirectory(
+                    Path.Combine(root, "a")), "PlayHistory.jsonl");
+                ProfileBackupArchive.Write(zip, history, new ProfileAppearance("test", "miku"), new DanArchive(),
+                    new AchievementClaims(), new CoinSpending(), new System.Collections.Generic.Dictionary<string, string>());
+                var incoming = ProfileBackupArchive.Unpack(zip, Path.Combine(root, "stage")).Item6;
+                Assert.That(to.HasCompanions, Is.False);
+                var local = new CompanionBook { Preferences = new CompanionPreferences { Quality = 2 } };
+                Assert.That(local.Merge(incoming), Is.True);
+                to.SaveCompanions(local);
+                var restored = to.ReadCompanions();
+                Assert.That(restored.Preferences.Quality, Is.EqualTo(2));
+                Assert.That(restored.Slots[0], Is.Not.Null);
+                Assert.That(restored.Bonds["pack/a"].Experience, Is.EqualTo(1));
+                Assert.That(restored.Bonds["pack/b"].Experience, Is.EqualTo(3));
+                Assert.That(restored.Merge(incoming), Is.False);
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
         [Test]
         public void PresetRoundTripLeavesTimingSettingsAlone()
         {

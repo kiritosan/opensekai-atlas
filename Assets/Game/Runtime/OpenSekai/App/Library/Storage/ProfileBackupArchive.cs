@@ -32,6 +32,8 @@ namespace OpenSekai.App.Library
             AchievementClaims claims, CoinSpending spending, IReadOnlyDictionary<string, string> sameCharts, CancellationToken cancel = default)
         {
             int skipped = 0;
+            string path = Path.Combine(Path.GetDirectoryName(historyPath) ?? "", PlayerProfileStore.COMPANION_FILE);
+            byte[] companions = File.Exists(path) ? Utf8.GetBytes(CompanionBook.Decode(File.ReadAllText(path)).Encode()) : null;
             AtomicFile.Write(destination, temp =>
             {
                 var charts = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -80,7 +82,7 @@ namespace OpenSekai.App.Library
                     ["profileSha256"] = Hash(profile), ["historySha256"] = Convert.ToBase64String(digest.Hash)
                 };
                 // Each version adds an entry to the one before, so one with charts has the spending even when it is empty.
-                if (spending.Count > 0 || charts.Count > 0)
+                if (spending.Count > 0 || charts.Count > 0 || companions != null)
                 {
                     byte[] purchases = Utf8.GetBytes(JsonConvert.SerializeObject(spending));
                     if (purchases.Length > HISTORY_LIMIT) throw new InvalidDataException("Spending history exceeds backup size limit.");
@@ -89,7 +91,7 @@ namespace OpenSekai.App.Library
                     manifest["version"] = 4;
                     manifest["spendingSha256"] = Hash(purchases);
                 }
-                if (charts.Count > 0)
+                if (charts.Count > 0 || companions != null)
                 {
                     byte[] table = Utf8.GetBytes(JsonConvert.SerializeObject(charts));
                     if (table.Length > HISTORY_LIMIT) throw new InvalidDataException("Chart table exceeds backup size limit.");
@@ -98,6 +100,13 @@ namespace OpenSekai.App.Library
                     manifest["version"] = 5;
                     manifest["sameChartsSha256"] = Hash(table);
                 }
+                if (companions != null)
+                {
+                    using var target = zip.CreateEntry(PlayerProfileStore.COMPANION_FILE).Open();
+                    target.Write(companions, 0, companions.Length);
+                    manifest["version"] = 6;
+                    manifest["companionsSha256"] = Hash(companions);
+                }
                 using var metadata = new StreamWriter(zip.CreateEntry(MANIFEST).Open(), Utf8);
                 metadata.Write(manifest.ToString(Formatting.None));
                 cancel.ThrowIfCancellationRequested();
@@ -105,7 +114,7 @@ namespace OpenSekai.App.Library
             return skipped;
         }
 
-        internal static (ProfileAppearance, DanArchive, AchievementClaims, CoinSpending, IReadOnlyDictionary<string, string>) Unpack(string path, string stagedHistory)
+        internal static (ProfileAppearance, DanArchive, AchievementClaims, CoinSpending, IReadOnlyDictionary<string, string>, CompanionBook) Unpack(string path, string stagedHistory)
         {
             using var file = File.OpenRead(path);
             if (file.Length > MAX_ARCHIVE_BYTES) throw new InvalidDataException("Backup exceeds size limit.");
@@ -114,7 +123,7 @@ namespace OpenSekai.App.Library
             Copy(zip, MANIFEST, json, JSON_LIMIT);
             var manifest = Parse(Utf8.GetString(json.ToArray()));
             if ((string)manifest["format"] != FORMAT || manifest["version"]?.Type != JTokenType.Integer ||
-                (int)manifest["version"] is not (1 or 2 or 3 or 4 or 5)) throw new InvalidDataException("Unsupported player backup.");
+                (int)manifest["version"] is not (1 or 2 or 3 or 4 or 5 or 6)) throw new InvalidDataException("Unsupported player backup.");
             // Each version adds one entry: challenges, then unlocks, then spending, then the charts shared by two servers.
             int version = (int)manifest["version"];
             if (zip.Entries.Count != version + 2) throw new InvalidDataException("Unexpected player backup entries.");
@@ -154,6 +163,15 @@ namespace OpenSekai.App.Library
                 if (Hash(bytes) != (string)manifest["sameChartsSha256"]) throw new InvalidDataException("Chart table checksum mismatch.");
                 sameCharts = SameChart.Decode(Utf8.GetString(bytes)) ?? throw new InvalidDataException("Invalid chart table.");
             }
+            CompanionBook companions = null;
+            if (version >= 6)
+            {
+                json.SetLength(0);
+                Copy(zip, PlayerProfileStore.COMPANION_FILE, json, CompanionBook.LIMIT);
+                byte[] bytes = json.ToArray();
+                if (Hash(bytes) != (string)manifest["companionsSha256"]) throw new InvalidDataException("Companion checksum mismatch.");
+                companions = CompanionBook.Decode(Utf8.GetString(bytes));
+            }
             json.SetLength(0);
             Copy(zip, PROFILE, json, JSON_LIMIT);
             byte[] profile = json.ToArray();
@@ -167,7 +185,7 @@ namespace OpenSekai.App.Library
             var fields = Parse(Utf8.GetString(profile));
             if (fields["nickname"]?.Type != JTokenType.String || fields["avatarId"]?.Type != JTokenType.String)
                 throw new InvalidDataException("Invalid player appearance.");
-            return (new ProfileAppearance((string)fields["nickname"], (string)fields["avatarId"]), dan, claims, spending, sameCharts);
+            return (new ProfileAppearance((string)fields["nickname"], (string)fields["avatarId"]), dan, claims, spending, sameCharts, companions);
         }
 
         /// <summary>
