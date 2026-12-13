@@ -26,6 +26,7 @@ namespace OpenSekai.App.Playback
             catch (Exception error) { Debug.LogWarning("[Companion] " + error.Message); }
         }
 
+        internal static void Invalidate() => _progress = null;
         internal static TrainingProgress Progress => _progress ??= Load();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -40,7 +41,7 @@ namespace OpenSekai.App.Playback
         {
             try
             {
-                var data = JsonConvert.DeserializeObject<TrainingProgress>(PlayerPrefs.GetString(KEY, "{}"));
+                var data = JsonConvert.DeserializeObject<TrainingProgress>(TrainingArchive.Preference(KEY));
                 if (data?.Recent != null && data.Recent.TrueForAll(run => run?.Samples?.Length == SkillCounts.AXES
                     && run.Perfects?.Length == SkillCounts.AXES && run.Sections != null
                     && run.Sections.TrueForAll(problem => problem != null))) return data;
@@ -51,8 +52,7 @@ namespace OpenSekai.App.Playback
 
         private static void Save()
         {
-            PlayerPrefs.SetString(KEY, JsonConvert.SerializeObject(Progress));
-            PlayerPrefs.Save();
+            TrainingArchive.SavePreference(KEY, JsonConvert.SerializeObject(Progress));
         }
 
         internal static void Record(PlayResult result)

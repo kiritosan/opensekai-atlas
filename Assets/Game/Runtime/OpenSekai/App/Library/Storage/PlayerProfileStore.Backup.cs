@@ -31,7 +31,8 @@ namespace OpenSekai.App.Library
         /// <summary>Score keys the backup knows the chart of and this device does not: their plays join that chart's in Best 30.</summary>
         internal int SameChartsAdded { get; set; }
         public bool CompanionsChanged { get; internal set; }
-        public bool HasChanges => CompanionsChanged || SameChartsAdded > 0 || PurchasesRemoved > 0 || PurchasesAdded > 0 || RetryStartsAdded > 0 || Added > 0 || RestoresAppearance || DanDefinitionsAdded > 0 || DanAttemptsAdded > 0 || AchievementsAdded > 0;
+        public bool TrainingChanged { get; internal set; }
+        public bool HasChanges => TrainingChanged || CompanionsChanged || SameChartsAdded > 0 || PurchasesRemoved > 0 || PurchasesAdded > 0 || RetryStartsAdded > 0 || Added > 0 || RestoresAppearance || DanDefinitionsAdded > 0 || DanAttemptsAdded > 0 || AchievementsAdded > 0;
         public bool RestoresAppearance { get; internal set; }
         public PlayerProfileSnapshot Result { get; internal set; }
 
@@ -61,7 +62,7 @@ namespace OpenSekai.App.Library
         {
             RequireIdle();
             long bytes = HistoryLength();
-            LastExportSkippedRows = ProfileBackupArchive.Write(destination, HistoryPath, ReadAppearance(), DanWithoutDebugSlots(), ReadClaims(), Spending, SameChart.Aliases);
+            LastExportSkippedRows = ProfileBackupArchive.Write(destination, HistoryPath, ReadAppearance(), DanWithoutDebugSlots(), ReadClaims(), Spending, SameChart.Aliases, trainingDirectory: TrainingDirectory);
             MarkBackupSaved(_directory, bytes);
         }
 
@@ -83,7 +84,7 @@ namespace OpenSekai.App.Library
             var spending = Spending;
             var sameCharts = SameChart.Aliases;
             LastExportSkippedRows = await RunBackupAsync(
-                () => ProfileBackupArchive.Write(destination, history, appearance, dan, claims, spending, sameCharts, cancel), cancel);
+                () => ProfileBackupArchive.Write(destination, history, appearance, dan, claims, spending, sameCharts, cancel, TrainingDirectory), cancel);
             return (directory, bytes);
         }
 
@@ -130,10 +131,13 @@ namespace OpenSekai.App.Library
             try
             {
                 string incoming = Path.Combine(stage, "incoming.jsonl");
-                var (appearance, incomingDan, incomingClaims, incomingSpending, incomingCharts, incomingCompanions) = ProfileBackupArchive.Unpack(zipPath, incoming);
+                var (appearance, incomingDan, incomingClaims, incomingSpending, incomingCharts, incomingCompanions, incomingTraining) = ProfileBackupArchive.Unpack(zipPath, incoming);
                 string merged = Path.Combine(stage, ProfileBackupArchive.HISTORY);
                 var preview = Merge(incoming, merged, cancel);
                 File.Delete(incoming);
+                var training = TrainingArchive.Read(TrainingDirectory);
+                preview.TrainingChanged = training.Merge(incomingTraining);
+                if (!training.Empty) training.Stage(Path.Combine(stage, "training-data"));
                 var companions = ReadCompanions();
                 preview.CompanionsChanged = companions.Merge(incomingCompanions);
                 if (HasCompanions || preview.CompanionsChanged)
@@ -265,6 +269,11 @@ namespace OpenSekai.App.Library
             {
                 var file = new FileInfo(path);
                 parts.Add(file.Exists ? file.Length + ":" + file.LastWriteTimeUtc.Ticks : "-");
+            }
+            foreach (string path in TrainingArchive.Paths(TrainingDirectory))
+            {
+                var file = new FileInfo(path);
+                parts.Add(file.Name + ":" + file.Length + ":" + file.LastWriteTimeUtc.Ticks);
             }
             return string.Join("|", parts);
         }

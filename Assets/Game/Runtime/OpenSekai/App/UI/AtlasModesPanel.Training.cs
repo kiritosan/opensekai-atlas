@@ -19,13 +19,14 @@ namespace OpenSekai.App.UI
         private bool ShowTrainingSearch => _goal < TrainingGoal.Radar || _goal > TrainingGoal.Daily;
         private const string DAILY_KEY = "atlas.daily-training.v1";
 
-        private sealed class TodayPlan
+        internal sealed class TodayPlan
         {
             public DateTime Day { get; set; }
             public List<TrainingRecommendations.TaskItem> Tasks { get; set; }
         }
 
         private TodayPlan _plan;
+        private string _planDirectory;
 
         internal void OpenTraining(IReadOnlyList<SongPackageItem> items, string message)
         {
@@ -151,9 +152,11 @@ namespace OpenSekai.App.UI
 
         private void LoadPlan()
         {
+            string directory = PlayerProfileStore.Local.TrainingDirectory;
+            if (_planDirectory != directory) { _planDirectory = directory; _plan = null; }
             if (_plan == null)
             {
-                try { _plan = JsonConvert.DeserializeObject<TodayPlan>(PlayerPrefs.GetString(DAILY_KEY)); }
+                try { _plan = JsonConvert.DeserializeObject<TodayPlan>(TrainingArchive.Preference(DAILY_KEY)); }
                 catch (JsonException) { _plan = null; }
             }
         }
@@ -236,8 +239,7 @@ namespace OpenSekai.App.UI
 
         private void SavePlan()
         {
-            PlayerPrefs.SetString(DAILY_KEY, JsonConvert.SerializeObject(_plan));
-            PlayerPrefs.Save();
+            TrainingArchive.SavePreference(DAILY_KEY, JsonConvert.SerializeObject(_plan));
         }
 
         private void Train(SongPackageItem item, TrainingProgress.Problem problem)

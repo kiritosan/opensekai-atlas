@@ -1,0 +1,55 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using OpenSekai.App.Library;
+using OpenSekai.App.Playback;
+using OpenSekai.App.UI;
+using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Scoring;
+
+namespace OpenSekai.Tests.EditMode
+{
+    public sealed class AtlasUpgradeTests
+    {
+        [Test]
+        public void TrainingBackupRoundTripsAndPrefersBetterGhost()
+        {
+            string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            try
+            {
+                var key = new string('a', 64);
+                string Ghost(int score) => GhostReplayStore.Export(new GhostReplay(key, 1, new[] { 0, score }, new[] { 0, 1 }));
+                var source = new TrainingArchive();
+                source.Ghosts[key] = Ghost(400);
+                source.Lists["我的收藏"] = new HashSet<string> { key };
+                source.Marks[key] = new List<double> { 2, 4 };
+                source.Templates.Add(new PracticeTemplate("test", new[] { PracticeStep.Play(.8f) }));
+                source.Clips.Add(new PracticeClip { Id = "test", ChartKey = key, From = 1, Template = source.Templates[0] });
+                source.Journal = new TrainingProgress { Sessions = 12 };
+                source.Plan = new AtlasModesPanel.TodayPlan { Day = DateTime.Today, Tasks = new List<TrainingRecommendations.TaskItem>
+                    { new() { Chart = key, Done = true } } };
+                source.Stage(root);
+                string zip = Path.Combine(root, "player.zip");
+                ProfileBackupArchive.Write(zip, Path.Combine(root, "history"), new ProfileAppearance("test", "miku"),
+                    new DanArchive(), new AchievementClaims(), new CoinSpending(), new Dictionary<string, string>(), trainingDirectory: root);
+                var incoming = ProfileBackupArchive.Unpack(zip, Path.Combine(root, "history")).Item7;
+                var local = new TrainingArchive();
+                local.Ghosts[key] = Ghost(500);
+                local.Lists["我的收藏"] = new HashSet<string> { "other" };
+                Assert.That(local.Merge(incoming), Is.True);
+                Assert.That(local.Merge(incoming), Is.False);
+                Assert.That(local.Ghosts[key], Is.EqualTo(Ghost(500)));
+                Assert.That(local.Lists["我的收藏"].Count, Is.EqualTo(2));
+                Assert.That(local.Journal.Sessions, Is.EqualTo(12));
+                Assert.That(local.Plan.Tasks[0].Done, Is.True);
+                Assert.That(local.Clips.Count, Is.EqualTo(1));
+                Assert.That(local.Marks[key], Is.EqualTo(new[] { 2d, 4d }));
+                Assert.That(local.Templates[0].Name, Is.EqualTo("test"));
+                incoming.Ghosts["../bad"] = Ghost(300);
+                Assert.Throws<InvalidDataException>(() => TrainingArchive.Decode(System.Text.Encoding.UTF8.GetString(incoming.Encode())));
+            }
+            finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        }
+    }
+}

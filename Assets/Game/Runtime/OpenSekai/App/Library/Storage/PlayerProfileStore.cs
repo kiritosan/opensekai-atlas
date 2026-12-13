@@ -83,7 +83,20 @@ namespace OpenSekai.App.Library
     {
         private const string PROFILE_FILE = "profile.json";
         private static PlayerProfileStore _local;
-        public static PlayerProfileStore Local => _local ??= new PlayerProfileStore(SongPackageStorage.RootDirectory, LiveSettingsStore.Shared);
+        public static PlayerProfileStore Local
+        {
+            get
+            {
+                if (_local == null)
+                {
+                    _local = new PlayerProfileStore(SongPackageStorage.RootDirectory, LiveSettingsStore.Shared);
+                    _local._legacyTraining = UnityEngine.Application.persistentDataPath;
+                    OpenSekai.Shared.Playback.PracticeFiles.ActiveDirectory = () => Local.TrainingDirectory;
+                    TrainingArchive.Migrate();
+                }
+                return _local;
+            }
+        }
 
         /// <summary>Whether <paramref name="history"/> is the local store's, without creating the store to find out.</summary>
         internal static bool IsLocalHistory(RankingHistory history) => history != null && _local != null && ReferenceEquals(history, _local.History);
@@ -102,6 +115,7 @@ namespace OpenSekai.App.Library
         internal PlayerProfileStore(string root, LiveSettingsStore liveSettings = null)
         {
             _root = root;
+            _legacyTraining = root;
             _liveSettings = liveSettings;
             _directory = SongPackageStorage.ActivePlayerDirectory(root);
             Summaries = new PlayHistorySummaryCache();

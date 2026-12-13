@@ -12,9 +12,7 @@ namespace OpenSekai.Shared.Playback
         private static readonly object _fileLock = new object();
         private readonly string _path;
 
-        private static PracticeTemplateStore _shared;
-        public static PracticeTemplateStore Shared => _shared ??= new PracticeTemplateStore(
-            Path.Combine(Application.persistentDataPath, "practice-templates.json"));
+        public static PracticeTemplateStore Shared => new PracticeTemplateStore(PracticeFiles.PathFor("practice-templates.json"));
 
         public PracticeTemplateStore(string path)
         {

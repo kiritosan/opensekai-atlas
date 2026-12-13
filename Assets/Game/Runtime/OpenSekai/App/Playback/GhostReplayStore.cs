@@ -81,6 +81,13 @@ namespace OpenSekai.App.Playback
             }, token);
         }
 
+        internal static void Flush()
+        {
+            Task pending;
+            lock (_gate) pending = _saveQueue;
+            pending.GetAwaiter().GetResult();
+        }
+
         private static async Task<T> ReadAfterSaving<T>(Func<T> read, CancellationToken token = default)
         {
             // Opening the page next to a just-finished result should see that result's saved replay.
@@ -124,7 +131,7 @@ namespace OpenSekai.App.Playback
             }
         }
 
-        private static string GhostDirectory => DirectoryOverride ?? Path.Combine(Application.persistentDataPath, "AtlasGhosts");
+        private static string GhostDirectory => DirectoryOverride ?? PracticeFiles.PathFor("AtlasGhosts");
 
         private static string PathFor(string chartKey)
         {

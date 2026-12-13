@@ -64,6 +64,17 @@ namespace OpenSekai.App.Library
                 }
                 if (File.Exists(DanPath)) File.Copy(DanPath, Path.Combine(stage, DAN_FILE));
                 if (File.Exists(SpendingPath)) File.Copy(SpendingPath, Path.Combine(stage, SPENDING_FILE));
+                if (TrainingDirectory != _legacyTraining)
+                {
+                    var directory = Path.Combine(stage, "training-data");
+                    Directory.CreateDirectory(directory);
+                    foreach (string file in TrainingArchive.Paths(TrainingDirectory))
+                    {
+                        string dest = Path.Combine(directory, Path.GetRelativePath(TrainingDirectory, file));
+                        Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                        File.Copy(file, dest);
+                    }
+                }
                 if (HasCompanions) File.Copy(CompanionPath, Path.Combine(stage, COMPANION_FILE));
                 if (File.Exists(ProfilePath)) File.Copy(ProfilePath, Path.Combine(stage, PROFILE_FILE));
                 var (history, summaries) = IndexHistory(path);
@@ -118,11 +129,12 @@ namespace OpenSekai.App.Library
             string next = Path.Combine(Archives, id);
             // R-I4: the new generation reaches storage before the pointer names it. The generation it
             // replaces stays on disk as the pointer's fallback and is only retired at the next switch.
-            foreach (string file in Directory.GetFiles(next)) AtomicFile.Sync(file);
+            foreach (string file in Directory.GetFiles(next, "*", SearchOption.AllDirectories)) AtomicFile.Sync(file);
             string previous = _directory == _root ? string.Empty : Path.GetFileName(_directory);
             AtomicFile.WriteAllText(Path.Combine(Archives, SongPackageStorage.PREVIOUS_ARCHIVE_POINTER), previous, durable: true);
             AtomicFile.WriteAllText(Path.Combine(Archives, SongPackageStorage.ACTIVE_ARCHIVE_POINTER), id, durable: true);
             _directory = next;
+            if (ReferenceEquals(this, _local)) OpenSekai.App.Playback.TrainingJournal.Invalidate();
             _cachedDan = null;
             _cachedClaims = null;
             _spending = null;

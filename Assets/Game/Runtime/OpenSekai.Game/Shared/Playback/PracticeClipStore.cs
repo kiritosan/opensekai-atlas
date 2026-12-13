@@ -24,7 +24,7 @@ namespace OpenSekai.Shared.Playback
         private static readonly object _fileLock = new object();
         private readonly string _path;
         public PracticeClipStore(string path) => _path = path;
-        public static PracticeClipStore Shared => new PracticeClipStore(Path.Combine(Application.persistentDataPath, "practice-clips.json"));
+        public static PracticeClipStore Shared => new PracticeClipStore(PracticeFiles.PathFor("practice-clips.json"));
 
         public List<PracticeClip> Load() { lock (_fileLock) return ReadClips(out _); }
 

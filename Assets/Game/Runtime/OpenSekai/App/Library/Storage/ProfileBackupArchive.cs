@@ -21,7 +21,7 @@ namespace OpenSekai.App.Library
         private const string MANIFEST = "manifest.json";
         private const int HISTORY_LIMIT = 64 * 1024 * 1024;
         private const int DAN_LIMIT = 64 * 1024 * 1024;
-        internal const long MAX_ARCHIVE_BYTES = 4L * HISTORY_LIMIT + DAN_LIMIT + 1024 * 1024;
+        internal const long MAX_ARCHIVE_BYTES = 4L * HISTORY_LIMIT + TrainingArchive.LIMIT + DAN_LIMIT + 1024 * 1024;
         private const string SAME_CHARTS = "SameCharts.json";
         private const int JSON_LIMIT = 16 * 1024;
         internal static readonly UTF8Encoding Utf8 = new(false, true);
@@ -29,11 +29,13 @@ namespace OpenSekai.App.Library
         /// <summary>Writes a backup and returns how many history lines were left out because they cannot be read.</summary>
         /// <param name="sameCharts">What SameChart knows; the score keys this history was played with are backed up.</param>
         internal static int Write(string destination, string historyPath, ProfileAppearance appearance, DanArchive dan,
-            AchievementClaims claims, CoinSpending spending, IReadOnlyDictionary<string, string> sameCharts, CancellationToken cancel = default)
+            AchievementClaims claims, CoinSpending spending, IReadOnlyDictionary<string, string> sameCharts, CancellationToken cancel = default, string trainingDirectory = null)
         {
             int skipped = 0;
             string path = Path.Combine(Path.GetDirectoryName(historyPath) ?? "", PlayerProfileStore.COMPANION_FILE);
             byte[] companions = File.Exists(path) ? Utf8.GetBytes(CompanionBook.Decode(File.ReadAllText(path)).Encode()) : null;
+            var training = trainingDirectory == null ? null : TrainingArchive.Read(trainingDirectory);
+            if (training?.Empty == false) companions ??= Utf8.GetBytes(new CompanionBook().Encode());
             AtomicFile.Write(destination, temp =>
             {
                 var charts = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -107,6 +109,14 @@ namespace OpenSekai.App.Library
                     manifest["version"] = 6;
                     manifest["companionsSha256"] = Hash(companions);
                 }
+                if (training?.Empty == false)
+                {
+                    byte[] bytes = training.Encode();
+                    using var target = zip.CreateEntry("training.json").Open();
+                    target.Write(bytes, 0, bytes.Length);
+                    manifest["version"] = 7;
+                    manifest["trainingSha256"] = Hash(bytes);
+                }
                 using var metadata = new StreamWriter(zip.CreateEntry(MANIFEST).Open(), Utf8);
                 metadata.Write(manifest.ToString(Formatting.None));
                 cancel.ThrowIfCancellationRequested();
@@ -114,7 +124,7 @@ namespace OpenSekai.App.Library
             return skipped;
         }
 
-        internal static (ProfileAppearance, DanArchive, AchievementClaims, CoinSpending, IReadOnlyDictionary<string, string>, CompanionBook) Unpack(string path, string stagedHistory)
+        internal static (ProfileAppearance, DanArchive, AchievementClaims, CoinSpending, IReadOnlyDictionary<string, string>, CompanionBook, TrainingArchive) Unpack(string path, string stagedHistory)
         {
             using var file = File.OpenRead(path);
             if (file.Length > MAX_ARCHIVE_BYTES) throw new InvalidDataException("Backup exceeds size limit.");
@@ -123,7 +133,7 @@ namespace OpenSekai.App.Library
             Copy(zip, MANIFEST, json, JSON_LIMIT);
             var manifest = Parse(Utf8.GetString(json.ToArray()));
             if ((string)manifest["format"] != FORMAT || manifest["version"]?.Type != JTokenType.Integer ||
-                (int)manifest["version"] is not (1 or 2 or 3 or 4 or 5 or 6)) throw new InvalidDataException("Unsupported player backup.");
+                (int)manifest["version"] is not (1 or 2 or 3 or 4 or 5 or 6 or 7)) throw new InvalidDataException("Unsupported player backup.");
             // Each version adds one entry: challenges, then unlocks, then spending, then the charts shared by two servers.
             int version = (int)manifest["version"];
             if (zip.Entries.Count != version + 2) throw new InvalidDataException("Unexpected player backup entries.");
@@ -163,6 +173,15 @@ namespace OpenSekai.App.Library
                 if (Hash(bytes) != (string)manifest["sameChartsSha256"]) throw new InvalidDataException("Chart table checksum mismatch.");
                 sameCharts = SameChart.Decode(Utf8.GetString(bytes)) ?? throw new InvalidDataException("Invalid chart table.");
             }
+            TrainingArchive training = null;
+            if (version >= 7)
+            {
+                json.SetLength(0);
+                Copy(zip, "training.json", json, TrainingArchive.LIMIT);
+                byte[] bytes = json.ToArray();
+                if (Hash(bytes) != (string)manifest["trainingSha256"]) throw new InvalidDataException("Training checksum mismatch.");
+                training = TrainingArchive.Decode(Utf8.GetString(bytes));
+            }
             CompanionBook companions = null;
             if (version >= 6)
             {
@@ -185,7 +204,7 @@ namespace OpenSekai.App.Library
             var fields = Parse(Utf8.GetString(profile));
             if (fields["nickname"]?.Type != JTokenType.String || fields["avatarId"]?.Type != JTokenType.String)
                 throw new InvalidDataException("Invalid player appearance.");
-            return (new ProfileAppearance((string)fields["nickname"], (string)fields["avatarId"]), dan, claims, spending, sameCharts, companions);
+            return (new ProfileAppearance((string)fields["nickname"], (string)fields["avatarId"]), dan, claims, spending, sameCharts, companions, training);
         }
 
         /// <summary>

@@ -17,7 +17,7 @@ namespace OpenSekai.Shared.Playback
         private static readonly object _fileLock = new object();
         private readonly string _path;
         public PracticeMarkerStore(string path) => _path = path;
-        public static PracticeMarkerStore Shared => new PracticeMarkerStore(Path.Combine(Application.persistentDataPath, "practice-markers.json"));
+        public static PracticeMarkerStore Shared => new PracticeMarkerStore(PracticeFiles.PathFor("practice-markers.json"));
 
         /// <summary>The chart's markers in ascending order; empty when it has none.</summary>
         public List<double> Load(string chartHash)

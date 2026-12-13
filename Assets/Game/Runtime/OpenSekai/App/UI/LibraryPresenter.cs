@@ -45,6 +45,7 @@ namespace OpenSekai.App.UI
         private LibraryViewMode _viewMode = LibraryViewMode.List;
         private CancellationTokenSource _playbackCts;
         private CancellationTokenSource _importCts;
+        private string _collectionsDirectory;
         private const string COLLECTIONS_KEY = "library.collections.v1";
         private static readonly LibraryDraw _sessionDraw = new();
         private readonly LibraryDraw _rotation;
@@ -57,8 +58,7 @@ namespace OpenSekai.App.UI
         {
             if (_persistBrowsePreferences)
             {
-                PlayerPrefs.SetString(COLLECTIONS_KEY, Collections.Serialize());
-                PlayerPrefs.Save();
+                TrainingArchive.SavePreference(COLLECTIONS_KEY, Collections.Serialize());
             }
             Render();
         }
@@ -99,7 +99,8 @@ namespace OpenSekai.App.UI
                 (token => UniTask.Delay(SEARCH_PAUSE_MS, DelayType.Realtime, PlayerLoopTiming.Update, token));
             if (_persistBrowsePreferences)
             {
-                try { _model.Collections = new LibraryCollections(PlayerPrefs.GetString(COLLECTIONS_KEY)); }
+                _collectionsDirectory = PlayerProfileStore.Local.TrainingDirectory;
+                try { _model.Collections = new LibraryCollections(TrainingArchive.Preference(COLLECTIONS_KEY)); }
                 catch (Newtonsoft.Json.JsonException error) { Debug.LogWarning(error.Message); }
                 ReadSortPreferences(SORT_PREFERENCE, _model);
                 _model.SetGroupKey(ReadPreference(GROUP_PREFERENCE, _model.GroupKey));
@@ -418,6 +419,11 @@ namespace OpenSekai.App.UI
         /// <summary>Redraws the page from the caches; nothing is read from disk once they are loaded.</summary>
         internal void Refresh()
         {
+            if (_persistBrowsePreferences && _collectionsDirectory != PlayerProfileStore.Local.TrainingDirectory)
+            {
+                _collectionsDirectory = PlayerProfileStore.Local.TrainingDirectory;
+                _model.Collections = new LibraryCollections(TrainingArchive.Preference(COLLECTIONS_KEY));
+            }
             if (!_view.HasList)
             {
                 return;
