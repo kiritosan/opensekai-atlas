@@ -43,6 +43,7 @@ namespace OpenSekai.Tests.EditMode.Live
             var stats = MistakeTimeline.Summarize(new[] { new MistakeSample(11, Sekai.Live.NoteResult.Perfect, 0, null, null) },
                 new MistakeSection(10, 15, default), 8);
             player.Restart();
+            Run(player, PracticePlayback.SWITCH_SECONDS + 0.2d);
             foreach (double expected in new[] { .8, .8, .9, .9, 1, 1, 1 })
             {
                 Assert.That(player.Completed, Is.False);
@@ -50,6 +51,7 @@ namespace OpenSekai.Tests.EditMode.Live
                 _position = 15;
                 adaptive.Progress.FinishPass(stats, 1);
                 Assert.That(player.Tick(.01), Is.True);
+                if (!adaptive.Progress.Finished) Run(player, PracticePlayback.SWITCH_SECONDS + 0.2d);
             }
             Assert.That(player.Completed, Is.True);
             Assert.That(adaptive.Progress.Mastered, Is.True);
@@ -251,7 +253,7 @@ namespace OpenSekai.Tests.EditMode.Live
         }
 
         [Test]
-        public void AClipCountsInBeforeEveryPassAndHoldsTheOldOneWhileItSwitches()
+        public void AClipSwitchesPassesWithoutCountingInAndHoldsTheOldOneWhileItSwitches()
         {
             int countIns = 0;
             var template = new PracticeTemplate("clip", new[] { PracticeStep.Play(0.5f), PracticeStep.Play(1f) });
@@ -269,11 +271,8 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(player.SwitchOpacity, Is.EqualTo(0.5f).Within(1e-4f));
             Assert.That(countIns, Is.Zero);
             Run(player, PracticePlayback.REVEAL_SECONDS / 2d + 0.01d);
-            Assert.That((player.SwitchOpacity, player.CountingIn, _audioPlaying, countIns), Is.EqualTo((0f, true, false, 1)));
-            player.Tick(2.9);
-            Assert.That(_audioPlaying, Is.False);
-            player.Tick(0.2);
-            Assert.That((_audioPlaying, player.IsPlaying), Is.EqualTo((true, true)));
+            Assert.That((player.SwitchOpacity, player.CountingIn, _audioPlaying, countIns), Is.EqualTo((0f, false, true, 0)));
+            Assert.That(player.IsPlaying, Is.True);
 
             _position = 15;
             Assert.That(player.Tick(0.02), Is.True);
@@ -290,11 +289,10 @@ namespace OpenSekai.Tests.EditMode.Live
             Assert.That(player.SwitchOpacity, Is.EqualTo(1f));
             Run(player, PracticePlayback.HOLD_SECONDS - PracticePlayback.MAX_SWITCH_STEP_SECONDS + PracticePlayback.REVEAL_SECONDS / 2d);
             Assert.That(player.SwitchOpacity, Is.EqualTo(0.5f).Within(1e-4f));
-            Assert.That(countIns, Is.EqualTo(1));
+            Assert.That(countIns, Is.Zero);
             Run(player, PracticePlayback.REVEAL_SECONDS / 2d + 0.01d);
             Assert.That((player.SwitchOpacity, player.Switching, player.CountingIn, _position, countIns),
-                Is.EqualTo((0f, false, true, 10d, 2)));
-            player.Tick(3);
+                Is.EqualTo((0f, false, false, 10d, 0)));
             Assert.That(_audioPlaying, Is.True);
             _position = 15;
             player.Tick(0.02);
@@ -310,8 +308,8 @@ namespace OpenSekai.Tests.EditMode.Live
                 (position, playing) => { _position = position; _audioPlaying = playing; },
                 rate => _rate = rate, _ => { }, () => _audioPlaying = false, () => _audioPlaying = true, () => { }, 3d);
             player.Restart();
-            while (!player.CountingIn) player.Tick(0.05);
-            player.Tick(3);
+            Run(player, PracticePlayback.SWITCH_SECONDS + 0.2d);
+            Assert.That((player.IsPlaying, player.CountingIn), Is.EqualTo((true, false)));
             _position = 15;
             player.Tick(0.02);
             player.Tick(0.05);
@@ -325,7 +323,7 @@ namespace OpenSekai.Tests.EditMode.Live
         }
 
         [Test]
-        public void GeneratedClipUsesTheProtectedStartAndARealSecondOfLeadInAtEachRate()
+        public void GeneratedClipUsesTheProtectedStartAndExtendedLeadInAtEachRate()
         {
             const double FIRST_NOTE = 10d;
             double judgedStart = 0;
@@ -342,12 +340,10 @@ namespace OpenSekai.Tests.EditMode.Live
             for (int pass = 0; pass < template.Steps.Count; pass++)
             {
                 Run(player, PracticePlayback.SWITCH_SECONDS + 0.2d);
-                Assert.That(player.CountingIn, Is.True);
-                Assert.That(_audioPlaying, Is.False);
-                Assert.That(judgedStart, Is.EqualTo(FIRST_NOTE));
-                Assert.That((FIRST_NOTE - _position) / _rate, Is.EqualTo(1d).Within(1e-9));
-                player.Tick(3d);
+                Assert.That(player.CountingIn, Is.False);
                 Assert.That(_audioPlaying, Is.True);
+                Assert.That(judgedStart, Is.EqualTo(FIRST_NOTE));
+                Assert.That((FIRST_NOTE - _position) / _rate, Is.EqualTo(1.5d).Within(1e-9));
                 Assert.That(_position, Is.LessThan(judgedStart));
                 _position = 18d;
                 Assert.That(player.Tick(0.01d), Is.True);

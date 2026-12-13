@@ -595,7 +595,7 @@ namespace OpenSekai.App.UI
                 if (length.HasValue) playing += length.Value / step.Speed;
             }
 
-            // The count-in before every pass is left out: it is the same whatever the clip.
+            // The covered transition before every pass is left out: it is the same whatever the clip.
             string round = length.HasValue ? "一轮约 <color=#F2F4F7>" + Seconds(playing) + "</color> 秒" : string.Empty;
             _summary.text = "播放 <color=#F2F4F7>" + plays + "</color> 遍" + (round.Length > 0 ? "  ·  " + round : string.Empty);
         }

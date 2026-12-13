@@ -2693,7 +2693,8 @@ namespace OpenSekai.Tests.PlayMode
                 yield return WaitFor(() => cover.alpha > 0f && cover.alpha < 1f && HudVisible(), 3f, "revealing the chart and HUD together");
                 Assert.That(CountdownVisible(), Is.False);
                 Assert.That(overlay.GetComponentInChildren<TextMeshProUGUI>().text, Is.Empty);
-                yield return WaitFor(() => cover.alpha == 0f && CountdownVisible(), 4f, "counting in after the opening reveal");
+                yield return WaitFor(() => cover.alpha == 0f, 4f, "starting the first pass after the opening reveal");
+                Assert.That(CountdownVisible(), Is.False);
                 var rateLabel = overlay.transform.Find("Rate").GetComponent<TextMeshProUGUI>();
                 yield return WaitFor(() => cover.alpha > 0f && cover.alpha < 1f, BOOT_TIMEOUT_SECONDS, "covering the end of the pass");
                 Assert.That(rateLabel.text, Is.EqualTo("1x"), "the cover comes in on the rate just played");
@@ -2701,13 +2702,15 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(CountdownVisible(), Is.False);
                 yield return WaitFor(() => cover.alpha > 0f && cover.alpha < 1f, 2f, "revealing the next pass");
                 Assert.That(CountdownVisible(), Is.False);
-                yield return WaitFor(() => cover.alpha == 0f && CountdownVisible(), 4f, "counting in with the cover gone");
+                yield return WaitFor(() => cover.alpha == 0f, 4f, "starting the next pass with the cover gone");
+                Assert.That(CountdownVisible(), Is.False);
                 yield return WaitFor(() => !front.IsIntroFinished && front.GetComponentInChildren<MusicInfoView>() != null,
                     BOOT_TIMEOUT_SECONDS, "reopening song info after the last pass");
                 yield return WaitFor(() => Object.FindFirstObjectByType<ClipPassOverlay>() != null, BOOT_TIMEOUT_SECONDS, "starting the next round");
                 var nextCover = Object.FindFirstObjectByType<ClipPassOverlay>().GetComponent<CanvasGroup>();
                 yield return WaitFor(() => nextCover.alpha > 0f && nextCover.alpha < 1f && HudVisible(), 3f, "revealing the chart and HUD again after retry");
-                yield return WaitFor(() => nextCover.alpha == 0f && CountdownVisible(), 4f, "counting in after the retry reveal");
+                yield return WaitFor(() => nextCover.alpha == 0f, 4f, "starting the retry after its reveal");
+                Assert.That(CountdownVisible(), Is.False);
 
                 Object.FindFirstObjectByType<SoloLiveController>().Pause();
                 var pause = Object.FindFirstObjectByType<LivePausePanel>();

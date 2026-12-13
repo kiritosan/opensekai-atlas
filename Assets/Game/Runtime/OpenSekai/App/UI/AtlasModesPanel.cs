@@ -401,7 +401,7 @@ namespace OpenSekai.App.UI
                 BindRelatedPractice(specialty.Result, specialty.Section);
                 return;
             }
-            _info.text = _scan == null ? "按谱面结构排序。每遍练习在倒计时后留出约 1 秒准备时间。" : "正在分析已安装谱面…";
+            _info.text = _scan == null ? "按谱面结构排序。每遍练习在过场后留出约 1.5 秒准备时间。" : "正在分析已安装谱面…";
             BindPatternButtons();
             var charts = _charts.Where(chart => Matches(chart.Item) && chart.Patterns.PracticeClip(_pattern).HasValue)
                 .OrderByDescending(chart => chart.Patterns.Rank(_pattern))

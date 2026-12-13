@@ -52,7 +52,7 @@ namespace OpenSekai.App.UI
 
         /// <summary>
         /// A template's passes for a line of text: "0.5x → 0.7x → 1x". A rest saved by an older
-        /// version is left out: a clip counts in before every pass instead.
+        /// version is left out: a clip covers the jump before every pass instead.
         /// </summary>
         internal static string Describe(PracticeTemplate template) =>
             string.Join(" → ", template.Steps.Where(step => step.Kind == PracticeStepKind.Play)

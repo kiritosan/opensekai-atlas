@@ -11,7 +11,7 @@ namespace Sekai.Core.Live
         private readonly Func<double> _position;
         private readonly Action<double, bool> _jump;
         private readonly Action<double, double, bool> _jumpWithLeadIn;
-        private const double CLIP_LEAD_IN_SECONDS = 1d;
+        private const double CLIP_LEAD_IN_SECONDS = 1.5d;
         private readonly Action<double> _setRate;
         private readonly Action<double> _setBoundary;
         private readonly Action _hold;
@@ -20,16 +20,17 @@ namespace Sekai.Core.Live
         private readonly Action _countIn;
         private readonly double _countInSeconds;
         private double _countInLeft;
-        // A clip counts in before every pass. Between two passes the cover eases in over the
-        // held old pass, stays opaque while the transport cuts to the start and takes the next
-        // rate, then eases out onto the new pass. The first pass starts already covered.
+        // Between two passes the cover eases in over the held old pass, stays opaque while the
+        // transport cuts to the start and takes the next rate, then eases out onto the new pass.
+        // The first pass starts already covered. The countdown is only for leaving a pause: the
+        // cover and lead-in already prepare each pass.
         internal const double COVER_SECONDS = 0.45d;
         internal const double HOLD_SECONDS = 0.3d;
         internal const double REVEAL_SECONDS = 0.6d;
         internal const double SWITCH_SECONDS = COVER_SECONDS + HOLD_SECONDS + REVEAL_SECONDS;
         // A long frame (the cut rebinds every note) must not skip most of a fade.
         internal const double MAX_SWITCH_STEP_SECONDS = 0.1d;
-        private readonly bool _countInPasses;
+        private readonly bool _coversPasses;
         private bool _transitioning;
         private bool _cut;
         private double _switchElapsed;
@@ -61,7 +62,7 @@ namespace Sekai.Core.Live
             _quit = quit;
             _countInSeconds = countInSeconds;
             _countIn = countIn;
-            _countInPasses = plan.Kind == PracticePlanKind.Clip && countInSeconds > 0d;
+            _coversPasses = plan.Kind == PracticePlanKind.Clip;
         }
 
         public double MinimumSeconds { get; }
@@ -124,7 +125,7 @@ namespace Sekai.Core.Live
 
             _passStart = _nextPassStart ?? _sequence.StartSeconds;
             _nextPassStart = null;
-            if (!_countInPasses)
+            if (!_coversPasses)
             {
                 SetRate(_sequence.Speed);
                 JumpToPass(true);
@@ -246,7 +247,8 @@ namespace Sekai.Core.Live
                 _switchElapsed += step;
                 if (_switchElapsed < SWITCH_SECONDS) return false;
                 _transitioning = false;
-                BeginCountIn();
+                _firstPass = false;
+                _resume();
                 return false;
             }
             if (CountingIn)

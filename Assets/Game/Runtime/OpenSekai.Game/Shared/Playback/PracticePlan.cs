@@ -11,7 +11,7 @@ namespace OpenSekai.Shared.Playback
         Practice,
 
         /// <summary>
-        /// A saved clip played as written: the ordinary pause menu, a count-in before every pass,
+        /// A saved clip played as written: the ordinary pause menu, a covered transition before every pass,
         /// and the whole clip again once its last pass is done.
         /// </summary>
         Clip,
