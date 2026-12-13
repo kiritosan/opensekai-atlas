@@ -15,6 +15,32 @@ namespace OpenSekai.Tests.EditMode
     public sealed class HomeCompanionTests
     {
         [Test]
+        public void AlbumUsesSevenGameDaysAndHonorsBirthdayAndGrowth()
+        {
+            var day = new DateTime(2026, 12, 13);
+            var book = new CompanionBook();
+            var bond = book.For("buddy");
+            bond.Record(day.AddYears(-1), false, false);
+            Assert.That(book.Greeting(bond, day), Does.Contain("1 周年"));
+            book.Birthday = "1213";
+            Assert.That(book.Greeting(bond, day), Does.Contain("生日"));
+            Assert.That(CompanionBook.ValidBirthday("0229"), Is.True);
+            Assert.That(CompanionBook.ValidBirthday("0230"), Is.False);
+            for (int i = 0; i < 3; i++) bond.Record(day, true, false);
+            Assert.That(bond.Title, Is.EqualTo("练习拍档"));
+            var report = CompanionAlbum.Weekly(new[]
+            {
+                new CustomMusicScorePlayHistoryRecord { GameDay = "2026-12-06" },
+                new CustomMusicScorePlayHistoryRecord { GameDay = "2026-12-07", TotalComboCount = 10, PerfectCount = 8 },
+                new CustomMusicScorePlayHistoryRecord { GameDay = "2026-12-13", TotalComboCount = 90, PerfectCount = 90, IsAllPerfect = true },
+                new CustomMusicScorePlayHistoryRecord { GameDay = "2026-12-14" }
+            }, day);
+            Assert.That(report, Does.Contain("完成 2 局"));
+            Assert.That(report, Does.Contain("AP 1 局"));
+            Assert.That(report, Does.Contain("98"));
+        }
+
+        [Test]
         public void BackupStagesCompanionsAndMergesWithoutDoubling()
         {
             string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

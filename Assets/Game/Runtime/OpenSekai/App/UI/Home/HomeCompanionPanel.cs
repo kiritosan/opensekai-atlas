@@ -21,6 +21,9 @@ namespace OpenSekai.App.UI
         private static readonly string[] _voices = { "静音", "鼓励一", "鼓励二", "安慰", "问候", "指导", "纪念" };
         private static readonly string[] _quality = { "自动", "高清", "轻量" };
         private readonly LibraryModal _modal;
+        private readonly Transform _parent;
+        private CompanionAlbum _album;
+        private string _identity;
         private readonly RawImage _screen, _dock;
         private readonly TextMeshProUGUI _pin, _fps;
         private CompanionPerformance _performance;
@@ -70,6 +73,7 @@ namespace OpenSekai.App.UI
 
         internal HomeCompanionPanel(Transform parent, RawImage dock)
         {
+            _parent = parent;
             _dock = dock;
             var root = LibraryUi.CreateRect("CompanionRoom", parent);
             LibraryUi.Stretch(root);
@@ -84,7 +88,11 @@ namespace OpenSekai.App.UI
             _memories = Label("Memories", 0, 365, 360, 88, 18);
             _dialogue = Label("Dialogue", 390, 0, 650, 64, 23);
             Button("Training", "训练建议", 390, 72, 204, () => Play(2));
-            Button("Milestone", "纪念回顾", 610, 72, 204, () => Play(3));
+            Button("Milestone", "相册 · 周报", 610, 72, 204, () =>
+            {
+                Play(3);
+                (_album ??= new CompanionAlbum(_parent)).Open(_book, _identity);
+            });
             _tier = Button("Tier", "", 830, 72, 210, () =>
             {
                 _preferences.Quality = (_preferences.Quality + 1) % 3;
@@ -183,10 +191,11 @@ namespace OpenSekai.App.UI
 
         private void ShowBond(string key)
         {
+            _identity = key;
             _bond = _book.Bonds.TryGetValue(key, out var bond) ? bond : new CompanionBond();
             int xp = _bond.Experience;
             _modal.Subtitle.richText = false;
-            _modal.Subtitle.text = $"{key}  ·  Lv.{1 + xp / 10}  ·  {xp % 10} / 10    演奏 {_bond.Sessions} 局  ·  掌握 {_bond.Masteries} 次";
+            _modal.Subtitle.text = $"{_bond.Title}  ·  {key}  ·  Lv.{1 + xp / 10}  ·  {xp % 10} / 10    演奏 {_bond.Sessions} 局  ·  掌握 {_bond.Masteries} 次";
             string Date(DateTime date) => date == default ? "待解锁" : date.ToString("yyyy-MM-dd");
             _memories.text = $"首次同行    {Date(_bond.First)}\n首次掌握    {Date(_bond.Mastery)}\n首次 AP      {Date(_bond.Perfect)}";
         }
@@ -198,7 +207,7 @@ namespace OpenSekai.App.UI
             string feedback = index == 2 ? CompanionPreferences.Feedback(log, AtlasFootprintView.GameToday) : "";
             string line = index switch
             {
-                0 => "欢迎回来！今天想练哪首曲子？",
+                0 => _book.Greeting(_bond, AtlasFootprintView.GameToday),
                 1 => "我在听。再点一下，或者看看训练建议吧。",
                 2 => feedback,
                 _ => _bond.First == default ? "一起完成第一局，解锁同行纪念吧。" :
@@ -345,6 +354,7 @@ namespace OpenSekai.App.UI
 
         internal void Close()
         {
+            if (_album?.IsOpen == true) { _album.Close(); return; }
             if (_preferences?.Pinned != true) { Hide(); return; }
             _modal.Close();
             _stage?.Present(_dock);
@@ -352,6 +362,7 @@ namespace OpenSekai.App.UI
 
         internal void Hide()
         {
+            _album?.Close();
             Release();
             _modal.Close();
         }
@@ -359,6 +370,7 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             Release();
+            _album?.Dispose();
             _modal.Dispose();
         }
     }

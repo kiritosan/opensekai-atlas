@@ -17,6 +17,8 @@ namespace OpenSekai.App.Library
         public DateTime First { get; set; }
         public DateTime Mastery { get; set; }
         public DateTime Perfect { get; set; }
+        internal string Title => Experience >= 100 ? "默契搭档" : Experience >= 50 ? "节奏同盟" :
+            Experience >= 10 ? "练习拍档" : "初次相遇";
         internal int Experience => Sessions + 3 * Masteries;
 
         internal void Record(DateTime day, bool mastery, bool perfect)
@@ -45,6 +47,22 @@ namespace OpenSekai.App.Library
         internal const int LIMIT = 512 * 1024;
         internal const string DEFAULT = "默认伙伴";
         public Dictionary<string, CompanionBond> Bonds { get; set; } = new();
+        public string Birthday { get; set; }
+        internal static bool ValidBirthday(string value) => string.IsNullOrEmpty(value) ||
+            DateTime.TryParseExact("2000" + value, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out _);
+
+        internal string Greeting(CompanionBond bond, DateTime day)
+        {
+            if (day.ToString("MMdd", System.Globalization.CultureInfo.InvariantCulture) == Birthday)
+                return "生日快乐！今天的第一首歌，选你最喜欢的那首吧。";
+            if (bond.First != default && day.Year > bond.First.Year && bond.First.AddYears(day.Year - bond.First.Year) == day.Date)
+                return $"同行 {day.Year - bond.First.Year} 周年快乐！还记得第一次一起打歌吗？";
+            if (day.Month == 1 && day.Day == 1) return "新年快乐！一起为今年定个小目标吧。";
+            if (day.Month == 12 && day.Day == 31) return "今年辛苦啦！用喜欢的曲子为这一年收尾吧。";
+            return "欢迎回来！今天想练哪首曲子？";
+        }
+
         public CompanionPreferences Preferences { get; set; }
         public CompanionPreset[] Slots { get; set; } = new CompanionPreset[3];
 
@@ -65,6 +83,7 @@ namespace OpenSekai.App.Library
         {
             if (other == null) return false;
             string before = Encode();
+            Birthday ??= other.Birthday;
             Preferences ??= other.Preferences;
             for (int i = 0; i < Slots.Length; i++) Slots[i] ??= other.Slots[i];
             foreach (var pair in other.Bonds) For(pair.Key).Merge(pair.Value);
@@ -81,7 +100,7 @@ namespace OpenSekai.App.Library
         internal static CompanionBook Decode(string json)
         {
             var book = ProfileBackupArchive.Parse(json).ToObject<CompanionBook>();
-            if (book?.Bonds == null || book.Slots?.Length != 3 || book.Preferences?.Valid == false ||
+            if (book?.Bonds == null || !ValidBirthday(book.Birthday) || book.Slots?.Length != 3 || book.Preferences?.Valid == false ||
                 book.Bonds.Any(x => x.Key.Length is 0 or > 260 || x.Value == null ||
                     (uint)x.Value.Sessions > 100000000 || (uint)x.Value.Masteries > 100000000) ||
                 book.Slots.Any(s => s != null && (s.Preferences?.Valid != true || s.Packs == null ||
