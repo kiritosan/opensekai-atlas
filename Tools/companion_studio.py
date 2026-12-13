@@ -1,5 +1,9 @@
 """Atlas companion pack editor. Run without arguments for the desktop editor."""
 import argparse
+import copy
+import hashlib
+import shutil
+import stat
 import io
 import json
 import math
@@ -26,20 +30,26 @@ def valid_path(name):
                 r"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)", p) for p in name.split("/")))
 
 
-EVENTS = "见面 点击 训练 纪念 上部 中部 下部 待机一 待机二 休息提醒 AP FC 积分新高 近全连 通关 失败 连续失败".split()
+EVENTS = "见面 点击 训练 纪念 上部 中部 下部 待机一 待机二 休息提醒 AP FC 积分新高 近全连 通关 失败 连续失败 凌晨 早晨 中午 下午 晚上 深夜".split()
 DEFAULTS = [(8, 0), (1, 1), (9, 5), (10, 6), (8, 4), (1, 1), (9, 5), (8, 4), (1, 1),
-            (9, 5), (6, 6), (5, 2), (1, 1), (9, 5), (4, 1), (7, 3), (9, 5)]
+            (9, 5), (6, 6), (5, 2), (1, 1), (9, 5), (4, 1), (7, 3), (9, 5)] + [(8, 0)] * 14
 
 
 def check_script(script):
-    require(isinstance(script, dict) and set(script) <= {"events", "regions"}, "互动配置无效")
+    require(isinstance(script, dict) and set(script) <= {"events", "regions", "names"}, "互动配置无效")
     events, regions = script.get("events", {}), script.get("regions", [])
+    names = script.get("names", [])
+    require(isinstance(names, list) and len(names) <= 8 and all(
+        isinstance(n, str) and n.strip() and len(n.encode("utf-16-le")) <= 16
+        and not any(c in "<>" or not c.isprintable() for c in n) for n in names)
+        and len(set(names)) == len(names), "自定义事件最多 8 个，名称须唯一且不超过 8 字")
     require(isinstance(events, dict), "事件列表无效")
     for key, options in events.items():
-        require(key in {str(i) for i in range(len(EVENTS))} and isinstance(options, list)
+        require(key in {str(i) for i in range(len(EVENTS) + len(names))} and isinstance(options, list)
                 and 1 <= len(options) <= 8, "事件编号无效或组合超过 8 组")
         for item in options:
-            require(isinstance(item, dict) and set(item) == {"pose", "voice", "line"}
+            require(isinstance(item, dict) and set(item) in ({"pose", "voice", "line"}, {"pose", "voice", "line", "clip"})
+                    and ("clip" not in item or (isinstance(item["clip"], str) and item["clip"]))
                     and type(item["pose"]) is int and 0 <= item["pose"] < len(POSES)
                     and type(item["voice"]) is int and 0 <= item["voice"] <= len(VOICES)
                     and isinstance(item["line"], str) and len(item["line"].encode("utf-16-le")) <= 60,
@@ -47,7 +57,8 @@ def check_script(script):
     require(isinstance(regions, list) and len(regions) <= 16, "最多 16 个热区")
     for region in regions:
         require(isinstance(region, dict) and set(region) == {"event", "points"}
-                and type(region["event"]) is int and 4 <= region["event"] <= 6, "热区需绑定上部、中部或下部")
+                and type(region["event"]) is int and (4 <= region["event"] <= 6 or len(EVENTS) <= region["event"] < len(EVENTS) + len(names)),
+                "热区需绑定触摸分区或自定义事件")
         points = region["points"]
         require(isinstance(points, list) and 3 <= len(points) <= 16 and all(
             isinstance(p, list) and len(p) == 2 and all(type(v) in (int, float) and 0 <= v <= 1 for v in p)
@@ -103,8 +114,21 @@ def build(project, out):
             voices["audio.companion" + key] = {"file": add(f"voices/{key}.wav", path, ".wav")}
     ext = {"opensekai.companion": sprites}
     if project.get("script") is not None:
-        script = check_script(project["script"])
-        if script.get("events") or script.get("regions"):
+        script = json.loads(json.dumps(check_script(project["script"])))
+        for options in script.get("events", {}).values():
+            for option in options:
+                if "clip" not in option:
+                    continue
+                source = Path(option["clip"])
+                require(source.is_file() and source.stat().st_size <= 8 * MB and source.suffix.lower() == ".wav"
+                        and source.resolve() != out.resolve(), "独立语音必须为不超过 8 MiB 的 WAV")
+                digest = hashlib.sha256(source.read_bytes()).hexdigest()
+                name = f"voices/custom/{digest}.wav"
+                if name not in files:
+                    add(name, source, ".wav")
+                    require(hashlib.sha256(files[name]).hexdigest() == digest, "打包期间语音发生变化")
+                option["clip"] = digest
+        if script.get("events") or script.get("regions") or script.get("names"):
             ext["opensekai.companionScript"] = script
     groups = [{"id": "buddy", "category": "hud", "extensions": ext}]
     if voices:
@@ -163,11 +187,91 @@ def build(project, out):
     return manifest
 
 
+def import_pack(path, destination):
+    """Create a new editable project without trusting ZIP paths or source references."""
+    path = Path(path)
+    require(path.stat().st_size <= 65 * MB, "压缩包超过 65 MiB")
+    folder = Path(tempfile.mkdtemp(prefix="AtlasBuddy-", dir=destination)).resolve()
+    try:
+        with zipfile.ZipFile(path) as archive:
+            entries = archive.infolist()
+            require(0 < len(entries) <= 256 and sum(e.file_size for e in entries) <= 64 * MB, "文件数量或总大小超限")
+            files = {}
+            seen = set()
+            for e in entries:
+                name = e.filename.rstrip("/")
+                require(e.orig_filename == e.filename and valid_path(name) and name.casefold() not in seen
+                        and not stat.S_ISLNK(e.external_attr >> 16), "压缩包存在无效路径、链接或重名文件")
+                seen.add(name.casefold())
+                if e.is_dir():
+                    continue
+                limit = 256 * 1024 if name == "pack.json" else (24 if name.endswith(".moc3") else 8) * MB
+                require(0 < e.file_size <= limit and name.lower().endswith((".png", ".wav", ".json", ".moc3")),
+                        "文件类型不支持或文件超限")
+                target = (folder / "media" / name).resolve()
+                require(folder in target.parents, "素材路径越界")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(e) as src, target.open("xb") as dst:
+                    shutil.copyfileobj(src, dst)
+                files[name] = str(target)
+
+        def media(name):
+            require(isinstance(name, str) and name in files, "资源包缺少引用的文件")
+            return files[name]
+
+        manifest = json.loads(Path(media("pack.json")).read_text(encoding="utf-8-sig"))
+        require(manifest["schemaVersion"] == 1, "不支持此清单版本")
+        groups = manifest["groups"]
+        partners = [g for g in groups if g.get("category") == "hud"
+                    and "opensekai.companion" in g.get("extensions", {})]
+        require(len(partners) == 1, "请选择只含一个伙伴组的资源包")
+        ext = partners[0]["extensions"]
+        project = dict(packId=manifest["packId"], version=manifest["version"])
+        for key, item in ext["opensekai.companion"].items():
+            pose = key.removeprefix("hud.companion.")
+            require(pose in POSES and set(item) == {"file"}, "暂不支持图集裁剪或变换，请使用独立姿态图")
+            project[pose + ".png"] = media(item["file"])
+        model = ext.get("opensekai.companionModel", {})
+        require("id" not in model, "内置模型没有可还原的模型源文件")
+        if "file" in model:
+            project["model"] = media(model["file"])
+            for pose, phases in model.get("motions", {}).items():
+                for phase, name in phases.items():
+                    require(pose in POSES and phase in ("entry", "loop", "expression"), "动作映射不支持")
+                    project[pose + "." + phase] = media(name)
+        audio = [g for g in groups if g["category"] == "audio"]
+        for group in audio:
+            if group["id"] != model.get("voiceGroup") and ("voiceGroup" in model or len(audio) > 1):
+                continue
+            for key in VOICES:
+                slot = group.get("slots", {}).get("audio.companion" + key)
+                if slot:
+                    project[key + ".wav"] = media(slot["file"])
+        if "opensekai.companionScript" in ext:
+            script = project["script"] = check_script(ext["opensekai.companionScript"])
+            for choices in script.get("events", {}).values():
+                for choice in choices:
+                    if "clip" in choice:
+                        digest = choice["clip"]
+                        require(re.fullmatch("[0-9a-f]{64}", digest), "语音编号无效")
+                        clip = media(f"voices/custom/{digest}.wav")
+                        require(hashlib.sha256(Path(clip).read_bytes()).hexdigest() == digest, "独立语音校验失败")
+                        choice["clip"] = clip
+        with tempfile.TemporaryDirectory(dir=folder) as tmp:
+            build(project, Path(tmp) / "validate.zip")
+        output = folder / "partner.buddy.json"
+        output.write_text(json.dumps(project, ensure_ascii=False, indent=2), encoding="utf-8")
+        return output
+    except Exception:
+        shutil.rmtree(folder)
+        raise
+
+
 def interactions(app, project):
-    import copy
     import tkinter as tk
     from tkinter import messagebox, ttk
 
+    from tkinter import simpledialog, filedialog
     window = tk.Toplevel(app)
     window.title("伙伴工坊 · 互动与热区")
     window.transient(app)
@@ -175,11 +279,13 @@ def interactions(app, project):
     script = copy.deepcopy(project.get("script", {}))
     events = script.setdefault("events", {})
     regions = script.setdefault("regions", [])
+    names = script.setdefault("names", [])
+    clip = tk.StringVar()
     frame = ttk.Frame(window, padding=16)
     frame.pack()
     canvas = tk.Canvas(frame, width=420, height=420, bg="#24283b", highlightthickness=0)
     canvas.grid(row=0, column=0, padx=(0, 16))
-    tabs = ttk.Notebook(frame, width=396, height=412)
+    tabs = ttk.Notebook(frame, width=414, height=466)
     tabs.grid(row=0, column=1, sticky="nsew")
     editor, drawing = (ttk.Frame(tabs, padding=12) for _ in range(2))
     tabs.add(editor, text="互动事件")
@@ -204,7 +310,7 @@ def interactions(app, project):
         box.current(0)
         return box
 
-    event = field(editor, "事件", EVENTS)
+    event = field(editor, "事件", EVENTS + names)
     option = field(editor, "随机组合", ["游戏默认"])
     pose = field(editor, "动作", pose_names)
     voice = field(editor, "语音", voice_names)
@@ -213,10 +319,15 @@ def interactions(app, project):
     ttk.Entry(editor, textvariable=line).pack(fill="x", pady=4)
     buttons = ttk.Frame(editor)
     buttons.pack(fill="x", pady=8)
-    ttk.Label(editor, text="编辑即覆盖本事件。删除最后一组可恢复游戏默认。", wraplength=360).pack(anchor="w")
+    clip_row = ttk.Frame(editor)
+    clip_row.pack(fill="x")
+    clip_label = ttk.Label(editor)
+    clip_label.pack(anchor="w", pady=4)
 
     mode = field(drawing, "绘制方式", ["矩形 · 拖动", "多边形 · 逐点点击"])
-    target = field(drawing, "响应事件", EVENTS[4:7])
+    target = field(drawing, "响应事件", EVENTS[4:7] + names)
+    name_row = ttk.Frame(drawing)
+    name_row.pack(fill="x", pady=6)
     listing = tk.Listbox(drawing, height=7, exportselection=False)
     listing.pack(fill="x")
     tools = ttk.Frame(drawing)
@@ -231,7 +342,7 @@ def interactions(app, project):
         x, y, w, h = bounds
         for i, item in enumerate(regions):
             coords = [(x + u * w, y + v * h) for u, v in item["points"]]
-            color = ("#64e2e8", "#ff9eb4", "#f7dc73")[item["event"] - 4]
+            color = ("#64e2e8", "#ff9eb4", "#f7dc73")[(item["event"] - 4) % 3]
             canvas.create_polygon(coords, outline=color, fill="", width=4 if i in listing.curselection() else 2, tags="region")
             canvas.create_text(*coords[0], text=str(i + 1), anchor="nw", fill=color, tags="region")
         points = [(x + u * w, y + v * h) for u, v in pending]
@@ -264,6 +375,7 @@ def interactions(app, project):
                 canvas.create_rectangle(x, y, x + w, y + h, outline="#888fa8")
             except (ValueError, tk.TclError):
                 canvas.create_text(210, 210, text="请先选择有效的待机 PNG", fill="white")
+        clip_label.configure(text="优先播放 " + Path(clip.get()).name[:32] if clip.get() else "使用上方语音选项")
         status.set("待机图 · 仅在图片边框内绘制" if draw else line.get() or "使用游戏默认台词")
         redraw()
 
@@ -278,6 +390,7 @@ def interactions(app, project):
         item = choices[number] if choices else dict(pose=p, voice=v, line="")
         pose.current(item["pose"])
         voice.current(item["voice"])
+        clip.set(item.get("clip", ""))
         line.set(item["line"])
         loading = False
         preview()
@@ -291,6 +404,8 @@ def interactions(app, project):
             option.configure(values=["第 1 组"])
             option.current(0)
         choices[number] = dict(pose=pose.current(), voice=voice.current(), line=line.get())
+        if clip.get():
+            choices[number]["clip"] = clip.get()
         preview()
 
     def add():
@@ -298,7 +413,7 @@ def interactions(app, project):
         if len(choices) == 8:
             status.set("每个事件最多 8 组")
             return
-        choices.append(dict(pose=pose.current(), voice=voice.current(), line=line.get()))
+        choices.append(dict(choices[number]) if choices else dict(pose=pose.current(), voice=voice.current(), line=line.get()))
         load(active, len(choices) - 1)
 
     def remove():
@@ -309,14 +424,60 @@ def interactions(app, project):
                 del events[str(active)]
             load(active, max(0, number - 1))
 
+    def choose_clip(clear=False):
+        path = "" if clear else filedialog.askopenfilename(parent=window, filetypes=[("语音", "*.wav")])
+        if path or clear:
+            clip.set(path)
+            update()
+
+    def custom(action):
+        selected = target.current() - 3
+        if action != "new" and selected < 0:
+            status.set("请先在响应事件中选择自定义事件")
+            return
+        if action == "remove":
+            if selected != len(names) - 1 or any(r["event"] == len(EVENTS) + selected for r in regions):
+                status.set("为保留事件编号，只能删除最后一个未绑定热区的自定义事件")
+                return
+            if not messagebox.askyesno("删除事件", "删除事件及其所有互动组合？", parent=window):
+                return
+            names.pop()
+            events.pop(str(len(EVENTS) + selected), None)
+            current = 0
+        else:
+            if action == "new" and len(names) >= 8:
+                status.set("最多创建 8 个自定义事件")
+                return
+            text = simpledialog.askstring("自定义事件", "事件名称（最多 8 字）", parent=window,
+                                          initialvalue="" if action == "new" else names[selected])
+            if text is None:
+                return
+            text = text.strip()
+            if (not text or text in EVENTS or text in names or len(text.encode("utf-16-le")) > 16
+                    or any(c in "<>" or not c.isprintable() for c in text)):
+                status.set("请输入新的有效名称，最多 8 字")
+                return
+            if action == "new":
+                selected = len(names)
+                names.append(text)
+            else:
+                names[selected] = text
+            current = selected + len(EVENTS)
+        target.configure(values=EVENTS[4:7] + names)
+        target.current(selected + 3 if current else 0)
+        event.configure(values=EVENTS + names)
+        event.current(current)
+        load(current, 0)
+        refresh_regions()
+
     def listen():
         try:
             import winsound
-            if not voice.current():
+            if not clip.get() and not voice.current():
                 winsound.PlaySound(None, 0)
                 status.set("此组为静音")
                 return
-            path = project.get(list(VOICES)[voice.current() - 1] + ".wav")
+            path = clip.get() or project.get(list(VOICES)[voice.current() - 1] + ".wav")
             require(path, "请先在主窗口绑定此语音")
             winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
         except Exception as err:
@@ -325,15 +486,16 @@ def interactions(app, project):
     def refresh_regions():
         listing.delete(0, "end")
         for i, region in enumerate(regions):
-            listing.insert("end", f'{i + 1}   {EVENTS[region["event"]]}   ·   {len(region["points"])} 个顶点')
+            listing.insert("end", f'{i + 1}   {(EVENTS + names)[region["event"]]}   ·   {len(region["points"])} 个顶点')
         redraw()
 
     def finish():
         if not pending:
             return
-        region = dict(event=target.current() + 4, points=pending.copy())
+        index = target.current()
+        region = dict(event=index + 4 if index < 3 else len(EVENTS) + index - 3, points=pending.copy())
         try:
-            check_script({"regions": regions + [region]})
+            check_script({"regions": regions + [region], "names": names})
         except ValueError as err:
             status.set(str(err))
             return
@@ -385,6 +547,9 @@ def interactions(app, project):
             messagebox.showerror("无法应用", str(err), parent=window)
 
     for parent, actions in [(buttons, [("新增组合", add), ("删除当前", remove), ("试听", listen)]),
+                            (clip_row, [("绑定独立 WAV", choose_clip), ("清除独立 WAV", lambda: choose_clip(True))]),
+                            (name_row, [("新增事件", lambda: custom("new")), ("重命名", lambda: custom("rename")),
+                                        ("删除事件", lambda: custom("remove"))]),
                             (tools, [("完成多边形", finish), ("撤销点", undo), ("删除选区", delete)]),
                             (footer, [("取消", window.destroy), ("应用到工程", apply)])]:
         for title, command in actions:
@@ -477,8 +642,18 @@ def studio():
                 import winsound
                 winsound.PlaySound(project[key("wav")], winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
                 return
-            if action == "打开工程":
-                path = dialog.askopenfilename(filetypes=[("伙伴工程", "*.buddy.json")])
+            if action in ("打开工程", "导入 ZIP"):
+                if action == "导入 ZIP":
+                    source = dialog.askopenfilename(filetypes=[("伙伴资源包", "*.zip")])
+                    if not source:
+                        return
+                    dest = dialog.askdirectory(title="选择工程保存目录（会创建新子目录）")
+                    if not dest:
+                        return
+                    path = import_pack(source, dest)
+                    messagebox.showinfo(action, f"已创建工程 {path}\n只还原伙伴素材与互动，其他资源组和元数据不会随工程重新导出。")
+                else:
+                    path = dialog.askopenfilename(filetypes=[("伙伴工程", "*.buddy.json")])
                 if path:
                     values = json.loads(Path(path).read_text(encoding="utf-8"))
                     require(isinstance(values, dict) and all(isinstance(v, str) for k, v in values.items() if k != "script"), "工程格式错误")
@@ -504,7 +679,7 @@ def studio():
     footer = ttk.Frame(body)
     footer.grid(row=10, column=0, columnspan=2, pady=12)
     ttk.Button(footer, text="互动与热区", command=lambda: interactions(app, project)).pack(side="left", padx=6)
-    for action in ("试听", "打开工程", "保存工程", "导出 ZIP"):
+    for action in ("试听", "打开工程", "导入 ZIP", "保存工程", "导出 ZIP"):
         ttk.Button(footer, text=action, command=lambda a=action: run(a)).pack(side="left", padx=6)
     ttk.Label(body, text="姿态图即时预览  ·  仅待机 PNG 必填  ·  Live2D 动作请在游戏内检查").grid(row=11, columnspan=2)
     refresh()

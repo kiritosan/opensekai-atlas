@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenSekai.App.Playback;
@@ -23,6 +24,11 @@ namespace OpenSekai.App.UI
         private RenderTexture _texture;
         private GameObject _host;
         private RawImage _screen;
+        private MaterialSpriteBinding _idle;
+        private LiveMaterialAudio _custom;
+        private int _request;
+        private bool _voiceEnabled;
+        private readonly System.Threading.SemaphoreSlim _decoder = new(1, 1);
 
         internal async Task<bool> Load(MaterialPackBindings source, RawImage screen, bool light, CancellationToken token)
         {
@@ -34,6 +40,8 @@ namespace OpenSekai.App.UI
                 CompanionVoiceEnabled = live.CompanionVoiceEnabled, CompanionVoiceVolume = live.CompanionVoiceVolume,
                 CompanionDisplay = light ? LiveSettingData.CompanionDisplayType.Sprites : live.CompanionDisplay
             };
+            _idle = source.Hud.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
+            _voiceEnabled = settings.CompanionVoiceEnabled && settings.CompanionVoiceVolume > 0f;
             var bindings = new MaterialPackBindings
             {
                 Hud = source.Hud.Where(x => MaterialHudSlots.IsCompanion(x.Slot)).ToArray(),
@@ -85,11 +93,53 @@ namespace OpenSekai.App.UI
         internal Vector2 Point(Vector2 uv) => _view.PreviewPoint(_camera, uv);
 
         internal void Tick() => _view?.Draw(Time.unscaledDeltaTime);
-        internal void React(LiveCompanionPose pose, int voice) => _view?.Preview(pose, voice);
+        internal void Silence()
+        {
+            _request++;
+            _view?.StopPreviewVoice();
+            _custom?.Dispose();
+            _custom = null;
+        }
+
+        internal void React(LiveCompanionPose pose, int voice, string clip = null)
+        {
+            Silence();
+            if (!_voiceEnabled || !CompanionScript.IsClip(clip) ||
+                _idle?.Media?.Script?.Events.Values.Any(options => options.Any(o => o.Clip == clip)) != true)
+            {
+                _view?.Preview(pose, voice);
+                return;
+            }
+            _view?.Preview(pose, 0);
+            _ = PlayClipAsync(clip, _request);
+        }
+
+        private async Task PlayClipAsync(string id, int request)
+        {
+            await _decoder.WaitAsync();
+            try
+            {
+                if (request != _request) return;
+                string path = Path.Combine(_idle.PackRoot, CompanionScript.ClipFile(id));
+                var (wave, samples) = await Task.Run(() =>
+                {
+                    var bytes = MaterialPackArchive.ReadVerified(path, id);
+                    var info = MaterialPackWave.Read(bytes);
+                    return (info, info.Decode(bytes, 0, info.Frames));
+                });
+                if (request != _request) return;
+                _custom = new LiveMaterialAudio(null);
+                _custom.Bind(id, false, _custom.CreateClip(id, wave.Frames, wave.Channels, wave.Rate, samples));
+                _view.PreviewVoice(_custom, id);
+            }
+            catch (Exception error) { Debug.LogWarning("[Companion] 语音加载失败 " + error.Message); }
+            finally { _decoder.Release(); }
+        }
 
         public void Dispose()
         {
             if (_screen != null && _screen.texture == _texture) { _screen.enabled = false; _screen.texture = null; }
+            Silence();
             _view?.Dispose();
             if (_camera != null) { _camera.enabled = false; _camera.targetTexture = null; }
             if (_host != null) Object.Destroy(_host);

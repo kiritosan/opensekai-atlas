@@ -7,10 +7,18 @@ namespace OpenSekai.MaterialPacks
     // Numeric event IDs match the original home preferences, including the seven result events.
     public sealed class CompanionScript
     {
+        public const int TIME_START = 17;
+        public const int CUSTOM_START = 23;
+        public const int LIMIT = 31;
+
+        public static bool IsClip(string id) => id?.Length == 64 && id.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
+        public static string ClipFile(string id) => "voices/custom/" + id + ".wav";
+
         public sealed class Option
         {
             public int Pose { get; set; }
             public int Voice { get; set; }
+            public string Clip { get; set; }
             public string Line { get; set; }
         }
 
@@ -21,7 +29,7 @@ namespace OpenSekai.MaterialPacks
 
             internal bool Valid()
             {
-                if (Event is < 4 or > 6 || Points == null || Points.Length is < 3 or > 16 ||
+                if ((Event is < 4 or > 6 && Event is < CUSTOM_START or >= LIMIT) || Points == null || Points.Length is < 3 or > 16 ||
                     Points.Any(p => p?.Length != 2 || p.Any(v => !(v >= 0 && v <= 1)))) return false;
                 double twiceArea = 0;
                 for (int i = 0; i < Points.Length; i++)
@@ -47,13 +55,16 @@ namespace OpenSekai.MaterialPacks
             }
         }
 
+        public string[] Names { get; set; } = Array.Empty<string>();
         public Dictionary<int, Option[]> Events { get; set; } = new();
         public Region[] Regions { get; set; } = Array.Empty<Region>();
 
-        internal bool Valid() => Events != null && Regions != null && Regions.Length <= 16 &&
-            Regions.All(r => r != null && r.Valid()) && Events.All(pair => (uint)pair.Key < 17 &&
+        internal bool Valid() => Names != null && Names.Length <= LIMIT - CUSTOM_START &&
+            Names.All(n => !string.IsNullOrWhiteSpace(n) && n.Length <= 8 && n.All(c => !char.IsControl(c) && c != '<' && c != '>')) &&
+            Names.Distinct().Count() == Names.Length && Events != null && Regions != null && Regions.Length <= 16 &&
+            Regions.All(r => r != null && r.Valid() && r.Event < CUSTOM_START + Names.Length) && Events.All(pair => (uint)pair.Key < CUSTOM_START + Names.Length &&
                 pair.Value?.Length is >= 1 and <= 8 && pair.Value.All(o => o != null &&
-                    (uint)o.Pose <= 10 && (uint)o.Voice <= 6 && !(o.Line?.Length > 30)));
+                    (o.Clip == null || IsClip(o.Clip)) && (uint)o.Pose <= 10 && (uint)o.Voice <= 6 && !(o.Line?.Length > 30)));
 
         public int Hit(double x, double y)
         {

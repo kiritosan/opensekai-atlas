@@ -8,8 +8,8 @@ using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Playback;
-using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Infrastructure.Packages;
 using Sekai;
 using UnityEngine;
 using UnityEngine.UI;
@@ -1412,9 +1412,11 @@ namespace OpenSekai.App.UI
                 var store = PlayerProfileStore.Local;
                 if (!store.HasCompanions) return;
                 var book = await System.Threading.Tasks.Task.Run(store.ReadCompanions);
+                var packs = await MaterialPackStore.OpenSharedAsync();
+                string key = CompanionBook.Identity(packs.Bind(packs.List().ActiveConfiguration()));
                 if (this == null || !_homeShown || frame != _homeShownFrame || _companion?.IsOpen == true ||
-                    book.Preferences?.Pinned != true) return;
-                (_companion ??= new HomeCompanionPanel((RectTransform)_canvasRoot.transform, _view.CompanionDock)).ShowResident(book);
+                    !book.SettingsFor(key).Pinned) return;
+                (_companion ??= new HomeCompanionPanel((RectTransform)_canvasRoot.transform, _view.CompanionDock)).ShowResident(book, key);
             }
             catch (Exception error) { Debug.LogWarning("[Companion] " + error.Message); }
         }

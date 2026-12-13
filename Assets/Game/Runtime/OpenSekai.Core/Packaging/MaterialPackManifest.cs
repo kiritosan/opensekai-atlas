@@ -192,13 +192,16 @@ namespace OpenSekai.MaterialPacks
                 {
                     if (script is not JObject obj || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var sprite))
                         throw Error(script, "伙伴互动需要待机图和配置对象");
-                    Fields(obj, "events", "regions");
+                    Fields(obj, "events", "regions", "names");
                     try { sprite.Script = obj.ToObject<CompanionScript>(); }
                     catch (Exception e) when (e is JsonException or FormatException or OverflowException)
                     {
                         throw Error(script, "伙伴互动格式无效");
                     }
                     if (!sprite.Script.Valid()) throw Error(script, "伙伴互动或热区超出范围");
+                    foreach (var option in sprite.Script.Events.Values.SelectMany(groupOptions => groupOptions))
+                        if (option.Clip != null && (!media.TryGetValue(CompanionScript.ClipFile(option.Clip), out var clip) || clip.hash != option.Clip))
+                            throw Error(script, "找不到互动 WAV " + option.Clip);
                 }
                 if (result.Category == "hud" && group["extensions"]?["opensekai.companionModel"] is JToken model)
                 {

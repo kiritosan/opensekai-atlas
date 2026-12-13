@@ -245,6 +245,19 @@ namespace Sekai.Live
             State.Reset(combo);
         }
 
+        public void PreviewVoice(LiveMaterialAudio audio, string cue)
+        {
+            if (!_settings.CompanionVoiceEnabled || _settings.CompanionVoiceVolume <= 0 || !Visible) return;
+            StopVoice();
+            _voicePlayback = SoundManager.Instance.PlayCompanionVoice(audio, cue, _settings.CompanionVoiceVolume);
+        }
+
+        public void StopPreviewVoice()
+        {
+            StopVoice();
+            _voiceReadyAt = 0;
+        }
+
         internal void StopVoice()
         {
             if (_voicePlayback.id == 0) return;

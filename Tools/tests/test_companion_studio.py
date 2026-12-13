@@ -8,7 +8,7 @@ import wave
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from companion_studio import build, check_script, interactions
+from companion_studio import build, check_script, interactions, import_pack
 
 
 def fixture(root):
@@ -50,9 +50,36 @@ class StudioTests(unittest.TestCase):
             hud = json.loads(archive.read("pack.json"))["groups"][0]
             self.assertEqual(hud["extensions"]["opensekai.companionScript"], script)
 
+    def test_import_and_rebuild_companion(self):
+        option = dict(pose=8, voice=4, line="早安", clip=self.project["Coach.wav"])
+        self.project["script"] = dict(names=["击掌"], events={"18": [option], "23": [option]},
+                                      regions=[dict(event=23, points=[[0, 0], [1, 0], [0, 1]])])
+        original = build(self.project, self.out)
+        with ZipFile(self.out) as archive:
+            self.assertEqual(sum(name.startswith("voices/custom/") for name in archive.namelist()), 1)
+            self.assertNotIn(str(self.root), archive.read("pack.json").decode())
+        path = import_pack(self.out, self.root)
+        restored = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(build(restored, self.root / "rebuilt.zip"), original)
+        self.assertNotEqual(import_pack(self.out, self.root), path)
+
+    def test_import_rejects_traversal_and_bad_voice(self):
+        self.project["script"] = dict(events={"17": [dict(pose=1, voice=0, line="", clip=self.project["Coach.wav"])]})
+        build(self.project, self.out)
+        with ZipFile(self.out) as source, ZipFile(self.root / "broken.zip", "w") as damaged:
+            for name in source.namelist():
+                damaged.writestr(name, b"bad" if name.startswith("voices/custom/") else source.read(name))
+        with self.assertRaises(ValueError):
+            import_pack(self.root / "broken.zip", self.root)
+        with ZipFile(self.out, "a") as archive:
+            archive.writestr("../escaped.png", b"bad")
+        with self.assertRaises(ValueError):
+            import_pack(self.out, self.root)
+        self.assertFalse(list(self.root.glob("AtlasBuddy-*")))
+
     def test_invalid_script(self):
         option = dict(pose=8, voice=1, line="hello")
-        for invalid in ({"events": {"17": [option]}}, {"events": {"1": [option] * 9}},
+        for invalid in ({"events": {"23": [option]}}, {"events": {"1": [option] * 9}},
                         {"events": {"1": [{**option, "line": "🎵" * 16}]}},
                         {"events": {"1": [{**option, "voice": -1}]}},
                         {"regions": [dict(event=6, points=[[0, 0], [1, 1], [0.5, 0.5]])]},
@@ -102,13 +129,23 @@ class StudioTests(unittest.TestCase):
             canvas.event_generate("<Button-1>", x=x, y=y)
         buttons["完成多边形"].invoke()
         from unittest.mock import patch
+        with patch("tkinter.simpledialog.askstring", return_value="击掌"):
+            buttons["新增事件"].invoke()
+        combo[4].current(0)
+        canvas.event_generate("<Button-1>", x=32, y=55)
+        canvas.event_generate("<ButtonRelease-1>", x=100, y=98)
+        tabs.select(0)
+        root.update()
+        with patch("tkinter.filedialog.askopenfilename", return_value=self.project["Coach.wav"]):
+            buttons["绑定独立 WAV"].invoke()
         with patch("tkinter.messagebox.showerror") as show_error:
             buttons["应用到工程"].invoke()
             show_error.assert_not_called()
         self.assertEqual(errors, [])
         script = self.project["script"]
         self.assertEqual([o["line"] for o in script["events"]["0"]], ["第一句", "第二句"])
-        self.assertEqual([(r["event"], len(r["points"])) for r in script["regions"]], [(4, 4), (6, 3)])
+        self.assertEqual([(r["event"], len(r["points"])) for r in script["regions"]], [(4, 4), (6, 3), (23, 4)])
+        self.assertEqual(script["events"]["23"][0]["clip"], self.project["Coach.wav"])
         build(self.project, self.out)
 
     def test_reject_bad_pack_without_replacing_previous(self):
@@ -131,6 +168,9 @@ class StudioTests(unittest.TestCase):
         spec = build(self.project, self.out)["groups"][0]["extensions"]["opensekai.companionModel"]
         self.assertIn(spec["motions"]["hello"]["entry"], spec["files"])
         self.assertIn(spec["motions"]["hello"]["expression"], spec["files"])
+        imported = import_pack(self.out, self.root)
+        restored = build(json.loads(imported.read_text(encoding="utf-8")), self.root / "rebuilt.zip")
+        self.assertEqual(restored["groups"][0]["extensions"]["opensekai.companionModel"], spec)
         refs["Moc"] = "../other.moc3"
         model.write_text(json.dumps(dict(FileReferences=refs)))
         with self.assertRaises(ValueError):

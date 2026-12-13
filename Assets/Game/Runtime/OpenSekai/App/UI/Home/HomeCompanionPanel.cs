@@ -18,7 +18,8 @@ namespace OpenSekai.App.UI
     {
         private const string KEY = "atlas.companion.v1";
         private static readonly string[] _events = { "见面", "点击", "训练", "纪念", "上部", "中部", "下部",
-            "待机一", "待机二", "休息提醒", "AP", "FC", "积分新高", "近全连", "通关", "失败", "连续失败" };
+            "待机一", "待机二", "休息提醒", "AP", "FC", "积分新高", "近全连", "通关", "失败", "连续失败",
+            "凌晨", "早晨", "中午", "下午", "晚上", "深夜" };
         private readonly CompanionIdle _idle = new();
         private readonly System.Random _random = new();
         private readonly TextMeshProUGUI _idleToggle;
@@ -80,6 +81,9 @@ namespace OpenSekai.App.UI
         private CompanionScript _script;
         private readonly CompanionPicker _picker = new();
         private int _variant;
+        private string EventName(int index) => index < _events.Length ? _events[index] :
+            _script != null && index - _events.Length < _script.Names.Length ? _script.Names[index - _events.Length] : "自定义";
+
         private CompanionPreferences.Interaction Current => _preferences.Options(_index, _script)[_variant];
 
         private int Hit(Vector2 uv)
@@ -118,7 +122,7 @@ namespace OpenSekai.App.UI
             touch.Move = MoveDock;
             touch.Save = () =>
             {
-                if (!IsOpen && _preferences.Pinned) PlayerProfileStore.Local.SaveCompanions(_book);
+                if (!IsOpen && _preferences.Pinned) Save();
             };
             var root = LibraryUi.CreateRect("CompanionRoom", parent);
             LibraryUi.Stretch(root);
@@ -166,7 +170,7 @@ namespace OpenSekai.App.UI
             });
             _event = Button("Event", "", 390, 140, 204, () =>
             {
-                (_editor ??= new CompanionEventPanel(_parent, _events, Select)).Open(_preferences, _script, _index, _variant);
+                (_editor ??= new CompanionEventPanel(_parent, EventName, Select)).Open(_preferences, _script, _index, _variant);
             });
             _pose = Button("Pose", "", 610, 140, 204, () =>
             {
@@ -176,7 +180,9 @@ namespace OpenSekai.App.UI
             });
             _voice = Button("Voice", "", 830, 140, 210, () =>
             {
-                _preferences.Edit(_index, _script)[_variant].Voice = (Current.Voice + 1) % _voices.Length;
+                var option = _preferences.Edit(_index, _script)[_variant];
+                option.Voice = option.Clip != null ? 0 : (option.Voice + 1) % _voices.Length;
+                option.Clip = null;
                 Save();
                 Play(_index, preview: true);
             });
@@ -266,20 +272,26 @@ namespace OpenSekai.App.UI
             _dock.uvRect = _screen.uvRect = prefs.Mirrored ? new Rect(1, 0, -1, 1) : new Rect(0, 0, 1, 1);
         }
 
-        internal void ShowResident(CompanionBook book)
+        internal void ShowResident(CompanionBook book, string key)
         {
             if (_load != null) return;
             _book = book;
-            _preferences = book.Preferences;
+            _preferences = book.SettingsFor(key);
             ApplyLayout();
-            ShowBond(CompanionBook.DEFAULT);
+            ShowBond(key);
             Reload();
         }
 
         internal void Open(int interaction = 0)
         {
             _book = PlayerProfileStore.Local.ReadCompanions();
-            _preferences = _book.Preferences ?? new CompanionPreferences();
+            if (_stage == null)
+            {
+                _store = MaterialPackStore.Shared;
+                _identity = CompanionBook.Identity(_store.Bind(_store.List().ActiveConfiguration()));
+            }
+            _preferences = _book.SettingsFor(_identity);
+            ShowBond(_identity);
             _index = _variant = 0;
             _modal.Open();
             Refresh();
@@ -289,7 +301,6 @@ namespace OpenSekai.App.UI
                 Play(interaction);
                 return;
             }
-            ShowBond(CompanionBook.DEFAULT);
             Reload();
         }
 
@@ -304,6 +315,9 @@ namespace OpenSekai.App.UI
 
         private void Play(int index, bool idle = false, bool preview = false)
         {
+            if (!preview && index == 0)
+                index = _preferences.GreetingEvent(DateTime.Now.Hour, _script,
+                    _book.SpecialGreeting(_bond, AtlasFootprintView.GameToday) != null);
             var action = preview ? Current : _picker.Pick(_preferences, _script, index);
             if (!idle) _idle.Advance(0, true, _random);
             string feedback = index == 2 ? CompanionPreferences.Feedback(TrainingJournal.Progress, AtlasFootprintView.GameToday) : "";
@@ -318,12 +332,17 @@ namespace OpenSekai.App.UI
                 7 => "我还在这里，选好下一首了吗？",
                 8 => "跟着节奏轻轻打两拍吧！",
                 9 => "休息一下，活动活动手腕吧。",
+                >= CompanionScript.CUSTOM_START => EventName(index),
+                >= CompanionScript.TIME_START => CompanionBook.TimedGreeting(index switch
+                {
+                    17 => 0, 18 => 5, 19 => 11, 20 => 14, 21 => 18, _ => 22
+                }),
                 >= CompanionPreferences.RESULTS => ResultCompanion.Message(index).Line,
                 _ => _bond.First == default ? "一起完成第一局，解锁同行纪念吧。" :
                     $"从 {_bond.First:yyyy-MM-dd} 开始，我们已经一起完成 {_bond.Sessions} 局啦！"
             };
             _dialogue.text = string.IsNullOrWhiteSpace(action.Line) ? line : action.Line + (index == 2 ? "  " + feedback : "");
-            _stage?.React(action.Pose, IsOpen ? action.Voice : 0);
+            _stage?.React(action.Pose, IsOpen ? action.Voice : 0, IsOpen ? action.Clip : null);
         }
 
         private void Refresh()
@@ -337,9 +356,9 @@ namespace OpenSekai.App.UI
             _zones.text = _preferences.Zoned ? "分区互动 · 开" : "分区互动 · 关";
             _idleToggle.text = _preferences.IdleEnabled ? "待机互动 · 开" : "待机互动 · 关";
             _pin.text = _preferences.Pinned ? "首页常驻 · 开" : "首页常驻 · 关";
-            _event.text = "事件 · " + _events[_index] + (_variant == 0 ? "" : $" {_variant + 1}");
+            _event.text = "事件 · " + EventName(_index) + (_variant == 0 ? "" : $" {_variant + 1}");
             _pose.text = "动作 · " + _poses[(int)Current.Pose];
-            _voice.text = "语音 · " + _voices[Current.Voice];
+            _voice.text = Current.Clip != null ? "语音 · 独立 WAV" : "语音 · " + _voices[Current.Voice];
             _tier.text = "画质 · " + _quality[_preferences.Quality];
             _slot.text = "预设 " + _number + (Slot != null ? " · 已存" : " · 空");
             _line.SetTextWithoutNotify(Current.Line ?? "");
@@ -347,7 +366,7 @@ namespace OpenSekai.App.UI
 
         private void Save()
         {
-            _book.Preferences = _preferences;
+            _book.SetSettings(_identity, _preferences);
             PlayerProfileStore.Local.SaveCompanions(_book);
             Refresh();
         }
@@ -378,6 +397,8 @@ namespace OpenSekai.App.UI
                 _store.SaveConfiguration(snapshot.Packs, _store.List().Revision);
                 var live = LiveSettingsStore.Shared.Load();
                 snapshot.Apply(live);
+                ShowBond(CompanionBook.Identity(_store.Bind(_store.List().ActiveConfiguration())));
+                _index = _variant = 0;
                 _preferences = snapshot.Preferences;
                 Save();
                 bool saved = LiveSettingsStore.Shared.Save(live);
@@ -409,8 +430,15 @@ namespace OpenSekai.App.UI
                 _store = store;
                 var source = store.Bind(store.List().ActiveConfiguration());
                 _script = CompanionStage.Script(source);
-                if (IsOpen) Refresh();
                 ShowBond(CompanionBook.Identity(source));
+                _preferences = _book.SettingsFor(_identity);
+                if (_book.Partners.Count == 0 && _book.Preferences != null)
+                {
+                    _book.SetSettings(_identity, _preferences);
+                    PlayerProfileStore.Local.SaveCompanions(_book);
+                }
+                if (IsOpen) Refresh();
+                else ApplyLayout();
                 bool light = (_preferences.Quality == 0 && _reduced) || _preferences.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 for (;;)
                 {
@@ -484,6 +512,7 @@ namespace OpenSekai.App.UI
             if (_album?.IsOpen == true) { _album.Close(); return; }
             if (_preferences?.Pinned != true) { Hide(); return; }
             _modal.Close();
+            _stage?.Silence();
             _stage?.Present(_dock);
         }
 

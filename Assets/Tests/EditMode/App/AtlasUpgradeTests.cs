@@ -43,6 +43,28 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void IndependentCompanionPreferencesAndTimedEventsSurviveBackup()
+        {
+            var book = new CompanionBook { Preferences = new CompanionPreferences { Size = 3 } };
+            book.SetSettings("main/overlay", book.SettingsFor("main/overlay"));
+            var guest = book.SettingsFor("guest/overlay");
+            Assert.That(guest.Size, Is.Zero);
+            guest.Edit(18, null)[0].Line = "早上好";
+            guest.Edit(23, null)[0].Line = "击掌";
+            book.SetSettings("guest/overlay", guest);
+            var restored = CompanionBook.Decode(book.Encode());
+            Assert.That(restored.SettingsFor("main/overlay").Size, Is.EqualTo(3));
+            Assert.That(restored.SettingsFor("main/overlay").GreetingEvent(9, null, false), Is.Zero);
+            var prefs = restored.SettingsFor("guest/overlay");
+            Assert.That(prefs.GreetingEvent(9, null, false), Is.EqualTo(18));
+            Assert.That(prefs.GreetingEvent(9, null, true), Is.Zero);
+            Assert.That(prefs.GreetingEvent(11, null, false), Is.Zero);
+            Assert.That(prefs.Options(23, null)[0].Line, Is.EqualTo("击掌"));
+            Assert.That(CompanionScript.IsClip("../other.wav"), Is.False);
+            Assert.That(CompanionScript.IsClip(new string('a', 64)), Is.True);
+        }
+
+        [Test]
         public void IdleHasCooldownAndStopsAfterReminder()
         {
             var idle = new CompanionIdle();

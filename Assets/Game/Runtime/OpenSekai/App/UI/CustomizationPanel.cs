@@ -83,6 +83,7 @@ namespace OpenSekai.App.UI
                 {
                     var profile = PlayerProfileStore.Local;
                     var current = profile.ReadCompanions();
+                    current.Partners = pending.Partners;
                     current.Preferences = pending.Preferences;
                     current.Slots = pending.Slots;
                     profile.SaveCompanions(current);
@@ -104,7 +105,7 @@ namespace OpenSekai.App.UI
                         var settings = await Task.Run(() => CustomizationArchive.ReadSettings(picked), token);
                         token.ThrowIfCancellationRequested();
                         _pending = settings;
-                        _notice.text = "已校验。再次点「伙伴设置 → 导入」将覆盖布局、互动和三个预设。关闭或选择其他操作可取消。";
+                        _notice.text = "已校验。再次点「伙伴设置 → 导入」将覆盖全部伙伴布局、互动和三个预设。关闭或选择其他操作可取消。";
                     }
                     else if (section == Section.Gallery)
                     {

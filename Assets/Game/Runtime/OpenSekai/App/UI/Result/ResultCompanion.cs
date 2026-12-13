@@ -109,9 +109,9 @@ namespace OpenSekai.App.UI
             _caption.text = "伙伴 · " + _reaction.Caption;
         }
 
-        private static CompanionPreferences ReadPreferences()
+        private static CompanionPreferences ReadPreferences(string identity)
         {
-            try { return PlayerProfileStore.Local.ReadCompanions().Preferences; }
+            try { return PlayerProfileStore.Local.ReadCompanions().SettingsFor(identity); }
             catch (Exception error) { Debug.LogWarning("[Result] " + error.Message); return null; }
         }
 
@@ -120,13 +120,12 @@ namespace OpenSekai.App.UI
             if (_panel.gameObject.activeSelf) { Close(); return; }
             _panel.gameObject.SetActive(true);
             _caption.text = "收起 · 查看封面";
-            var prefs = ReadPreferences() ?? new CompanionPreferences();
             _line.text = _reaction.Line;
             _loading = new CancellationTokenSource();
-            Load(_loading.Token, prefs).Forget();
+            Load(_loading.Token).Forget();
         }
 
-        private async UniTaskVoid Load(CancellationToken token, CompanionPreferences prefs)
+        private async UniTaskVoid Load(CancellationToken token)
         {
             CompanionStage pending = null;
             try
@@ -135,6 +134,7 @@ namespace OpenSekai.App.UI
                 var store = await MaterialPackStore.OpenSharedAsync();
                 token.ThrowIfCancellationRequested();
                 var bindings = store.Bind(store.List().ActiveConfiguration());
+                var prefs = ReadPreferences(CompanionBook.Identity(bindings)) ?? new CompanionPreferences();
                 var action = _picker.Pick(prefs, CompanionStage.Script(bindings), _eventIndex);
                 _line.text = string.IsNullOrWhiteSpace(action.Line) ? _reaction.Line : action.Line;
                 bool light = prefs.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
@@ -146,7 +146,7 @@ namespace OpenSekai.App.UI
                         token.ThrowIfCancellationRequested();
                         _stage = pending;
                         pending = null;
-                        _stage.React(action.Pose, action.Voice);
+                        _stage.React(action.Pose, action.Voice, action.Clip);
                         return;
                     }
                     if (light) break;

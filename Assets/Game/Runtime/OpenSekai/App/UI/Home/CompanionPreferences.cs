@@ -14,6 +14,7 @@ namespace OpenSekai.App.UI
         {
             public LiveCompanionPose Pose { get; set; }
             public int Voice { get; set; }
+            public string Clip { get; set; }
             public string Line { get; set; }
         }
 
@@ -49,7 +50,19 @@ namespace OpenSekai.App.UI
             new() { Pose = LiveCompanionPose.Coach, Voice = 5 }
         };
 
-        internal Interaction ActionAt(int index) => index < 4 ? Events[index] :
+        internal static int Period(int hour) => CompanionScript.TIME_START + (hour switch
+        {
+            < 5 => 0, < 11 => 1, < 14 => 2, < 18 => 3, < 22 => 4, _ => 5
+        });
+
+        internal int GreetingEvent(int hour, CompanionScript script, bool special)
+        {
+            int period = Period(hour);
+            return !special && (Variants.ContainsKey(period) || script?.Events.ContainsKey(period) == true) ? period : 0;
+        }
+
+        internal Interaction ActionAt(int index) => index >= CompanionScript.TIME_START ?
+            new Interaction { Pose = LiveCompanionPose.Hello } : index < 4 ? Events[index] :
             index < IDLE ? Zones[index - 4] : Extras[index - IDLE];
 
         private static readonly CompanionPreferences _defaults = new();
@@ -62,7 +75,7 @@ namespace OpenSekai.App.UI
             var original = _defaults.ActionAt(index);
             if (string.IsNullOrEmpty(old.Line) && old.Pose == original.Pose && old.Voice == original.Voice &&
                 script != null && script.Events.TryGetValue(index, out var options))
-                return options.Select(o => new Interaction { Pose = (LiveCompanionPose)o.Pose, Voice = o.Voice, Line = o.Line }).ToList();
+                return options.Select(o => new Interaction { Pose = (LiveCompanionPose)o.Pose, Voice = o.Voice, Clip = o.Clip, Line = o.Line }).ToList();
             return new List<Interaction> { old };
         }
 
@@ -70,7 +83,7 @@ namespace OpenSekai.App.UI
         {
             if (!Variants.TryGetValue(index, out var local))
                 Variants[index] = local = Options(index, script).Select(o =>
-                    new Interaction { Pose = o.Pose, Voice = o.Voice, Line = o.Line }).ToList();
+                    new Interaction { Pose = o.Pose, Voice = o.Voice, Clip = o.Clip, Line = o.Line }).ToList();
             return local;
         }
 
@@ -102,13 +115,13 @@ namespace OpenSekai.App.UI
             new() { Pose = LiveCompanionPose.Memory, Voice = 6 }
         };
 
-        internal bool Valid => Variants != null && Variants.All(v => (uint)v.Key < 17 && v.Value?.Count is >= 1 and <= 8 &&
+        internal bool Valid => Variants != null && Variants.All(v => (uint)v.Key < CompanionScript.LIMIT && v.Value?.Count is >= 1 and <= 8 &&
             v.Value.All(ValidAction)) && (uint)Quality < 3 && Events?.Length == 4 &&
             Zones?.Length == 3 && Extras?.Length == 10 && (uint)Size < 4 && (uint)Transparency < 4 &&
             X >= 0 && X <= 1 && Y >= 0 && Y <= 1 && Events.Concat(Zones).Concat(Extras).All(ValidAction);
 
         private static bool ValidAction(Interaction e) => e != null && (uint)e.Pose <= (uint)LiveCompanionPose.Memory &&
-            (uint)e.Voice <= 6 && !(e.Line?.Length > 30);
+            (uint)e.Voice <= 6 && !(e.Line?.Length > 30) && (e.Clip == null || CompanionScript.IsClip(e.Clip));
 
         internal bool Light(int memory, int processors) => Quality == 2 ||
             (Quality == 0 && ((memory > 0 && memory <= 4096) || (processors > 0 && processors <= 4)));
@@ -130,7 +143,7 @@ namespace OpenSekai.App.UI
     internal sealed class CompanionPicker
     {
         private readonly Random _random = new();
-        private readonly int[] _last = new int[17];
+        private readonly int[] _last = new int[CompanionScript.LIMIT];
 
         internal CompanionPreferences.Interaction Pick(CompanionPreferences prefs, CompanionScript script, int index)
         {
