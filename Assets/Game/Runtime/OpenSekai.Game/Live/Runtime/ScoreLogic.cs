@@ -261,7 +261,7 @@ namespace Sekai.Core.Live
 
 			int? hold = note is HoldPointNote && note.Result == NoteResult.Miss ? note.ParentNote?.Id : null;
 			_mistakes[_mistakeCount++] = new MistakeSample(note.MusicScoreInfo.time, note.Result, 100 - ScoreFor(note.Result, 100), offset, hold,
-				note is NextRushDamageNote ? NoteCategory.Error : note.Category);
+				note is NextRushDamageNote ? NoteCategory.Error : note.Category, (note.LaneStartF + note.LaneEndF) * .5f);
 		}
 
 		internal MistakeTimeline SummarizeMistakes(double start, double end) =>

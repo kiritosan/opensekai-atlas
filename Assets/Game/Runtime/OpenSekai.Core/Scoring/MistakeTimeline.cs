@@ -6,7 +6,7 @@ namespace OpenSekai.Shared.Scoring
 {
     public readonly struct MistakeSample
     {
-        public MistakeSample(double seconds, NoteResult result, int lossWeight, float? offsetMs, int? missedHold, NoteCategory category = NoteCategory.Error)
+        public MistakeSample(double seconds, NoteResult result, int lossWeight, float? offsetMs, int? missedHold, NoteCategory category = NoteCategory.Error, float lane = float.NaN)
         {
             Seconds = seconds;
             Result = result;
@@ -14,6 +14,7 @@ namespace OpenSekai.Shared.Scoring
             OffsetMs = offsetMs;
             MissedHold = missedHold;
             Category = category;
+            Lane = lane;
         }
 
         public double Seconds { get; }
@@ -22,6 +23,7 @@ namespace OpenSekai.Shared.Scoring
         public float? OffsetMs { get; }
         public int? MissedHold { get; }
         public NoteCategory Category { get; }
+        public float Lane { get; }
     }
 
     public struct MistakeStats
@@ -63,6 +65,7 @@ namespace OpenSekai.Shared.Scoring
 
     public sealed class MistakeTimeline
     {
+        public SkillCounts Advanced { get; private set; }
         public SkillCounts Skills { get; private set; }
         public const int MAX_SECTIONS = 3;
         public const int HEAT_CELLS = 24;
@@ -125,7 +128,7 @@ namespace OpenSekai.Shared.Scoring
                 sections.Add(new MistakeSection(from, Math.Min(end, from + SECTION_SECONDS), stats[best]));
                 weights[best] = 0;
             }
-            return new MistakeTimeline(start, end, heat, sections.ToArray()) { Skills = skills };
+            return new MistakeTimeline(start, end, heat, sections.ToArray()) { Skills = skills, Advanced = SkillCounts.Analyze(samples, start, end) };
         }
 
         public static MistakeStats Summarize(ReadOnlySpan<MistakeSample> samples, MistakeSection section, float onTimeMs)

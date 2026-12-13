@@ -8,7 +8,7 @@ using OpenSekai.Shared.Scoring;
 
 namespace OpenSekai.App.Playback
 {
-    internal enum TrainingGoal { Notebook, Mastered, Radar, Daily, Fc, Ap, Ranking }
+    internal enum TrainingGoal { Notebook, Mastered, Radar, Advanced, Timing, Report, Daily, Fc, Ap, Ranking }
 
     internal sealed class TrainingRecommendations
     {

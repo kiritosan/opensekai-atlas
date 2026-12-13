@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using OpenSekai.App.Playback;
+using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using Sekai;
 using Sekai.Live;
@@ -15,7 +16,9 @@ namespace OpenSekai.App.UI
 {
     internal sealed class LibraryCollectionPanel : IDisposable
     {
-        private readonly LibraryModal _modal;
+        private readonly LibraryModal _modal, _trend;
+        private readonly VectorGraphic _graph;
+        private readonly TextMeshProUGUI[] _points = new TextMeshProUGUI[10];
         private readonly LibraryPresenter _presenter;
         private readonly TextMeshProUGUI _stats, _history, _message;
         private readonly TMP_InputField _input;
@@ -36,6 +39,24 @@ namespace OpenSekai.App.UI
             _modal.Subtitle.richText = false;
             _stats = Label("Stats", 0);
             _history = Label("History", 40);
+            LibraryWidgets.TopStrip(_history.rectTransform, 0, 190, 40, 38);
+            LibraryWidgets.TopStrip(_stats.rectTransform, 0, 190, 0, 38);
+            _stats.enableAutoSizing = _history.enableAutoSizing = true;
+            _stats.fontSizeMax = _history.fontSizeMax = 23;
+            Add("Trend", "成绩曲线", 620, 10, 180, ShowTrend);
+            var trend = LibraryUi.CreateRect("SongTrend", parent);
+            LibraryUi.Stretch(trend);
+            _trend = new LibraryModal(trend, new Vector2(1080, 568), "成绩曲线", () => _trend.Close(), withSubtitle: true);
+            _trend.Subtitle.richText = false;
+            _graph = VectorGraphic.Create("Score", _trend.Body);
+            LibraryWidgets.Place(_graph.rectTransform, Vector2.up, Vector2.one * .5f, new Vector2(500, -125), new Vector2(1000, 164));
+            for (int i = 0; i < _points.Length; i++)
+            {
+                var point = _points[i] = LibraryWidgets.Label("Point", _trend.Body, "", 18,
+                    LibraryTheme.Colors.TextPrimary, alignment: TextAlignmentOptions.Center);
+                LibraryWidgets.Place(point.rectTransform, Vector2.up, Vector2.up, new Vector2(i * 100, -215), new Vector2(100, 125));
+            }
+            _trend.Close();
             _favorite = Add("Favorite", "", 0, 90, 390, () => Toggle(LibraryCollections.FAVORITES));
             _pin = Add("Pin", "", 410, 90, 390, () => Toggle(LibraryCollections.PINNED));
             _input = LibraryWidgets.TextField("Name", _modal.Body, 58, "新歌单名称（最多 20 字）");
@@ -175,8 +196,52 @@ namespace OpenSekai.App.UI
                 (Lists.Contains(_list, _item) ? "移出 · " : "加入 · ") + _list);
         }
 
+        private void ShowTrend()
+        {
+            try
+            {
+                string key = CustomMusicScorePlayHistoryStorage.SummaryKeyOf(_item.ScoreKey);
+                var history = TrainingHistory.Completed().Where(p => TrainingHistory.Key(p) == key)
+                    .OrderBy(p => p.PlayedAtTicks).ToArray();
+                var recent = history.Skip(Math.Max(0, history.Length - 10)).ToArray();
+                string First(bool ap)
+                {
+                    int index = Array.FindIndex(history, p => p.IsAllPerfect || (!ap && p.IsFullCombo));
+                    return index < 0 ? "—" : $"{history[index].GameDay}（第 {index + 1} 局）";
+                }
+                _trend.Title.text = history.Length == 0 ? "还没有手动完成记录" :
+                    $"最高分 {history.Max(p => p.TotalScore):N0}  ·  最近 {recent.Length} 局，由旧到新";
+                _trend.Subtitle.text = $"首次 FC  {First(false)}    ·    首次 AP  {First(true)}";
+                for (int i = 0; i < _points.Length; i++)
+                {
+                    if (i >= recent.Length) { _points[i].text = ""; continue; }
+                    var p = recent[i];
+                    _points[i].text = $"第 {history.Length - recent.Length + i + 1} 局\n{p.TotalScore:N0}\nP {100d * p.PerfectCount / p.TotalComboCount:F1}%\n断 {p.GoodCount + p.BadCount + p.MissCount}";
+                }
+                int low = recent.Length == 0 ? 0 : recent.Min(p => p.TotalScore);
+                int range = recent.Length == 0 ? 0 : recent.Max(p => p.TotalScore) - low;
+                _graph.Show((mesh, _) =>
+                {
+                    Color32 color = LibraryTheme.Colors.DefaultAccent;
+                    var ink = VectorMesh.Ink.Of(color.r, color.g, color.b);
+                    float last = 0;
+                    for (int i = 0; i < recent.Length; i++)
+                    {
+                        float x = i * 100 - 450;
+                        float y = range == 0 ? 0 : 140f * (recent[i].TotalScore - low) / range - 70;
+                        if (i > 0) mesh.Line(x - 100, last, x, y, 3, ink);
+                        mesh.Line(x - 5, y, x + 5, y, 10, ink);
+                        last = y;
+                    }
+                }, 1f);
+                _trend.Open();
+            }
+            catch (Exception) { _message.text = "无法读取成绩记录"; }
+        }
+
         internal void Close()
         {
+            if (_trend.IsOpen) { _trend.Close(); return; }
             _load?.Cancel();
             _modal.Close();
         }
@@ -184,6 +249,7 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             _load?.Cancel();
+            _trend.Dispose();
             _modal.Dispose();
         }
     }

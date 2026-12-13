@@ -16,7 +16,7 @@ namespace OpenSekai.App.UI
         private readonly TrainingRadar _radar;
         private TrainingGoal _goal;
         private TrainingRecommendations _recommendations;
-        private bool ShowTrainingSearch => _goal != TrainingGoal.Radar && _goal != TrainingGoal.Daily;
+        private bool ShowTrainingSearch => _goal < TrainingGoal.Radar || _goal > TrainingGoal.Daily;
         private const string DAILY_KEY = "atlas.daily-training.v1";
 
         private sealed class TodayPlan
@@ -48,7 +48,14 @@ namespace OpenSekai.App.UI
             var log = TrainingJournal.Progress;
             _commands[0].Bind("错题本", () => ChangeTraining(TrainingGoal.Notebook), _goal == TrainingGoal.Notebook);
             _commands[1].Bind("已掌握", () => ChangeTraining(TrainingGoal.Mastered), _goal == TrainingGoal.Mastered);
-            _commands[2].Bind("能力雷达", () => ChangeTraining(TrainingGoal.Radar), _goal == TrainingGoal.Radar);
+            var (caption, page) = _goal switch
+            {
+                TrainingGoal.Radar => ("进阶雷达", TrainingGoal.Advanced),
+                TrainingGoal.Advanced => ("偏移趋势", TrainingGoal.Timing),
+                TrainingGoal.Timing => ("今日报告", TrainingGoal.Report),
+                _ => ("能力雷达", TrainingGoal.Radar)
+            };
+            _commands[2].Bind(caption, () => ChangeTraining(page));
             _commands[3].Bind("今日训练", () => ChangeTraining(TrainingGoal.Daily), _goal == TrainingGoal.Daily);
             var next = _goal switch
             {
@@ -68,6 +75,22 @@ namespace OpenSekai.App.UI
                     else BindTargets();
                 }
                 catch (Exception error) { _info.text = "暂时无法生成推荐"; ShowError(error); }
+                return;
+            }
+            if (_goal == TrainingGoal.Timing || _goal == TrainingGoal.Report)
+            {
+                try
+                {
+                    if (_goal == TrainingGoal.Timing) BindTiming(log);
+                    else BindReport(log);
+                }
+                catch (Exception error) { _info.text = "暂时无法读取训练数据"; ShowError(error); }
+                return;
+            }
+            if (_goal == TrainingGoal.Advanced)
+            {
+                _info.text = "进阶雷达  ·  按谱面等级等权统计  ·  每项至少 20 个有效样本";
+                _radar.Show(log, true);
                 return;
             }
             if (_goal == TrainingGoal.Radar)
@@ -126,16 +149,61 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private void BindDaily(TrainingProgress log)
+        private void LoadPlan()
         {
-            var today = AtlasFootprintView.GameToday;
-            var items = _items.Where(DanLibrarySong.IsCandidate).GroupBy(i => i.ScoreKey)
-                .ToDictionary(group => group.Key, group => group.First());
             if (_plan == null)
             {
                 try { _plan = JsonConvert.DeserializeObject<TodayPlan>(PlayerPrefs.GetString(DAILY_KEY)); }
                 catch (JsonException) { _plan = null; }
             }
+        }
+
+        private void BindTiming(TrainingProgress log)
+        {
+            var trend = log.TimingTrend().ToArray();
+            _info.text = trend.Length == 0 ? "偏移趋势  ·  更新后完成手动演奏即可积累数据" :
+                "偏移趋势  ·  从近到远每 10 局一组，负值偏早，正值偏晚";
+            int i = 0;
+            foreach (var t in trend)
+            {
+                int first = i * 10 + 1;
+                _rows[i++].Bind($"第 {first}–{first + t.Games - 1} 局  ·  平均 {t.Mean:+0.0;-0.0;0} ms  ·  标准差 {t.Spread:F1} ms",
+                    $"{t.Hits} 次命中  ·  FAST {t.Fast}  ·  LATE {t.Late}", null, null, null, null);
+            }
+            if (i < 2) return;
+            string bias = trend.All(t => t.Mean <= -5) ? "持续偏早" : trend.All(t => t.Mean >= 5) ? "持续偏晚" : "未见一致偏移";
+            _rows[i].Bind(bias, "各组平均偏移同向且均达到 5 ms 才标记。请在相同设备、速度下复核。", null, null, null, null);
+        }
+
+        private void BindReport(TrainingProgress log)
+        {
+            LoadPlan();
+            var today = AtlasFootprintView.GameToday;
+            var tasks = _plan?.Day == today ? _plan.Tasks : null;
+            var records = TrainingHistory.Completed();
+            string day = today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            var plays = records.Where(p => p.GameDay == day).ToArray();
+            var old = records.Where(p => string.CompareOrdinal(p.GameDay, day) < 0).ToLookup(TrainingHistory.Key);
+            var songs = plays.GroupBy(TrainingHistory.Key).ToArray();
+            var gains = songs.Where(g => old.Contains(g.Key)).Select(g =>
+                (Title: g.First().Title, Gain: g.Max(p => p.TotalScore) - old[g.Key].Max(p => p.TotalScore)))
+                .Where(x => x.Gain > 0).OrderByDescending(x => x.Gain).ToArray();
+            _info.text = $"今日报告  ·  {day}  ·  凌晨 4 点换日";
+            _rows[0].Bind($"任务 {tasks?.Count(t => t?.Done == true) ?? 0} / {tasks?.Count ?? 0}",
+                $"新掌握 { (log.MasteryDay == today ? log.MasteredToday : 0)} 个片段", null, null, null, null);
+            _rows[1].Bind($"手动完成 {plays.Length} 局  ·  {songs.Length} 张谱面",
+                $"FC（含 AP）{plays.Count(p => p.IsFullCombo || p.IsAllPerfect)} 局  ·  AP {plays.Count(p => p.IsAllPerfect)} 局", null, null, null, null);
+            _rows[2].Bind($"刷新个人最佳 {gains.Length} 张", "与今天之前的最高分比较，首次完成不计入", null, null, null, null);
+            if (gains.Length > 0) _rows[3].Bind("进步最多  ·  +" + gains[0].Gain.ToString("N0"),
+                gains[0].Title, null, null, null, null);
+        }
+
+        private void BindDaily(TrainingProgress log)
+        {
+            var today = AtlasFootprintView.GameToday;
+            var items = _items.Where(DanLibrarySong.IsCandidate).GroupBy(i => i.ScoreKey)
+                .ToDictionary(group => group.Key, group => group.First());
+            LoadPlan();
             if (_plan?.Day != today || _plan.Tasks == null || _plan.Tasks.Count is < 1 or > PAGE_ROWS
                 || _plan.Tasks.Any(t => t?.Chart == null || !items.ContainsKey(t.Chart)))
             {

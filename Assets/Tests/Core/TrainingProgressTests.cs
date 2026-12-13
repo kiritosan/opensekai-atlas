@@ -8,6 +8,31 @@ namespace OpenSekai.Tests.Core
 {
     public sealed class TrainingProgressTests
     {
+        [Test]
+        public void TimingPoolsHitsAndIncludesBetweenRunVariance()
+        {
+            var log = new TrainingProgress();
+            log.Record("old", Sample());
+            log.Record("a", Sample(), 20, new HitTimingSummary(new[] { -10f }, new byte[1], 0));
+            log.Record("b", Sample(), 20, new HitTimingSummary(new[] { 10f, 10f, 10f }, new byte[3], 0));
+            var trend = log.TimingTrend().Single();
+            Assert.That(trend.Games, Is.EqualTo(2));
+            Assert.That(trend.Mean, Is.EqualTo(5));
+            Assert.That(trend.Spread, Is.EqualTo(System.Math.Sqrt(75)).Within(.001));
+        }
+
+        [Test]
+        public void AdvancedRadarWeightsLevelsEquallyAndSkipsOldRuns()
+        {
+            var log = new TrainingProgress();
+            log.Recent.Add(new TrainingProgress.Run());
+            Assert.That(log.AdvancedRate(0), Is.Null);
+            foreach (int level in new[] { 20, 20, 30 })
+                log.Recent.Add(new TrainingProgress.Run { Level = level, AdvancedSamples = new[] { 10, 0, 0, 0, 0 },
+                    AdvancedPerfects = new[] { level == 20 ? 10 : 0, 0, 0, 0, 0 } });
+            Assert.That(log.AdvancedRate(0), Is.EqualTo(.5));
+        }
+
         private static MistakeTimeline Sample() => MistakeTimeline.Create(new[]
         {
             new MistakeSample(1, NoteResult.Perfect, 0, null, null, NoteCategory.Normal),

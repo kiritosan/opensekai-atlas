@@ -46,7 +46,7 @@ namespace OpenSekai.App.Playback
                 || result.Mistakes == null || result.LastMistakePractice != null || string.IsNullOrEmpty(result.MistakeChartHash)) return;
             try
             {
-                Progress.Record(result.MistakeChartHash, result.Mistakes);
+                Progress.Record(result.MistakeChartHash, result.Mistakes, result.PlayLevel, result.Timing);
                 Save();
             }
             catch (Exception error) { Debug.LogWarning(error.Message); }
@@ -58,6 +58,7 @@ namespace OpenSekai.App.Playback
                 ? $"  ·  原局 {problem.Accuracy:P1} → 末遍 {session.LastAccuracy:P1}" : "";
             _returnMessage = $"已练 {session.Passes} 遍  ·  " + (session.Mastered ? "已掌握" : "可继续复习") + comparison;
             if (!session.Mastered) return;
+            if (!problem.Mastered) Progress.CountMastery(DateTime.Now.AddHours(-4).Date);
             problem.Mastered = true;
             Save();
         }

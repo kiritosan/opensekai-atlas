@@ -25,6 +25,42 @@ namespace OpenSekai.Shared.Scoring
             if (ending) Count(4, sample.Result);
         }
 
+        // Judge publication order can differ from chart time. Group simultaneous presses
+        // before measuring successive movements or sustained runs.
+        internal static SkillCounts Analyze(ReadOnlySpan<MistakeSample> samples, double start, double end)
+        {
+            var result = new SkillCounts();
+            var notes = new List<MistakeSample>();
+            foreach (var sample in samples)
+                if (sample.Seconds >= start && sample.Seconds < end &&
+                    sample.Category is NoteCategory.Normal or NoteCategory.Flick) notes.Add(sample);
+            notes.Sort((a, b) => a.Seconds.CompareTo(b.Seconds));
+            int run = 0, chain = 0, previous = -1;
+            for (int i = 0; i < notes.Count;)
+            {
+                int next = i + 1;
+                while (next < notes.Count && notes[next].Seconds - notes[i].Seconds <= .005) next++;
+                double gap = i == 0 ? double.PositiveInfinity : notes[i].Seconds - notes[i - 1].Seconds;
+                if (gap > .25) run = i;
+                bool single = next == i + 1;
+                if (!single || previous < 0 || gap > .18) chain = i;
+                for (int j = i; j < next; j++)
+                {
+                    var note = notes[j];
+                    if (i - chain >= 3) result.Count(0, note.Result);
+                    if (next - i >= 3) result.Count(1, note.Result);
+                    if (note.Seconds - notes[run].Seconds >= 8) result.Count(2, note.Result);
+                    if (!single || previous < 0) continue;
+                    double distance = Math.Abs(note.Lane - notes[previous].Lane);
+                    if (gap <= .30 && distance >= 5) result.Count(3, note.Result);
+                    if (gap <= .20 && distance <= .5) result.Count(4, note.Result);
+                }
+                previous = single ? i : -1;
+                i = next;
+            }
+            return result;
+        }
+
         private void Count(int index, NoteResult result)
         {
             Samples[index]++;
@@ -35,11 +71,29 @@ namespace OpenSekai.Shared.Scoring
     public sealed class TrainingProgress
     {
         public const int HISTORY_LIMIT = 30;
+        public DateTime MasteryDay { get; set; }
+        public int MasteredToday { get; set; }
+
+        public void CountMastery(DateTime day)
+        {
+            if (MasteryDay != day.Date) MasteredToday = 0;
+            MasteryDay = day.Date;
+            MasteredToday++;
+        }
+
         public List<Run> Recent { get; set; } = new();
 
         public sealed class Run
         {
             public string Chart { get; set; }
+            public int Level { get; set; }
+            public int[] AdvancedSamples { get; set; }
+            public int[] AdvancedPerfects { get; set; }
+            public int TimingCount { get; set; }
+            public int Fast { get; set; }
+            public int Late { get; set; }
+            public double Mean { get; set; }
+            public double Spread { get; set; }
             public int[] Samples { get; set; }
             public int[] Perfects { get; set; }
             public List<Problem> Sections { get; set; }
@@ -55,11 +109,19 @@ namespace OpenSekai.Shared.Scoring
             public bool Mastered { get; set; }
         }
 
-        public void Record(string chart, MistakeTimeline timeline)
+        public void Record(string chart, MistakeTimeline timeline, int level = 0, HitTimingSummary timing = null)
         {
             Recent.Insert(0, new Run
             {
                 Chart = chart,
+                Level = level,
+                AdvancedSamples = timeline.Advanced.Samples,
+                AdvancedPerfects = timeline.Advanced.Perfects,
+                TimingCount = timing?.Count ?? 0,
+                Mean = timing?.Mean ?? 0,
+                Spread = timing?.StandardDeviation ?? 0,
+                Fast = timing?.Early ?? 0,
+                Late = timing?.Late ?? 0,
                 Samples = timeline.Skills.Samples,
                 Perfects = timeline.Skills.Perfects,
                 Sections = timeline.Sections.Select(section => new Problem
@@ -69,6 +131,30 @@ namespace OpenSekai.Shared.Scoring
                 }).ToList()
             });
             if (Recent.Count > HISTORY_LIMIT) Recent.RemoveRange(HISTORY_LIMIT, Recent.Count - HISTORY_LIMIT);
+        }
+
+        // Equal weight per represented level so a long chart or repeated easy runs
+        // cannot dominate the comparison. Ignore levels with very few observations.
+        public IEnumerable<(int Games, int Hits, int Fast, int Late, double Mean, double Spread)> TimingTrend()
+        {
+            var runs = Recent.Where(r => r.TimingCount > 0).ToArray();
+            for (int i = 0; i < runs.Length; i += 10)
+            {
+                var batch = runs.Skip(i).Take(10).ToArray();
+                int hits = batch.Sum(r => r.TimingCount);
+                double mean = batch.Sum(r => r.Mean * r.TimingCount) / hits;
+                double variance = batch.Sum(r => (r.Spread * r.Spread + (r.Mean - mean) * (r.Mean - mean)) * r.TimingCount) / hits;
+                yield return (batch.Length, hits, batch.Sum(r => r.Fast), batch.Sum(r => r.Late), mean, Math.Sqrt(variance));
+            }
+        }
+
+        public double? AdvancedRate(int axis)
+        {
+            var levels = Recent.Where(r => r.Level > 0 && r.AdvancedSamples?.Length == SkillCounts.AXES
+                && r.AdvancedPerfects?.Length == SkillCounts.AXES).GroupBy(r => r.Level)
+                .Select(group => (N: group.Sum(r => r.AdvancedSamples[axis]), P: group.Sum(r => r.AdvancedPerfects[axis])))
+                .Where(pair => pair.N >= 5).ToArray();
+            return levels.Sum(pair => pair.N) < 20 ? null : levels.Average(pair => (double)pair.P / pair.N);
         }
 
         public double? PerfectRate(int axis)

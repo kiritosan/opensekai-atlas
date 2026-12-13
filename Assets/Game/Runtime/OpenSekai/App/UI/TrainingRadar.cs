@@ -8,6 +8,7 @@ namespace OpenSekai.App.UI
     internal sealed class TrainingRadar
     {
         private static readonly string[] _names = { "点按", "划键", "长条", "摩擦", "尾段" };
+        private static readonly string[] _advanced = { "速度", "多指", "耐力", "位移", "重复落点" };
         private readonly RectTransform _root;
         private readonly VectorGraphic _chart;
         private readonly TextMeshProUGUI[] _labels = new TextMeshProUGUI[SkillCounts.AXES];
@@ -42,18 +43,19 @@ namespace OpenSekai.App.UI
 
         internal void Hide() => _root.gameObject.SetActive(false);
 
-        internal void Show(TrainingProgress log)
+        internal void Show(TrainingProgress log, bool advanced = false)
         {
             _root.gameObject.SetActive(true);
-            var rates = Enumerable.Range(0, _labels.Length).Select(log.PerfectRate).ToArray();
+            var names = advanced ? _advanced : _names;
+            var rates = Enumerable.Range(0, _labels.Length).Select(i => advanced ? log.AdvancedRate(i) : log.PerfectRate(i)).ToArray();
             int weak = -1;
             for (int i = 0; i < rates.Length; i++)
             {
-                _labels[i].text = _names[i] + "  " + (rates[i]?.ToString("P1") ?? "—");
+                _labels[i].text = names[i] + "  " + (rates[i]?.ToString("P1") ?? "—");
                 if (rates[i].HasValue && (weak < 0 || rates[i].Value < rates[weak].Value)) weak = i;
             }
-            string suggestion = weak < 0 ? "数据积累中" : rates[weak] >= 1 ? "已统计项目均为全 Perfect" : "建议复习 · " + _names[weak];
-            _hint.text = suggestion + "\n\n按最近 30 局实际判定统计，尾段覆盖最后四分之一时间。"
+            string suggestion = weak < 0 ? "数据积累中" : rates[weak] >= 1 ? "已统计项目均为全 Perfect" : "建议复习 · " + names[weak];
+            _hint.text = suggestion + (advanced ? "\n\n每个等级单独算 Perfect 率，再对等级取平均。单级至少 5 个样本。" : "\n\n按最近 30 局实际判定统计，尾段覆盖最后四分之一时间。")
                 + "标有「—」的项目表示样本不足。\n\n回到错题本，优先练反复入选的片段。";
             _chart.Show((mesh, _) => Draw(mesh, rates), 1f);
         }
