@@ -175,6 +175,7 @@ namespace OpenSekai.App.UI
             _cover = LibraryUi.CreateImage("Jacket", face.transform, Color.white);
             _cover.raycastTarget = false;
             LibraryUi.Stretch(_cover.rectTransform);
+            _companion = new ResultCompanion(frame);
 
             _difficulty = LibraryWidgets.Label("Difficulty", column, string.Empty, 24f, LibraryTheme.Colors.TextSecondary);
             LibraryUi.UseSpacedCondensedFont(_difficulty, 3f);

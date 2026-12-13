@@ -54,6 +54,9 @@ namespace OpenSekai.App.UI
         private Action<PlayResult, PracticePlan> _onPractice;
         private Action<PlayResult, MistakeSection> _onRelatedPractice;
         private PlayResult _current;
+        private ResultCompanion _companion;
+
+        private void Update() => _companion?.Tick();
         private RankingSettlement _ranking;
         private Color32 _accent = LibraryTheme.Colors.DefaultAccent;
         private MotionHandle _timeline;
@@ -113,6 +116,7 @@ namespace OpenSekai.App.UI
             OpenSekai.App.Playback.GhostReplayStore.Record(result);
             _accent = accent;
             _ranking = RankingFor(result);
+            _companion.Bind(result, _ranking);
             _celebrateTier = ShouldCelebrate(_ranking);
             _announceUnlocks = ShouldAnnounce(_ranking);
             gameObject.SetActive(true);
@@ -227,6 +231,7 @@ namespace OpenSekai.App.UI
 
         private void OnDisable()
         {
+            _companion?.Close();
             // Taken off screen mid-opening (the owner's page went away): settle, so it comes back finished.
             if (_timeline.IsActive())
             {

@@ -13,6 +13,15 @@ namespace OpenSekai.Tests.EditMode
     public sealed class AtlasUpgradeTests
     {
         [Test]
+        public void ResultReactionsPrioritizeAwardsAndSeparateRepeatedFailures()
+        {
+            Assert.That(ResultCompanion.Reaction(ClearAward.AllPerfect, true, 0, 0).Pose, Is.EqualTo(Sekai.Live.LiveCompanionPose.AllPerfect));
+            Assert.That(ResultCompanion.Reaction(ClearAward.FullCombo, true, 0, 0).Caption, Does.Contain("新高"));
+            Assert.That(ResultCompanion.Reaction(ClearAward.Clear, false, 0, 2).Caption, Is.EqualTo("就差一点"));
+            Assert.That(ResultCompanion.Reaction(ClearAward.None, false, 2, 8).Line, Does.Contain("连续 2 次"));
+        }
+
+        [Test]
         public void DeviceProfileRoundTripRestoresCalibrationWithoutChangingRules()
         {
             var source = new Sekai.LiveSettingData { AudioLatencyMs = 85, VisualLatencyMs = -10, JudgeOffsetMs = 12,
