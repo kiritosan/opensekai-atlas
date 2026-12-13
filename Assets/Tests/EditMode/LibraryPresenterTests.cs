@@ -52,7 +52,7 @@ namespace OpenSekai.Tests.EditMode
         [Test]
         public void BrowsePreferencesDefaultAndSurviveReopening()
         {
-            string[] keys = new[] { "library.group", "library.sort", "library.view" }
+            string[] keys = new[] { "library.group", "library.group.selected", "library.sort", "library.view" }
                 .Concat(LibraryModel.SortKeys.Select(key => LibraryPresenter.DirectionPreference("library.sort", key))).ToArray();
             var saved = keys.Where(PlayerPrefs.HasKey).ToDictionary(key => key, key => PlayerPrefs.GetString(key));
             try
@@ -89,6 +89,44 @@ namespace OpenSekai.Tests.EditMode
                     else PlayerPrefs.DeleteKey(key);
                 }
 
+                PlayerPrefs.Save();
+            }
+        }
+
+        [Test]
+        public void ASelectedGroupSurvivesReopening()
+        {
+            const string SELECTED_GROUP_PREFERENCE = "library.group.selected";
+            const string GROUP_PREFERENCE = "library.group";
+            string saved = PlayerPrefs.GetString(SELECTED_GROUP_PREFERENCE, null);
+            bool hadSaved = PlayerPrefs.HasKey(SELECTED_GROUP_PREFERENCE);
+            string savedGroup = PlayerPrefs.GetString(GROUP_PREFERENCE, null);
+            bool hadSavedGroup = PlayerPrefs.HasKey(GROUP_PREFERENCE);
+            try
+            {
+                PlayerPrefs.DeleteKey(GROUP_PREFERENCE);
+                PlayerPrefs.DeleteKey(SELECTED_GROUP_PREFERENCE);
+                AddPackage("alpha", "Alpha", 1);
+                using (var first = new LibraryPresenter(_view, _packages, StartPlayback, persistBrowsePreferences: true))
+                {
+                    first.Refresh();
+                    first.SetGroupMode(LibraryGroupKey.ClearStatus);
+                    first.SelectGroup("未游玩");
+                    Assert.That(_view.State.Listing.SelectedGroup, Is.EqualTo("未游玩"));
+                }
+
+                using var reopened = new LibraryPresenter(_view, _packages, StartPlayback, persistBrowsePreferences: true);
+                reopened.Refresh();
+                Assert.That(_view.State.GroupKey, Is.EqualTo(LibraryGroupKey.ClearStatus));
+                Assert.That(_view.State.Listing.SelectedGroup, Is.EqualTo("未游玩"));
+                Assert.That(_view.Items.Single().Entry.Manifest.id, Is.EqualTo("alpha"));
+            }
+            finally
+            {
+                if (hadSaved) PlayerPrefs.SetString(SELECTED_GROUP_PREFERENCE, saved);
+                else PlayerPrefs.DeleteKey(SELECTED_GROUP_PREFERENCE);
+                if (hadSavedGroup) PlayerPrefs.SetString(GROUP_PREFERENCE, savedGroup);
+                else PlayerPrefs.DeleteKey(GROUP_PREFERENCE);
                 PlayerPrefs.Save();
             }
         }

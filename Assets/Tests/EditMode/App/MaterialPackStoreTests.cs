@@ -172,14 +172,34 @@ namespace OpenSekai.Tests.EditMode
         });
 
         [Test]
-        public async Task ExternalCompanionModelTexturesCountTowardTheHudBudget()
+        public async Task ExternalCompanionModelTexturesUseTheirOwnBudget()
+        {
+            Directory.CreateDirectory(_root);
+            var pack = await _store.ImportAsync(ExternalCompanionPack(modelTextures: 1, poseSize: 2, hudSize: 2048));
+            var configuration = new MaterialPackConfiguration();
+            configuration.Hud.Groups.Add(pack.GroupReference("model"));
+            Assert.DoesNotThrow(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root));
+        }
+
+        [Test]
+        public async Task ExternalCompanionModelTexturesAtTheirOwnBudgetPass()
         {
             Directory.CreateDirectory(_root);
             var pack = await _store.ImportAsync(ExternalCompanionPack(modelTextures: 2, poseSize: 2));
             var configuration = new MaterialPackConfiguration();
             configuration.Hud.Groups.Add(pack.GroupReference("model"));
+            Assert.DoesNotThrow(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root));
+        }
+
+        [Test]
+        public async Task ExternalCompanionModelTexturesOverTheirOwnBudgetAreRejected()
+        {
+            Directory.CreateDirectory(_root);
+            var pack = await _store.ImportAsync(ExternalCompanionPack(modelTextures: 3, poseSize: 2));
+            var configuration = new MaterialPackConfiguration();
+            configuration.Hud.Groups.Add(pack.GroupReference("model"));
             Assert.That(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root),
-                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("hud"));
+                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("陪伴角色"));
         }
 
         [Test]
@@ -242,7 +262,7 @@ namespace OpenSekai.Tests.EditMode
         public async Task LegacyExternalCompanionIndexRecoversModelTextureBytes()
         {
             Directory.CreateDirectory(_root);
-            await _store.ImportAsync(ExternalCompanionPack(modelTextures: 2, poseSize: 2));
+            await _store.ImportAsync(ExternalCompanionPack(modelTextures: 3, poseSize: 2));
             RemoveTextureBytesFromState();
 
             _store = new MaterialPackStore(_root);
@@ -250,7 +270,7 @@ namespace OpenSekai.Tests.EditMode
             var configuration = new MaterialPackConfiguration();
             configuration.Hud.Groups.Add(migrated.GroupReference("model"));
             Assert.That(() => MaterialPackResolver.Validate(new[] { migrated }, configuration, _root),
-                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("hud"));
+                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("陪伴角色"));
         }
 
         [Test]
@@ -281,13 +301,15 @@ namespace OpenSekai.Tests.EditMode
             File.WriteAllText(statePath, state.ToString());
         }
 
-        private string ExternalCompanionPack(int modelTextures, int poseSize, int modelSize = 2048, int unreferencedTextures = 0)
+        private string ExternalCompanionPack(int modelTextures, int poseSize, int modelSize = 2048, int unreferencedTextures = 0,
+            int hudSize = 2)
         {
             string path = Path.Combine(_root, Guid.NewGuid().ToString("N") + ".zip");
             using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
             byte[] small = Png(2);
             byte[] pose = poseSize == 2 ? small : Png(poseSize);
             byte[] atlas = Png(modelSize);
+            byte[] hud = Png(hudSize);
             var files = new JArray("model/role.model3.json", "model/role.moc3");
             var textures = new JArray();
             for (int i = 0; i < modelTextures; i++)
@@ -315,7 +337,7 @@ namespace OpenSekai.Tests.EditMode
                     ["slots"] = new JObject
                     {
                         ["hud.life.pause"] = new JObject { ["file"] = "hud.png" },
-                        ["hud.auto.label"] = new JObject { ["file"] = "hud.png" }
+                        ["hud.auto.label"] = new JObject { ["file"] = "hud-extra.png" }
                     },
                     ["extensions"] = new JObject
                     {
@@ -337,7 +359,8 @@ namespace OpenSekai.Tests.EditMode
             }.ToString());
             WriteBytes("model/role.moc3", new byte[] { 77, 79, 67, 51 });
             WriteBytes("pose.png", pose);
-            WriteBytes("hud.png", small);
+            WriteBytes("hud.png", hud);
+            WriteBytes("hud-extra.png", small);
             return path;
 
             void WriteText(string name, string content)

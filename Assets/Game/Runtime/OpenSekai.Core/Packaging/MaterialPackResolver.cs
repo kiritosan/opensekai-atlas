@@ -106,6 +106,9 @@ namespace OpenSekai.MaterialPacks
         /// <summary>Decoded bytes one category may take: its PCM for audio, its RGBA32 textures otherwise.</summary>
         public const int MAX_DECODED_BYTES = 32 * 1024 * 1024;
 
+        /// <summary>Decoded RGBA32 bytes one pack-provided companion model's textures may take.</summary>
+        public const int MAX_COMPANION_TEXTURE_BYTES = 32 * 1024 * 1024;
+
         /// <summary>
         /// Decoded RGBA32 bytes the image categories of one configuration may take together: each is
         /// decoded on its own, so eight categories at their own budget alone came to 256 MB (X-C4). All of it is
@@ -186,8 +189,11 @@ namespace OpenSekai.MaterialPacks
             var bindings = ResolveSlots<MaterialSpriteSlot, MaterialSpriteBinding>(packs, selection, installedRoot,
                 MaterialCategories.HUD, MaterialHudSlots.Slots, group => group.Sprites,
                 slot => MaterialHudSlots.IsCompanion(slot) ? MaterialHudSlots.COMPANION_IDLE : slot);
-            long bytes = HudTextureBytes(bindings);
-            if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException($"{MaterialCategories.HUD} 纹理需要 {bytes} 字节，预算 {MAX_DECODED_BYTES} 字节。");
+            var costs = HudTextureCosts(bindings);
+            if (costs.SpriteMode > MAX_DECODED_BYTES)
+                throw new InvalidDataException($"{MaterialCategories.HUD} 纹理需要 {costs.SpriteMode} 字节，预算 {MAX_DECODED_BYTES} 字节。");
+            if (costs.Model > MAX_COMPANION_TEXTURE_BYTES)
+                throw new InvalidDataException($"陪伴角色 Live2D 纹理需要 {costs.Model} 字节，预算 {MAX_COMPANION_TEXTURE_BYTES} 字节。");
             return bindings;
         }
 
@@ -226,12 +232,18 @@ namespace OpenSekai.MaterialPacks
         /// </summary>
         private static long HudTextureBytes(IEnumerable<MaterialSpriteBinding> bindings)
         {
+            var costs = HudTextureCosts(bindings);
+            if (costs.Model <= 0) return costs.SpriteMode;
+            return Math.Max(costs.SpriteMode, costs.WithoutCompanion + costs.Model);
+        }
+
+        private static (long SpriteMode, long WithoutCompanion, long Model) HudTextureCosts(IEnumerable<MaterialSpriteBinding> bindings)
+        {
             var selected = bindings.Where(b => b.Source != null).ToArray();
-            long spriteModeBytes = TextureBytes(selected.SelectMany(b => b.Images()));
-            long modelBytes = selected.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE)?.Media?.CompanionAsset?.TextureBytes ?? 0;
-            if (modelBytes <= 0) return spriteModeBytes;
+            long spriteMode = TextureBytes(selected.SelectMany(b => b.Images()));
             long withoutCompanion = TextureBytes(selected.Where(b => !MaterialHudSlots.IsCompanion(b.Slot)).SelectMany(b => b.Images()));
-            return Math.Max(spriteModeBytes, withoutCompanion + modelBytes);
+            long model = selected.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE)?.Media?.CompanionAsset?.TextureBytes ?? 0;
+            return (spriteMode, withoutCompanion, model);
         }
 
         /// <summary>RGBA32 bytes of the distinct images among <paramref name="images"/>, as one category decodes them.</summary>
