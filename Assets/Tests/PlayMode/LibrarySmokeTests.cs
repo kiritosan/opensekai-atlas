@@ -860,7 +860,8 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(original.Kind, Is.EqualTo(PlayResultKind.Completed));
                 Assert.That(original.Miss, Is.EqualTo(2));
                 Assert.That(original.Mistakes?.Sections.Single().Stats.Misses, Is.EqualTo(2));
-                page.ShowPage(2, false);
+                int mistakesPage = page.HasTimingPage ? 2 : 1;
+                page.ShowPage(mistakesPage, false);
                 page.GetComponentsInChildren<Button>().Single(button => button.name == "Practice").onClick.Invoke();
                 yield return WaitFor(() => Object.FindFirstObjectByType<ClipPassOverlay>() != null,
                     BOOT_TIMEOUT_SECONDS, "starting practice from the heatmap");
@@ -869,7 +870,7 @@ namespace OpenSekai.Tests.PlayMode
 
                 page = Object.FindFirstObjectByType<ResultPage>();
                 Assert.That(page.Current, Is.SameAs(original));
-                Assert.That(page.Page, Is.EqualTo(2));
+                Assert.That(page.Page, Is.EqualTo(mistakesPage));
                 Assert.That(page.Current.LastMistakePractice.Practice?.Misses, Is.EqualTo(2));
                 Assert.That(page.GetComponentsInChildren<TextMeshProUGUI>()
                     .Single(label => label.name == "Comparison").text, Does.Contain("MISS 2 → 2"));

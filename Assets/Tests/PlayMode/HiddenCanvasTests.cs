@@ -67,7 +67,7 @@ namespace OpenSekai.Tests.PlayMode
             var cameraObject = new GameObject("PageCamera", typeof(Camera));
             cameraObject.transform.SetParent(_root.transform, false);
             Camera camera = cameraObject.GetComponent<Camera>();
-            camera.targetTexture = new RenderTexture(16, 16, 0);
+            camera.targetTexture = new RenderTexture(16, 16, 24);
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = camera;
             var button = new GameObject("Button", typeof(RectTransform));

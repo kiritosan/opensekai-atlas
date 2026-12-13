@@ -116,8 +116,10 @@ namespace OpenSekai.Tests.PlayMode
 
                 var spectrum = new float[2048];
                 AudioListener.GetSpectrumData(spectrum, 0, FFTWindow.BlackmanHarris);
-                int peak = 0;
-                for (int i = 1; i < spectrum.Length; i++)
+                // Bin 0 is DC, which a silent output can still carry. Ignore it so a machine with no audio device
+                // keeps this as a skipped environment assumption instead of a false product failure.
+                int peak = 1;
+                for (int i = 2; i < spectrum.Length; i++)
                 {
                     if (spectrum[i] > spectrum[peak]) peak = i;
                 }
