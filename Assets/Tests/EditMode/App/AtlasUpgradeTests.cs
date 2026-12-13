@@ -14,6 +14,38 @@ namespace OpenSekai.Tests.EditMode
     public sealed class AtlasUpgradeTests
     {
         [Test]
+        public void IdleHasCooldownAndStopsAfterReminder()
+        {
+            var idle = new CompanionIdle();
+            var random = new Random(17);
+            for (int i = 1; i <= 300; i++)
+            {
+                int index = idle.Advance(1, false, random);
+                if (i == 45 || i == 90) Assert.That(index, Is.InRange(7, 8));
+                else Assert.That(index, Is.EqualTo(i == 180 ? 9 : -1));
+            }
+            idle.Advance(1, true, random);
+            for (int i = 0; i < 44; i++) idle.Advance(1, false, random);
+            Assert.That(idle.Advance(1, false, random), Is.InRange(7, 8));
+        }
+
+        [Test]
+        public void TimedGreetingsAndResultOverridesRespectSpecialEvents()
+        {
+            var book = new CompanionBook { Preferences = new CompanionPreferences { IdleEnabled = true } };
+            var day = new DateTime(2026, 7, 15);
+            Assert.That(book.Greeting(new CompanionBond(), day, 6), Does.Contain("早上"));
+            Assert.That(book.Greeting(new CompanionBond(), day, 23), Does.Contain("休息"));
+            book.Birthday = "0715";
+            Assert.That(book.Greeting(new CompanionBond(), day, 6), Does.Contain("生日"));
+            book.Preferences.ActionAt(11).Line = "新的全连";
+            var prefs = CompanionBook.Decode(book.Encode()).Preferences;
+            Assert.That(prefs.IdleEnabled, Is.True);
+            Assert.That(ResultCompanion.Reaction(ClearAward.FullCombo, true, 0, 0, prefs).Line, Is.EqualTo("新的全连"));
+            Assert.That(ResultCompanion.Reaction(ClearAward.AllPerfect, true, 0, 0, prefs).Line, Does.Contain("Perfect"));
+        }
+
+        [Test]
         public void GalleryPrioritizesBindingsAndCleansReferencesAndBoundsCrop()
         {
             var gallery = new BackgroundGallery();

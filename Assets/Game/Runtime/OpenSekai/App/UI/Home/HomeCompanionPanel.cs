@@ -16,7 +16,11 @@ namespace OpenSekai.App.UI
     internal sealed class HomeCompanionPanel : IDisposable
     {
         private const string KEY = "atlas.companion.v1";
-        private static readonly string[] _events = { "见面", "点击", "训练", "纪念", "上部", "中部", "下部" };
+        private static readonly string[] _events = { "见面", "点击", "训练", "纪念", "上部", "中部", "下部",
+            "待机一", "待机二", "休息提醒", "AP", "FC", "积分新高", "近全连", "通关", "失败", "连续失败" };
+        private readonly CompanionIdle _idle = new();
+        private readonly System.Random _random = new();
+        private readonly TextMeshProUGUI _idleToggle;
         private static readonly string[] _poses = { "待机", "庆祝", "断连", "担心", "通关", "全连", "完美", "失败", "问候", "指导", "纪念" };
         private static readonly string[] _voices = { "静音", "鼓励一", "鼓励二", "安慰", "问候", "指导", "纪念" };
         private static readonly string[] _quality = { "自动", "高清", "轻量" };
@@ -115,7 +119,7 @@ namespace OpenSekai.App.UI
             _zones = Button("Zones", "", 0, 415, 174, () =>
             {
                 _preferences.Zoned = !_preferences.Zoned;
-                if (!_preferences.Zoned && _index >= 4) _index = 1;
+                if (!_preferences.Zoned && _index is >= 4 and < 7) _index = 1;
                 Save();
                 _status.text = _preferences.Zoned ? "在事件中选择上部、中部或下部，分别设置动作、语音和台词。" : "已恢复整幅点击";
             }, 43);
@@ -135,7 +139,8 @@ namespace OpenSekai.App.UI
             });
             _event = Button("Event", "", 390, 140, 204, () =>
             {
-                _index = (_index + 1) % (_preferences.Zoned ? _events.Length : 4);
+                _index = (_index + 1) % _events.Length;
+                if (!_preferences.Zoned && _index == 4) _index = CompanionPreferences.IDLE;
                 Refresh();
                 Play(_index);
             });
@@ -171,7 +176,13 @@ namespace OpenSekai.App.UI
                 Save();
                 _status.text = _preferences.Pinned ? "关闭面板后可在首页顶部看到伙伴" : "关闭面板后隐藏伙伴";
             }, 48);
-            _fps = Label("Performance", 610, 405, 430, 48, 19);
+            _idleToggle = Button("Idle", "", 610, 405, 204, () =>
+            {
+                _preferences.IdleEnabled = !_preferences.IdleEnabled;
+                Save();
+                _status.text = "空闲 45、90 秒随机互动，3 分钟提醒休息。常驻时静音。";
+            }, 48);
+            _fps = Label("Performance", 830, 405, 210, 48, 17);
             _modal.Close();
         }
 
@@ -266,19 +277,23 @@ namespace OpenSekai.App.UI
             _modal.Subtitle.text = $"{_bond.Title}  ·  {key}  ·  Lv.{1 + xp / 10}  ·  {xp % 10} / 10    演奏 {_bond.Sessions} 局  ·  掌握 {_bond.Masteries} 次";
         }
 
-        private void Play(int index)
+        private void Play(int index, bool idle = false)
         {
             var action = _preferences.ActionAt(index);
-            var log = TrainingJournal.Progress;
-            string feedback = index == 2 ? CompanionPreferences.Feedback(log, AtlasFootprintView.GameToday) : "";
+            if (!idle) _idle.Advance(0, true, _random);
+            string feedback = index == 2 ? CompanionPreferences.Feedback(TrainingJournal.Progress, AtlasFootprintView.GameToday) : "";
             string line = index switch
             {
-                0 => _book.Greeting(_bond, AtlasFootprintView.GameToday),
+                0 => _book.Greeting(_bond, AtlasFootprintView.GameToday, DateTime.Now.Hour),
                 1 => "我在听。再点一下，或者看看训练建议吧。",
                 2 => feedback,
                 4 => "嗨，今天想从哪一首开始？",
                 5 => "节奏不错！我们一起加油。",
                 6 => "先活动一下手指，再挑战难点吧。",
+                7 => "我还在这里，选好下一首了吗？",
+                8 => "跟着节奏轻轻打两拍吧！",
+                9 => "休息一下，活动活动手腕吧。",
+                >= CompanionPreferences.RESULTS => ResultCompanion.Message(index).Line,
                 _ => _bond.First == default ? "一起完成第一局，解锁同行纪念吧。" :
                     $"从 {_bond.First:yyyy-MM-dd} 开始，我们已经一起完成 {_bond.Sessions} 局啦！"
             };
@@ -294,6 +309,7 @@ namespace OpenSekai.App.UI
             _alpha.text = $"显 {100 - 20 * _preferences.Transparency}%";
             _mirror.text = _preferences.Mirrored ? "镜像 开" : "镜像 关";
             _zones.text = _preferences.Zoned ? "分区互动 · 开" : "分区互动 · 关";
+            _idleToggle.text = _preferences.IdleEnabled ? "待机互动 · 开" : "待机互动 · 关";
             _pin.text = _preferences.Pinned ? "首页常驻 · 开" : "首页常驻 · 关";
             _event.text = "事件 · " + _events[_index];
             _pose.text = "动作 · " + _poses[(int)Current.Pose];
@@ -407,10 +423,16 @@ namespace OpenSekai.App.UI
 
         internal void Tick()
         {
+            if (_preferences?.IdleEnabled == true && (IsOpen || _stage != null))
+            {
+                int index = _idle.Advance(Time.unscaledDeltaTime, !Application.isFocused || _album?.IsOpen == true ||
+                    _line.isFocused || Bootstrap.MenuIdleFramerate.HasUserActivity(), _random);
+                if (index >= 0) Play(index, true);
+            }
             if (_stage == null) return;
             _stage.Tick();
             if (!_performance.Observe(Time.unscaledDeltaTime, Application.targetFrameRate)) return;
-            if (IsOpen) _fps.text = $"{(_light ? "轻量" : "高清")}  ·  {_performance.Fps:F1} FPS  ·  {1000 / _performance.Fps:F1} ms / 帧";
+            if (IsOpen) _fps.text = $"{_performance.Fps:F0} FPS · {1000 / _performance.Fps:F1} ms";
             if (!_performance.Reduced || _light || _preferences.Quality != 0) return;
             _reduced = true;
             Debug.Log("[Companion] 自动降级 · " + _performance.Fps.ToString("F1") + " FPS");

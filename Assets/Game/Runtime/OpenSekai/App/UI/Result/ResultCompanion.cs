@@ -20,6 +20,7 @@ namespace OpenSekai.App.UI
         private readonly RawImage _image;
         private CancellationTokenSource _loading;
         private CompanionStage _stage;
+        private int _eventIndex;
         private (string Caption, string Line, LiveCompanionPose Pose, int Voice) _reaction;
         private static string _lastChart;
         private static WeakReference<PlayResult> _last;
@@ -34,6 +35,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_image.rectTransform, Vector2.up, Vector2.up, new Vector2(75, -6), new Vector2(270, 270));
             _line = LibraryWidgets.Label("Reaction", _panel, "", 20, LibraryTheme.Colors.TextPrimary,
                 alignment: TextAlignmentOptions.Center);
+            _line.richText = false;
             _line.textWrappingMode = TextWrappingModes.Normal;
             LibraryWidgets.TopStrip(_line.rectTransform, 14, 14, 274, 72);
             _button = LibraryWidgets.PillButton("PartnerReaction", cover, "", Toggle, 300, 54,
@@ -52,16 +54,36 @@ namespace OpenSekai.App.UI
             _failures = 0;
         }
 
-        internal static (string Caption, string Line, LiveCompanionPose Pose, int Voice) Reaction(
-            ClearAward award, bool record, int failures, int breaks)
+        internal static int EventIndex(ClearAward award, bool record, int failures, int breaks)
         {
-            if (failures >= 2) return ("缓一缓吧", $"这首连续 {failures} 次没通过了。休息一下，再从难点前几秒开始吧。", LiveCompanionPose.Coach, 5);
-            if (failures == 1) return ("再试一次", "先把断连的片段放慢，找到节奏后再回到原速。", LiveCompanionPose.Failure, 3);
-            if (award == ClearAward.AllPerfect) return ("全 Perfect！", "每一个判定都拿到了 Perfect！今天这一局值得纪念。", LiveCompanionPose.AllPerfect, 6);
-            if (award == ClearAward.FullCombo) return (record ? "全连 · 积分新高" : "全连达成", "从头到尾没有断连！看看偏移统计，下一步试试冲 AP。", LiveCompanionPose.FullCombo, 2);
-            if (record) return ("单谱积分新高", "这首的最高积分又提升了，保持这个节奏！", LiveCompanionPose.Celebrate, 1);
-            if (breaks is > 0 and <= 3) return ("就差一点", $"只有 {breaks} 个断连判定了，去错题本复习一下吧。", LiveCompanionPose.Coach, 5);
-            return ("演奏完成", "辛苦了！看看今天的训练报告，或者挑首喜欢的歌放松一下。", LiveCompanionPose.Clear, 1);
+            if (failures >= 2) return 16;
+            if (failures == 1) return 15;
+            if (award == ClearAward.AllPerfect) return 10;
+            if (award == ClearAward.FullCombo) return 11;
+            if (record) return 12;
+            return breaks is > 0 and <= 3 ? 13 : 14;
+        }
+
+        internal static (string Caption, string Line) Message(int index, bool record = false, int failures = 2, int breaks = 1) =>
+            index switch
+            {
+                16 => ("缓一缓吧", $"这首连续 {failures} 次没通过了。休息一下，再从难点前几秒开始吧。"),
+                15 => ("再试一次", "先把断连的片段放慢，找到节奏后再回到原速。"),
+                10 => ("全 Perfect！", "每一个判定都拿到了 Perfect！今天这一局值得纪念。"),
+                11 => (record ? "全连 · 积分新高" : "全连达成", "从头到尾没有断连！看看偏移统计，下一步试试冲 AP。"),
+                12 => ("单谱积分新高", "这首的最高积分又提升了，保持这个节奏！"),
+                13 => ("就差一点", $"只有 {breaks} 个断连判定了，去错题本复习一下吧。"),
+                14 => ("演奏完成", "辛苦了！看看今天的训练报告，或者挑首喜欢的歌放松一下。"),
+                _ => throw new ArgumentOutOfRangeException(nameof(index))
+            };
+
+        internal static (string Caption, string Line, LiveCompanionPose Pose, int Voice) Reaction(
+            ClearAward award, bool record, int failures, int breaks, CompanionPreferences preferences = null)
+        {
+            int index = EventIndex(award, record, failures, breaks);
+            var message = Message(index, record, failures, breaks);
+            var action = (preferences ?? new CompanionPreferences()).ActionAt(index);
+            return (message.Caption, string.IsNullOrWhiteSpace(action.Line) ? message.Line : action.Line, action.Pose, action.Voice);
         }
 
         internal void Bind(PlayResult result, RankingSettlement ranking)
@@ -79,9 +101,17 @@ namespace OpenSekai.App.UI
                     (!string.IsNullOrEmpty(chart) && chart == _lastChart ? _failures + 1 : 1) : 0;
                 _lastChart = chart;
             }
-            _reaction = Reaction(result.Award, ranking?.Before.ChartBest.HasValue == true && ranking.ChartImproved,
-                _failures, result.Good + result.Bad + result.Miss);
+            bool record = ranking?.Before.ChartBest.HasValue == true && ranking.ChartImproved;
+            int breaks = result.Good + result.Bad + result.Miss;
+            _eventIndex = EventIndex(result.Award, record, _failures, breaks);
+            _reaction = Reaction(result.Award, record, _failures, breaks);
             _caption.text = "伙伴 · " + _reaction.Caption;
+        }
+
+        private static CompanionPreferences ReadPreferences()
+        {
+            try { return PlayerProfileStore.Local.ReadCompanions().Preferences; }
+            catch (Exception error) { Debug.LogWarning("[Result] " + error.Message); return null; }
         }
 
         private void Toggle()
@@ -89,12 +119,14 @@ namespace OpenSekai.App.UI
             if (_panel.gameObject.activeSelf) { Close(); return; }
             _panel.gameObject.SetActive(true);
             _caption.text = "收起 · 查看封面";
-            _line.text = _reaction.Line;
+            var prefs = ReadPreferences() ?? new CompanionPreferences();
+            var action = prefs.ActionAt(_eventIndex);
+            _line.text = string.IsNullOrWhiteSpace(action.Line) ? _reaction.Line : action.Line;
             _loading = new CancellationTokenSource();
-            Load(_loading.Token).Forget();
+            Load(_loading.Token, prefs).Forget();
         }
 
-        private async UniTaskVoid Load(CancellationToken token)
+        private async UniTaskVoid Load(CancellationToken token, CompanionPreferences prefs)
         {
             CompanionStage pending = null;
             try
@@ -103,7 +135,6 @@ namespace OpenSekai.App.UI
                 var store = await MaterialPackStore.OpenSharedAsync();
                 token.ThrowIfCancellationRequested();
                 var bindings = store.Bind(store.List().ActiveConfiguration());
-                var prefs = PlayerProfileStore.Local.ReadCompanions().Preferences ?? new CompanionPreferences();
                 bool light = prefs.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 for (;;)
                 {
@@ -113,7 +144,8 @@ namespace OpenSekai.App.UI
                         token.ThrowIfCancellationRequested();
                         _stage = pending;
                         pending = null;
-                        _stage.React(_reaction.Pose, _reaction.Voice);
+                        var action = prefs.ActionAt(_eventIndex);
+                        _stage.React(action.Pose, action.Voice);
                         return;
                     }
                     if (light) break;

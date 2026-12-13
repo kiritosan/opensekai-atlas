@@ -99,7 +99,7 @@ namespace OpenSekai.App.Bootstrap
             FramerateUtility.SetTransientTargetFrameRate(FramerateUtility.ActiveTargetFrameRate);
         }
 
-        private static bool HasUserActivity()
+        internal static bool HasUserActivity()
         {
             Touchscreen touchscreen = Touchscreen.current;
             if (touchscreen != null)

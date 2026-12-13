@@ -31,7 +31,25 @@ namespace OpenSekai.App.UI
         };
 
         internal int EventAt(float y) => Zoned ? y >= .67f ? 4 : y >= .33f ? 5 : 6 : 1;
-        internal Interaction ActionAt(int index) => index < 4 ? Events[index] : Zones[index - 4];
+        internal const int IDLE = 7;
+        internal const int RESULTS = 10;
+        public bool IdleEnabled { get; set; }
+        public Interaction[] Extras { get; set; } =
+        {
+            new() { Pose = LiveCompanionPose.Hello, Voice = 4 },
+            new() { Pose = LiveCompanionPose.Celebrate, Voice = 1 },
+            new() { Pose = LiveCompanionPose.Coach, Voice = 5 },
+            new() { Pose = LiveCompanionPose.AllPerfect, Voice = 6 },
+            new() { Pose = LiveCompanionPose.FullCombo, Voice = 2 },
+            new() { Pose = LiveCompanionPose.Celebrate, Voice = 1 },
+            new() { Pose = LiveCompanionPose.Coach, Voice = 5 },
+            new() { Pose = LiveCompanionPose.Clear, Voice = 1 },
+            new() { Pose = LiveCompanionPose.Failure, Voice = 3 },
+            new() { Pose = LiveCompanionPose.Coach, Voice = 5 }
+        };
+
+        internal Interaction ActionAt(int index) => index < 4 ? Events[index] :
+            index < IDLE ? Zones[index - 4] : Extras[index - IDLE];
 
         internal void ResetLayout()
         {
@@ -52,8 +70,8 @@ namespace OpenSekai.App.UI
         };
 
         internal bool Valid => (uint)Quality < 3 && Events?.Length == 4 &&
-            Zones?.Length == 3 && (uint)Size < 4 && (uint)Transparency < 4 &&
-            X >= 0 && X <= 1 && Y >= 0 && Y <= 1 && Events.Concat(Zones).All(e => e != null && (uint)e.Pose <= (uint)LiveCompanionPose.Memory && (uint)e.Voice <= 6 && !(e.Line?.Length > 30));
+            Zones?.Length == 3 && Extras?.Length == 10 && (uint)Size < 4 && (uint)Transparency < 4 &&
+            X >= 0 && X <= 1 && Y >= 0 && Y <= 1 && Events.Concat(Zones).Concat(Extras).All(e => e != null && (uint)e.Pose <= (uint)LiveCompanionPose.Memory && (uint)e.Voice <= 6 && !(e.Line?.Length > 30));
 
         internal bool Light(int memory, int processors) => Quality == 2 ||
             (Quality == 0 && ((memory > 0 && memory <= 4096) || (processors > 0 && processors <= 4)));
@@ -69,6 +87,25 @@ namespace OpenSekai.App.UI
             var problem = log.Problems().FirstOrDefault(x => !x.Latest.Mastered && x.Times > 1);
             return problem.Latest == null ? "看看今天的训练清单，选一个目标吧。" :
                 $"有片段已入选错题本 {problem.Times} 次，试试自适应练习吧。";
+        }
+    }
+
+    internal sealed class CompanionIdle
+    {
+        private float _elapsed;
+        private int _step;
+
+        internal int Advance(float seconds, bool reset, System.Random random)
+        {
+            if (reset || seconds > 2)
+            {
+                _elapsed = 0;
+                _step = 0;
+                return -1;
+            }
+            _elapsed += seconds;
+            if (_step >= 3 || _elapsed < (_step == 2 ? 180 : 45 * (_step + 1))) return -1;
+            return ++_step == 3 ? CompanionPreferences.IDLE + 2 : CompanionPreferences.IDLE + random.Next(2);
         }
     }
 

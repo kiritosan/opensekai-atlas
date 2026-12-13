@@ -52,7 +52,7 @@ namespace OpenSekai.App.Library
             DateTime.TryParseExact("2000" + value, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out _);
 
-        internal string Greeting(CompanionBond bond, DateTime day)
+        internal string Greeting(CompanionBond bond, DateTime day, int hour = -1)
         {
             if (day.ToString("MMdd", System.Globalization.CultureInfo.InvariantCulture) == Birthday)
                 return "生日快乐！今天的第一首歌，选你最喜欢的那首吧。";
@@ -60,7 +60,16 @@ namespace OpenSekai.App.Library
                 return $"同行 {day.Year - bond.First.Year} 周年快乐！还记得第一次一起打歌吗？";
             if (day.Month == 1 && day.Day == 1) return "新年快乐！一起为今年定个小目标吧。";
             if (day.Month == 12 && day.Day == 31) return "今年辛苦啦！用喜欢的曲子为这一年收尾吧。";
-            return "欢迎回来！今天想练哪首曲子？";
+            return hour switch
+            {
+                < 0 => "欢迎回来！今天想练哪首曲子？",
+                < 5 => "夜深啦，放松一下手指，记得早点休息。",
+                < 11 => "早上好！先来一首熟悉的歌热热手吧。",
+                < 14 => "中午好！午休时间，想听哪首歌？",
+                < 18 => "下午好！今天想攻克哪个难点？",
+                < 22 => "晚上好！来一首喜欢的歌放松一下吧。",
+                _ => "这么晚还在练习呀，别忘了休息。"
+            };
         }
 
         public CompanionPreferences Preferences { get; set; }
