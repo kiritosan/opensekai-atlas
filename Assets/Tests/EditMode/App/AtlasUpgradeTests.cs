@@ -14,6 +14,25 @@ namespace OpenSekai.Tests.EditMode
     public sealed class AtlasUpgradeTests
     {
         [Test]
+        public void SlowestPercentUsesMeanFrameTimeAndExpiresOldFrames()
+        {
+            var tail = new OpenSekai.Diagnostics.FrameTail();
+            tail.Add(40);
+            tail.Add(60);
+            for (int i = 0; i < 198; i++) tail.Add(10);
+            tail.Summarize(40);
+            Assert.That(tail.Slow, Is.EqualTo(2));
+            Assert.That(tail.Low, Is.EqualTo(20));
+            for (int i = 0; i < 5000; i++) tail.Add(10);
+            tail.Summarize(25);
+            Assert.That(tail.Count, Is.EqualTo(1000));
+            Assert.That(tail.Low, Is.EqualTo(100));
+            Assert.That(tail.Slow, Is.Zero);
+            tail.Reset();
+            Assert.That(tail.Count, Is.Zero);
+        }
+
+        [Test]
         public void ExpressionBlendsFromTheMotionAndRejectsDuplicateParameters()
         {
             string json = @"{'FadeInTime':0.4,'Parameters':[

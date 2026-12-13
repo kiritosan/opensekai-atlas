@@ -674,7 +674,9 @@ namespace OpenSekai.App.UI
         private void BuildDeveloperPage(RectTransform content, RectTransform root)
         {
             _developerContent = content;
-            _developerSection = _rows.AddSection(content, "诊断", 5, 0f, RightColumn, 0f);
+            _developerSection = _rows.AddSection(content, "诊断", 6, 0f, RightColumn, 0f);
+            _rows.AddSwitch(_developerSection, "性能面板",
+                () => PerformanceHud.PanelEnabled, value => PerformanceHud.PanelEnabled = value);
             _rows.AddSwitch(_developerSection, "帧耗时日志",
                 () => LongFrameLog.Enabled,
                 value => LongFrameLog.Enabled = value);
@@ -888,7 +890,7 @@ namespace OpenSekai.App.UI
         {
             bool enabled = LiveTrace.Enabled;
             _traceLink.SetActive(enabled);
-            int rows = enabled ? 5 : 4;
+            int rows = enabled ? 6 : 5;
             _developerSection.SetVisibleRowCount(rows);
 
             float top = LibrarySettingRows.SectionHeight(rows) + LibraryTheme.Layout.SECTION_GAP;

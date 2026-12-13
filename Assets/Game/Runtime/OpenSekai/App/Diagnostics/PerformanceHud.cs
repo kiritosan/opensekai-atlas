@@ -25,7 +25,23 @@ namespace OpenSekai.Diagnostics
         private const float LOG_INTERVAL_SECONDS = 2f;
         private const string ENABLED_PREF_KEY = "diagnostics.performance_hud.enabled";
 
+        private const string PANEL_KEY = "diagnostics.player_panel.enabled";
         private static PerformanceHud _instance;
+        private bool _trace;
+        private GUIStyle _style;
+        private string _display;
+        private readonly FrameTail _tail = new();
+
+        public static bool PanelEnabled
+        {
+            get => PlayerPrefs.GetInt(PANEL_KEY, 0) != 0;
+            set
+            {
+                PlayerPrefs.SetInt(PANEL_KEY, value ? 1 : 0);
+                PlayerPrefs.Save();
+                if (_instance != null) _instance.RefreshVisibility();
+            }
+        }
 
         public static bool Enabled
         {
@@ -77,7 +93,11 @@ namespace OpenSekai.Diagnostics
 
         private void Awake() => LiveTrace.EnabledChanged += OnTestModeChanged;
 
-        private void RefreshVisibility() => enabled = LiveTrace.Enabled && Enabled;
+        private void RefreshVisibility()
+        {
+            _trace = LiveTrace.Enabled && Enabled;
+            enabled = _trace || PanelEnabled;
+        }
 
         private void OnTestModeChanged(bool enabled) => RefreshVisibility();
 
@@ -97,11 +117,14 @@ namespace OpenSekai.Diagnostics
             _warmedUp = false;
             _windowStartTime = Time.unscaledTime;
             _logStartTime = Time.unscaledTime;
-            LogDeviceInfo();
+            _tail.Reset();
+            _display = "FPS  ...";
+            if (_trace) LogDeviceInfo();
         }
 
-        private void OnDisable()
+        private void OnApplicationPause(bool paused)
         {
+            if (!paused && isActiveAndEnabled) OnEnable();
         }
 
         private void LogDeviceInfo()
@@ -125,7 +148,7 @@ namespace OpenSekai.Diagnostics
 
         private void Update()
         {
-            if (_liveController == null && Time.unscaledTime >= _nextControllerSearch)
+            if (_trace && _liveController == null && Time.unscaledTime >= _nextControllerSearch)
             {
                 _liveController = UnityEngine.Object.FindFirstObjectByType<BaseLiveController>();
                 _nextControllerSearch = Time.unscaledTime + 0.5f;
@@ -144,6 +167,7 @@ namespace OpenSekai.Diagnostics
             }
             _samples[_sampleCount++] = ms;
 
+            if (_warmedUp) _tail.Add(ms);
             if (ms > _liveWorstMs)
             {
                 _liveWorstMs = ms;
@@ -156,7 +180,7 @@ namespace OpenSekai.Diagnostics
                 _windowStartTime = now;
             }
 
-            if (now - _logStartTime >= LOG_INTERVAL_SECONDS)
+            if (_trace && now - _logStartTime >= LOG_INTERVAL_SECONDS)
             {
                 LogWindow();
                 _logStartTime = now;
@@ -170,9 +194,8 @@ namespace OpenSekai.Diagnostics
                 return;
             }
 
-            var copy = new float[_sampleCount];
-            Array.Copy(_samples, copy, _sampleCount);
-            Array.Sort(copy);
+            var copy = _samples;
+            Array.Sort(copy, 0, _sampleCount);
 
             if (!_warmedUp)
             {
@@ -196,6 +219,11 @@ namespace OpenSekai.Diagnostics
                 sum += copy[i];
             }
             _lastAvgMs = sum / _sampleCount;
+            _tail.Summarize(LongFrameLog.ResolveThresholdMs());
+            long memory = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024 * 1024);
+            _display = $"FPS {_lastFps:F0}    AVG {_lastAvgMs:F1} ms    1% LOW {_tail.Low:F0} FPS" +
+                $"\nP95 {_lastP95:F1} ms    MAX {_lastWorstMs:F1} ms    Unity {memory} MiB" +
+                $"\nSLOW {_tail.Slow} / {_tail.Count}    >= {_tail.Threshold:F1} ms    {_tail.Seconds:F1} s";
 
             _sampleCount = 0;
             _liveWorstMs = 0f;
@@ -220,19 +248,20 @@ namespace OpenSekai.Diagnostics
 
         private void OnGUI()
         {
-            var style = new GUIStyle(GUI.skin.label)
-            {
-                fontSize = Mathf.Max(24, Screen.height / 32),
-                alignment = TextAnchor.UpperLeft
-            };
-            style.normal.textColor = Color.white;
-
-            string text = "FPS " + _lastFps.ToString("F0")
-                + "  worst " + _lastWorstMs.ToString("F1") + "ms"
-                + "\n" + Screen.width + "x" + Screen.height
-                + "\nTick " + CurrentTick();
-
-            GUI.Label(new Rect(24f, 24f, Screen.width - 48f, Screen.height * 0.25f), text, style);
+            if (Event.current.type != EventType.Repaint) return;
+            _style ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft };
+            _style.fontSize = Mathf.Clamp(Screen.height / 44, 13, Mathf.Max(13, Screen.width / 27));
+            _style.normal.textColor = Color.white;
+            var safe = Screen.safeArea;
+            var rect = new Rect(safe.xMin + 12, Screen.height - safe.yMax + 10,
+                Mathf.Min(safe.width - 24, _style.fontSize * 25), _style.fontSize * (_trace ? 5.6f : 4.4f));
+            var previous = GUI.color;
+            GUI.color = new Color(0, 0, 0, .72f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            rect.x += 6;
+            GUI.Label(rect, _trace ? _display + $"\n{Screen.width}x{Screen.height}   Tick " + CurrentTick() : _display, _style);
+            GUI.color = previous;
         }
 
         private string CurrentTick()

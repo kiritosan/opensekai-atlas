@@ -14,9 +14,13 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(hud, Is.Not.Null);
             bool trace = LiveTrace.Enabled;
             bool preference = PerformanceHud.Enabled;
+            bool panel = PerformanceHud.PanelEnabled;
             try
             {
                 LiveTrace.Enabled = false;
+                PerformanceHud.PanelEnabled = true;
+                Assert.That(hud.isActiveAndEnabled, Is.True);
+                PerformanceHud.PanelEnabled = false;
                 PerformanceHud.Enabled = true;
                 Assert.That(hud.gameObject.activeInHierarchy, Is.True, "even a never-shown HUD must receive OnDestroy");
                 Assert.That(hud.isActiveAndEnabled, Is.False);
@@ -27,6 +31,7 @@ namespace OpenSekai.Tests.PlayMode
             }
             finally
             {
+                PerformanceHud.PanelEnabled = panel;
                 PerformanceHud.Enabled = preference;
                 LiveTrace.Enabled = trace;
             }
