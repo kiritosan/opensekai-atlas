@@ -29,7 +29,9 @@ namespace OpenSekai.MaterialPacks
             }
             return Motions.All(item => MaterialHudSlots.IsCompanion("hud.companion." + item.Key)
                 && item.Value != null && IsMotion(item.Value.Entry) && IsMotion(item.Value.Loop)
-                && (item.Value.Entry != null || item.Value.Loop != null));
+                && (item.Value.Expression == null || item.Value.Expression.EndsWith(".exp3.json", StringComparison.OrdinalIgnoreCase)
+                    && Files.ContainsKey(item.Value.Expression))
+                && (item.Value.Entry != null || item.Value.Loop != null || item.Value.Expression != null));
         }
 
         private static readonly string[] _extensions =
@@ -49,5 +51,6 @@ namespace OpenSekai.MaterialPacks
     {
         public string Entry { get; set; }
         public string Loop { get; set; }
+        public string Expression { get; set; }
     }
 }

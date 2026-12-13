@@ -52,6 +52,13 @@ namespace OpenSekai.LocalLive2D
                 model.transform.SetParent(root.transform, false);
                 assets.Add(model.Moc);
                 player.Model = model;
+                foreach (var item in spec.Motions)
+                {
+                    if (item.Value.Expression == null) continue;
+                    var pose = (LiveCompanionPose)Enum.Parse(typeof(LiveCompanionPose), item.Key, true);
+                    var json = (string)ReadAsset(typeof(string), ROOT + item.Value.Expression);
+                    player.BindExpression(pose, MaterialCompanionExpression.Decode(json));
+                }
                 player.Controller = model.GetComponent<CubismRenderController>();
                 if (player.Controller == null) throw new InvalidDataException("Cubism 模型缺少渲染组件：" + spec.File);
                 if (model.TryGetComponent<Animator>(out var animator)) animator.enabled = false;

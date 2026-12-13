@@ -53,9 +53,12 @@ class StudioTests(unittest.TestCase):
         (self.root / "role.moc3").write_bytes(b"MOC3")
         motion = self.root / "hello.motion3.json"
         motion.write_text("{}")
-        self.project.update({"model": str(model), "hello.entry": str(motion)})
+        face = self.root / "face.exp3.json"
+        face.write_text(json.dumps({"Parameters": [{"Id": "Smile", "Value": 1, "Blend": "Add"}]}))
+        self.project.update({"model": str(model), "hello.entry": str(motion), "hello.expression": str(face)})
         spec = build(self.project, self.out)["groups"][0]["extensions"]["opensekai.companionModel"]
         self.assertIn(spec["motions"]["hello"]["entry"], spec["files"])
+        self.assertIn(spec["motions"]["hello"]["expression"], spec["files"])
         refs["Moc"] = "../other.moc3"
         model.write_text(json.dumps(dict(FileReferences=refs)))
         with self.assertRaises(ValueError):

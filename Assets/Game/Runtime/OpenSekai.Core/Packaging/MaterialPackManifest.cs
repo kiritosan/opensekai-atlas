@@ -252,11 +252,12 @@ namespace OpenSekai.MaterialPacks
                 foreach (var pose in motions.Properties())
                 {
                     if (pose.Value is not JObject motion) throw Error(pose, "需要进入或循环动作");
-                    Fields(motion, "entry", "loop");
+                    Fields(motion, "entry", "loop", "expression");
                     asset.Motions.Add(pose.Name, new MaterialCompanionMotion
                     {
                         Entry = motion["entry"] == null ? null : Required(motion, "entry"),
-                        Loop = motion["loop"] == null ? null : Required(motion, "loop")
+                        Loop = motion["loop"] == null ? null : Required(motion, "loop"),
+                        Expression = motion["expression"] == null ? null : Required(motion, "expression")
                     });
                 }
             }

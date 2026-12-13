@@ -5,6 +5,7 @@ using NUnit.Framework;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.App.UI;
+using OpenSekai.MaterialPacks;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
 
@@ -12,6 +13,24 @@ namespace OpenSekai.Tests.EditMode
 {
     public sealed class AtlasUpgradeTests
     {
+        [Test]
+        public void ExpressionBlendsFromTheMotionAndRejectsDuplicateParameters()
+        {
+            string json = @"{'FadeInTime':0.4,'Parameters':[
+                {'Id':'mouth','Value':0.5},
+                {'Id':'brow','Value':2,'Blend':'Multiply'},
+                {'Id':'eye','Value':0,'Blend':'Overwrite'}]}";
+            var expression = MaterialCompanionExpression.Decode(json);
+            Assert.That(expression.FadeIn, Is.EqualTo(.4f));
+            var p = expression.Parameters;
+            Assert.That(p[0].Apply(.4f, .5f, 0, 1), Is.EqualTo(.65f).Within(.0001f));
+            Assert.That(p[0].Apply(.9f, 1, 0, 1), Is.EqualTo(1));
+            Assert.That(p[1].Apply(.3f, 1, 0, 1), Is.EqualTo(.6f));
+            Assert.That(p[2].Apply(.5f, .5f, 0, 1), Is.EqualTo(.25f));
+            Assert.Throws<InvalidDataException>(() => MaterialCompanionExpression.Decode(json.Replace("eye", "mouth")));
+            Assert.Throws<InvalidDataException>(() => MaterialCompanionExpression.Decode(json.Replace("Multiply", "Other")));
+        }
+
         [Test]
         public void ResultReactionsPrioritizeAwardsAndSeparateRepeatedFailures()
         {

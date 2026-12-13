@@ -75,7 +75,7 @@ def build(project, out):
     if voices:
         groups.append({"id": "voices", "category": "audio", "slots": voices})
         model["voiceGroup"] = "voices"
-    motion_keys = [(p, phase) for p in POSES for phase in ("entry", "loop") if project.get(p + "." + phase)]
+    motion_keys = [(p, phase) for p in POSES for phase in ("entry", "loop", "expression") if project.get(p + "." + phase)]
     if path := project.get("model"):
         root = Path(path).resolve().parent
         main = add("model/role.model3.json", path, ".model3.json")
@@ -93,7 +93,19 @@ def build(project, out):
             add("model/" + name, src, suffix)
         motions = {}
         for pose, phase in motion_keys:
-            clip = add(f"motion/{pose}-{phase}.motion3.json", project[pose + "." + phase], ".motion3.json")
+            suffix = ".exp3.json" if phase == "expression" else ".motion3.json"
+            clip = add(f"motion/{pose}-{phase}{suffix}", project[pose + "." + phase], suffix)
+            if phase == "expression":
+                params = json.loads(files[clip].decode("utf-8-sig")).get("Parameters")
+                require(isinstance(params, list) and len(params) <= 1024, "需要有效的表情参数列表")
+                seen = set()
+                for item in params:
+                    value = item.get("Value")
+                    name = item.get("Id")
+                    require(isinstance(name, str) and name.strip() and name not in seen
+                            and item.get("Blend", "Add") in ("Add", "Multiply", "Overwrite")
+                            and type(value) in (float, int) and math.isfinite(value), "表情参数无效")
+                    seen.add(name)
             motions.setdefault(pose, {})[phase] = clip
         deps = [name for name in files if name.startswith(("model/", "motion/"))]
         require(len(deps) <= 64, "模型及动作合计最多 64 个文件")
@@ -128,13 +140,13 @@ def studio():
     pack_id, version = tk.StringVar(value="my.companion"), tk.StringVar(value="1")
     pose, voice = tk.StringVar(value="待机"), tk.StringVar(value="鼓励一")
     preview = ttk.Label(body, text="选择一张待机 PNG", anchor="center", width=32)
-    preview.grid(row=0, column=0, rowspan=9, sticky="nsew", padx=(0, 18))
+    preview.grid(row=0, column=0, rowspan=10, sticky="nsew", padx=(0, 18))
     fields = ttk.Frame(body)
     fields.grid(row=0, column=1, sticky="ew")
     for column, (name, var, width) in enumerate([("资源包 ID", pack_id, 26), ("版本", version, 9)]):
         ttk.Label(fields, text=name).grid(row=0, column=column * 2)
         ttk.Entry(fields, textvariable=var, width=width).grid(row=0, column=column * 2 + 1, padx=6)
-    for row, name, mapping, var in [(2, "当前姿态", POSES, pose), (6, "当前语音", VOICES, voice)]:
+    for row, name, mapping, var in [(2, "当前姿态", POSES, pose), (7, "当前语音", VOICES, voice)]:
         box = ttk.LabelFrame(body, text=name, padding=4)
         box.grid(row=row, column=1, sticky="ew")
         menu = ttk.Combobox(box, textvariable=var, values=list(mapping.values()), state="readonly")
@@ -173,7 +185,7 @@ def studio():
 
     for row, title, ext, suffix in [(1, "选择模型", "model", "model3.json"), (3, "姿态图片", "png", "png"),
                                     (4, "进入动作", "entry", "motion3.json"), (5, "循环动作", "loop", "motion3.json"),
-                                    (7, "语音文件", "wav", "wav")]:
+                                    (6, "表情文件", "expression", "exp3.json"), (8, "语音文件", "wav", "wav")]:
         bar = ttk.Frame(body, padding=4)
         bar.grid(row=row, column=1, sticky="ew")
         ttk.Button(bar, text=title, command=lambda e=ext, s=suffix: choose(e, s)).pack(side="left")
@@ -212,10 +224,10 @@ def studio():
             messagebox.showerror(action, str(err))
 
     footer = ttk.Frame(body)
-    footer.grid(row=9, column=0, columnspan=2, pady=12)
+    footer.grid(row=10, column=0, columnspan=2, pady=12)
     for action in ("试听", "打开工程", "保存工程", "导出 ZIP"):
         ttk.Button(footer, text=action, command=lambda a=action: run(a)).pack(side="left", padx=6)
-    ttk.Label(body, text="姿态图即时预览  ·  仅待机 PNG 必填  ·  Live2D 动作请在游戏内检查").grid(row=10, columnspan=2)
+    ttk.Label(body, text="姿态图即时预览  ·  仅待机 PNG 必填  ·  Live2D 动作请在游戏内检查").grid(row=11, columnspan=2)
     refresh()
     app.mainloop()
 

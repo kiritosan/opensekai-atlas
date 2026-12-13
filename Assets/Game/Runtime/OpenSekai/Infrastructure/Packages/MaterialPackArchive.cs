@@ -198,6 +198,8 @@ namespace OpenSekai.Infrastructure.Packages
         private static void InspectCompanion(string stage, MaterialCompanionAsset asset,
             IReadOnlyDictionary<string, (string hash, int width, int height)> images)
         {
+            foreach (var path in asset.Motions.Values.Select(m => m.Expression).Where(p => p != null).Distinct())
+                MaterialCompanionExpression.Decode(_utf8.GetString(File.ReadAllBytes(Path.Combine(stage, path))).TrimStart('\uFEFF'));
             JObject model;
             try { model = JObject.Parse(_utf8.GetString(File.ReadAllBytes(Path.Combine(stage, asset.File))).TrimStart('\uFEFF')); }
             catch (Newtonsoft.Json.JsonException e) { throw new InvalidDataException("无效的 Cubism 模型清单：" + asset.File, e); }

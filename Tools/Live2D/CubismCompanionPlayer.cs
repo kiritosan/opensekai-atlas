@@ -5,6 +5,7 @@ using Live2D.Cubism.Core;
 using Live2D.Cubism.Rendering;
 using Live2D.Cubism.Rendering.URP;
 using Sekai.Live;
+using OpenSekai.MaterialPacks;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -19,6 +20,31 @@ namespace OpenSekai.LocalLive2D
         public AnimationClip[] Entry;
         public AnimationClip[] Loop;
         public Vector2 ModelFramingSize;
+
+        private sealed class Binding
+        {
+            internal CubismParameter Target { get; set; }
+            internal MaterialCompanionExpression.Parameter Modifier { get; set; }
+            internal float Basis { get; set; }
+        }
+
+        private readonly Dictionary<LiveCompanionPose, (float Fade, Binding[] Bindings)> _expressions = new();
+        private Binding[] _applied;
+
+        internal void BindExpression(LiveCompanionPose pose, MaterialCompanionExpression expression)
+        {
+            var bindings = new List<Binding>();
+            foreach (var modifier in expression.Parameters)
+            {
+                foreach (var parameter in Model.Parameters)
+                {
+                    if (parameter.Id != modifier.Id) continue;
+                    bindings.Add(new Binding { Target = parameter, Modifier = modifier });
+                    break;
+                }
+            }
+            _expressions[pose] = (expression.FadeIn, bindings.ToArray());
+        }
 
         private Camera _camera;
         private bool _foreground;
@@ -84,6 +110,12 @@ namespace OpenSekai.LocalLive2D
 
         public override void Sample(LiveCompanionPose pose, float elapsed, float alpha, bool entered)
         {
+            // Restore the sampled base even when the clip is paused or has no curve for this parameter.
+            if (_applied != null)
+            {
+                foreach (var binding in _applied) binding.Target.Value = binding.Basis;
+                _applied = null;
+            }
             var intro = Entry[(int)pose];
             var hold = Loop[(int)pose];
             var clip = intro;
@@ -111,6 +143,17 @@ namespace OpenSekai.LocalLive2D
             else if (_lastAlpha != alpha)
             {
                 Controller.Opacity = _modelAlpha * alpha;
+            }
+            if (_expressions.TryGetValue(pose, out var expression))
+            {
+                float weight = expression.Fade <= 0 ? 1f : Mathf.Clamp01(elapsed / expression.Fade);
+                _applied = expression.Bindings;
+                foreach (var binding in _applied)
+                {
+                    var target = binding.Target;
+                    binding.Basis = target.Value;
+                    target.Value = binding.Modifier.Apply(binding.Basis, weight, target.MinimumValue, target.MaximumValue);
+                }
             }
             _lastAlpha = alpha;
         }
