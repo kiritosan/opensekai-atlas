@@ -1,4 +1,8 @@
+using System;
 using System.Collections.Generic;
+using Newtonsoft.Json;
+using OpenSekai.App.Library;
+using UnityEngine;
 using System.Linq;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
@@ -10,8 +14,18 @@ namespace OpenSekai.App.UI
     internal sealed partial class AtlasModesPanel
     {
         private readonly TrainingRadar _radar;
-        private bool _showRadar;
-        private bool _mastered;
+        private TrainingGoal _goal;
+        private TrainingRecommendations _recommendations;
+        private bool ShowTrainingSearch => _goal != TrainingGoal.Radar && _goal != TrainingGoal.Daily;
+        private const string DAILY_KEY = "atlas.daily-training.v1";
+
+        private sealed class TodayPlan
+        {
+            public DateTime Day { get; set; }
+            public List<TrainingRecommendations.TaskItem> Tasks { get; set; }
+        }
+
+        private TodayPlan _plan;
 
         internal void OpenTraining(IReadOnlyList<SongPackageItem> items, string message)
         {
@@ -20,22 +34,43 @@ namespace OpenSekai.App.UI
             _message.text = message;
         }
 
-        private void ChangeTraining(bool radar, bool mastered)
+        private void ChangeTraining(TrainingGoal goal)
         {
-            _showRadar = radar;
-            _mastered = mastered;
+            _goal = goal;
             _page = 0;
             _message.text = "";
             Refresh();
+            EnsureIndex();
         }
 
         private void BindTraining()
         {
             var log = TrainingJournal.Progress;
-            _commands[0].Bind("错题本", () => ChangeTraining(false, false), !_showRadar && !_mastered);
-            _commands[1].Bind("已掌握", () => ChangeTraining(false, true), !_showRadar && _mastered);
-            _commands[2].Bind("能力雷达", () => ChangeTraining(true, false), _showRadar);
-            if (_showRadar)
+            _commands[0].Bind("错题本", () => ChangeTraining(TrainingGoal.Notebook), _goal == TrainingGoal.Notebook);
+            _commands[1].Bind("已掌握", () => ChangeTraining(TrainingGoal.Mastered), _goal == TrainingGoal.Mastered);
+            _commands[2].Bind("能力雷达", () => ChangeTraining(TrainingGoal.Radar), _goal == TrainingGoal.Radar);
+            _commands[3].Bind("今日训练", () => ChangeTraining(TrainingGoal.Daily), _goal == TrainingGoal.Daily);
+            var next = _goal switch
+            {
+                TrainingGoal.Fc => TrainingGoal.Ap,
+                TrainingGoal.Ap => TrainingGoal.Ranking,
+                _ => TrainingGoal.Fc
+            };
+            _commands[4].Bind(next == TrainingGoal.Ap ? "切换至 AP" : next == TrainingGoal.Ranking ? "切换至 B30" : "冲分 · FC",
+                () => ChangeTraining(next));
+            if (_goal >= TrainingGoal.Daily)
+            {
+                try
+                {
+                    _recommendations ??= new TrainingRecommendations(_items,
+                        PlayerProfileStore.Local.ReadHistory(0, int.MaxValue).Records, CustomMusicScorePlayHistoryStorage.ReadBest30());
+                    if (_goal == TrainingGoal.Daily) BindDaily(log);
+                    else BindTargets();
+                }
+                catch (Exception error) { _info.text = "暂时无法生成推荐"; ShowError(error); }
+                return;
+            }
+            if (_goal == TrainingGoal.Radar)
             {
                 _info.text = $"最近 {log.Recent.Count} 局的 Perfect 率  ·  每项至少需要 20 个判定点";
                 _radar.Show(log);
@@ -44,7 +79,7 @@ namespace OpenSekai.App.UI
 
             var installed = _items.Where(DanLibrarySong.IsCandidate).Where(Matches)
                 .GroupBy(item => item.ScoreKey).ToDictionary(group => group.Key, group => group.First());
-            var rows = log.Problems().Where(row => row.Latest.Mastered == _mastered && installed.ContainsKey(row.Chart)).ToArray();
+            var rows = log.Problems().Where(row => row.Latest.Mastered == (_goal == TrainingGoal.Mastered) && installed.ContainsKey(row.Chart)).ToArray();
             _info.text = rows.Length > 0
                 ? $"最近 {log.Recent.Count} 局  ·  {rows.Length} 个片段  ·  0.8 倍速起练，达成率 ≥ 95% 且不断连，原速连续 3 遍即掌握"
                 : log.Recent.Count == 0 ? "用原生引擎完成一局普通手动演奏后，这里会收录掉分最多的三个片段。"
@@ -62,6 +97,79 @@ namespace OpenSekai.App.UI
                         LibraryModes.Clip(problem.Start, problem.End + .6, PracticeForm.ReadSequence("原速复习", "1x"), true))),
                     "打全曲", () => Launch((token, status) => StartChart(item, token, status)));
             }
+        }
+
+        private void BindTargets()
+        {
+            var targets = _recommendations.Targets(_goal).Where(c => Matches(c.Item)).ToArray();
+            string description = _goal switch
+            {
+                TrainingGoal.Fc => "冲 FC  ·  尚未全连，最少仅 1–3 个断连判定",
+                TrainingGoal.Ap => "冲 AP  ·  已全连，最好仅 1–10 个 Great",
+                _ => "冲 Best 30  ·  按已核验 Ranked 谱面取得 AP 时的理论增量排序"
+            };
+            _info.text = description + $"  ·  {targets.Length} 张";
+            BindPages(targets.Length);
+            for (int i = 0; i < PAGE_ROWS && _page * PAGE_ROWS + i < targets.Length; i++)
+            {
+                var target = targets[_page * PAGE_ROWS + i];
+                var item = target.Item;
+                string gap = _goal switch
+                {
+                    TrainingGoal.Fc => $"最少 {target.Breaks} 个断连判定",
+                    TrainingGoal.Ap => $"最少 {target.Greats} 个 Great",
+                    _ => $"AP 可提升至多 {target.Potential} 点"
+                };
+                string best = target.Best > 0 ? $"最高 {target.Best:N0}" : "暂无通关成绩";
+                _rows[i].Bind(LibraryModel.BuildTitle(item), $"Lv.{target.Level}  ·  {best}  ·  {gap}",
+                    "挑战", () => Launch((token, status) => StartChart(item, token, status)), null, null);
+            }
+        }
+
+        private void BindDaily(TrainingProgress log)
+        {
+            var today = AtlasFootprintView.GameToday;
+            var items = _items.Where(DanLibrarySong.IsCandidate).GroupBy(i => i.ScoreKey)
+                .ToDictionary(group => group.Key, group => group.First());
+            if (_plan == null)
+            {
+                try { _plan = JsonConvert.DeserializeObject<TodayPlan>(PlayerPrefs.GetString(DAILY_KEY)); }
+                catch (JsonException) { _plan = null; }
+            }
+            if (_plan?.Day != today || _plan.Tasks == null || _plan.Tasks.Count is < 1 or > PAGE_ROWS
+                || _plan.Tasks.Any(t => t?.Chart == null || !items.ContainsKey(t.Chart)))
+            {
+                if (!_indexed) { _plan = null; _info.text = "正在分析曲库并安排今日训练…"; return; }
+                _plan = new TodayPlan { Day = today, Tasks = _recommendations.Daily(log, _charts, today) };
+                SavePlan();
+            }
+            int count = _plan.Tasks.Count;
+            _info.text = count == 0 ? "请先安装可游玩的曲包。" :
+                $"今日训练  ·  已完成 {_plan.Tasks.Count(t => t.Done)} / {count}  ·  练完请标记完成，每天凌晨 4 点更新";
+            for (int i = 0; i < count; i++)
+            {
+                var task = _plan.Tasks[i];
+                var item = items[task.Chart];
+                bool clip = task.To > task.From;
+                string pattern = task.Label == "专项" && (uint)task.Pattern < _patternNames.Length ? _patternNames[task.Pattern] + "  ·  " : "";
+                string details = clip ? pattern + PracticeForm.Range(task.From, task.To) + "  ·  0.8x → 1x 循环" : "完整演奏";
+                _rows[i].Bind(task.Label + "  ·  " + LibraryModel.BuildTitle(item),
+                    $"Lv.{item.Entry.Manifest.playLevel}  ·  {details}", clip ? "练片段" : "开打",
+                    () => Launch((token, status) => StartChart(item, token, status,
+                        clip ? LibraryModes.Clip(task.From, task.To, SegmentTemplate(task.Label), true) : null)),
+                    task.Done ? "撤销完成" : "标记完成", () =>
+                    {
+                        if (today == AtlasFootprintView.GameToday) { task.Done = !task.Done; SavePlan(); }
+                        Refresh();
+                        EnsureIndex();
+                    });
+            }
+        }
+
+        private void SavePlan()
+        {
+            PlayerPrefs.SetString(DAILY_KEY, JsonConvert.SerializeObject(_plan));
+            PlayerPrefs.Save();
         }
 
         private void Train(SongPackageItem item, TrainingProgress.Problem problem)

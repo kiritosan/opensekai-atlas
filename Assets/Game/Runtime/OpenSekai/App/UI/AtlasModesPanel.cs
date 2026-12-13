@@ -27,7 +27,7 @@ namespace OpenSekai.App.UI
         private const int FOOTPRINT = 3;
         private const int TRAINING = 4;
         private const int PAGE_ROWS = 4;
-        private static readonly string[] _patternNames = { "最密片段", "三键以上同押", "长条接划", "后段爆发" };
+        private static readonly string[] _patternNames = { "最密片段", "三键以上同押", "长条接划", "后段爆发", "纵连", "高速交互", "大跨度", "持续耐力", "左侧密集", "右侧密集", "多指占用", "尾杀" };
 
         private readonly RectTransform _root;
         private readonly HomePageTabs _tabs;
@@ -37,7 +37,7 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _message;
         private readonly Button _previous;
         private readonly Button _next;
-        private readonly AtlasAction[] _commands = new AtlasAction[4];
+        private readonly AtlasAction[] _commands = new AtlasAction[5];
         private readonly AtlasRow[] _rows = new AtlasRow[PAGE_ROWS];
         private readonly AtlasRow[] _revisitRows = new AtlasRow[2];
         private readonly AtlasFootprintView _footprints;
@@ -138,15 +138,18 @@ namespace OpenSekai.App.UI
             _scan = null;
             _charts = Array.Empty<AtlasChart>();
             _calendar = null;
+            _recommendations = null;
+            _plan = null;
+            _indexed = false;
             if (_tab == GHOST) LoadGhosts().Forget();
             else Refresh();
-            _indexed = false;
             EnsureIndex();
         }
 
         private void EnsureIndex()
         {
-            if (!_indexed && _scan == null && _tab == PATTERNS) Scan().Forget();
+            if (!_indexed && _scan == null && (_tab == PATTERNS ||
+                (_tab == TRAINING && _goal == TrainingGoal.Daily && _plan == null))) Scan().Forget();
         }
 
         private async UniTask Scan()
@@ -203,7 +206,7 @@ namespace OpenSekai.App.UI
             if (_tab != FOOTPRINT) _footprints.Hide();
             _previous.gameObject.SetActive(false);
             _next.gameObject.SetActive(false);
-            _search.gameObject.SetActive(_tab == GHOST || (_tab == TRAINING && !_showRadar) || (_tab == PATTERNS && !_specialty.HasValue));
+            _search.gameObject.SetActive(_tab == GHOST || (_tab == TRAINING && ShowTrainingSearch) || (_tab == PATTERNS && !_specialty.HasValue));
             switch (_tab)
             {
                 case EXPEDITION: BindExpedition(); break;
@@ -372,10 +375,17 @@ namespace OpenSekai.App.UI
 
         private void BindPatternButtons()
         {
-            for (int i = 0; i < _patternNames.Length; i++)
+            int offset = (int)_pattern / 4 * 4;
+            _commands[4].Bind(offset == 0 ? "进阶手法" : offset == 4 ? "分区与尾杀" : "基础手法", () =>
             {
-                ChartPattern filter = (ChartPattern)i;
-                _commands[i].Bind(_patternNames[i], () =>
+                _pattern = (ChartPattern)((offset + 4) % _patternNames.Length);
+                _page = 0;
+                Refresh();
+            });
+            for (int i = 0; i < 4; i++)
+            {
+                ChartPattern filter = (ChartPattern)(offset + i);
+                _commands[i].Bind(_patternNames[offset + i], () =>
                 {
                     _pattern = filter;
                     _page = 0;
@@ -404,7 +414,7 @@ namespace OpenSekai.App.UI
                 var range = stats.PracticeClip(_pattern).Value;
                 string name = _patternNames[(int)_pattern];
                 string summary = $"Lv.{chart.Item.Entry.Manifest.playLevel}  ·  {PracticeForm.Range(range.Start, range.End)}"
-                    + $"  ·  8 秒峰值 {stats.Rank(_pattern):0}";
+                    + (_pattern is >= ChartPattern.Jacks and <= ChartPattern.Endurance ? $"  ·  连续 {stats.Rank(_pattern):0} 键" : $"  ·  8 秒峰值 {stats.Rank(_pattern):0}");
                 _rows[row].Bind(LibraryModel.BuildTitle(chart.Item), summary, "试听", () => _preview(chart.Item,
                     range.Start + chart.AudioOffset, range.End + chart.AudioOffset), "练这段",
                     () => PracticeSegment(chart, range, name), "存剪辑", () => SaveSegment(chart, range, name));

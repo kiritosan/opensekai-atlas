@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 using OpenSekai.Shared.Scoring;
 
@@ -6,6 +7,35 @@ namespace OpenSekai.Tests.Core
 {
     public sealed class AtlasModesTests
     {
+        [Test]
+        public void SinglePressChainsStopAtChordsAndKeepTheirOwnRanges()
+        {
+            var notes = new[] { (1d, 1d), (1.1, 1d), (1.2, 1d), (1.3, 1d), (1.4, 1d), (1.4, 9d),
+                (30d, 1d), (30.1, 9d), (30.2, 1d), (30.3, 9d), (30.4, 1d), (30.5, 9d) };
+            var times = notes.Select(n => n.Item1);
+            var result = ChartPatterns.Analyze(times, times, 0, positions: notes);
+            Assert.That(result.Rank(ChartPattern.Jacks), Is.EqualTo(4));
+            Assert.That(result.Rank(ChartPattern.Alternating), Is.EqualTo(6));
+            Assert.That(result.PracticeClip(ChartPattern.Wide)?.Start, Is.EqualTo(30));
+            Assert.That(result.PracticeClip(ChartPattern.Endurance), Is.Null);
+        }
+
+        [Test]
+        public void SideDensityEnduranceAndOccupiedHandsProtectHoldHeads()
+        {
+            var notes = Enumerable.Range(0, 60).Select(i => (10 + i * .15, 2d)).ToArray();
+            var times = notes.Select(n => n.Item1);
+            var result = ChartPatterns.Analyze(times, times, 0, new[] { (5d, 11d), (8d, 12d) }, positions: notes);
+            Assert.That(result.Rank(ChartPattern.Endurance), Is.EqualTo(60));
+            Assert.That(result.PracticeClip(ChartPattern.Left)?.Start, Is.EqualTo(5));
+            Assert.That(result.PracticeClip(ChartPattern.Right), Is.Null);
+            Assert.That(result.PracticeClip(ChartPattern.Occupied)?.Start, Is.EqualTo(5));
+            Assert.That(result.Rank(ChartPattern.Occupied), Is.EqualTo(7));
+            Assert.That(result.PracticeClip(ChartPattern.Finale), Is.Null);
+            var tail = ChartPatterns.Analyze(Array.Empty<double>(), new[] { 0d, 40, 41, 42, 43, 44, 45, 46, 47 }, 0);
+            Assert.That(tail.PracticeClip(ChartPattern.Finale)?.Start, Is.EqualTo(40));
+        }
+
         [Test]
         public void GhostSamplesShareTheSongClockAndRevealTheOvertake()
         {

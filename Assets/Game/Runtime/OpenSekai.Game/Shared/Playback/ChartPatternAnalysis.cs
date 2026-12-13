@@ -9,7 +9,7 @@ namespace OpenSekai.Shared.Playback
     {
         public static ChartPatterns Measure(MusicScore score)
         {
-            var presses = new List<double>();
+            var presses = new List<(double Time, double Lane)>();
             var judged = new List<double>();
             var seen = new HashSet<NoteBase>();
             var holdFlicks = new List<(double Start, double End)>();
@@ -18,7 +18,7 @@ namespace OpenSekai.Shared.Playback
                 if (root == null) continue;
                 if (root.HasJudgment && !root.IsSkip && (root is NormalNote or FlickNote or FrictionFlickNote
                     || root is LongNote { HeadIsANote: true }))
-                    presses.Add(root.MusicScoreInfo.time);
+                    presses.Add((root.MusicScoreInfo.time, (root.LaneStartF + root.LaneEndF) * .5));
                 if (root is LongNote { HasJudgment: true, TailNote: { HasJudgment: true } tail } hold
                     && tail is (FlickNote or FrictionFlickNote))
                     holdFlicks.Add((hold.MusicScoreInfo.time, tail.MusicScoreInfo.time));
@@ -27,7 +27,7 @@ namespace OpenSekai.Shared.Playback
                         && seen.Add(note))
                         judged.Add(note.MusicScoreInfo.time);
             }
-            return ChartPatterns.Analyze(presses, judged, holdFlicks.Count, HoldRanges(score), holdFlicks);
+            return ChartPatterns.Analyze(presses.ConvertAll(note => note.Time), judged, holdFlicks.Count, HoldRanges(score), holdFlicks, presses);
         }
 
         internal static double StartBeforeHolds(MusicScore score, double start) =>
