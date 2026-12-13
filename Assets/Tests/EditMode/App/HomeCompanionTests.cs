@@ -70,6 +70,29 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void AutomaticQualityIgnoresWarmupAndPausesAndRequiresSustainedSlowFrames()
+        {
+            var perf = new CompanionPerformance();
+            void Window(int fps, int target)
+            {
+                for (int i = 0; i < 2 * fps; i++) perf.Observe(1d / fps, target);
+            }
+            Window(16, 60);
+            Window(16, 60);
+            Window(16, 60);
+            Assert.That(perf.Reduced, Is.False);
+            Window(32, 30);
+            Window(16, 60);
+            perf.Observe(2, 60);
+            Window(16, 60);
+            Window(16, 60);
+            Assert.That(perf.Reduced, Is.False);
+            Window(16, 60);
+            Assert.That(perf.Reduced, Is.True);
+            Assert.That(perf.Fps, Is.EqualTo(16));
+        }
+
+        [Test]
         public void QualityOverrideWinsAndInvalidEventsAreRejected()
         {
             var prefs = new CompanionPreferences();

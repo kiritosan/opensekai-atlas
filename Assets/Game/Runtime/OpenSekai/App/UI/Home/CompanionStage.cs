@@ -67,10 +67,16 @@ namespace OpenSekai.App.UI
             if (_view == null) return false;
             _view.Place(_camera, new Rect(0, 0, size, size));
             if (!_view.Visible) return false;
+            Present(screen);
+            return true;
+        }
+
+        internal void Present(RawImage screen)
+        {
+            if (_screen != null) { _screen.enabled = false; _screen.texture = null; }
             _screen = screen;
             screen.texture = _texture;
             screen.enabled = true;
-            return true;
         }
 
         internal void Tick() => _view?.Draw(Time.unscaledDeltaTime);

@@ -190,6 +190,7 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Where the emblem sits in the header; the splash flies its emblem here.</summary>
+        internal RawImage CompanionDock { get; private set; }
         internal RectTransform BrandSlot { get; private set; }
 
         internal RectTransform Root => _root;
@@ -671,6 +672,12 @@ namespace OpenSekai.App.UI
             float right = LibraryView.AddSettingsButton(header, () => openSettings());
             if (openCompanion != null)
             {
+                CompanionDock = LibraryUi.CreateRect("ResidentCompanion", header).gameObject.AddComponent<RawImage>();
+                CompanionDock.enabled = false;
+                var anchor = new Vector2(1, .5f);
+                LibraryWidgets.Place(CompanionDock.rectTransform, anchor, anchor,
+                    new Vector2(-right - size - 134, 0), new Vector2(116, 116));
+                CompanionDock.gameObject.AddComponent<Button>().onClick.AddListener(() => openCompanion());
                 var buddy = LibraryWidgets.PillButton("Companion", header, "伙伴", () => openCompanion(), 112, size,
                     LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 23);
                 var edge = new Vector2(1, .5f);

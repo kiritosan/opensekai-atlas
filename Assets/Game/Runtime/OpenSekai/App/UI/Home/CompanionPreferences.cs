@@ -16,6 +16,7 @@ namespace OpenSekai.App.UI
             public string Line { get; set; }
         }
 
+        public bool Pinned { get; set; }
         public int Quality { get; set; }
         public Interaction[] Events { get; set; } =
         {

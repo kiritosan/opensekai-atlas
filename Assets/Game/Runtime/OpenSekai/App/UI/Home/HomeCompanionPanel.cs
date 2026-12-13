@@ -21,7 +21,10 @@ namespace OpenSekai.App.UI
         private static readonly string[] _voices = { "静音", "鼓励一", "鼓励二", "安慰", "问候", "指导", "纪念" };
         private static readonly string[] _quality = { "自动", "高清", "轻量" };
         private readonly LibraryModal _modal;
-        private readonly RawImage _screen;
+        private readonly RawImage _screen, _dock;
+        private readonly TextMeshProUGUI _pin, _fps;
+        private CompanionPerformance _performance;
+        private bool _light, _reduced;
         private readonly TextMeshProUGUI _dialogue, _status, _event, _pose, _voice, _tier, _slot, _memories;
         private readonly TMP_InputField _line;
         private CompanionPreferences _preferences;
@@ -65,8 +68,9 @@ namespace OpenSekai.App.UI
         private CompanionPreferences.Interaction Current => _preferences.Events[_index];
         internal bool IsOpen => _modal.IsOpen;
 
-        internal HomeCompanionPanel(Transform parent)
+        internal HomeCompanionPanel(Transform parent, RawImage dock)
         {
+            _dock = dock;
             var root = LibraryUi.CreateRect("CompanionRoom", parent);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(1120, 636), "伙伴", Close, withSubtitle: true);
@@ -119,7 +123,13 @@ namespace OpenSekai.App.UI
             Button("Save", "保存预设", 610, 276, 204, SavePreset);
             Button("Apply", "应用为混搭", 830, 276, 210, ApplyPreset);
             _status = Label("Status", 390, 340, 650, 66, 20);
-            Label("Tip", 390, 410, 650, 40, 18).text = "预设包含资源组合、陪伴设置与互动。动作及声音取决于资源包。";
+            _pin = Button("Pin", "", 390, 405, 204, () =>
+            {
+                _preferences.Pinned = !_preferences.Pinned;
+                Save();
+                _status.text = _preferences.Pinned ? "关闭面板后可在首页顶部看到伙伴" : "关闭面板后隐藏伙伴";
+            }, 48);
+            _fps = Label("Performance", 610, 405, 430, 48, 19);
             _modal.Close();
         }
 
@@ -145,14 +155,29 @@ namespace OpenSekai.App.UI
             return button.GetComponentInChildren<TextMeshProUGUI>();
         }
 
+        internal void ShowResident(CompanionBook book)
+        {
+            if (_load != null) return;
+            _book = book;
+            _preferences = book.Preferences;
+            ShowBond(CompanionBook.DEFAULT);
+            Reload();
+        }
+
         internal void Open()
         {
             _book = PlayerProfileStore.Local.ReadCompanions();
             _preferences = _book.Preferences ?? new CompanionPreferences();
             _index = 0;
-            ShowBond(CompanionBook.DEFAULT);
             _modal.Open();
             Refresh();
+            if (_stage != null)
+            {
+                _stage.Present(_screen);
+                Play(0);
+                return;
+            }
+            ShowBond(CompanionBook.DEFAULT);
             Reload();
         }
 
@@ -180,12 +205,13 @@ namespace OpenSekai.App.UI
                     $"从 {_bond.First:yyyy-MM-dd} 开始，我们已经一起完成 {_bond.Sessions} 局啦！"
             };
             _dialogue.text = string.IsNullOrWhiteSpace(action.Line) ? line : action.Line + (index == 2 ? "  " + feedback : "");
-            _stage?.React(action.Pose, action.Voice);
+            _stage?.React(action.Pose, IsOpen ? action.Voice : 0);
         }
 
         private void Refresh()
         {
             _confirm = false;
+            _pin.text = _preferences.Pinned ? "首页常驻 · 开" : "首页常驻 · 关";
             _event.text = "事件 · " + _events[_index];
             _pose.text = "动作 · " + _poses[(int)Current.Pose];
             _voice.text = "语音 · " + _voices[Current.Voice];
@@ -239,6 +265,7 @@ namespace OpenSekai.App.UI
         {
             Release();
             _load = new CancellationTokenSource();
+            _fps.text = "等待采样";
             _status.text = "正在准备伙伴…";
             Play(0);
             Load(_load.Token, message).Forget();
@@ -256,12 +283,12 @@ namespace OpenSekai.App.UI
                 var source = store.Bind(store.List().ActiveConfiguration());
                 ShowBond(CompanionBook.Identity(source));
                 Play(0);
-                bool light = _preferences.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
+                bool light = (_preferences.Quality == 0 && _reduced) || _preferences.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 for (;;)
                 {
                     pending = new CompanionStage();
                     bool ready;
-                    try { ready = await pending.Load(source, _screen, light, token); }
+                    try { ready = await pending.Load(source, IsOpen ? _screen : _dock, light, token); }
                     catch (Exception error) when (!light && !token.IsCancellationRequested)
                     {
                         Debug.LogWarning("[Home] 伙伴高清预览失败，改用姿态图 · " + error.Message);
@@ -271,6 +298,9 @@ namespace OpenSekai.App.UI
                     {
                         token.ThrowIfCancellationRequested();
                         _stage = pending;
+                        _stage.Present(IsOpen ? _screen : _dock);
+                        _performance = new CompanionPerformance();
+                        _light = light;
                         pending = null;
                         _status.text = message + (light ? "  轻量 · 姿态图" : "  高清 · 跟随陪伴设置");
                         Play(0);
@@ -292,7 +322,17 @@ namespace OpenSekai.App.UI
             finally { pending?.Dispose(); }
         }
 
-        internal void Tick() => _stage?.Tick();
+        internal void Tick()
+        {
+            if (_stage == null) return;
+            _stage.Tick();
+            if (!_performance.Observe(Time.unscaledDeltaTime, Application.targetFrameRate)) return;
+            if (IsOpen) _fps.text = $"{(_light ? "轻量" : "高清")}  ·  {_performance.Fps:F1} FPS  ·  {1000 / _performance.Fps:F1} ms / 帧";
+            if (!_performance.Reduced || _light || _preferences.Quality != 0) return;
+            _reduced = true;
+            Debug.Log("[Companion] 自动降级 · " + _performance.Fps.ToString("F1") + " FPS");
+            Reload("帧率持续偏低，已切换轻量");
+        }
 
         private void Release()
         {
@@ -304,6 +344,13 @@ namespace OpenSekai.App.UI
         }
 
         internal void Close()
+        {
+            if (_preferences?.Pinned != true) { Hide(); return; }
+            _modal.Close();
+            _stage?.Present(_dock);
+        }
+
+        internal void Hide()
         {
             Release();
             _modal.Close();

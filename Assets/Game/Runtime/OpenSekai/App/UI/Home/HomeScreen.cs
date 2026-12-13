@@ -531,7 +531,7 @@ namespace OpenSekai.App.UI
                 OpenAchievements, OpenClips, OpenShop, () =>
                 {
                     if (_navigating || !_homeShown || !_view.IsPageSettled) return;
-                    (_companion ??= new HomeCompanionPanel(root)).Open();
+                    (_companion ??= new HomeCompanionPanel(root, _view.CompanionDock)).Open();
                 });
             if (ServerChartDownloads.Current != null)
             {
@@ -1384,6 +1384,7 @@ namespace OpenSekai.App.UI
             _introSummaryPending = refreshSummary;
 
             StartIdle();
+            RestoreResident().Forget();
         }
 
         /// <summary>
@@ -1400,6 +1401,23 @@ namespace OpenSekai.App.UI
             else LibraryUi.RaisePageHidden(_canvas);
         }
 
+        private async Cysharp.Threading.Tasks.UniTaskVoid RestoreResident()
+        {
+            int frame = _homeShownFrame;
+            try
+            {
+                await Cysharp.Threading.Tasks.UniTask.NextFrame();
+                if (this == null || !_homeShown || frame != _homeShownFrame || _companion?.IsOpen == true) return;
+                var store = PlayerProfileStore.Local;
+                if (!store.HasCompanions) return;
+                var book = await System.Threading.Tasks.Task.Run(store.ReadCompanions);
+                if (this == null || !_homeShown || frame != _homeShownFrame || _companion?.IsOpen == true ||
+                    book.Preferences?.Pinned != true) return;
+                (_companion ??= new HomeCompanionPanel((RectTransform)_canvasRoot.transform, _view.CompanionDock)).ShowResident(book);
+            }
+            catch (Exception error) { Debug.LogWarning("[Companion] " + error.Message); }
+        }
+
         private void HideHome()
         {
             _showHomeWhenReady = false;
@@ -1410,7 +1428,7 @@ namespace OpenSekai.App.UI
             _idle.TryCancel();
             _idle = default;
             _about.Hide();
-            _companion?.Close();
+            _companion?.Hide();
             _settings?.Hide();
             _camera.enabled = false;
             using (FrameSpans.Measure("home.hide")) SetCanvasShown(false);
