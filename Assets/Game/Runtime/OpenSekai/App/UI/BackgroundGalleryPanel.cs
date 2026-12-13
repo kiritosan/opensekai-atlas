@@ -17,7 +17,7 @@ namespace OpenSekai.App.UI
     {
         private readonly LibraryModal _modal;
         private readonly RawImage _preview;
-        private readonly TextMeshProUGUI _status, _binding, _shuffle, _zoom, _light;
+        private readonly TextMeshProUGUI _status, _binding, _shuffle, _zoom, _light, _wallpaper;
         private readonly string _root = BackgroundGallery.Root;
         private CancellationTokenSource _work;
         private BackgroundGallery _gallery;
@@ -53,8 +53,10 @@ namespace OpenSekai.App.UI
             _shuffle = Add("随机轮换", 650, 195, 390, () => Edit(p => _gallery.Shuffle = !_gallery.Shuffle));
             Add("关闭全局", 650, 260, 188, () => Edit(p => { _gallery.Global = null; _gallery.Shuffle = false; }));
             Add("删除图片", 852, 260, 188, Delete);
+            _wallpaper = Add("设为主页壁纸", 650, 325, 390, () =>
+                Edit(p => _gallery.Wallpaper = _gallery.Wallpaper == p.Id ? null : p.Id));
             _status = LibraryWidgets.Label("Status", _modal.Body, "", 20, LibraryTheme.Colors.TextSecondary);
-            LibraryWidgets.TopStrip(_status.rectTransform, 652, 0, 320, 118);
+            LibraryWidgets.TopStrip(_status.rectTransform, 652, 0, 383, 67);
             _status.textWrappingMode = TextWrappingModes.Normal;
             _status.richText = false;
             _modal.Close();
@@ -197,6 +199,7 @@ namespace OpenSekai.App.UI
         {
             var photo = Current;
             bool bound = _chart != null && _gallery.Bindings.TryGetValue(_chart, out string id) && id == photo?.Id;
+            _wallpaper.text = photo != null && _gallery.Wallpaper == photo.Id ? "恢复默认主页" : "设为主页壁纸";
             _binding.text = bound ? "解除当前谱面绑定" : "绑定当前谱面";
             _shuffle.text = _gallery.Shuffle ? "随机轮换 · 开" : "随机轮换 · 关";
             string mode = _gallery.Shuffle ? "随机轮换" : _gallery.Global == null ? "原有背景" :
@@ -213,8 +216,7 @@ namespace OpenSekai.App.UI
             var center = Vector2.one * .5f;
             LibraryWidgets.Place(_preview.rectTransform, center, center, Vector2.zero, size);
             int w = _texture.width, h = _texture.height;
-            var r = photo.Crop(w, h, aspect);
-            _preview.uvRect = new Rect(r[0] / (float)w, 1 - (r[1] + r[3]) / (float)h, r[2] / (float)w, r[3] / (float)h);
+            _preview.uvRect = photo.Uv(w, h, aspect);
             float value = photo.Brightness / 10f;
             _preview.color = new Color(value, value, value, 1);
             _preview.texture = _texture;

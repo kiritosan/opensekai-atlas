@@ -33,6 +33,12 @@ namespace OpenSekai.App.Playback
                 return Path.Combine(root, Id + ".img");
             }
 
+            internal Rect Uv(int width, int height, double aspect)
+            {
+                var r = Crop(width, height, aspect);
+                return new Rect(r[0] / (float)width, 1 - (r[1] + r[3]) / (float)height, r[2] / (float)width, r[3] / (float)height);
+            }
+
             // Image rects in pack skins are measured from the top left.
             internal int[] Crop(int width, int height, double aspect)
             {
@@ -45,6 +51,7 @@ namespace OpenSekai.App.Playback
 
         public List<Photo> Images { get; set; } = new();
         public Dictionary<string, string> Bindings { get; set; } = new();
+        public string Wallpaper { get; set; }
         public string Global { get; set; }
         public bool Shuffle { get; set; }
 
@@ -74,6 +81,7 @@ namespace OpenSekai.App.Playback
         internal void Remove(Photo photo)
         {
             Images.Remove(photo);
+            if (Wallpaper == photo.Id) Wallpaper = null;
             if (Global == photo.Id) Global = null;
             if (Images.Count == 0) Shuffle = false;
             foreach (string key in Bindings.Where(p => p.Value == photo.Id).Select(p => p.Key).ToArray()) Bindings.Remove(key);

@@ -1384,6 +1384,7 @@ namespace OpenSekai.App.UI
             _introSummaryPending = refreshSummary;
 
             StartIdle();
+            _backdrop.ShowWallpaper().Forget();
             RestoreResident().Forget();
         }
 
@@ -1428,6 +1429,7 @@ namespace OpenSekai.App.UI
             _idle.TryCancel();
             _idle = default;
             _about.Hide();
+            _backdrop.ClearWallpaper();
             _companion?.Hide();
             _settings?.Hide();
             _camera.enabled = false;
@@ -1947,6 +1949,7 @@ namespace OpenSekai.App.UI
 
         private void OnDestroy()
         {
+            _backdrop?.ClearWallpaper();
             _companion?.Dispose();
             LibraryUi.SaveGlyphCache();
             if (ServerChartDownloads.Current != null)

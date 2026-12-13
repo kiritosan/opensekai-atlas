@@ -54,6 +54,7 @@ namespace OpenSekai.Tests.EditMode
             gallery.Images.AddRange(new[] { a, b });
             var random = new Random(5);
             Assert.That(gallery.Select("chart", null, random), Is.Null);
+            gallery.Wallpaper = b.Id;
             gallery.Global = a.Id;
             gallery.Bindings["chart"] = b.Id;
             Assert.That(gallery.Select("chart", null, random), Is.SameAs(b));
@@ -63,6 +64,7 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(b.Crop(1600, 1000, 2), Is.EqualTo(new[] { 800, 0, 800, 400 }));
             Assert.That(a.Crop(1600, 1000, 2), Is.EqualTo(new[] { 0, 100, 1600, 800 }));
             gallery.Remove(b);
+            Assert.That(gallery.Wallpaper, Is.Null);
             Assert.That(gallery.Bindings, Is.Empty);
             Assert.That(gallery.Select("chart", a.Id, random), Is.SameAs(a));
             gallery.Remove(a);
@@ -80,9 +82,11 @@ namespace OpenSekai.Tests.EditMode
                 var gallery = new BackgroundGallery();
                 var photo = new BackgroundGallery.Photo { Brightness = 4 };
                 gallery.Images.Add(photo);
+                gallery.Wallpaper = photo.Id;
                 gallery.Bindings["chart"] = photo.Id;
                 gallery.Save(root);
                 var restored = BackgroundGallery.Read(root);
+                Assert.That(restored.Wallpaper, Is.EqualTo(photo.Id));
                 Assert.That(restored.Select("chart", null, new Random()).Brightness, Is.EqualTo(4));
                 byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
                 File.WriteAllBytes(photo.FileAt(root), png);

@@ -1,3 +1,5 @@
+using Cysharp.Threading.Tasks;
+using OpenSekai.App.Playback;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,6 +13,51 @@ namespace OpenSekai.App.UI
     internal sealed class HomeBackdrop
     {
         private const int MOTE_COUNT = 26;
+
+        private readonly RawImage _wallpaper;
+        private Texture2D _texture;
+        private int _generation;
+
+        internal async UniTaskVoid ShowWallpaper()
+        {
+            ClearWallpaper();
+            int generation = _generation;
+            string root = BackgroundGallery.Root;
+            try
+            {
+                await UniTask.NextFrame();
+                if (generation != _generation) return;
+                var (photo, data) = await System.Threading.Tasks.Task.Run(() =>
+                {
+                    var gallery = BackgroundGallery.Read(root);
+                    var selected = gallery.Images.Find(p => p.Id == gallery.Wallpaper);
+                    return (selected, selected == null ? null : BackgroundGallery.ReadImage(selected.FileAt(root)));
+                });
+                if (generation != _generation || photo == null || !_wallpaper) return;
+                _texture = BackgroundGallery.Decode(data);
+                _wallpaper.uvRect = photo.Uv(_texture.width, _texture.height, Screen.width / (double)Mathf.Max(1, Screen.height));
+                float value = photo.Brightness / 10f;
+                _wallpaper.color = new Color(value, value, value, .8f);
+                _wallpaper.texture = _texture;
+                _wallpaper.enabled = true;
+            }
+            catch (System.Exception error)
+            {
+                if (generation == _generation) Debug.LogWarning("[Wallpaper] " + error.Message);
+            }
+        }
+
+        internal void ClearWallpaper()
+        {
+            _generation++;
+            if (_wallpaper)
+            {
+                _wallpaper.enabled = false;
+                _wallpaper.texture = null;
+            }
+            if (_texture) Object.Destroy(_texture);
+            _texture = null;
+        }
 
         private readonly RectTransform _root;
         private readonly Image[] _lights = new Image[3];
@@ -37,6 +84,11 @@ namespace OpenSekai.App.UI
             Image ground = LibraryUi.CreateImage("Ground", _root, LibraryTheme.Colors.Ground);
             ground.raycastTarget = false;
             LibraryUi.Stretch(ground.rectTransform);
+
+            _wallpaper = LibraryUi.CreateRect("Wallpaper", _root).gameObject.AddComponent<RawImage>();
+            _wallpaper.enabled = false;
+            _wallpaper.raycastTarget = false;
+            LibraryUi.Stretch(_wallpaper.rectTransform);
 
             Color32[] colors = { HomeTheme.Colors.Periwinkle, HomeTheme.Colors.Violet, HomeTheme.Colors.Rose };
             for (int i = 0; i < _lights.Length; i++)
