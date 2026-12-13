@@ -97,7 +97,7 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(1120, 636), "伙伴", Close, withSubtitle: true);
             var portrait = Button("Talk", "点击互动", 0, 0, 360, () => Play(1), 360);
-            _screen = LibraryUi.CreateRect("Portrait", portrait.transform).gameObject.AddComponent<RawImage>();
+            _screen = LibraryUi.CreateRect("Portrait", portrait.transform.parent).gameObject.AddComponent<RawImage>();
             LibraryUi.Stretch(_screen.rectTransform);
             _screen.raycastTarget = true;
             _screen.gameObject.AddComponent<CompanionTouch>().Tap = y => Play(_preferences.EventAt(y));

@@ -9,6 +9,8 @@ using OpenSekai.MaterialPacks;
 using OpenSekai.Shared.Scoring;
 using Sekai;
 using Sekai.Live;
+using UnityEngine;
+using UnityEngine.UI;
 
 namespace OpenSekai.Tests.EditMode
 {
@@ -151,6 +153,38 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(log.FirstSession, Is.EqualTo(day));
             Assert.That(log.FirstMastery, Is.EqualTo(day));
             Assert.That(log.FirstPerfect, Is.EqualTo(day.AddDays(1)));
+        }
+
+        [Test]
+        public void ModalPortraitKeepsItsSquareInteractiveArea()
+        {
+            var page = new GameObject("Page", typeof(RectTransform));
+            var header = new GameObject("Header", typeof(RectTransform));
+            var dockObject = new GameObject("Dock", typeof(RectTransform), typeof(RawImage));
+            HomeCompanionPanel panel = null;
+            try
+            {
+                header.transform.SetParent(page.transform, false);
+                dockObject.transform.SetParent(header.transform, false);
+                panel = new HomeCompanionPanel(page.transform, dockObject.GetComponent<RawImage>());
+
+                RectTransform talk = page.GetComponentsInChildren<RectTransform>(true).First(rect => rect.name == "Talk");
+                Assert.That(talk.anchorMin, Is.EqualTo(talk.anchorMax), "the portrait stays a fixed square instead of stretching into a strip");
+                Assert.That(talk.sizeDelta, Is.EqualTo(new Vector2(360f, 360f)));
+                RawImage portrait = talk.GetComponentsInChildren<RawImage>(true).First(image => image.name == "Portrait");
+                for (Transform layer = portrait.transform; layer != talk.transform; layer = layer.parent)
+                {
+                    var rect = (RectTransform)layer;
+                    Assert.That((rect.anchorMin, rect.anchorMax, rect.offsetMin, rect.offsetMax),
+                        Is.EqualTo((Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero)),
+                        layer.name + " must let the portrait fill the circular area");
+                }
+            }
+            finally
+            {
+                panel?.Dispose();
+                UnityEngine.Object.DestroyImmediate(page);
+            }
         }
 
         [Test]
