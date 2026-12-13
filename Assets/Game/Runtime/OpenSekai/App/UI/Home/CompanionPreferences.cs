@@ -16,6 +16,31 @@ namespace OpenSekai.App.UI
             public string Line { get; set; }
         }
 
+        public bool FreePosition { get; set; }
+        public float X { get; set; } = .85f;
+        public float Y { get; set; } = .4f;
+        public int Size { get; set; }
+        public int Transparency { get; set; }
+        public bool Mirrored { get; set; }
+        public bool Zoned { get; set; }
+        public Interaction[] Zones { get; set; } =
+        {
+            new() { Pose = LiveCompanionPose.Hello, Voice = 4 },
+            new() { Pose = LiveCompanionPose.Celebrate, Voice = 1 },
+            new() { Pose = LiveCompanionPose.Coach, Voice = 5 }
+        };
+
+        internal int EventAt(float y) => Zoned ? y >= .67f ? 4 : y >= .33f ? 5 : 6 : 1;
+        internal Interaction ActionAt(int index) => index < 4 ? Events[index] : Zones[index - 4];
+
+        internal void ResetLayout()
+        {
+            FreePosition = Mirrored = false;
+            Size = Transparency = 0;
+            X = .85f;
+            Y = .4f;
+        }
+
         public bool Pinned { get; set; }
         public int Quality { get; set; }
         public Interaction[] Events { get; set; } =
@@ -27,7 +52,8 @@ namespace OpenSekai.App.UI
         };
 
         internal bool Valid => (uint)Quality < 3 && Events?.Length == 4 &&
-            Events.All(e => e != null && (uint)e.Pose <= (uint)LiveCompanionPose.Memory && (uint)e.Voice <= 6 && !(e.Line?.Length > 30));
+            Zones?.Length == 3 && (uint)Size < 4 && (uint)Transparency < 4 &&
+            X >= 0 && X <= 1 && Y >= 0 && Y <= 1 && Events.Concat(Zones).All(e => e != null && (uint)e.Pose <= (uint)LiveCompanionPose.Memory && (uint)e.Voice <= 6 && !(e.Line?.Length > 30));
 
         internal bool Light(int memory, int processors) => Quality == 2 ||
             (Quality == 0 && ((memory > 0 && memory <= 4096) || (processors > 0 && processors <= 4)));

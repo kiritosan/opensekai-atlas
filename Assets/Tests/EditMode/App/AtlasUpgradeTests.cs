@@ -14,6 +14,25 @@ namespace OpenSekai.Tests.EditMode
     public sealed class AtlasUpgradeTests
     {
         [Test]
+        public void LayoutAndTouchRegionsRoundTripWithoutChangingLegacyActions()
+        {
+            var prefs = new CompanionPreferences { Mirrored = true, X = .2f, FreePosition = true, Size = 2 };
+            Assert.That(prefs.EventAt(.92f), Is.EqualTo(1));
+            prefs.Zoned = true;
+            prefs.ActionAt(prefs.EventAt(.92f)).Line = "hello";
+            Assert.That(prefs.EventAt(.33f), Is.EqualTo(5));
+            Assert.That(prefs.EventAt(.1f), Is.EqualTo(6));
+            var book = new CompanionBook { Preferences = prefs };
+            var copy = CompanionBook.Decode(book.Encode()).Preferences;
+            Assert.That(copy.ActionAt(4).Line, Is.EqualTo("hello"));
+            Assert.That(copy.X, Is.EqualTo(.2f));
+            copy.ResetLayout();
+            Assert.That(copy.Zoned && !copy.FreePosition && !copy.Mirrored, Is.True);
+            copy.Y = 2;
+            Assert.That(copy.Valid, Is.False);
+        }
+
+        [Test]
         public void SlowestPercentUsesMeanFrameTimeAndExpiresOldFrames()
         {
             var tail = new OpenSekai.Diagnostics.FrameTail();

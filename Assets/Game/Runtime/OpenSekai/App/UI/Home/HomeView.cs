@@ -677,7 +677,6 @@ namespace OpenSekai.App.UI
                 var anchor = new Vector2(1, .5f);
                 LibraryWidgets.Place(CompanionDock.rectTransform, anchor, anchor,
                     new Vector2(-right - size - 134, 0), new Vector2(116, 116));
-                CompanionDock.gameObject.AddComponent<Button>().onClick.AddListener(() => openCompanion());
                 var buddy = LibraryWidgets.PillButton("Companion", header, "伙伴", () => openCompanion(), 112, size,
                     LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 23);
                 var edge = new Vector2(1, .5f);

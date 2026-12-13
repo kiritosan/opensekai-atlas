@@ -16,7 +16,7 @@ namespace OpenSekai.App.UI
     internal sealed class HomeCompanionPanel : IDisposable
     {
         private const string KEY = "atlas.companion.v1";
-        private static readonly string[] _events = { "见面", "点击", "训练", "纪念" };
+        private static readonly string[] _events = { "见面", "点击", "训练", "纪念", "上部", "中部", "下部" };
         private static readonly string[] _poses = { "待机", "庆祝", "断连", "担心", "通关", "全连", "完美", "失败", "问候", "指导", "纪念" };
         private static readonly string[] _voices = { "静音", "鼓励一", "鼓励二", "安慰", "问候", "指导", "纪念" };
         private static readonly string[] _quality = { "自动", "高清", "轻量" };
@@ -28,7 +28,10 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _pin, _fps;
         private CompanionPerformance _performance;
         private bool _light, _reduced;
-        private readonly TextMeshProUGUI _dialogue, _status, _event, _pose, _voice, _tier, _slot, _memories;
+        private readonly TextMeshProUGUI _dialogue, _status, _event, _pose, _voice, _tier, _slot, _size, _alpha, _mirror, _zones;
+        private readonly RectTransform _header, _field;
+        private readonly Vector2 _original;
+        private static readonly int[] _sizes = { 116, 180, 252, 328 };
         private readonly TMP_InputField _line;
         private CompanionPreferences _preferences;
         private MaterialPackStore _store;
@@ -68,24 +71,55 @@ namespace OpenSekai.App.UI
             }
             catch (Exception error) { Debug.LogWarning("[Companion] " + error.Message); }
         }
-        private CompanionPreferences.Interaction Current => _preferences.Events[_index];
+        private CompanionPreferences.Interaction Current => _preferences.ActionAt(_index);
         internal bool IsOpen => _modal.IsOpen;
 
         internal HomeCompanionPanel(Transform parent, RawImage dock)
         {
             _parent = parent;
             _dock = dock;
+            _header = (RectTransform)dock.transform.parent;
+            _original = dock.rectTransform.anchoredPosition;
+            _field = LibraryUi.CreateRect("CompanionBounds", _header.parent);
+            LibraryWidgets.Inset(_field, 14, HomeTheme.Layout.FOOTER_HEIGHT, 14, HomeTheme.Layout.HEADER_HEIGHT);
+            var touch = dock.gameObject.AddComponent<CompanionTouch>();
+            touch.Tap = y => Open(_preferences.EventAt(y));
+            touch.Move = MoveDock;
+            touch.Save = () =>
+            {
+                if (!IsOpen && _preferences.Pinned) PlayerProfileStore.Local.SaveCompanions(_book);
+            };
             var root = LibraryUi.CreateRect("CompanionRoom", parent);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(1120, 636), "伙伴", Close, withSubtitle: true);
             var portrait = Button("Talk", "点击互动", 0, 0, 360, () => Play(1), 360);
             _screen = LibraryUi.CreateRect("Portrait", portrait.transform).gameObject.AddComponent<RawImage>();
             LibraryUi.Stretch(_screen.rectTransform);
-            _screen.raycastTarget = false;
+            _screen.raycastTarget = true;
+            _screen.gameObject.AddComponent<CompanionTouch>().Tap = y => Play(_preferences.EventAt(y));
             _screen.enabled = false;
             _screen.transform.SetAsFirstSibling();
             LibraryWidgets.TopStrip(portrait.rectTransform, 0, 0, 314, 40);
-            _memories = Label("Memories", 0, 365, 360, 88, 18);
+            _size = Button("Size", "", 0, 366, 116, () =>
+            {
+                _preferences.Size = (_preferences.Size + 1) % _sizes.Length;
+                _preferences.FreePosition = true;
+                Save();
+            }, 43);
+            _alpha = Button("Alpha", "", 122, 366, 116, () =>
+            {
+                _preferences.Transparency = (_preferences.Transparency + 1) % 4;
+                Save();
+            }, 43);
+            _mirror = Button("Mirror", "", 244, 366, 116, () => { _preferences.Mirrored = !_preferences.Mirrored; Save(); }, 43);
+            _zones = Button("Zones", "", 0, 415, 174, () =>
+            {
+                _preferences.Zoned = !_preferences.Zoned;
+                if (!_preferences.Zoned && _index >= 4) _index = 1;
+                Save();
+                _status.text = _preferences.Zoned ? "在事件中选择上部、中部或下部，分别设置动作、语音和台词。" : "已恢复整幅点击";
+            }, 43);
+            Button("Reset", "重置布局", 184, 415, 176, () => { _preferences.ResetLayout(); Save(); }, 43);
             _dialogue = Label("Dialogue", 390, 0, 650, 64, 23);
             Button("Training", "训练建议", 390, 72, 204, () => Play(2));
             Button("Milestone", "相册 · 周报", 610, 72, 204, () =>
@@ -101,7 +135,7 @@ namespace OpenSekai.App.UI
             });
             _event = Button("Event", "", 390, 140, 204, () =>
             {
-                _index = (_index + 1) % 4;
+                _index = (_index + 1) % (_preferences.Zoned ? _events.Length : 4);
                 Refresh();
                 Play(_index);
             });
@@ -163,16 +197,50 @@ namespace OpenSekai.App.UI
             return button.GetComponentInChildren<TextMeshProUGUI>();
         }
 
+        private void MoveDock(Vector2 screen, Camera camera)
+        {
+            if (IsOpen || !_preferences.Pinned || !RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                _field, screen, camera, out var local)) return;
+            var bounds = _field.rect;
+            float half = Mathf.Min(_sizes[_preferences.Size], Mathf.Min(bounds.width, bounds.height)) / 2;
+            _preferences.X = Mathf.InverseLerp(bounds.xMin + half, bounds.xMax - half, local.x);
+            _preferences.Y = Mathf.InverseLerp(bounds.yMin + half, bounds.yMax - half, local.y);
+            _preferences.FreePosition = true;
+            ApplyLayout();
+        }
+
+        private void ApplyLayout()
+        {
+            var rect = _dock.rectTransform;
+            var prefs = _preferences;
+            if (prefs.FreePosition)
+            {
+                if (rect.parent != _field) rect.SetParent(_field, false);
+                var anchor = new Vector2(prefs.X, prefs.Y);
+                var size = Mathf.Min(_sizes[prefs.Size], Mathf.Min(_field.rect.width, _field.rect.height));
+                LibraryWidgets.Place(rect, anchor, anchor, Vector2.zero, Vector2.one * size);
+            }
+            else
+            {
+                if (rect.parent != _header) rect.SetParent(_header, false);
+                var anchor = new Vector2(1, .5f);
+                LibraryWidgets.Place(rect, anchor, anchor, _original, Vector2.one * _sizes[0]);
+            }
+            _dock.color = _screen.color = new Color(1, 1, 1, 1 - prefs.Transparency * .2f);
+            _dock.uvRect = _screen.uvRect = prefs.Mirrored ? new Rect(1, 0, -1, 1) : new Rect(0, 0, 1, 1);
+        }
+
         internal void ShowResident(CompanionBook book)
         {
             if (_load != null) return;
             _book = book;
             _preferences = book.Preferences;
+            ApplyLayout();
             ShowBond(CompanionBook.DEFAULT);
             Reload();
         }
 
-        internal void Open()
+        internal void Open(int interaction = 0)
         {
             _book = PlayerProfileStore.Local.ReadCompanions();
             _preferences = _book.Preferences ?? new CompanionPreferences();
@@ -182,7 +250,7 @@ namespace OpenSekai.App.UI
             if (_stage != null)
             {
                 _stage.Present(_screen);
-                Play(0);
+                Play(interaction);
                 return;
             }
             ShowBond(CompanionBook.DEFAULT);
@@ -196,13 +264,11 @@ namespace OpenSekai.App.UI
             int xp = _bond.Experience;
             _modal.Subtitle.richText = false;
             _modal.Subtitle.text = $"{_bond.Title}  ·  {key}  ·  Lv.{1 + xp / 10}  ·  {xp % 10} / 10    演奏 {_bond.Sessions} 局  ·  掌握 {_bond.Masteries} 次";
-            string Date(DateTime date) => date == default ? "待解锁" : date.ToString("yyyy-MM-dd");
-            _memories.text = $"首次同行    {Date(_bond.First)}\n首次掌握    {Date(_bond.Mastery)}\n首次 AP      {Date(_bond.Perfect)}";
         }
 
         private void Play(int index)
         {
-            var action = _preferences.Events[index];
+            var action = _preferences.ActionAt(index);
             var log = TrainingJournal.Progress;
             string feedback = index == 2 ? CompanionPreferences.Feedback(log, AtlasFootprintView.GameToday) : "";
             string line = index switch
@@ -210,6 +276,9 @@ namespace OpenSekai.App.UI
                 0 => _book.Greeting(_bond, AtlasFootprintView.GameToday),
                 1 => "我在听。再点一下，或者看看训练建议吧。",
                 2 => feedback,
+                4 => "嗨，今天想从哪一首开始？",
+                5 => "节奏不错！我们一起加油。",
+                6 => "先活动一下手指，再挑战难点吧。",
                 _ => _bond.First == default ? "一起完成第一局，解锁同行纪念吧。" :
                     $"从 {_bond.First:yyyy-MM-dd} 开始，我们已经一起完成 {_bond.Sessions} 局啦！"
             };
@@ -220,6 +289,11 @@ namespace OpenSekai.App.UI
         private void Refresh()
         {
             _confirm = false;
+            ApplyLayout();
+            _size.text = $"尺寸 {_sizes[_preferences.Size]}";
+            _alpha.text = $"显 {100 - 20 * _preferences.Transparency}%";
+            _mirror.text = _preferences.Mirrored ? "镜像 开" : "镜像 关";
+            _zones.text = _preferences.Zoned ? "分区互动 · 开" : "分区互动 · 关";
             _pin.text = _preferences.Pinned ? "首页常驻 · 开" : "首页常驻 · 关";
             _event.text = "事件 · " + _events[_index];
             _pose.text = "动作 · " + _poses[(int)Current.Pose];
