@@ -93,7 +93,11 @@ namespace OpenSekai.App.UI
             RectTransform bar = ServerWidgets.TopBar(_root, "个人信息", screen.Back, screen.OpenSettings, out _, out _subtitle,
                 out float rightInset);
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
-            const float BUTTON_WIDTH = 212f;
+            const float BUTTON_WIDTH = 186f;
+            var resources = LibraryWidgets.PillButton("ResourceBackup", bar, "资源备份", screen.OpenResources, 154, height,
+                LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 23);
+            LibraryWidgets.Place((RectTransform)resources.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(-(rightInset + 2 * (BUTTON_WIDTH + 16f)), 0f), new Vector2(154, height));
             Button import = ServerWidgets.LabelledButton(bar, "Import", "导入备份", LibraryIcon.Download, screen.Import, BUTTON_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None);
             LibraryWidgets.Outline((Image)import.targetGraphic, height * 0.5f);

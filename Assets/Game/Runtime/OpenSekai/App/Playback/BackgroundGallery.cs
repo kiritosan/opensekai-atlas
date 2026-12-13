@@ -59,11 +59,20 @@ namespace OpenSekai.App.Playback
         {
             string path = Path.Combine(root, "index.json");
             if (!File.Exists(path)) return new BackgroundGallery();
-            var data = JsonConvert.DeserializeObject<BackgroundGallery>(File.ReadAllText(path));
+            return Parse(File.ReadAllText(path));
+        }
+
+        internal static BackgroundGallery Parse(string json)
+        {
+            var data = JsonConvert.DeserializeObject<BackgroundGallery>(json);
             if (data?.Images == null || data.Bindings == null || data.Images.Count > MAX_IMAGES ||
                 data.Images.Any(p => p == null || !Guid.TryParseExact(p.Id, "N", out _) || (uint)p.Zoom > 4 ||
                     p.Brightness is < 1 or > 10 || !(p.X >= 0 && p.X <= 1 && p.Y >= 0 && p.Y <= 1)))
                 throw new InvalidDataException("图库索引损坏");
+            var ids = new HashSet<string>(data.Images.Select(p => p.Id), StringComparer.Ordinal);
+            if (ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != data.Images.Count || data.Bindings.Values.Any(id => !ids.Contains(id)) ||
+                (data.Wallpaper != null && !ids.Contains(data.Wallpaper)) || (data.Global != null && !ids.Contains(data.Global)))
+                throw new InvalidDataException("图库图片编号重复或关联失效");
             return data;
         }
 

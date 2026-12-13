@@ -74,6 +74,8 @@ namespace OpenSekai.App.Library
 
         internal static Task<string> OpenPlayerBackupAsync(Action<DocumentPickStage> onStage = null, CancellationToken cancel = default) =>
             PickAsync("OpenPlayerBackup", PlayerBackupArguments, onStage, cancel);
+        internal static Task<string> OpenCustomizationAsync(long limit, CancellationToken cancel) =>
+            PickAsync("OpenPlayerBackup", receiver => new object[] { receiver, nameof(OnDocument), limit }, null, cancel);
         internal static Task<string> SaveAsync(string source) =>
             PickAsync("SaveAndShare", receiver => new object[] { source, receiver, nameof(OnDocument) });
 

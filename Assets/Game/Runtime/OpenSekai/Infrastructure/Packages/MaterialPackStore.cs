@@ -1106,6 +1106,16 @@ namespace OpenSekai.Infrastructure.Packages
         internal void Release() { lock (_gate) _sessions--; }
 
         private string InstalledRoot => Path.Combine(_root, "installed");
+        internal (string Root, string Digest) ActiveCompanionFiles()
+        {
+            var snapshot = List();
+            var idle = Bind(snapshot.ActiveConfiguration()).Hud.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
+            if (idle?.Source == null || !InstalledMaterialPack.TryParseReference(idle.Source, out var id, out var digest, out _))
+                throw new InvalidOperationException("请先在资源包页启用自定义伙伴");
+            var pack = snapshot.Installed.Single(p => p.PackId == id && p.Digest == digest);
+            return (VersionPath(pack), pack.Digest);
+        }
+
         private string VersionPath(InstalledMaterialPack pack) => MaterialPackResolver.VersionPath(InstalledRoot, pack);
 
         private List<MaterialAudioBinding> Resolve(MaterialPackState state, MaterialAudioSelection selection) =>

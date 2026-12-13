@@ -46,6 +46,8 @@ namespace OpenSekai.App.UI
         private LibrarySettingsPanel _settings;
         private ProfileEditPanel _editor;
         private FileTaskPanel _busy;
+        private CustomizationPanel _customization;
+
         private ProfileImportPanel _import;
         private ProfileDeletePanel _deletion;
         private MedalPicker _medals;
@@ -134,6 +136,7 @@ namespace OpenSekai.App.UI
                 ObserveHistory(null);
                 _operation?.Cancel();
                 _settings?.Hide();
+                _customization?.Hide();
                 _editor.Close();
                 _deletion.Close();
                 _medals.Close();
@@ -213,6 +216,12 @@ namespace OpenSekai.App.UI
             if (_operation != null)
             {
                 _operation.Cancel();
+                return true;
+            }
+
+            if (_customization?.IsOpen == true)
+            {
+                _customization.Close();
                 return true;
             }
 
@@ -662,6 +671,11 @@ namespace OpenSekai.App.UI
 
         // ---------------------------------------------------------------- backup
 
+        internal void OpenResources()
+        {
+            if (!IsBusy) (_customization ??= new CustomizationPanel(ModalLayer)).Open();
+        }
+
         /// <summary>Writes the profile to a ZIP and hands it to the system's save dialog.</summary>
         internal void Export()
         {
@@ -1033,6 +1047,7 @@ namespace OpenSekai.App.UI
             _unlock?.Dispose();
             View?.Dispose();
             _editor?.Dispose();
+            _customization?.Dispose();
             _busy?.Dispose();
             _import?.Dispose();
             _deletion?.Dispose();

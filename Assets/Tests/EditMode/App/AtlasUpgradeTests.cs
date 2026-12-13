@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
+using OpenSekai.Infrastructure.Packages;
 using NUnit.Framework;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
@@ -43,6 +45,139 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(prefs.IdleEnabled, Is.True);
             Assert.That(ResultCompanion.Reaction(ClearAward.FullCombo, true, 0, 0, prefs).Line, Is.EqualTo("新的全连"));
             Assert.That(ResultCompanion.Reaction(ClearAward.AllPerfect, true, 0, 0, prefs).Line, Does.Contain("Perfect"));
+        }
+
+        [Test]
+        public void SeparateSettingsArchiveKeepsLayoutButOmitsPrivateHistory()
+        {
+            string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var book = new CompanionBook { Birthday = "0309", Preferences = new CompanionPreferences { Size = 3, Zoned = true } };
+                book.For("a").Sessions = 25;
+                book.Preferences.ActionAt(7).Line = "休息一下";
+                string path = Path.Combine(root, "settings.zip");
+                CustomizationArchive.ExportSettings(path, book);
+                var settings = CustomizationArchive.ReadSettings(path);
+                Assert.That(settings.Preferences.Size, Is.EqualTo(3));
+                Assert.That(settings.Preferences.ActionAt(7).Line, Is.EqualTo("休息一下"));
+                Assert.That(settings.Bonds, Is.Empty);
+                Assert.That(settings.Birthday, Is.Null.Or.Empty);
+                Assert.Throws<InvalidDataException>(() => CustomizationArchive.MergeGallery(path, root, default));
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        [Test]
+        public void GalleryBackupMergesOnceAndRollsBackDamagedFiles()
+        {
+            string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var gallery = new BackgroundGallery();
+                byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
+                var a = new BackgroundGallery.Photo { Zoom = 2 };
+                var b = new BackgroundGallery.Photo();
+                gallery.Images.AddRange(new[] { a, b });
+                gallery.Wallpaper = a.Id;
+                gallery.Bindings["chart"] = b.Id;
+                gallery.Save(root);
+                File.WriteAllBytes(a.FileAt(root), png);
+                File.WriteAllBytes(b.FileAt(root), png);
+                string path = Path.Combine(root, "gallery.zip");
+                CustomizationArchive.ExportGallery(path, root, default);
+                string target = Path.Combine(root, "restore");
+                Assert.Throws<IOException>(() => CustomizationArchive.MergeGallery(path, target, default, 0));
+                Assert.That(File.Exists(a.FileAt(target)), Is.False);
+                Assert.That(CustomizationArchive.MergeGallery(path, target, default), Is.EqualTo(2));
+                var local = BackgroundGallery.Read(target);
+                Assert.That(local.Bindings["chart"], Is.EqualTo(b.Id));
+                Assert.That(local.Wallpaper, Is.EqualTo(a.Id));
+                Assert.That(local.Images[0].Zoom, Is.EqualTo(2));
+                local.Bindings["chart"] = a.Id;
+                local.Save(target);
+                Assert.That(CustomizationArchive.MergeGallery(path, target, default), Is.Zero);
+                Assert.That(BackgroundGallery.Read(target).Bindings["chart"], Is.EqualTo(a.Id));
+                using (var zip = ZipFile.Open(path, ZipArchiveMode.Update))
+                {
+                    using var stream = zip.Entries[2].Open();
+                    stream.WriteByte(17);
+                }
+                string damaged = Path.Combine(root, "damaged");
+                Assert.Throws<InvalidDataException>(() => CustomizationArchive.MergeGallery(path, damaged, default));
+                Assert.That(File.Exists(a.FileAt(damaged)), Is.False);
+                Assert.That(BackgroundGallery.Read(damaged).Images, Is.Empty);
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        [Test]
+        public async System.Threading.Tasks.Task ActivePartnerBackupFollowsHudOverride()
+        {
+            string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                string Partner(string id)
+                {
+                    string file = Path.Combine(root, id + ".zip");
+                    using var zip = ZipFile.Open(file, ZipArchiveMode.Create);
+                    var manifest = new
+                    {
+                        schemaVersion = 1, packId = id, version = "1.0.0",
+                        groups = new[] { new { id = "overlay", category = "hud",
+                            extensions = new Dictionary<string, object>
+                            {
+                                ["opensekai.companion"] = new Dictionary<string, object>
+                                {
+                                    [MaterialHudSlots.COMPANION_IDLE] = new { file = "idle.png" }
+                                }
+                            } } }
+                    };
+                    using (var writer = new StreamWriter(zip.CreateEntry("pack.json").Open()))
+                        writer.Write(Newtonsoft.Json.JsonConvert.SerializeObject(manifest));
+                    using var output = zip.CreateEntry("idle.png").Open();
+                    byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
+                    output.Write(png, 0, png.Length);
+                    return file;
+                }
+
+                var store = new MaterialPackStore(Path.Combine(root, "store"));
+                var main = await store.ImportAsync(Partner("main"));
+                var guest = await store.ImportAsync(Partner("guest"));
+                var state = store.List();
+                var mix = state.MixConfiguration();
+                mix.Hud.Groups.Add(main.GroupReference("overlay"));
+                mix.Hud.Overrides.Add(MaterialHudSlots.COMPANION_IDLE, guest.GroupReference("overlay"));
+                store.SaveConfiguration(mix, state.Revision);
+                var active = store.ActiveCompanionFiles();
+                Assert.That(active.Digest, Is.EqualTo(guest.Digest));
+                string path = Path.Combine(root, "partner.zip");
+                CustomizationArchive.ExportPack(path, active.Root, active.Digest, default);
+                var restored = await store.ValidateAsync(path);
+                Assert.That(restored.Digest, Is.EqualTo(guest.Digest));
+                Assert.That(restored.Groups[0].Sprites.ContainsKey(MaterialHudSlots.COMPANION_IDLE), Is.True);
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        [Test]
+        public void RepackedMaterialPreservesDigest()
+        {
+            string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                string original = Path.Combine(root, "original");
+                var pack = MaterialPackArchive.Unpack("Tools/fixtures/material-audio.zip", original, long.MaxValue, default);
+                string path = Path.Combine(root, "repacked.zip");
+                CustomizationArchive.ExportPack(path, original, pack.Digest, default);
+                var restored = MaterialPackArchive.Unpack(path, Path.Combine(root, "restored"), long.MaxValue, default);
+                Assert.That(restored.Digest, Is.EqualTo(pack.Digest));
+            }
+            finally { Directory.Delete(root, true); }
         }
 
         [Test]
