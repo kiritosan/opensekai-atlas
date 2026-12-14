@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from companion_models import BUDGET, inspect_model, png_size, scan
-from companion_studio import model_browser, build, check_script, interactions, import_pack
+from companion_studio import model_projects, model_browser, build, check_script, interactions, import_pack
 
 
 def fixture(root):
@@ -56,6 +56,13 @@ class StudioTests(unittest.TestCase):
         model.write_text(json.dumps(dict(Version=3, FileReferences=refs)))
         self.project["model"] = str(model)
         return model, refs
+
+    def test_batch_template(self):
+        self.model_fixture()
+        report, project = next(model_projects(self.root, self.project, {"clear.entry": "idle.motion3.json"}))
+        self.assertEqual(project["clear.entry"], project["idle.loop"])
+        self.assertIn("hello.expression", project)
+        self.assertEqual(report["issues"], [])
 
     def test_scan_isolates_bad_models_and_finds_animations(self):
         model, refs = self.model_fixture()

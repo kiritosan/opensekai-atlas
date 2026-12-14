@@ -718,6 +718,169 @@ def model_browser(app, project, directory, refresh):
     return window
 
 
+def model_projects(directory, defaults, template=None):
+    for report in scan(directory, int(defaults.get("textureSide", 2048))):
+        if "error" in report:
+            yield report, None
+            continue
+        project = {k: v for k, v in defaults.items()
+                   if not k.endswith((".entry", ".loop", ".expression")) and k != "model"}
+        project.update(report["mapping"], model=report["model"])
+        for key, name in (template or {}).items():
+            require(key in {p + "." + phase for p in POSES for phase in ("entry", "loop", "expression")},
+                    "模板中的动作槽无效")
+            matches = [f for f in report["candidates"] if Path(f).name == name]
+            if len(matches) == 1:
+                project[key] = matches[0]
+            else:
+                report["issues"].append(f"{key} · 未找到唯一的 {name}")
+        yield report, project
+
+
+def wardrobe_editor(app, defaults):
+    import tkinter as tk
+    from tkinter import ttk, filedialog, simpledialog, messagebox
+    window = tk.Toplevel(app)
+    window.title("角色与服装 · 批量工坊")
+    window.transient(app)
+    window.grab_set()
+    data = dict(packId=defaults["packId"], version=defaults["version"], costumes=[], shared={})
+    template = {}
+    tools = ttk.Frame(window)
+    tools.pack(fill="x")
+    tree = ttk.Treeview(window, columns=("name",), height=12)
+    tree.heading("#0", text="角色 / 服装")
+    tree.heading("name", text="显示名")
+    tree.pack(fill="both", expand=True)
+    usage = ttk.Progressbar(window, maximum=BUDGET)
+    usage.pack(fill="x")
+    report = tk.Text(window, height=9, width=92)
+    report.pack(fill="both", expand=True)
+
+    def info(text, size=0):
+        usage["value"] = size
+        report.delete("1.0", "end")
+        report.insert("end", text)
+
+    def redraw():
+        tree.delete(*tree.get_children())
+        for i, row in enumerate(data["costumes"]):
+            role = "role:" + row["characterId"]
+            if not tree.exists(role):
+                tree.insert("", "end", role, text=row["characterId"], open=True)
+            tree.insert(role, "end", str(i), text=row["costumeId"], values=(row.get("name", ""),))
+
+    def selected(*_):
+        if not tree.focus().isdigit():
+            return
+        row = data["costumes"][int(tree.focus())]
+        project = {**data.get("shared", {}).get(row["characterId"], {}), **row["project"]}
+        if not project.get("model"):
+            info("静态姿态图")
+            return
+        try:
+            item = inspect_model(project["model"], int(project.get("textureSide", 2048)))
+            info(describe(item), item["after"])
+        except Exception as error:
+            info(str(error))
+
+    tree.bind("<<TreeviewSelect>>", selected)
+
+    def run(action):
+        try:
+            def ask(label, value):
+                return simpledialog.askstring(action, label, initialvalue=value, parent=window)
+            if action == "打开":
+                path = filedialog.askopenfilename(parent=window, filetypes=[("衣柜", "*.json")])
+                if not path:
+                    return
+                loaded = json.loads(Path(path).read_text(encoding="utf-8"))
+                require(isinstance(loaded.get("costumes"), list), "请选择衣柜工程")
+                data.clear()
+                data.update(loaded)
+            elif action in ("保存", "整包导出"):
+                suffix = ".zip" if action == "整包导出" else ".wardrobe.json"
+                path = filedialog.asksaveasfilename(parent=window, defaultextension=suffix)
+                if not path:
+                    return
+                if suffix == ".zip":
+                    build(data, path)
+                else:
+                    Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+                info("已保存 " + path)
+            elif action == "分包导出":
+                folder = filedialog.askdirectory(parent=window)
+                if not folder:
+                    return
+                results = []
+                for role in sorted({item["characterId"] for item in data["costumes"]}):
+                    require(re.fullmatch("[a-z][a-z0-9-]{0,39}", role), "无效角色 ID")
+                    dest = Path(folder) / (role + ".zip")
+                    try:
+                        require(not dest.exists(), "文件已存在")
+                        build(dict(data, packId=data["packId"] + "." + role,
+                                   costumes=[row for row in data["costumes"] if row["characterId"] == role]), dest)
+                        results.append(role + " ✓")
+                    except Exception as error:
+                        results.append(role + " " + str(error))
+                info("\n".join(results))
+            elif action == "移除":
+                if tree.focus().isdigit():
+                    data["costumes"].pop(int(tree.focus()))
+            elif action == "模板":
+                path = filedialog.askopenfilename(parent=window, filetypes=[("动作槽到文件名", "*.json")])
+                if path:
+                    values = json.loads(Path(path).read_text(encoding="utf-8"))
+                    require(isinstance(values, dict), "模板应为对象")
+                    template.clear()
+                    template.update(values)
+                    info(str(template))
+            elif action == "编辑":
+                require(tree.focus().isdigit(), "请选择服装")
+                row = data["costumes"][int(tree.focus())]
+                for key in ("characterId", "costumeId", "name"):
+                    value = ask(key, row.get(key, ""))
+                    if value:
+                        row[key] = value
+            else:
+                role = ask("角色 ID", "buddy")
+                if not role:
+                    return
+                if action == "公共设置":
+                    data.setdefault("shared", {})[role] = {k: v for k, v in defaults.items()
+                                                         if k.endswith(".wav") or k == "script"}
+                elif action == "加入当前":
+                    suit = ask("服装 ID", "default")
+                    if not suit:
+                        return
+                    data["costumes"].append(dict(characterId=role, costumeId=suit, project=copy.deepcopy(defaults)))
+                else:
+                    folder = filedialog.askdirectory(parent=window)
+                    if not folder:
+                        return
+                    seen, lines = {}, []
+                    for item, project in model_projects(folder, defaults, template):
+                        if project is None:
+                            lines.append(item["model"] + " " + item["error"])
+                            continue
+                        for path in item["files"].values():
+                            digest = hashlib.sha256(path.read_bytes()).digest()
+                            if digest in seen:
+                                lines.append(f"重复 · {path} = {seen[digest]}")
+                            seen[digest] = path
+                        lines.extend(item["issues"])
+                        name = Path(item["model"]).name.removesuffix(".model3.json")
+                        suit = "s" + hashlib.sha256(Path(item["model"]).relative_to(Path(folder).resolve()).as_posix().encode()).hexdigest()[:10]
+                        data["costumes"].append(dict(characterId=role, costumeId=suit, name=name, project=project))
+                    info("\n".join(lines) or "扫描完成，点选服装查看贴图预算")
+            redraw()
+        except Exception as error:
+            messagebox.showerror(action, str(error), parent=window)
+
+    for action in ("打开", "加入当前", "公共设置", "模板", "批量扫描", "编辑", "移除", "保存", "整包导出", "分包导出"):
+        ttk.Button(tools, text=action, command=lambda a=action: run(a)).pack(side="left")
+
+
 def studio():
     import tkinter as tk
     from tkinter import filedialog as dialog, messagebox, ttk
@@ -793,6 +956,9 @@ def studio():
     def run(action):
         try:
             project.update(packId=pack_id.get(), version=version.get())
+            if action == "衣柜":
+                wardrobe_editor(app, copy.deepcopy(project))
+                return
             if action == "试听":
                 import winsound
                 winsound.PlaySound(project[key("wav")], winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
@@ -834,7 +1000,7 @@ def studio():
     footer = ttk.Frame(body)
     footer.grid(row=10, column=0, columnspan=2, pady=12)
     ttk.Button(footer, text="互动与热区", command=lambda: interactions(app, project)).pack(side="left", padx=6)
-    for action in ("试听", "打开工程", "导入 ZIP", "保存工程", "导出 ZIP"):
+    for action in ("衣柜", "试听", "打开工程", "导入 ZIP", "保存工程", "导出 ZIP"):
         ttk.Button(footer, text=action, command=lambda a=action: run(a)).pack(side="left", padx=6)
     ttk.Label(body, text="姿态图即时预览  ·  仅待机 PNG 必填  ·  Live2D 动作请在游戏内检查").grid(row=11, columnspan=2)
     refresh()
