@@ -60,18 +60,47 @@ namespace OpenSekai.App.UI
             }
         }
 
+        internal static void RotateIfDue(MaterialPackStore store, CompanionBook book, DateTime now)
+        {
+            var rotation = book.Rotation;
+            if (!rotation.Due(now)) return;
+            var state = store.List();
+            var config = state.ActiveConfiguration();
+            var active = store.Bind(config).Hud.FirstOrDefault(x => x.Slot == MaterialHudSlots.COMPANION_IDLE)?.Source;
+            var installed = InstalledOutfits(state);
+            var current = installed.FirstOrDefault(e => e.Source == active);
+            var choices = LatestOutfits(installed, current?.Pack)
+                .Where(e => rotation.Includes(e.Id, e.Series == current?.Series,
+                    book.SettingsFor(e.Role).FavoriteOutfits.Contains(e.Suit)))
+                .Where(e => e.Series != current?.Series || e.Suit != current.Suit).ToArray();
+            string next = CompanionRotation.Pick(choices.Select(e => e.Id), current?.Id, new System.Random());
+            if (next == null) return;
+            var selected = choices.First(e => e.Id == next);
+            config.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = selected.Source;
+            store.SaveConfiguration(config, state.Revision);
+            book.Remember(next);
+            rotation.Reset(now);
+            PlayerProfileStore.Local.SaveCompanions(book);
+        }
+
+        private static Outfit[] InstalledOutfits(MaterialPackState state) =>
+            state.Installed.SelectMany(p => p.Groups.Where(g => g.Provides(MaterialHudSlots.COMPANION_IDLE))
+                .Select(g => new Outfit(p, g))).ToArray();
+
+        private static Outfit[] LatestOutfits(Outfit[] outfits, InstalledMaterialPack currentPack) =>
+            outfits.GroupBy(e => e.Id).Select(group => group.FirstOrDefault(e => e.Pack == currentPack)
+                ?? group.Last()).OrderBy(e => e.Series).ThenBy(e => e.Role).ThenBy(e => e.Name).ToArray();
+
         private void OpenWardrobe()
         {
             if (_store == null || _wardrobe != null || _closeVoices != null) return;
             var state = _store.List();
-            var outfits = state.Installed.SelectMany(p => p.Groups.Where(g => g.Provides(MaterialHudSlots.COMPANION_IDLE))
-                .Select(g => new Outfit(p, g))).ToArray();
+            var outfits = InstalledOutfits(state);
             if (outfits.Length == 0) { _status.text = "请先安装伙伴资源包"; return; }
             string active = _store.Bind(state.ActiveConfiguration()).Hud
                 .FirstOrDefault(x => x.Slot == MaterialHudSlots.COMPANION_IDLE)?.Source;
             var currentPack = outfits.FirstOrDefault(e => e.Source == active)?.Pack;
-            var all = outfits.GroupBy(e => e.Id).Select(group => group.FirstOrDefault(e => e.Pack == currentPack)
-                ?? group.Last()).OrderBy(e => e.Series).ThenBy(e => e.Role).ThenBy(e => e.Name).ToArray();
+            var all = LatestOutfits(outfits, currentPack);
             var root = LibraryUi.CreateRect("Wardrobe", _parent);
             LibraryUi.Stretch(root);
             var cards = new Button[6];
@@ -151,12 +180,27 @@ namespace OpenSekai.App.UI
                 ? saved.FavoriteOutfits.Contains(e.Suit)
                 : _book.Partners.Count == 0 && _book.Preferences?.FavoriteOutfits.Contains(e.Suit) == true;
             string pinnedRole = null, pinnedSeries = null;
-            Button share = null;
+            Button share = null, pool = null;
             Button fav = null, sound = null, last = null, role = null;
             fav = Add("收藏", 322, 0, 106, () => { favorite = !favorite; Filter(); });
             sound = Add("有语音", 436, 0, 108, () => { voiced = !voiced; Filter(); });
             last = Add("最近", 552, 0, 116, () => { recent = !recent; Filter(); });
             role = Add("同角色", 690, 0, 130, () => { pinned = !pinned; Filter(); });
+            void UpdatePool() => Title(pool, selected != null && _book.Rotation.Pool.Contains(selected.Id) ? "移出轮换" : "加入轮换");
+            pool = Add("加入轮换", 828, 0, 126, () =>
+            {
+                if (selected == null) return;
+                var ids = _book.Rotation.Pool;
+                if (!ids.Remove(selected.Id))
+                {
+                    if (ids.Count >= 256) { info.text = "轮换池已满"; return; }
+                    ids.Add(selected.Id);
+                }
+                PlayerProfileStore.Local.SaveCompanions(_book);
+                Refresh();
+                UpdatePool();
+                info.text = $"自选池 · {ids.Count} 套，在我的伙伴选择自选池并开启轮换";
+            });
             Button previous = null, next = null, detail = null;
             var detailRoot = LibraryUi.CreateRect("CharacterDetails", body);
             LibraryWidgets.Place(detailRoot, Vector2.up, Vector2.up, Vector2.zero, new Vector2(668, 386));
@@ -393,6 +437,7 @@ namespace OpenSekai.App.UI
             {
                 StopPreview();
                 selected = item;
+                UpdatePool();
                 Title(share, "共享 / 解除档案");
                 pose = 0;
                 if (item == null) { info.text = "没有符合条件的服装"; return; }

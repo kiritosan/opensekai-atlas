@@ -43,7 +43,9 @@ namespace OpenSekai.App.UI
         private readonly TMP_InputField _line;
         private readonly RectTransform[] _pages = new RectTransform[4];
         private readonly TextMeshProUGUI[] _tabs = new TextMeshProUGUI[4];
-        private readonly TextMeshProUGUI _limit;
+        private readonly TextMeshProUGUI _limit, _schedule, _scope, _interval;
+        private static readonly string[] _scheduleNames = { "关闭", "每日", "按时段", "按局数" };
+        private static readonly string[] _scopeNames = { "同系列", "全部收藏", "自选池" };
         private CompanionOptions _options;
 
         private void SelectPage(int selected)
@@ -258,6 +260,28 @@ namespace OpenSekai.App.UI
             void Options() => (_options ??= new CompanionOptions(_parent, () => { Refresh(); Reload(); })).Open();
             Button("Layout", "调整局内布局", 610, 222, 424, Options, page: 2);
             Button("Scenes", "场景显示与语音", 390, 222, 644, Options, page: 3);
+            void SaveRotation()
+            {
+                _book.Rotation.Reset(DateTime.Now);
+                Save();
+                _status.text = _book.Rotation.Mode == CompanionRotation.Schedule.Off ? "已关闭自动轮换" :
+                    "下次到期返回首页时切换为混搭 · 在图鉴中加入自选池";
+            }
+            _schedule = Button("Schedule", "", 390, 294, 204, () =>
+            {
+                _book.Rotation.Mode = (CompanionRotation.Schedule)(((int)_book.Rotation.Mode + 1) % 4);
+                SaveRotation();
+            }, page: 0);
+            _scope = Button("Scope", "", 610, 294, 204, () =>
+            {
+                _book.Rotation.Scope = (CompanionRotation.Selection)(((int)_book.Rotation.Scope + 1) % 3);
+                SaveRotation();
+            }, page: 0);
+            _interval = Button("Interval", "", 830, 294, 204, () =>
+            {
+                _book.Rotation.Interval = _book.Rotation.Interval % 10 + 1;
+                SaveRotation();
+            }, page: 0);
             Button("Greeting", "打招呼", 830, 150, 204, () => Play(1), page: 0);
             Button("Wardrobe", "图鉴 · 换装", 0, 378, 176, OpenWardrobe, 48);
             _modal.Close();
@@ -415,6 +439,12 @@ namespace OpenSekai.App.UI
             _event.text = "事件 · " + EventName(_index) + (_variant == 0 ? "" : $" {_variant + 1}");
             _pose.text = "动作 · " + _poses[(int)Current.Pose];
             _voice.text = Current.Clip != null ? "语音 · 独立 WAV" : "语音 · " + _voices[Current.Voice];
+            var rotation = _book.Rotation;
+            _schedule.text = "轮换 · " + _scheduleNames[(int)rotation.Mode];
+            _scope.text = _scopeNames[(int)rotation.Scope] +
+                (rotation.Scope == CompanionRotation.Selection.Pool ? $" · {rotation.Pool.Count}" : "");
+            _interval.transform.parent.gameObject.SetActive(rotation.Mode == CompanionRotation.Schedule.Sessions);
+            _interval.text = $"每 {rotation.Interval} 局 · {rotation.Completed}/{rotation.Interval}";
             _limit.text = "预览帧率 · " + (_preferences.PreviewFps == 0 ? "自动" : _preferences.PreviewFps.ToString());
             _tier.text = "画质 · " + _quality[(int)LiveSettingsStore.Shared.Load().CompanionDisplay];
             _slot.text = "预设 " + _number + (Slot != null ? " · 已存" : " · 空");

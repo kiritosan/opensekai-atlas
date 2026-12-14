@@ -105,12 +105,18 @@ namespace OpenSekai.Tests.EditMode
             {
                 var book = new CompanionBook { Birthday = "0309", Preferences = new CompanionPreferences { Size = 3, Zoned = true } };
                 book.For("a").Sessions = 25;
+                book.Rotation.Mode = CompanionRotation.Schedule.Sessions;
+                book.Rotation.Record();
+                book.Rotation.Pool.Add("a/outfit");
                 book.Preferences.ActionAt(7).Line = "休息一下";
                 string path = Path.Combine(root, "settings.zip");
                 CustomizationArchive.ExportSettings(path, book);
                 var settings = CustomizationArchive.ReadSettings(path);
                 Assert.That(settings.Preferences.Size, Is.EqualTo(3));
                 Assert.That(settings.Preferences.ActionAt(7).Line, Is.EqualTo("休息一下"));
+                Assert.That(settings.Rotation.Pool, Is.EqualTo(book.Rotation.Pool));
+                Assert.That(settings.Rotation.Mode, Is.EqualTo(CompanionRotation.Schedule.Sessions));
+                Assert.AreEqual(0, settings.Rotation.Completed);
                 Assert.That(settings.Bonds, Is.Empty);
                 Assert.That(settings.Birthday, Is.Null.Or.Empty);
                 Assert.Throws<InvalidDataException>(() => CustomizationArchive.MergeGallery(path, root, default));

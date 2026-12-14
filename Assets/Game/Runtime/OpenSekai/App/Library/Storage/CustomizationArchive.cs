@@ -52,7 +52,13 @@ namespace OpenSekai.App.Library
 
         internal static void ExportSettings(string path, CompanionBook book)
         {
-            var settings = new CompanionBook { Preferences = book.Preferences, Partners = book.Partners, Slots = book.Slots };
+            var settings = new CompanionBook { Preferences = book.Preferences, Partners = book.Partners, Slots = book.Slots,
+                Rotation = new CompanionRotation
+                {
+                    Mode = book.Rotation.Mode, Scope = book.Rotation.Scope,
+                    Interval = book.Rotation.Interval, Pool = book.Rotation.Pool
+                }
+            };
             using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
             Add(zip, SETTINGS, ProfileBackupArchive.Utf8.GetBytes(settings.Encode()));
         }

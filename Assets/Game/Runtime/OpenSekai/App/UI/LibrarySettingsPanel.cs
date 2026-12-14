@@ -123,6 +123,7 @@ namespace OpenSekai.App.UI
             }
 
             if (_tracePanel != null) _tracePanel.SetActive(false);
+            _residentAtOpen = ResidentSettings;
             SelectTab(_lastTab);
             _modal.Open();
         }
@@ -134,7 +135,14 @@ namespace OpenSekai.App.UI
             _timingHelp?.Close();
             _timingPreviewWanted = false;
             _timingPreview?.Cancel();
+            bool refreshResident = IsOpen && _settings != null && _residentAtOpen != ResidentSettings;
             _modal.Close();
+            if (refreshResident) RaiseResidentSettingsChanged();
+        }
+
+        private void RaiseResidentSettingsChanged()
+        {
+            ResidentSettingsChanged?.Invoke();
         }
 
         internal bool IsOpen => _modal != null && _modal.IsOpen;
@@ -142,6 +150,10 @@ namespace OpenSekai.App.UI
         internal SettingsTab CurrentTab => _tab;
 
         private CompanionOptions _companionOptions;
+        internal event Action ResidentSettingsChanged;
+        private (LiveSettingData.CompanionDisplayType, bool, float) _residentAtOpen;
+        private (LiveSettingData.CompanionDisplayType, bool, float) ResidentSettings =>
+            (_settings.CompanionDisplay, _settings.CompanionVoiceEnabled, _settings.CompanionVoiceVolume);
         private int _refreshLogsFrame = -1;
 
         private void Update()

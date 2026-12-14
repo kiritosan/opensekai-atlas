@@ -42,6 +42,62 @@ namespace OpenSekai.App.Library
         private static DateTime Earlier(DateTime a, DateTime b) => a == default || b != default && b < a ? b : a;
     }
 
+    internal sealed class CompanionRotation
+    {
+        internal enum Schedule { Off, Daily, Period, Sessions }
+        internal enum Selection { Series, Favorites, Pool }
+
+        public Schedule Mode { get; set; }
+        public Selection Scope { get; set; }
+        public int Interval { get; set; } = 3;
+        public int Completed { get; set; }
+        public long Stamp { get; set; }
+        public List<string> Pool { get; set; } = new();
+
+        internal bool Valid => (uint)Mode <= 3 && (uint)Scope <= 2 && Interval is >= 1 and <= 10 &&
+            Completed >= 0 && Completed <= Interval && Stamp >= 0 && Pool != null && Pool.Count <= 256 &&
+            Pool.All(id => !string.IsNullOrEmpty(id) && id.Length <= 260) && Pool.Distinct().Count() == Pool.Count;
+
+        private long Window(DateTime now)
+        {
+            if (Mode == Schedule.Daily) return now.AddHours(-4).Date.Ticks;
+            int start = now.Hour switch { < 5 => 0, < 11 => 5, < 14 => 11, < 18 => 14, < 22 => 18, _ => 22 };
+            return now.Date.AddHours(start).Ticks;
+        }
+
+        internal void Reset(DateTime now)
+        {
+            Stamp = Window(now);
+            Completed = 0;
+        }
+
+        internal void Record()
+        {
+            if (Mode == Schedule.Sessions && Completed < Interval) Completed++;
+        }
+
+        internal bool Due(DateTime now) => Mode switch
+        {
+            Schedule.Daily or Schedule.Period => Window(now) > Stamp,
+            Schedule.Sessions => Completed >= Interval,
+            _ => false
+        };
+
+        internal bool Includes(string id, bool sameSeries, bool favorite) => Scope switch
+        {
+            Selection.Series => sameSeries,
+            Selection.Favorites => favorite,
+            Selection.Pool => Pool.Contains(id),
+            _ => false
+        };
+
+        internal static string Pick(IEnumerable<string> ids, string current, Random random)
+        {
+            var options = ids.Where(id => id != current).Distinct().ToArray();
+            return options.Length == 0 ? null : options[random.Next(options.Length)];
+        }
+    }
+
     internal sealed class CompanionBook
     {
         internal const int LIMIT = 512 * 1024;
@@ -83,6 +139,7 @@ namespace OpenSekai.App.Library
         public CompanionPreferences Preferences { get; set; }
         public Dictionary<string, CompanionPreferences> Partners { get; set; } = new();
 
+        public CompanionRotation Rotation { get; set; } = new();
         public List<string> Recent { get; set; } = new();
         public Dictionary<string, string> ProfileLinks { get; set; } = new();
 
@@ -138,6 +195,9 @@ namespace OpenSekai.App.Library
             if (other == null) return false;
             string before = Encode();
             Birthday ??= other.Birthday;
+            if (Rotation.Mode == CompanionRotation.Schedule.Off && Rotation.Pool.Count == 0)
+                Rotation = other.Rotation;
+            else Rotation.Pool = Rotation.Pool.Union(other.Rotation.Pool).Take(256).ToList();
             Recent = Recent.Concat(other.Recent).Distinct().Take(24).ToList();
             foreach (var pair in other.ProfileLinks)
                 if (ProfileLinks.Count < 256 && !ProfileLinks.ContainsKey(pair.Value) && !ProfileLinks.ContainsValue(pair.Key))
@@ -163,7 +223,7 @@ namespace OpenSekai.App.Library
         internal static CompanionBook Decode(string json)
         {
             var book = ProfileBackupArchive.Parse(json).ToObject<CompanionBook>();
-            if (book?.Recent == null || book.Recent.Count > 24 || book.Recent.Any(k => string.IsNullOrEmpty(k) || k.Length > 260) ||
+            if (book?.Recent == null || book.Rotation?.Valid != true || book.Recent.Count > 24 || book.Recent.Any(k => string.IsNullOrEmpty(k) || k.Length > 260) ||
                 book.ProfileLinks == null || book.ProfileLinks.Count > 256 || book.ProfileLinks.Any(p =>
                     p.Key.Length is 0 or > 260 || string.IsNullOrEmpty(p.Value) || p.Value.Length > 260 ||
                     book.ProfileLinks.ContainsKey(p.Value)) || book.Bonds == null || book.Partners == null ||

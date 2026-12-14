@@ -741,8 +741,17 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private LibrarySettingsPanel CreateSettings() =>
-            LibrarySettingsPanel.Create(_canvasRoot.transform, null, ProfileStore, RefreshProfileSummary);
+        private LibrarySettingsPanel CreateSettings()
+        {
+            var panel = LibrarySettingsPanel.Create(_canvasRoot.transform, null, ProfileStore, RefreshProfileSummary);
+            panel.ResidentSettingsChanged += () =>
+            {
+                if (!_homeShown || _companion == null || _companion.IsOpen) return;
+                _companion.Hide();
+                RestoreResident().Forget();
+            };
+            return panel;
+        }
 
         private void GoHome()
         {
@@ -1413,6 +1422,12 @@ namespace OpenSekai.App.UI
                 if (!store.HasCompanions) return;
                 var book = await System.Threading.Tasks.Task.Run(store.ReadCompanions);
                 var packs = await MaterialPackStore.OpenSharedAsync();
+                if (this == null || !_homeShown || frame != _homeShownFrame || _companion?.IsOpen == true) return;
+                if (book.Rotation.Due(System.DateTime.Now))
+                {
+                    book = store.ReadCompanions();
+                    HomeCompanionPanel.RotateIfDue(packs, book, System.DateTime.Now);
+                }
                 string key = CompanionBook.Identity(packs.Bind(packs.List().ActiveConfiguration()));
                 if (this == null || !_homeShown || frame != _homeShownFrame || _companion?.IsOpen == true ||
                     !book.SettingsFor(key).Pinned) return;

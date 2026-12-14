@@ -21,6 +21,7 @@ namespace OpenSekai.App.Playback
                 var store = PlayerProfileStore.Local;
                 var book = store.ReadCompanions();
                 book.For(Companion ?? CompanionBook.DEFAULT).Record(DateTime.Now.AddHours(-4), mastery, perfect);
+                if (!mastery) book.Rotation.Record();
                 store.SaveCompanions(book);
             }
             catch (Exception error) { Debug.LogWarning("[Companion] " + error.Message); }

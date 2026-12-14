@@ -29,6 +29,55 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void RotationRespectsLocalDayPeriodsAndSessionThreshold()
+        {
+            var book = new CompanionBook();
+            var rotation = book.Rotation;
+            DateTime start = new DateTime(2026, 12, 14, 3, 59, 0);
+            Assert.IsFalse(rotation.Due(start));
+            rotation.Mode = CompanionRotation.Schedule.Daily;
+            rotation.Reset(start);
+            Assert.IsFalse(rotation.Due(start));
+            Assert.IsTrue(rotation.Due(start.AddMinutes(1)));
+            rotation.Mode = CompanionRotation.Schedule.Period;
+            rotation.Reset(start);
+            Assert.IsFalse(rotation.Due(start.AddMinutes(60)));
+            Assert.IsTrue(rotation.Due(start.AddMinutes(61)));
+            rotation.Mode = CompanionRotation.Schedule.Sessions;
+            rotation.Reset(start);
+            rotation.Record();
+            rotation.Record();
+            Assert.IsFalse(rotation.Due(start.AddDays(1)));
+            rotation = CompanionBook.Decode(book.Encode()).Rotation;
+            rotation.Record();
+            rotation.Record();
+            Assert.IsTrue(rotation.Due(start));
+            Assert.AreEqual(3, rotation.Completed);
+            rotation.Reset(start);
+            Assert.IsFalse(rotation.Due(start));
+        }
+
+        [Test]
+        public void RotationFiltersPoolsRejectsDuplicatesAndNeverRepeats()
+        {
+            var book = new CompanionBook();
+            var rotation = book.Rotation;
+            Assert.IsTrue(rotation.Includes("one", true, false));
+            Assert.IsFalse(rotation.Includes("one", false, true));
+            rotation.Scope = CompanionRotation.Selection.Favorites;
+            Assert.IsTrue(rotation.Includes("two", false, true));
+            rotation.Scope = CompanionRotation.Selection.Pool;
+            rotation.Pool.Add("one");
+            Assert.IsTrue(CompanionBook.Decode(book.Encode()).Rotation.Includes("one", false, false));
+            Assert.IsFalse(rotation.Includes("two", true, true));
+            var random = new System.Random(4);
+            Assert.IsNull(CompanionRotation.Pick(new[] { "one" }, "one", random));
+            Assert.AreEqual("two", CompanionRotation.Pick(new[] { "one", "two", "one" }, "one", random));
+            rotation.Pool.Add("one");
+            Assert.Throws<InvalidDataException>(() => CompanionBook.Decode(book.Encode()));
+        }
+
+        [Test]
         public void DetailVoicePreviewPreservesBindingsUntilApplied()
         {
             var prefs = new CompanionVoices { Bank = "first" };
