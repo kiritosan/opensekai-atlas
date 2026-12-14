@@ -157,14 +157,6 @@ namespace OpenSekai.App.UI
             sound = Add("有语音", 436, 0, 108, () => { voiced = !voiced; Filter(); });
             last = Add("最近", 552, 0, 116, () => { recent = !recent; Filter(); });
             role = Add("同角色", 690, 0, 130, () => { pinned = !pinned; Filter(); });
-            Add("切换帧率", 828, 0, 126, () =>
-            {
-                _preferences.PreviewFps = _preferences.PreviewFps switch { 0 => 15, 15 => 30, 30 => 60, _ => 0 };
-                Save();
-                if (_galleryPreview != null && selected != null && _book.Profile(selected.Role) == _book.Profile(_identity))
-                    _galleryPreview.FrameLimit = _preferences.PreviewFps;
-                info.text = "当前伙伴帧率 · " + (_preferences.PreviewFps == 0 ? "自动" : _preferences.PreviewFps.ToString());
-            });
             Button previous = null, next = null, detail = null;
             var detailRoot = LibraryUi.CreateRect("CharacterDetails", body);
             LibraryWidgets.Place(detailRoot, Vector2.up, Vector2.up, Vector2.zero, new Vector2(668, 386));
@@ -276,7 +268,7 @@ namespace OpenSekai.App.UI
             DetailButton("上个语音库", 0, () => MoveBank(-1));
             DetailButton("下个语音库", 170, () => MoveBank(1));
             DetailButton("试听下一条", 340, Audition);
-            DetailButton("清空缓存", 510, () => { CompanionMediaCache.Clear(); hint.text = "已清空预览缓存"; });
+
             void Navigate(int direction)
             {
                 if (!details) { page += direction; DrawPage(); return; }

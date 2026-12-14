@@ -412,6 +412,10 @@ namespace OpenSekai.Tests.EditMode
                 dockObject.transform.SetParent(header.transform, false);
                 panel = new HomeCompanionPanel(page.transform, dockObject.GetComponent<RawImage>());
 
+                var sections = page.GetComponentsInChildren<RectTransform>(true)
+                    .Where(rect => rect.name.StartsWith("Section", StringComparison.Ordinal) && rect.name.Length == 8).ToArray();
+                Assert.That(sections.Length, Is.EqualTo(4));
+                Assert.That(sections.Count(rect => rect.gameObject.activeSelf), Is.EqualTo(1));
                 RectTransform talk = page.GetComponentsInChildren<RectTransform>(true).First(rect => rect.name == "Talk");
                 Assert.That(talk.anchorMin, Is.EqualTo(talk.anchorMax), "the portrait stays a fixed square instead of stretching into a strip");
                 Assert.That(talk.sizeDelta, Is.EqualTo(new Vector2(360f, 360f)));
