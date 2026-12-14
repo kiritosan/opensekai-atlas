@@ -17,6 +17,7 @@ namespace OpenSekai.Shared.Scoring
         public double HighlightStart { get; }
         public double HighlightEnd { get; }
         public int HighlightNotes { get; }
+        public double FirstSecond { get; private set; }
         public double DurationSeconds { get; private set; }
         public double NotesPerSecond { get; private set; }
         private readonly Dictionary<ChartPattern, (double Start, double End, int Peak)> _advanced = new();
@@ -84,6 +85,7 @@ namespace OpenSekai.Shared.Scoring
             result.MeasureOccupied(actions, holdRanges);
             result.ChordPeak = chordPeak;
             result.FlickPeak = flickPeak;
+            result.FirstSecond = times[0];
             result.DurationSeconds = times[times.Length - 1] - times[0];
             if (result.DurationSeconds <= 0) return result;
             result.NotesPerSecond = times.Length / result.DurationSeconds;

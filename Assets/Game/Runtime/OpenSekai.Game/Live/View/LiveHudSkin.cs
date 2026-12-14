@@ -22,6 +22,7 @@ namespace Sekai
         internal bool HasCompanionModel => CompanionAsset != null || CompanionModel != null;
 
         public CompanionPerformanceMode PerformanceMode { get; set; }
+        public float[] PerformanceCues { get; set; }
         public int InitialStage { get; set; }
         internal bool ResultsOnly { get; private set; }
         internal bool ContinuousIdle { get; private set; }

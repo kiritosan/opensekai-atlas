@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Scoring;
 using System.Collections.Generic;
 using OpenSekai.MaterialPacks;
 using UnityEngine;
@@ -6,6 +7,40 @@ using UnityEngine;
 namespace Sekai.Live
 {
     public enum CompanionPerformanceMode { Automatic, Fixed, Song }
+
+    public static class CompanionTimeline
+    {
+        // Pick a nearby phrase without changing the order authored by the model creator.
+        public static float[] Build(ChartPatterns chart, int transitions)
+        {
+            if (chart == null || chart.DurationSeconds <= 0 || transitions <= 0) return Array.Empty<float>();
+            double span = chart.DurationSeconds / (transitions + 1);
+            var cues = new float[transitions];
+            var phrases = new[] { ChartPattern.All, ChartPattern.LateBurst, ChartPattern.Finale,
+                ChartPattern.HoldFlicks, ChartPattern.Wide, ChartPattern.Alternating, ChartPattern.Chords };
+            for (int i = 0; i < transitions; i++)
+            {
+                double target = chart.FirstSecond + (i + 1) * span;
+                double at = target;
+                foreach (var pattern in phrases)
+                {
+                    var clip = chart.PracticeClip(pattern);
+                    if (!clip.HasValue || Math.Abs(clip.Value.Start - target) > span * .3) continue;
+                    at = clip.Value.Start;
+                    break;
+                }
+                cues[i] = (float)at;
+            }
+            return cues;
+        }
+
+        public static int Section(float[] cues, float time)
+        {
+            int section = 0;
+            while (section < cues.Length && time >= cues[section]) section++;
+            return section;
+        }
+    }
 
     /// <summary>Follow authored sections in order. Only a new session rewinds to the initial loop.</summary>
     public sealed class CompanionStageClock
@@ -41,6 +76,7 @@ namespace Sekai.Live
         public static Func<Transform, MaterialCompanionAsset, IReadOnlyDictionary<string, byte[]>, LiveCompanionModel>
             PackLoader { get; set; }
 
+        public virtual void ConfigureSong(float[] cues) { }
         public virtual int CurrentStage => 0;
         public virtual void ConfigureStages(CompanionPerformanceMode mode, int start) { }
         public virtual void FinishPerformance() { }

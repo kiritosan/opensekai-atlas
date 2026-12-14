@@ -110,6 +110,20 @@ namespace OpenSekai.LocalLive2D
 
         internal AnimationClip BaseExit { get; set; }
         private readonly List<(AnimationClip Entry, AnimationClip Loop, AnimationClip Exit)> _stages = new();
+        private float[] _cues;
+
+        public override void ConfigureSong(float[] cues)
+        {
+            _cues = (float[])cues.Clone();
+            float earliest = _initial == 0 ? Length(Entry[0]) : 0;
+            for (int i = 0; i < _cues.Length; i++)
+            {
+                int target = _initial + i;
+                _cues[i] = Mathf.Max(earliest, _cues[i]);
+                earliest = _cues[i] + Length(ExitAt(target - 1)) + Length(_stages[target].Entry) + 2f;
+            }
+        }
+
         private int _initial;
         private bool _manual, _skipExit;
         private CompanionPerformanceMode _mode;
@@ -143,7 +157,13 @@ namespace OpenSekai.LocalLive2D
                 if (_initial == 0) _clock.Reset(Length(intro), Length(hold));
                 else _clock.Reset(0, Length(_stages[_initial - 1].Loop), _initial - 1);
             }
-            while ((_manual || _mode != CompanionPerformanceMode.Fixed) && _clock.Index + 1 < _stages.Count && elapsed >= _clock.Next)
+            if (_mode == CompanionPerformanceMode.Song && _cues != null)
+            {
+                int section = CompanionTimeline.Section(_cues, elapsed);
+                _skipExit = section == 0;
+                _clock.Reset(0, 0, _initial + section - 1, section == 0 ? 0 : _cues[section - 1]);
+            }
+            else while ((_manual || _mode != CompanionPerformanceMode.Fixed) && _clock.Index + 1 < _stages.Count && elapsed >= _clock.Next)
             {
                 _manual = _skipExit = false;
                 var pair = _stages[_clock.Index + 1];
@@ -246,6 +266,7 @@ namespace OpenSekai.LocalLive2D
             }
             if (clip != null) time = Mathf.Min(time, clip.length);
             bool changed = _pose != pose || entered || _sampled != clip;
+            if (poseTime < _blendStart) _blendStart = -1f;
             if (changed)
             {
                 if (_pose.HasValue && !(entered && pose == LiveCompanionPose.Idle && _pose == pose))

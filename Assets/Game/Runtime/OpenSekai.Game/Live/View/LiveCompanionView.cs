@@ -113,6 +113,13 @@ namespace Sekai.Live
         private Vector3 _anchor;
         private float _scale;
         private float _poseAt;
+        private bool _songDriven;
+        private float _chartTime;
+        internal void SyncSong(float time)
+        {
+            if (_songDriven && !State.Paused && !State.Finished && float.IsFinite(time))
+                _chartTime = Mathf.Max(0f, time);
+        }
         private float _alpha = 1f;
         private readonly bool _packModel;
         private bool _showModel;
@@ -150,6 +157,8 @@ namespace Sekai.Live
             if (_model != null)
             {
                 _model.ConfigureStages(skin.PerformanceMode, skin.InitialStage);
+                _songDriven = skin.PerformanceMode == CompanionPerformanceMode.Song && skin.PerformanceCues is { Length: > 0 };
+                if (_songDriven) _model.ConfigureSong(skin.PerformanceCues);
                 State = new LiveCompanionState(_model.ReactionDuration(LiveCompanionPose.Break),
                     _model.ReactionDuration(LiveCompanionPose.Celebrate));
                 _model.gameObject.SetActive(false);
@@ -258,6 +267,7 @@ namespace Sekai.Live
             _voiceReadyAt = 0f;
             _preferAlternateVoice = false;
             _shown = null;
+            _chartTime = 0f;
             State.Reset(combo);
         }
 
@@ -369,6 +379,11 @@ namespace Sekai.Live
                 _renderer.transform.localScale = Direction * _scale;
                 if (_model.gameObject.activeInHierarchy)
                 {
+                    if (_songDriven)
+                    {
+                        if (State.Finished && !State.Paused) _chartTime += seconds;
+                        elapsed = _chartTime;
+                    }
                     if (ContinuousIdle && State.Finished) _model.FinishPerformance();
                     _model.Sample(pose, elapsed, _alpha, entered);
                     _model.Mouth(CriAtomAudioRuntime.VoiceLevel(_voicePlayback.id, _levels));

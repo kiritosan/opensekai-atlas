@@ -390,6 +390,7 @@ namespace Sekai.Live
 		internal override void OnUpdateFrame(float musicTime, float viewTime)
 		{
 			_isPlayedHaptic = false;
+			_companion?.SyncSong(viewTime);
 			_notesViewManager?.OnUpdate(viewTime);
 			_longTapEffectView?.Excute(viewTime);
 			UpdateLaneMask();

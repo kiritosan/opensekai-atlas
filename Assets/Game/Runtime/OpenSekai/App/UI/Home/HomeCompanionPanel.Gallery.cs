@@ -263,7 +263,12 @@ namespace OpenSekai.App.UI
                 startStage.gameObject.SetActive(staged);
                 previousStage.gameObject.SetActive(staged);
                 nextStage.gameObject.SetActive(staged);
-                Title(playMode, plan.Mode == CompanionPerformanceMode.Fixed ? "固定阶段" : "自动推进");
+                Title(playMode, plan.Mode switch
+                {
+                    CompanionPerformanceMode.Fixed => "固定阶段",
+                    CompanionPerformanceMode.Song => "跟随歌曲",
+                    _ => "自动推进"
+                });
                 Title(startStage, $"起始 {plan.Start + 1} / {selected.Stages + 1}");
                 string first = bond?.First > DateTime.MinValue ? bond.First.ToString("yyyy-MM-dd") : "尚未记录";
                 heading.text = (Star(selected) ? "★ " : "") + selected.Name;
@@ -340,7 +345,7 @@ namespace OpenSekai.App.UI
             DetailButton("试听下一条", 340, Audition);
             playMode = DetailButton("自动推进", 0, () =>
             {
-                plan.Mode = plan.Mode == CompanionPerformanceMode.Fixed ? CompanionPerformanceMode.Automatic : CompanionPerformanceMode.Fixed;
+                plan.Mode = (CompanionPerformanceMode)(((int)plan.Mode + 1) % 3);
                 _galleryPreview?.Configure(plan);
                 DescribeDetail();
             }, 222);

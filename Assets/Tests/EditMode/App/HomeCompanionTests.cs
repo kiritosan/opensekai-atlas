@@ -69,6 +69,19 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void SongTimelineUsesChartSecondsAndCanSeekBackward()
+        {
+            var times = Enumerable.Range(0, 121).Select(i => i + 10d).ToArray();
+            var cues = CompanionTimeline.Build(ChartPatterns.Analyze(times, times, 0), 3);
+            Assert.AreEqual(3, cues.Length);
+            Assert.IsTrue(cues[0] >= 31 && cues[2] <= 109);
+            Assert.AreEqual(3, CompanionTimeline.Section(cues, 140));
+            Assert.AreEqual(1, CompanionTimeline.Section(cues, cues[0]));
+            Assert.AreEqual(0, CompanionTimeline.Section(cues, 1));
+            Assert.IsEmpty(CompanionTimeline.Build(ChartPatterns.Analyze(times, times, 0), 0));
+        }
+
+        [Test]
         public void StageClockWaitsForWholeLoopsAndRetainsTheNewSection()
         {
             var clock = new CompanionStageClock();
