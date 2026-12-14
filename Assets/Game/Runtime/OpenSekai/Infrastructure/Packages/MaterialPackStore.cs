@@ -1126,7 +1126,7 @@ namespace OpenSekai.Infrastructure.Packages
             return (VersionPath(pack), pack.Digest);
         }
 
-        private string VersionPath(InstalledMaterialPack pack) => MaterialPackResolver.VersionPath(InstalledRoot, pack);
+        internal string VersionPath(InstalledMaterialPack pack) => MaterialPackResolver.VersionPath(InstalledRoot, pack);
 
         private List<MaterialAudioBinding> Resolve(MaterialPackState state, MaterialAudioSelection selection) =>
             MaterialPackResolver.Resolve(state.Installed, selection, InstalledRoot);

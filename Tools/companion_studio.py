@@ -1052,6 +1052,8 @@ def studio():
     def choose(ext, suffix):
         path = dialog.askopenfilename(filetypes=[(suffix, "*." + suffix)])
         if path:
+            if ext == "model" and project.get("model") != path:
+                project.pop("idleStages", None)
             project[key(ext)] = path
             refresh()
 
@@ -1062,6 +1064,8 @@ def studio():
     ttk.Button(body, text="扫描模型目录 · 检查贴图与自动匹配动作", command=browse).grid(row=9, column=1, sticky="ew")
 
     def remove(ext):
+        if ext == "model":
+            project.pop("idleStages", None)
         project.pop(key(ext), None)
         refresh()
 

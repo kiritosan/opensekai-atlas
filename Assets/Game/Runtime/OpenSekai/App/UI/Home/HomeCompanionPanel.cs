@@ -162,7 +162,7 @@ namespace OpenSekai.App.UI
             Button("Milestone", "相册 · 周报", 610, 72, 204, () =>
             {
                 Play(3);
-                (_album ??= new CompanionAlbum(_parent)).Open(_book, _identity);
+                (_album ??= new CompanionAlbum(_parent)).Open(_book, _book.Profile(_identity));
             });
             _tier = Button("Tier", "", 830, 72, 210, () =>
             {
@@ -307,105 +307,10 @@ namespace OpenSekai.App.UI
             Reload();
         }
 
-        private LibraryModal _wardrobe;
-        private Action _closeWardrobe;
-
-        private void OpenWardrobe()
-        {
-            if (_store == null || _wardrobe != null) return;
-            var state = _store.List();
-            var entries = (from pack in state.Installed
-                           from outfit in pack.Groups
-                           where outfit.Provides(MaterialHudSlots.COMPANION_IDLE)
-                           select (pack, outfit)).ToArray();
-            if (entries.Length == 0) { _status.text = "请先安装伙伴资源包"; return; }
-            var config = state.ActiveConfiguration();
-            string active = _store.Bind(config).Hud.FirstOrDefault(x => x.Slot == MaterialHudSlots.COMPANION_IDLE)?.Source;
-            int index = Math.Max(0, Array.FindIndex(entries, x => x.pack.GroupReference(x.outfit.Id) == active));
-            var root = LibraryUi.CreateRect("Wardrobe", _parent);
-            LibraryUi.Stretch(root);
-            void Close()
-            {
-                _closeWardrobe = null;
-                _wardrobe.Dispose();
-                UnityEngine.Object.Destroy(root.gameObject);
-                _wardrobe = null;
-            }
-            _wardrobe = new LibraryModal(root, new Vector2(880, 520), "伙伴图鉴 · 服装", Close);
-            var info = LibraryWidgets.Label("Outfit", _wardrobe.Body, "", 24, LibraryTheme.Colors.TextPrimary);
-            LibraryWidgets.TopStrip(info.rectTransform, 0, 0, 0, 164);
-            info.richText = false;
-            string role = null, suitId = null;
-            void Move(int step)
-            {
-                index = (index + step + entries.Length) % entries.Length;
-                var (pack, group) = entries[index];
-                var script = group.Sprites[MaterialHudSlots.COMPANION_IDLE].Script;
-                string key = pack.PackId + "/" + (script?.CharacterId ?? group.Id);
-                _book.Bonds.TryGetValue(key, out var bond);
-                role = key;
-                suitId = script?.CostumeId ?? group.Id;
-                string star = _book.SettingsFor(key).FavoriteOutfits.Contains(suitId) ? "★ " : "";
-                string current = active == pack.GroupReference(group.Id) ? " · 使用中" : "";
-                info.text = $"{index + 1} / {entries.Length}{current}   {star}{group.DisplayName ?? group.Id}\n{key}   {script?.CostumeId}\n同行 {bond?.Sessions ?? 0} 局 · 应用后保存为混搭 · 当前伙伴 {(_preferences.PreviewFps == 0 ? "自动" : _preferences.PreviewFps + " FPS")}";
-            }
-            void Apply()
-            {
-                try
-                {
-                    var (pack, group) = entries[index];
-                    config.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = pack.GroupReference(group.Id);
-                    _store.SaveConfiguration(config, state.Revision);
-                    _index = _variant = 0;
-                    _reduced = false;
-                    Close();
-                    Reload("已换装");
-                }
-                catch (Exception error) { info.text = error.Message; }
-            }
-            void Add(string title, int x, UnityEngine.Events.UnityAction click, int y = 180)
-            {
-                var button = LibraryWidgets.PillButton(title, _wardrobe.Body, title, click, 230, 58,
-                    LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 22);
-                LibraryWidgets.Place((RectTransform)button.transform, Vector2.up, Vector2.up,
-                    new Vector2(x, -y), new Vector2(230, 58));
-            }
-            Add("上一套", 0, () => Move(-1));
-            Add("下一套", 264, () => Move(1));
-            Add("应用为混搭", 528, Apply);
-            Add("收藏 / 取消", 0, () =>
-            {
-                var prefs = role == _identity ? _preferences : _book.SettingsFor(role);
-                if (!prefs.FavoriteOutfits.Remove(suitId))
-                {
-                    if (prefs.FavoriteOutfits.Count >= 256) { info.text = "收藏已满"; return; }
-                    prefs.FavoriteOutfits.Add(suitId);
-                }
-                _book.SetSettings(role, prefs);
-                PlayerProfileStore.Local.SaveCompanions(_book);
-                Move(0);
-            }, 258);
-            Add("切换当前帧率", 264, () =>
-            {
-                _preferences.PreviewFps = _preferences.PreviewFps switch { 0 => 15, 15 => 30, 30 => 60, _ => 0 };
-                if (_stage != null) _stage.FrameLimit = _preferences.PreviewFps;
-                Save();
-                Move(0);
-            }, 258);
-            Add("清空预览缓存", 528, () =>
-            {
-                CompanionMediaCache.Clear();
-                info.text = "已清空预览缓存，当前显示的模型保持不变";
-            }, 258);
-            Move(0);
-            _closeWardrobe = Close;
-            _wardrobe.Open();
-        }
-
         private void ShowBond(string key)
         {
             _identity = key;
-            _bond = _book.Bonds.TryGetValue(key, out var bond) ? bond : new CompanionBond();
+            _bond = _book.Bonds.TryGetValue(_book.Profile(key), out var bond) ? bond : new CompanionBond();
             int xp = _bond.Experience;
             _modal.Subtitle.richText = false;
             _modal.Subtitle.text = $"{_bond.Title}  ·  {key}  ·  Lv.{1 + xp / 10}  ·  {xp % 10} / 10    演奏 {_bond.Sessions} 局  ·  掌握 {_bond.Masteries} 次";
@@ -591,9 +496,10 @@ namespace OpenSekai.App.UI
 
         internal void Tick()
         {
+            if (_wardrobe != null) { _galleryPreview?.Tick(); return; }
             if (_preferences?.IdleEnabled == true && (IsOpen || _stage != null))
             {
-                int index = _idle.Advance(Time.unscaledDeltaTime, !Application.isFocused || _closeVoices != null || _wardrobe != null || _editor?.IsOpen == true || _album?.IsOpen == true ||
+                int index = _idle.Advance(Time.unscaledDeltaTime, !Application.isFocused || _closeVoices != null || _editor?.IsOpen == true || _album?.IsOpen == true ||
                     _line.isFocused || Bootstrap.MenuIdleFramerate.HasUserActivity(), _random);
                 if (index >= 0) Play(index, true);
             }
@@ -622,7 +528,7 @@ namespace OpenSekai.App.UI
         internal void Close()
         {
             if (_closeVoices != null) { _closeVoices(); return; }
-            if (_closeWardrobe != null) { _closeWardrobe(); return; }
+            if (_closeWardrobe != null) { _closeWardrobe(true); return; }
             if (_editor?.IsOpen == true) { _editor.Close(); return; }
             if (_album?.IsOpen == true) { _album.Close(); return; }
             if (_preferences?.Pinned != true) { Hide(); return; }
@@ -635,7 +541,7 @@ namespace OpenSekai.App.UI
         internal void Hide()
         {
             _closeVoices?.Invoke();
-            _closeWardrobe?.Invoke();
+            _closeWardrobe?.Invoke(false);
             _editor?.Close();
             _album?.Close();
             Release();
@@ -645,7 +551,7 @@ namespace OpenSekai.App.UI
         public void Dispose()
         {
             _closeVoices?.Invoke();
-            _closeWardrobe?.Invoke();
+            _closeWardrobe?.Invoke(false);
             Release();
             _editor?.Dispose();
             _album?.Dispose();

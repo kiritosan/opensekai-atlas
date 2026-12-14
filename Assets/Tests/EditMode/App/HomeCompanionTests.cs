@@ -17,6 +17,27 @@ namespace OpenSekai.Tests.EditMode
     public sealed class HomeCompanionTests
     {
         [Test]
+        public void LinkedProfilesRedirectActivityAndRestoreOriginalState()
+        {
+            var book = new CompanionBook();
+            book.For("a/role").Sessions = 4;
+            book.For("b/role").Sessions = 2;
+            book.Link("b/role", "a/role");
+            book.For("b/role").Sessions++;
+            book.SetSettings("b/role", new CompanionPreferences { Pinned = true });
+            Assert.IsTrue(book.SettingsFor("a/role").Pinned);
+            for (int i = 0; i < 30; i++) book.Remember("a/" + i);
+            book.Remember("a/20");
+            var copy = CompanionBook.Decode(book.Encode());
+            Assert.AreEqual(5, copy.For("b/role").Sessions);
+            Assert.Throws<InvalidOperationException>(() => copy.Link("a/role", "b/role"));
+            copy.Link("b/role", "a/role");
+            Assert.AreEqual(2, copy.For("b/role").Sessions);
+            Assert.AreEqual(24, copy.Recent.Count);
+            Assert.AreEqual("a/20", copy.Recent[0]);
+        }
+
+        [Test]
         public void VoiceBindingsRespectEventOverridesAndProbability()
         {
             var a = new CompanionVoice { Name = "first", Clip = new string('a', 64), Events = new[] { 1 } };
