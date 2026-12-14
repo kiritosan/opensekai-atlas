@@ -47,8 +47,9 @@ namespace OpenSekai.LocalLive2D
                     player.Loop[pose] = Clip(item.Value.Loop);
                 }
 
+                if (spec.Motions.TryGetValue("idle", out var idle)) player.BaseExit = Clip(idle.Exit);
                 foreach (var stage in spec.IdleStages)
-                    player.AddIdleStage(Clip(stage.Entry), Clip(stage.Loop));
+                    player.AddIdleStage(Clip(stage.Entry), Clip(stage.Loop), Clip(stage.Exit));
 
                 var model = source.ToModel();
                 if (model == null) throw new InvalidDataException("无法实例化 Cubism 模型：" + spec.File);

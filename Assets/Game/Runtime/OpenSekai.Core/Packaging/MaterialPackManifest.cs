@@ -299,10 +299,11 @@ namespace OpenSekai.MaterialPacks
                 for (int i = 0; i < stages.Count; i++)
                 {
                     if (stages[i] is not JObject stage) throw Error(stages[i], "需要待机阶段对象");
-                    Fields(stage, "entry", "loop");
+                    Fields(stage, "entry", "loop", "exit");
                     asset.IdleStages[i] = new MaterialCompanionMotion
                     {
                         Entry = stage["entry"] == null ? null : Required(stage, "entry"),
+                        Exit = stage["exit"] == null ? null : Required(stage, "exit"),
                         Loop = Required(stage, "loop")
                     };
                 }
@@ -313,9 +314,10 @@ namespace OpenSekai.MaterialPacks
                 foreach (var pose in motions.Properties())
                 {
                     if (pose.Value is not JObject motion) throw Error(pose, "需要进入或循环动作");
-                    Fields(motion, "entry", "loop", "expression");
+                    Fields(motion, "entry", "loop", "expression", "exit");
                     asset.Motions.Add(pose.Name, new MaterialCompanionMotion
                     {
+                        Exit = motion["exit"] == null ? null : Required(motion, "exit"),
                         Entry = motion["entry"] == null ? null : Required(motion, "entry"),
                         Loop = motion["loop"] == null ? null : Required(motion, "loop"),
                         Expression = motion["expression"] == null ? null : Required(motion, "expression")

@@ -30,9 +30,10 @@ namespace OpenSekai.MaterialPacks
                     return false;
             }
             if (IdleStages == null || IdleStages.Length > 8 || IdleStages.Any(stage => stage?.Loop == null ||
-                !IsMotion(stage.Entry) || !IsMotion(stage.Loop) || stage.Expression != null)) return false;
+                !IsMotion(stage.Exit) || !IsMotion(stage.Entry) || !IsMotion(stage.Loop) || stage.Expression != null)) return false;
             return Motions.All(item => MaterialHudSlots.IsCompanion("hud.companion." + item.Key)
-                && item.Value != null && IsMotion(item.Value.Entry) && IsMotion(item.Value.Loop)
+                && item.Value != null && (item.Value.Exit == null || item.Key == "idle" && IsMotion(item.Value.Exit))
+                && IsMotion(item.Value.Entry) && IsMotion(item.Value.Loop)
                 && (item.Value.Expression == null || item.Value.Expression.EndsWith(".exp3.json", StringComparison.OrdinalIgnoreCase)
                     && Files.ContainsKey(item.Value.Expression))
                 && (item.Value.Entry != null || item.Value.Loop != null || item.Value.Expression != null));
@@ -53,6 +54,7 @@ namespace OpenSekai.MaterialPacks
 
     public sealed class MaterialCompanionMotion
     {
+        public string Exit { get; set; }
         public string Entry { get; set; }
         public string Loop { get; set; }
         public string Expression { get; set; }

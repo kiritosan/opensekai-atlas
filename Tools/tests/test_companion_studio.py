@@ -151,9 +151,14 @@ class StudioTests(unittest.TestCase):
         model.write_text(json.dumps(dict(FileReferences=refs)))
         _, project = next(model_projects(self.root, self.project))
         self.assertEqual(set(project["idleStages"][0]), {"loop", "entry"})
+        project["idleStages"][0]["exit"] = str(self.root / "shift.motion3.json")
+        project["idle.loop"] = str(self.root / "next.motion3.json")
+        project["idle.exit"] = str(self.root / "shift.motion3.json")
         build(project, self.out)
         restored = json.loads(import_pack(self.out, self.root).read_text(encoding="utf-8"))
         self.assertTrue(Path(restored["idleStages"][0]["entry"]).exists())
+        self.assertTrue(Path(restored["idleStages"][0]["exit"]).exists())
+        self.assertTrue(Path(restored["idle.exit"]).exists())
         project["idleStages"] *= 9
         with self.assertRaises(ValueError):
             build(project, self.out)

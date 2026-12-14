@@ -39,6 +39,7 @@ namespace Sekai.Live
         public static Func<Transform, MaterialCompanionAsset, IReadOnlyDictionary<string, byte[]>, LiveCompanionModel>
             PackLoader { get; set; }
 
+        public virtual void FinishPerformance() { }
         public virtual bool PreviewNextStage(float elapsed) => false;
         public virtual void Mouth(float level) { }
         public abstract bool Supported { get; }

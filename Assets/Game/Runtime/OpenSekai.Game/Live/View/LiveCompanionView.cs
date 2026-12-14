@@ -19,6 +19,7 @@ namespace Sekai.Live
         private readonly float _breakDuration;
         private readonly float _celebrateDuration;
         internal bool ResultsOnly { get; set; }
+        internal bool Finished => _result.HasValue;
         internal bool ContinuousIdle { get; set; }
         private int _combo;
         private bool _lowLife;
@@ -360,6 +361,7 @@ namespace Sekai.Live
                 _renderer.transform.localScale = Direction * _scale;
                 if (_model.gameObject.activeInHierarchy)
                 {
+                    if (ContinuousIdle && State.Finished) _model.FinishPerformance();
                     _model.Sample(pose, elapsed, _alpha, entered);
                     _model.Mouth(CriAtomAudioRuntime.VoiceLevel(_voicePlayback.id, _levels));
                 }

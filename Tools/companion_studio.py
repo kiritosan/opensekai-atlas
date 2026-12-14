@@ -254,6 +254,9 @@ def build(project, out):
         groups.append({"id": "voices", "category": "audio", "slots": voices})
         model["voiceGroup"] = "voices"
     motion_keys = [(p, phase) for p in POSES for phase in ("entry", "loop", "expression") if project.get(p + "." + phase)]
+    if project.get("idle.exit"):
+        require(project.get("idle.loop"), "基础退场需要基础循环")
+        motion_keys.append(("idle", "exit"))
     if path := project.get("model"):
         report = inspect_model(path, int(project.get("textureSide", 2048)))
         main = add("model/role.model3.json", path, ".model3.json")
@@ -279,7 +282,7 @@ def build(project, out):
         stages = project.get("idleStages", [])
         require(isinstance(stages, list) and len(stages) <= 8, "待机阶段最多 8 组")
         for i, stage in enumerate(stages):
-            require(isinstance(stage, dict) and "loop" in stage and set(stage) <= {"loop", "entry"}, "待机阶段必须包含循环")
+            require(isinstance(stage, dict) and "loop" in stage and set(stage) <= {"loop", "entry", "exit"}, "待机阶段必须包含循环")
             model.setdefault("idleStages", []).append({
                 key: add(f"motion/stage-{i}-{key}.motion3.json", value, ".motion3.json") for key, value in stage.items()})
         deps = [name for name in files if name.startswith(("model/", "motion/"))]
@@ -369,7 +372,7 @@ def import_pack(path, destination):
                 project["idleStages"] = [{k: media(v) for k, v in step.items()} for step in model["idleStages"]]
             for pose, phases in model.get("motions", {}).items():
                 for phase, name in phases.items():
-                    require(pose in POSES and phase in ("entry", "loop", "expression"), "动作映射不支持")
+                    require(pose in POSES and (phase in ("entry", "loop", "expression") or (pose, phase) == ("idle", "exit")), "动作映射不支持")
                     project[pose + "." + phase] = media(name)
         audio = [g for g in groups if g["category"] == "audio"]
         for group in audio:
@@ -811,7 +814,9 @@ def idle_stages(report):
         if not re.fullmatch("idle[2-9][a-z]?", key) or path not in available:
             continue
         entry = paths.get("change" + key[4:]) or paths.get("in" + key[4:])
-        stages.append({"loop": path, **({"entry": entry} if entry in available else {})})
+        leave = paths.get("out" + key[4:])
+        stages.append({"loop": path, **({"entry": entry} if entry in available else {}),
+                       **({"exit": leave} if leave in available else {})})
     return stages[:8]
 
 

@@ -222,8 +222,7 @@ namespace OpenSekai.App.Playback
                         }
                     }
                     bool crew = IsCrew(companion.Source);
-                    bool performance = crew && (companion.Source.EndsWith(".fixed", StringComparison.Ordinal) ||
-                        model?.IdleStages.Length > 0);
+                    bool performance = model?.IdleStages.Length > 0 || crew && companion.Source.EndsWith(".fixed", StringComparison.Ordinal);
                     Hud.BindCompanionModel(idle, files, crew, performance,
                         performance ? RepairStagePairs(idle.Script?.CostumeId, model) : null);
                     if (useModel) hudArt = hudArt.Where(b => b.Slot == MaterialHudSlots.COMPANION_IDLE || !MaterialHudSlots.IsCompanion(b.Slot)).ToArray();
