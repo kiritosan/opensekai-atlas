@@ -473,6 +473,8 @@ namespace OpenSekai.Infrastructure.Packages
                         || group.Layout != null && (group.Category != "combo" || !group.Layout.IsValid())
                         || group.Category != "audio" && group.Slots.Count != 0 || group.Category == "audio" && group.Sprites.Count != 0)
                         throw new InvalidDataException("资源包类别无效：" + group.Id);
+                    if (group.VoiceLibrary != null && (group.Category != "audio" || group.VoiceLibrary.Length is < 1 or > 255 ||
+                        group.VoiceLibrary.Any(v => v?.Valid() != true))) throw new InvalidDataException("语音库配置无效");
                     foreach (var item in group.Sprites)
                     {
                         var media = item.Value;
@@ -1104,6 +1106,14 @@ namespace OpenSekai.Infrastructure.Packages
         }
 
         internal void Release() { lock (_gate) _sessions--; }
+
+        internal (string Key, string Root, CompanionVoice[] Clips)[] VoiceBanks()
+        {
+            lock (_gate)
+                return _state.Installed.SelectMany(pack => pack.Groups
+                    .Where(g => g.VoiceLibrary?.Length > 0)
+                    .Select(g => (pack.GroupReference(g.Id), VersionPath(pack), g.VoiceLibrary))).ToArray();
+        }
 
         private string InstalledRoot => Path.Combine(_root, "installed");
         internal (string Root, string Digest) ActiveCompanionFiles()

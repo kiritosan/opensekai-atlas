@@ -85,6 +85,17 @@ class StudioTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build(data, self.out)
 
+    def test_standalone_voice_library(self):
+        item = dict(file=self.project["Coach.wav"], events=[1, 7], caption="测试")
+        data = dict(packId="test.voices", version="1", voiceLibrary=[item, item])
+        group = build(data, self.out)["groups"][0]
+        self.assertEqual(group["extensions"]["opensekai.voiceLibrary"][0]["events"], [1, 7])
+        with ZipFile(self.out) as z:
+            self.assertEqual(len(z.namelist()), 2)
+        item["events"] = [31]
+        with self.assertRaises(ValueError):
+            build(data, self.out)
+
     def test_idle_sequence_roundtrip(self):
         model, refs = self.model_fixture()
         for name in ("next", "shift"):

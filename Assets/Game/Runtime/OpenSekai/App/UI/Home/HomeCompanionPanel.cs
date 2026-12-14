@@ -15,7 +15,7 @@ using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
-    internal sealed class HomeCompanionPanel : IDisposable
+    internal sealed partial class HomeCompanionPanel : IDisposable
     {
         private const string KEY = "atlas.companion.v1";
         private static readonly string[] _events = { "见面", "点击", "训练", "纪念", "上部", "中部", "下部",
@@ -155,7 +155,8 @@ namespace OpenSekai.App.UI
                 Save();
                 _status.text = _preferences.Zoned ? "在事件中选择上部、中部或下部，分别设置动作、语音和台词。" : "已恢复整幅点击";
             }, 43);
-            Button("Reset", "重置布局", 184, 415, 176, () => { _preferences.ResetLayout(); Save(); }, 43);
+            Button("LibraryVoice", "语音库", 184, 415, 84, OpenVoices, 43);
+            Button("Reset", "重置", 276, 415, 84, () => { _preferences.ResetLayout(); Save(); }, 43);
             _dialogue = Label("Dialogue", 390, 0, 650, 64, 23);
             Button("Training", "训练建议", 390, 72, 204, () => Play(2));
             Button("Milestone", "相册 · 周报", 610, 72, 204, () =>
@@ -445,7 +446,11 @@ namespace OpenSekai.App.UI
                     $"从 {_bond.First:yyyy-MM-dd} 开始，我们已经一起完成 {_bond.Sessions} 局啦！"
             };
             _dialogue.text = string.IsNullOrWhiteSpace(action.Line) ? line : action.Line + (index == 2 ? "  " + feedback : "");
-            _stage?.React(action.Pose, IsOpen ? action.Voice : 0, IsOpen ? action.Clip : null);
+            if (_stage == null) return;
+            if (!IsOpen) _stage.React(action.Pose, 0);
+            else if (!_stage.PlayBank(_preferences.Voices, index, action.Pose, out var subtitle))
+                _stage.React(action.Pose, action.Voice, action.Clip);
+            else if (!string.IsNullOrWhiteSpace(subtitle)) _dialogue.text = subtitle;
         }
 
         private void Refresh()
@@ -558,6 +563,7 @@ namespace OpenSekai.App.UI
                         token.ThrowIfCancellationRequested();
                         _stage = pending;
                         _stage.FrameLimit = _preferences.PreviewFps;
+                        _stage.BindBanks(store);
                         _stage.Present(IsOpen ? _screen : _dock);
                         _performance = new CompanionPerformance();
                         _light = light;
@@ -587,7 +593,7 @@ namespace OpenSekai.App.UI
         {
             if (_preferences?.IdleEnabled == true && (IsOpen || _stage != null))
             {
-                int index = _idle.Advance(Time.unscaledDeltaTime, !Application.isFocused || _wardrobe != null || _editor?.IsOpen == true || _album?.IsOpen == true ||
+                int index = _idle.Advance(Time.unscaledDeltaTime, !Application.isFocused || _closeVoices != null || _wardrobe != null || _editor?.IsOpen == true || _album?.IsOpen == true ||
                     _line.isFocused || Bootstrap.MenuIdleFramerate.HasUserActivity(), _random);
                 if (index >= 0) Play(index, true);
             }
@@ -615,6 +621,7 @@ namespace OpenSekai.App.UI
 
         internal void Close()
         {
+            if (_closeVoices != null) { _closeVoices(); return; }
             if (_closeWardrobe != null) { _closeWardrobe(); return; }
             if (_editor?.IsOpen == true) { _editor.Close(); return; }
             if (_album?.IsOpen == true) { _album.Close(); return; }
@@ -627,6 +634,7 @@ namespace OpenSekai.App.UI
 
         internal void Hide()
         {
+            _closeVoices?.Invoke();
             _closeWardrobe?.Invoke();
             _editor?.Close();
             _album?.Close();
@@ -636,6 +644,7 @@ namespace OpenSekai.App.UI
 
         public void Dispose()
         {
+            _closeVoices?.Invoke();
             _closeWardrobe?.Invoke();
             Release();
             _editor?.Dispose();

@@ -22,9 +22,21 @@ namespace OpenSekai.MaterialPacks
         public int End { get; set; }
     }
 
+    public sealed class CompanionVoice
+    {
+        public string Name { get; set; }
+        public string Caption { get; set; }
+        public string Clip { get; set; }
+        public int[] Events { get; set; } = Array.Empty<int>();
+        public bool Valid() => CompanionScript.IsClip(Clip) && !string.IsNullOrWhiteSpace(Name) &&
+            Name.Length <= 64 && !(Caption?.Length > 80) && Events != null && Events.Length <= CompanionScript.LIMIT &&
+            Events.All(i => (uint)i < CompanionScript.LIMIT);
+    }
+
     public sealed class MaterialPackGroup
     {
         public string Id { get; set; }
+        public CompanionVoice[] VoiceLibrary { get; set; }
         public string DisplayName { get; set; }
         public string Category { get; set; } = "audio";
         public MaterialBackgroundScene Background { get; set; }
@@ -176,6 +188,16 @@ namespace OpenSekai.MaterialPacks
                     }
                     result.Slots.Add(property.Name, new MaterialAudioSlot { File = name, Hash = info.hash,
                         Channels = info.wave.Channels, Frames = info.wave.Frames, Start = start, End = end });
+                }
+                if (result.Category == "audio" && group["extensions"]?["opensekai.voiceLibrary"] is JToken library)
+                {
+                    if (library is not JArray array || array.Count is < 1 or > 255)
+                        throw Error(library, "语音库需要 1 到 255 条语音");
+                    try { result.VoiceLibrary = array.ToObject<CompanionVoice[]>(); }
+                    catch (JsonException) { throw Error(library, "语音库配置无效"); }
+                    foreach (var voice in result.VoiceLibrary)
+                        if (voice?.Valid() != true || !media.TryGetValue(CompanionScript.ClipFile(voice.Clip), out var file) ||
+                            file.hash != voice.Clip) throw Error(library, "语音索引无效或 WAV 校验失败");
                 }
                 if (companion != null)
                 {

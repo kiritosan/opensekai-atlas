@@ -17,6 +17,25 @@ namespace OpenSekai.Tests.EditMode
     public sealed class HomeCompanionTests
     {
         [Test]
+        public void VoiceBindingsRespectEventOverridesAndProbability()
+        {
+            var a = new CompanionVoice { Name = "first", Clip = new string('a', 64), Events = new[] { 1 } };
+            var b = new CompanionVoice { Name = "second", Clip = new string('b', 64) };
+            var voices = new CompanionVoices();
+            var clips = new[] { a, b };
+            var random = new System.Random(5);
+            Assert.AreSame(a, voices.Pick(clips, 1, random));
+            Assert.IsNull(voices.Pick(clips, 3, random));
+            voices.Overrides[1] = b.Clip;
+            Assert.AreSame(b, voices.Pick(clips, 1, random));
+            voices.Settings[b.Clip] = new CompanionVoices.Tune { Chance = 0 };
+            Assert.IsNull(voices.Pick(clips, 1, random));
+            Assert.IsTrue(voices.Valid);
+            voices.Settings[b.Clip].Volume = 101;
+            Assert.IsFalse(voices.Valid);
+        }
+
+        [Test]
         public void PreviewCacheChecksHashesAndEvictsWithinBudget()
         {
             string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));

@@ -149,18 +149,47 @@ namespace OpenSekai.App.UI
             _ = PlayClipAsync(clip, _request);
         }
 
-        private async Task PlayClipAsync(string id, int request)
+        private (string Key, string Root, CompanionVoice[] Clips)[] _banks;
+        private readonly System.Random _random = new();
+
+        internal void BindBanks(MaterialPackStore store) => _banks = store.VoiceBanks();
+
+        internal bool PlayBank(CompanionVoices settings, int index, LiveCompanionPose pose, out string subtitle)
+        {
+            subtitle = null;
+            if (_banks == null || settings.Bank == null) return false;
+            var bank = Array.Find(_banks, b => b.Key == settings.Bank);
+            var clip = settings.Pick(bank.Clips, index, _random);
+            if (clip == null) return false;
+            var tune = settings.Get(clip.Clip);
+            subtitle = tune.Caption ?? clip.Caption;
+            return TryVoice(bank.Root, clip, tune, pose);
+        }
+
+        internal bool TryVoice(string root, CompanionVoice clip, CompanionVoices.Tune tune, LiveCompanionPose pose)
+        {
+            if (!_voiceEnabled || !CompanionScript.IsClip(clip?.Clip)) return false;
+            Silence();
+            _view.Preview(pose, 0);
+            if (tune.Volume > 0) _ = PlayClipAsync(clip.Clip, _request, root, tune.Volume);
+            return true;
+        }
+
+        private async Task PlayClipAsync(string id, int request, string root = null, int volume = 100)
         {
             await _decoder.WaitAsync();
             try
             {
                 if (request != _request) return;
-                string path = Path.Combine(_idle.PackRoot, CompanionScript.ClipFile(id));
+                string path = Path.Combine(root ?? _idle.PackRoot, CompanionScript.ClipFile(id));
                 var (wave, samples) = await Task.Run(() =>
                 {
                     var bytes = _cacheVoice ? CompanionMediaCache.Voice.Read(path, id) : MaterialPackArchive.ReadVerified(path, id);
                     var info = MaterialPackWave.Read(bytes);
-                    return (info, info.Decode(bytes, 0, info.Frames));
+                    var pcm = info.Decode(bytes, 0, info.Frames);
+                    if (volume < 100)
+                        for (int i = 0; i < pcm.Length; i++) pcm[i] *= volume * .01f;
+                    return (info, pcm);
                 });
                 if (request != _request) return;
                 _custom = new LiveMaterialAudio(null);
