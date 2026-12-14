@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using System.Threading.Tasks;
+using OpenSekai.App.Library;
 using OpenSekai.MaterialPacks;
 using OpenSekai.Infrastructure.Packages;
 using TMPro;
@@ -13,6 +16,51 @@ namespace OpenSekai.App.UI
 
     internal sealed class CompanionVoices
     {
+        private static Dictionary<string, string> _index;
+        internal static string IndexPath => Path.Combine(Application.persistentDataPath, "voice-index.json");
+        internal static void SetIndex(Dictionary<string, string> entries) => _index = entries;
+
+        internal static async Task LoadIndex()
+        {
+            if (_index != null) return;
+            string path = IndexPath;
+            try
+            {
+                var data = await Task.Run(() => File.Exists(path)
+                    ? CustomizationArchive.DecodeVoiceIndex(File.ReadAllText(path)) : new Dictionary<string, string>());
+                _index ??= data;
+            }
+            catch (Exception error)
+            {
+                Debug.LogWarning("[Voice index] " + error.Message);
+                _index ??= new();
+            }
+        }
+
+        private static string Tag(CompanionVoice clip) =>
+            clip != null && _index != null && _index.TryGetValue(clip.Clip + "/" + clip.Name, out var value) ? value : null;
+
+        internal static string Subtitle(CompanionVoice clip)
+        {
+            string tag = Tag(clip);
+            return tag?.StartsWith("+", StringComparison.Ordinal) == true ? tag.Substring(1) : clip?.Caption;
+        }
+
+        internal static string Status(CompanionVoice clip)
+        {
+            string tag = Tag(clip);
+            return tag == null ? "" : tag[0] == '+' ? "自动" : tag.Substring(1);
+        }
+
+        internal static bool Eligible(int index, string name, string tag)
+        {
+            if (tag == null) return MatchesCrewEvent(index, name);
+            if (tag[0] != '+') return false;
+            return MatchesCrewEvent(index, name) || (index, name) is
+                (12, "result / result17") or (13 or 14, "result / result18") or
+                (15, "result / result19") or (16, "result / result20");
+        }
+
         internal sealed class Tune
         {
             public int Volume { get; set; } = 100;
@@ -151,7 +199,7 @@ namespace OpenSekai.App.UI
             }
             bool crew = bank?.StartsWith("local.voice.vo", StringComparison.Ordinal) == true &&
                 clips.Any(c => c.Name == "comp / comp01");
-            var matches = clips.Where(c => crew ? MatchesCrewEvent(index, c.Name) : c.Events.Contains(index)).ToArray();
+            var matches = clips.Where(c => crew ? Eligible(index, c.Name, Tag(c)) : c.Events.Contains(index)).ToArray();
             if (matches.Length == 0) return null;
             var clip = matches[random.Next(matches.Length)];
             return random.Next(100) < Get(clip.Clip).Chance ? clip : null;
@@ -267,9 +315,9 @@ namespace OpenSekai.App.UI
                     label.text = (prefs.Get(clip.Clip).Favorite ? "★ " : "") + clip.Name;
                 }
                 var tune = current == null ? null : prefs.Get(current.Clip);
-                caption.SetTextWithoutNotify(tune?.Caption ?? current?.Caption ?? "");
+                caption.SetTextWithoutNotify(tune?.Caption ?? CompanionVoices.Subtitle(current) ?? "");
                 summary.text = current == null ? "点选语音试听" :
-                    $"{current.Name}   音量 {tune.Volume}%   概率 {tune.Chance}%  " +
+                    $"{current.Name} · {CompanionVoices.Status(current)}   音量 {tune.Volume}%   概率 {tune.Chance}%  " +
                     (prefs.Bindings(active.Key)?.TryGetValue(_index, out var id) == true && id == current.Clip ? "已绑定" : "");
             }
             void Filter()

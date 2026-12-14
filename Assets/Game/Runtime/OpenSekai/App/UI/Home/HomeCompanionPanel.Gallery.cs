@@ -331,7 +331,7 @@ namespace OpenSekai.App.UI
                 var voice = b.Clips[clip];
                 var tune = prefs.Voices.Get(voice.Clip);
                 hint.text = _galleryPreview.TryVoice(b.Root, voice, tune, LiveCompanionPose.Hello)
-                    ? $"{clip + 1}/{b.Clips.Length}  {voice.Name}  {tune.Caption ?? voice.Caption}" : "请先启用伙伴语音";
+                    ? $"{clip + 1}/{b.Clips.Length}  {voice.Name}  {tune.Caption ?? CompanionVoices.Subtitle(voice)}" : "请先启用伙伴语音";
                 clip = (clip + 1) % b.Clips.Length;
             }
             Button DetailButton(string title, int x, Action action, int top = 278)

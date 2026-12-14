@@ -82,6 +82,20 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void VoiceIndexFiltersUncertainClipsWithoutChangingResultSemantics()
+        {
+            Assert.IsFalse(CompanionVoices.Eligible(11, "comp / comp03", "-待复核"));
+            Assert.IsFalse(CompanionVoices.Eligible(14, "comp / comp03", "+全连"));
+            Assert.IsTrue(CompanionVoices.Eligible(11, "comp / comp03", "+全连"));
+            Assert.IsTrue(CompanionVoices.Eligible(16, "result / result20", "+继续练习"));
+            Assert.IsFalse(CompanionVoices.Eligible(0, "result / result20", "+继续练习"));
+            Assert.Throws<InvalidDataException>(() => CustomizationArchive.DecodeVoiceIndex("{}"));
+            var key = new string('a', 64) + "/comp / comp03";
+            var data = JsonConvert.SerializeObject(new System.Collections.Generic.Dictionary<string, string> { [key] = "+全连" });
+            Assert.AreEqual("+全连", CustomizationArchive.DecodeVoiceIndex(data)[key]);
+        }
+
+        [Test]
         public void StageClockWaitsForWholeLoopsAndRetainsTheNewSection()
         {
             var clock = new CompanionStageClock();

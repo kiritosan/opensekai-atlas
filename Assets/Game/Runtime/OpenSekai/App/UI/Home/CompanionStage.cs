@@ -44,6 +44,8 @@ namespace OpenSekai.App.UI
 
         internal async Task<bool> Load(MaterialPackBindings source, RawImage screen, bool light, CancellationToken token, bool voice = true, CompanionPreferences preferences = null)
         {
+            await CompanionVoices.LoadIndex();
+            token.ThrowIfCancellationRequested();
             var live = LiveSettingsStore.Shared.Load();
             var settings = new LiveSettingData
             {
@@ -209,7 +211,7 @@ namespace OpenSekai.App.UI
             var clip = settings.PickFor(key, bank.Clips, index, _random);
             if (clip == null) return false;
             var tune = settings.Get(clip.Clip);
-            subtitle = tune.Caption ?? clip.Caption;
+            subtitle = tune.Caption ?? CompanionVoices.Subtitle(clip);
             if (MaterialAudioPreparation.IsCrew(_idle?.Source))
                 pose = ResultPose(index, pose);
             return TryVoice(bank.Root, clip, tune, pose);

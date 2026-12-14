@@ -14,6 +14,25 @@ namespace OpenSekai.App.Library
 {
     internal static class CustomizationArchive
     {
+        internal static Dictionary<string, string> ReadVoiceIndex(string path)
+        {
+            using var file = File.OpenRead(path);
+            using var zip = Open(file, INDEX_LIMIT);
+            if (zip.Entries.Count != 1) throw new InvalidDataException("需要语音字幕索引");
+            return DecodeVoiceIndex(ProfileBackupArchive.Utf8.GetString(Read(zip, "voice-index.json", INDEX_LIMIT)));
+        }
+
+        internal static Dictionary<string, string> DecodeVoiceIndex(string json)
+        {
+            var entries = JsonConvert.DeserializeObject<Dictionary<string, string>>(json);
+            if (entries == null || entries.Count is < 1 or > 12000 || entries.Any(p =>
+                p.Key.Length is < 66 or > 129 || p.Key[64] != '/' || !p.Key.Take(64).All(Uri.IsHexDigit) ||
+                string.IsNullOrEmpty(p.Value) || p.Value.Length is < 2 or > 81 || p.Value[0] is not ('+' or '-') ||
+                p.Value.Any(c => char.IsControl(c) || c is '<' or '>')))
+                throw new InvalidDataException("语音字幕索引格式错误");
+            return entries;
+        }
+
         private const string GALLERY = "atlas-gallery-v1.json";
         private const string SETTINGS = "atlas-companion-v1.json";
         private const int INDEX_LIMIT = 2 * 1024 * 1024;

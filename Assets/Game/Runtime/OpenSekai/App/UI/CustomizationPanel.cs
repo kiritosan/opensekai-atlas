@@ -16,7 +16,7 @@ namespace OpenSekai.App.UI
 {
     internal sealed class CustomizationPanel : IDisposable
     {
-        private enum Section { Gallery, Settings, Partner }
+        private enum Section { Gallery, Settings, Partner, Subtitles }
         private readonly LibraryModal _modal;
         private readonly FileTaskPanel _progress;
         private readonly TextMeshProUGUI _notice;
@@ -35,10 +35,14 @@ namespace OpenSekai.App.UI
             Row(Section.Gallery, 0, "图库与绑定", "合并图片、主页壁纸与打歌背景，本机已有设置优先。");
             Row(Section.Settings, 104, "伙伴设置", "包含布局、互动台词和三个预设。恢复时替换，不影响生日与成长。");
             Row(Section.Partner, 208, "伙伴资源包", "导出当前伙伴所在的完整资源包，含包内其他素材。导入后需手动启用。");
+            var subtitles = LibraryWidgets.PillButton("Subtitles", _modal.Body, "导入语音字幕", () =>
+                Run(Section.Subtitles, true).Forget(), 208, 54, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 21);
+            LibraryWidgets.Place((RectTransform)subtitles.transform, Vector2.up, Vector2.up,
+                new Vector2(672, -316), new Vector2(208, 54));
             _notice = LibraryWidgets.Label("Status", _modal.Body, "", 21, LibraryTheme.Colors.TextPrimary);
             _notice.richText = false;
             _notice.textWrappingMode = TextWrappingModes.Normal;
-            LibraryWidgets.TopStrip(_notice.rectTransform, 0, 0, 316, 77);
+            LibraryWidgets.TopStrip(_notice.rectTransform, 0, 226, 316, 77);
             _progress = new FileTaskPanel(root);
             _modal.Close();
         }
@@ -102,7 +106,20 @@ namespace OpenSekai.App.UI
                     token.ThrowIfCancellationRequested();
                     if (string.IsNullOrEmpty(picked)) throw new OperationCanceledException();
                     _progress.SetStatus("正在校验备份…");
-                    if (section == Section.Settings)
+                    if (section == Section.Subtitles)
+                    {
+                        var path = CompanionVoices.IndexPath;
+                        var entries = await Task.Run(() =>
+                        {
+                            var data = CustomizationArchive.ReadVoiceIndex(picked);
+                            token.ThrowIfCancellationRequested();
+                            AtomicFile.WriteAllText(path, Newtonsoft.Json.JsonConvert.SerializeObject(data));
+                            return data;
+                        }, token);
+                        CompanionVoices.SetIndex(entries);
+                        if (!_disposed) _notice.text = $"已更新 {entries.Count} 条语音标记和字幕，手动绑定优先";
+                    }
+                    else if (section == Section.Settings)
                     {
                         var settings = await Task.Run(() => CustomizationArchive.ReadSettings(picked), token);
                         token.ThrowIfCancellationRequested();
