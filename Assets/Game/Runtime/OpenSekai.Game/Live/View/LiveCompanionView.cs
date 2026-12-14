@@ -140,6 +140,7 @@ namespace Sekai.Live
             var host = new GameObject("Live companion") { layer = root.gameObject.layer };
             host.transform.SetParent(root, false);
             _renderer = host.AddComponent<SpriteRenderer>();
+            SetAlpha(1f);
             _renderer.drawMode = SpriteDrawMode.Sliced;
             _renderer.enabled = false;
             _model = useModel ? LiveCompanionModel.Create(host.transform, skin) : null;
@@ -328,6 +329,8 @@ namespace Sekai.Live
                 1 - point.y / _renderer.size.y - sprite.pivot.y / sprite.rect.height);
         }
 
+        private Vector3 Direction => _settings.CompanionMirror ? new Vector3(-1f, 1f, 1f) : Vector3.one;
+
         public void Draw(float seconds)
         {
             State.Advance(seconds);
@@ -342,7 +345,7 @@ namespace Sekai.Live
             if (_showModel)
             {
                 _renderer.transform.position = _anchor;
-                _renderer.transform.localScale = Vector3.one * _scale;
+                _renderer.transform.localScale = Direction * _scale;
                 if (_model.gameObject.activeInHierarchy)
                 {
                     _model.Sample(pose, elapsed, _alpha, entered);
@@ -366,11 +369,12 @@ namespace Sekai.Live
             float lean = pose is LiveCompanionPose.Break or LiveCompanionPose.Failure ? -8f * pulse : 2f * Mathf.Sin(State.Time * 2f);
             _renderer.transform.position = _anchor + Vector3.up * (bob * _scale);
             _renderer.transform.localRotation = Quaternion.Euler(0f, 0f, lean);
-            _renderer.transform.localScale = Vector3.one * (_scale * (1f + (upbeat ? .15f * pulse : 0f)));
+            _renderer.transform.localScale = Direction * (_scale * (1f + (upbeat ? .15f * pulse : 0f)));
         }
 
         internal void SetAlpha(float alpha)
         {
+            alpha *= _settings.CompanionOpacity;
             _alpha = alpha;
             _renderer.color = new Color(1f, 1f, 1f, alpha);
         }

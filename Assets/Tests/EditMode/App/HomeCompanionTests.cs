@@ -317,7 +317,7 @@ namespace OpenSekai.Tests.EditMode
         [Test]
         public void PresetRoundTripLeavesTimingSettingsAlone()
         {
-            var live = new LiveSettingData { CompanionScale = 2f, CompanionVoiceEnabled = false };
+            var live = new LiveSettingData { CompanionScale = 2f, CompanionMirror = true, CompanionOpacity = .5f, CompanionVoiceEnabled = false };
             var packs = new MaterialPackConfiguration();
             packs.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = "example";
             var preferences = new CompanionPreferences { IdleEnabled = true };
@@ -327,6 +327,10 @@ namespace OpenSekai.Tests.EditMode
             var target = new LiveSettingData { AudioLatencyMs = 65 };
             restored.Apply(target);
             Assert.That(target.AudioLatencyMs, Is.EqualTo(65));
+            Assert.IsTrue(target.CompanionMirror);
+            Assert.AreEqual(.5f, target.CompanionOpacity);
+            target.CompanionOpacity = float.NaN;
+            Assert.AreEqual(1f, target.CompanionOpacity);
             Assert.That(target.CompanionScale, Is.EqualTo(2f));
             Assert.That(target.CompanionVoiceEnabled, Is.False);
             Assert.That(restored.Packs.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE], Is.EqualTo("example"));

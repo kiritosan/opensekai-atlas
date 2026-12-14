@@ -134,6 +134,15 @@ namespace Sekai
 			set => _companionVoiceVolume = float.IsFinite(value) ? System.Math.Clamp(value, 0f, 1f) : 1f;
 		}
 
+		public bool CompanionMirror { get; set; }
+
+		private float _companionOpacity = 1f;
+		public float CompanionOpacity
+		{
+			get => _companionOpacity;
+			set => _companionOpacity = float.IsFinite(value) ? System.Math.Clamp(value, .1f, 1f) : 1f;
+		}
+
 		public float CompanionScale
 		{
 			get => _companionScale;

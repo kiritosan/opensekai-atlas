@@ -238,6 +238,8 @@ namespace OpenSekai.App.UI
         public CompanionPreferences Preferences { get; set; }
         public LiveSettingData.CompanionDisplayType Display { get; set; }
         public LiveSettingData.CompanionLayerType Layer { get; set; }
+        public bool Mirror { get; set; }
+        public float Opacity { get; set; } = 1f;
         public float Scale { get; set; }
         public float X { get; set; }
         public float Y { get; set; }
@@ -248,6 +250,7 @@ namespace OpenSekai.App.UI
             LiveSettingData live) => new()
         {
             Packs = packs.Copy(), Preferences = preferences, Display = live.CompanionDisplay,
+            Mirror = live.CompanionMirror, Opacity = live.CompanionOpacity,
             Layer = live.CompanionLayer, Scale = live.CompanionScale, X = live.CompanionPositionX,
             Y = live.CompanionPositionY, Voice = live.CompanionVoiceEnabled, Volume = live.CompanionVoiceVolume
         };
@@ -256,6 +259,8 @@ namespace OpenSekai.App.UI
         {
             live.CompanionDisplay = Display;
             live.CompanionLayer = Layer;
+            live.CompanionMirror = Mirror;
+            live.CompanionOpacity = Opacity;
             live.CompanionScale = Scale;
             live.CompanionPositionX = X;
             live.CompanionPositionY = Y;
