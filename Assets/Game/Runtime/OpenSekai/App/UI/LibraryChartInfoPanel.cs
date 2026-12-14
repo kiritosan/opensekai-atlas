@@ -4,6 +4,7 @@ using Cysharp.Threading.Tasks;
 using LitMotion;
 using LitMotion.Extensions;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,7 +19,7 @@ namespace OpenSekai.App.UI
         internal const string RANKED_BANNER = "-Ranked-";
         internal const string UNRANKED_BANNER = "-Unranked-";
 
-        internal const string REFRESH_LABEL = "刷新 Ranked 状态";
+        internal static string RefreshLabel => L.T("刷新 Ranked 状态");
         private const float CARD_WIDTH = 1120f;
         private const float COPY_WIDTH = 136f;
         private const float FOOTER_HEIGHT = 56f;
@@ -72,7 +73,7 @@ namespace OpenSekai.App.UI
         {
             RectTransform root = LibraryUi.CreateRect("LibraryChartInfo", parent);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, 0f), "谱面详情", Hide, withSubtitle: true);
+            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, 0f), L.T("谱面详情"), Hide, withSubtitle: true);
             _modal.Subtitle.richText = false;
             RectTransform body = _modal.Body;
 
@@ -114,14 +115,14 @@ namespace OpenSekai.App.UI
             _second = new LinkRow(_content, "SecondLink", OnCopied);
 
             _refresh = LibraryWidgets.PillButton(
-                "RefreshRank", body, REFRESH_LABEL, () => RefreshRankAsync().Forget(), REFRESH_WIDTH, FOOTER_HEIGHT,
+                "RefreshRank", body, RefreshLabel, () => RefreshRankAsync().Forget(), REFRESH_WIDTH, FOOTER_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 21f);
             LibraryWidgets.Place((RectTransform)_refresh.transform, Vector2.right, Vector2.right,
                 new Vector2(-RULES_WIDTH - GAP, 0f), new Vector2(REFRESH_WIDTH, FOOTER_HEIGHT));
             _refreshLabel = _refresh.GetComponentInChildren<TextMeshProUGUI>();
 
             Button rules = LibraryWidgets.PillButton(
-                "Rules", body, "Ranked 规则", OpenRules, RULES_WIDTH, FOOTER_HEIGHT,
+                "Rules", body, L.T("Ranked 规则"), OpenRules, RULES_WIDTH, FOOTER_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 21f);
             LibraryWidgets.Place((RectTransform)rules.transform, Vector2.right, Vector2.right, Vector2.zero,
                 new Vector2(RULES_WIDTH, FOOTER_HEIGHT));
@@ -161,14 +162,14 @@ namespace OpenSekai.App.UI
             SongPackageSource source = item?.Source;
             if (source == null)
             {
-                _first.Bind("来源", "未记录来源链接", copyable: false);
+                _first.Bind(L.T("来源"), L.T("未记录来源链接"), copyable: false);
                 _second.Hide();
             }
             else
             {
                 bool web = source.IsWeb;
-                _first.Bind(web ? "来源网页" : "Sonolus 服务器", source.PageUrl ?? source.SonolusServerUrl);
-                _second.Bind(web ? "曲包下载链接" : "Sonolus 谱面", source.DownloadUrl ?? source.SonolusLevelUrl);
+                _first.Bind(web ? L.T("来源网页") : L.T("Sonolus 服务器"), source.PageUrl ?? source.SonolusServerUrl);
+                _second.Bind(web ? L.T("曲包下载链接") : L.T("Sonolus 谱面"), source.DownloadUrl ?? source.SonolusLevelUrl);
             }
 
             _refresh.gameObject.SetActive(item?.RankKey != null);
@@ -256,14 +257,14 @@ namespace OpenSekai.App.UI
         /// <summary>The line under the banner: why the chart is or is not Ranked.</summary>
         internal static string RankNote(SongPackageItem item)
         {
-            if (LibraryModes.Unranked) return "当前模式的成绩按 Unranked 记录";
-            if (item?.Source == null) return "未记录来源链接，无法核验 Ranked 状态";
-            if (LibraryModel.IsRanked(item)) return "已与发布版本核对，成绩可计入 Best 30";
-            if (item.RankKey == null) return "此来源不提供 Ranked 谱面";
+            if (LibraryModes.Unranked) return LibraryModes.UnrankedHint;
+            if (item?.Source == null) return L.T("未记录来源链接，无法核验 Ranked 状态");
+            if (LibraryModel.IsRanked(item)) return L.T("已与发布版本核对，成绩可计入 Best 30");
+            if (item.RankKey == null) return L.T("此来源不提供 Ranked 谱面");
             ChartRankCache.Verdict verdict = ChartRankCache.Read(item.RankKey);
-            if (verdict == null) return "尚未核验，暂按 Unranked 计";
-            if (verdict.UnreadableResponse) return "发布方返回的数据无法解析，已记为 Unranked";
-            return verdict.Ranked ? "谱面内容或等级与发布版本不一致" : "发布方未将此谱面列为 Ranked";
+            if (verdict == null) return L.T("尚未核验，暂按 Unranked 计");
+            if (verdict.UnreadableResponse) return L.T("发布方返回的数据无法解析，已记为 Unranked");
+            return verdict.Ranked ? L.T("谱面内容或等级与发布版本不一致") : L.T("发布方未将此谱面列为 Ranked");
         }
 
         internal void Hide()
@@ -300,7 +301,7 @@ namespace OpenSekai.App.UI
 
             UpdateRefreshButton();
             ShowRank(null);
-            string problem = "暂时无法更新";
+            string problem = L.T("暂时无法更新");
             try
             {
                 RankCheck result = await _checkRank(item);
@@ -326,7 +327,7 @@ namespace OpenSekai.App.UI
         {
             bool refreshing = Item?.RankKey != null && _refreshing.Contains(Item.RankKey);
             _refresh.interactable = !refreshing;
-            _refreshLabel.text = refreshing ? "刷新中…" : REFRESH_LABEL;
+            _refreshLabel.text = refreshing ? L.T("刷新中…") : RefreshLabel;
             _refreshLabel.color = refreshing ? LibraryTheme.Colors.TextMuted : LibraryTheme.Colors.TextPrimary;
         }
 
@@ -370,10 +371,10 @@ namespace OpenSekai.App.UI
                 _url.richText = false;
                 _url.textWrappingMode = TextWrappingModes.Normal;
                 _url.overflowMode = TextOverflowModes.Overflow;
-                Button copy = LibraryWidgets.PillButton("Copy", _root, "复制", () =>
+                Button copy = LibraryWidgets.PillButton("Copy", _root, L.T("复制"), () =>
                 {
                     ClipboardImport.Copy(_url.text);
-                    _copyLabel.text = "已复制";
+                    _copyLabel.text = L.T("已复制");
                     copied(this);
                 }, COPY_WIDTH, 54f, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Success);
                 LibraryWidgets.Place((RectTransform)copy.transform, Vector2.one, Vector2.one, new Vector2(-4f, -4f),
@@ -414,7 +415,7 @@ namespace OpenSekai.App.UI
 
             internal void Hide() => _root.gameObject.SetActive(false);
 
-            internal void ResetCopy() => _copyLabel.text = "复制";
+            internal void ResetCopy() => _copyLabel.text = L.T("复制");
         }
     }
 }

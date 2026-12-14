@@ -1,6 +1,7 @@
 using System;
 using LitMotion;
 using LitMotion.Extensions;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,10 +22,10 @@ namespace OpenSekai.App.UI
         private const float ACTION_GAP = 16f;
         private const float ICON_SIZE = 64f;
 
-        private const string DELETE_TITLE = "删除曲包";
-        private const string DELETE_BODY = "删除曲库中的本地曲包文件，可重新导入或下载";
-        private const string ARMED_TITLE = "再点一次确认删除";
-        private const string ARMED_BODY = "此操作无法撤销";
+        private static string DeleteTitle => L.T("删除曲包");
+        private static string DeleteBody => L.T("删除曲库中的本地曲包文件，可重新导入或下载");
+        private static string ArmedTitle => L.T("再点一次确认删除");
+        private static string ArmedBody => L.T("此操作无法撤销");
 
         private LibraryModal _modal;
         private Image _cover;
@@ -85,18 +86,18 @@ namespace OpenSekai.App.UI
             RectTransform body = _modal.Body;
             body.offsetMax = new Vector2(body.offsetMax.x, -header - 8f);
 
-            var collections = LibraryWidgets.PillButton("Collections", body, "谱面统计 · 收藏 · 置顶 · 歌单", () =>
+            var collections = LibraryWidgets.PillButton("Collections", body, L.T("谱面统计 · 收藏 · 置顶 · 歌单"), () =>
             {
                 var open = _onCollections;
                 Hide();
                 open?.Invoke();
             }, 0, 70, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary, 24);
             LibraryWidgets.TopStrip((RectTransform)collections.transform, 0, 0, 0, 70);
-            Image export = ActionRow(body, 0, "Export", LibraryIcon.Export, "导出曲包", "保存为 .oskp 文件，用于备份或分享",
+            Image export = ActionRow(body, 0, "Export", LibraryIcon.Export, L.T("导出曲包"), L.T("保存为 .oskp 文件，用于备份或分享"),
                 OnExportClicked, out _exportIconBackground, out _exportIcon, out _, out _);
             LibraryWidgets.Outline(export, LibraryTheme.Radius.ROW);
 
-            _deleteBackground = ActionRow(body, 1, "Delete", LibraryIcon.Trash, DELETE_TITLE, DELETE_BODY,
+            _deleteBackground = ActionRow(body, 1, "Delete", LibraryIcon.Trash, DeleteTitle, DeleteBody,
                 OnDeleteClicked, out _deleteIconBackground, out _deleteIcon, out _deleteTitle, out _deleteBody);
             _deleteOutline = LibraryWidgets.Shape("Outline", _deleteBackground.transform,
                 LibraryShapes.Ring(LibraryTheme.Radius.ROW, 1f), LibraryTheme.Colors.Hairline);
@@ -202,8 +203,8 @@ namespace OpenSekai.App.UI
         private void SetArmed(bool armed, bool animate)
         {
             _deleteArmed = armed;
-            _deleteTitle.text = armed ? ARMED_TITLE : DELETE_TITLE;
-            _deleteBody.text = armed ? ARMED_BODY : DELETE_BODY;
+            _deleteTitle.text = armed ? ArmedTitle : DeleteTitle;
+            _deleteBody.text = armed ? ArmedBody : DeleteBody;
             _deleteBody.color = armed ? LibraryTheme.Colors.Danger : LibraryTheme.Colors.TextMuted;
             _deleteBackground.color = armed ? LibraryTheme.Colors.DangerSurface : LibraryTheme.Colors.Control;
             _deleteOutline.color = armed ? WithAlpha(LibraryTheme.Colors.Danger, 110) : LibraryTheme.Colors.Hairline;

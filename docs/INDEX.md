@@ -53,6 +53,7 @@
 - [音效创作与交付说明](operations/audio-spec.md)
 - [真机验收清单（判定相关）](operations/device-acceptance-checklist.md)
 - [编辑器菜单](operations/editor-menus.md)
+- [翻译工作流](operations/l10n-translation-workflow.md)
 - [打歌资源包 · 音效样包与首轮清册](operations/material-pack-audio.md)
 - [背景皮肤资源包](operations/material-pack-background.md)
 - [打歌资源包 · COMBO](operations/material-pack-combo.md)
@@ -82,6 +83,7 @@
 - [OpenSekai 代码审查最终报告（2026-11-20 基线之后）](plans/code-review-2026-12-02-final.md)
 - [装饰条判定向 NextRUSH+ 对齐计划](plans/decoration-bar-judgement-alignment.md)
 - [游戏内背景重做计划](plans/live-backgrounds.md)
+- [多语言支持计划](plans/localization.md)
 - [打歌材质包后端实施方案（ZIP v1）](plans/material-pack-backend.md)
 - [「玩法与找谱」统一规划](plans/atlas-modes-roadmap.md)
 - [多人模式计划](plans/multiplayer-modes.md)
@@ -110,6 +112,7 @@
 - [字体](reference/fonts.md)
 - [术语表](reference/glossary.md)
 - [判定窗口](reference/judging.md)
+- [多语言术语表](reference/l10n-glossary.md)
 - [设置项](reference/live-settings.md)
 - [成就奖牌绘制简报](reference/medal-art-brief.md)
 - [界面美术风格指南](reference/ui-style-guide.md)
@@ -124,6 +127,7 @@
 - [ADR-0005：全新重构，不为历史数据保留兼容](decisions/0005-no-legacy-compat.md)
 - [0006 只发行移动端（Android 与 iOS），不做桌面 Player](decisions/0006-android-only.md)
 - [0007 时间网格只有一种：一小节 = 1920 tick = 四拍](decisions/0007-one-bar-is-four-beats.md)
+- [0008 界面多语言用自建的 gettext 式方案：中文原文当键，PO 文件存译文](decisions/0008-gettext-localization.md)
 
 ## 代码规范（coding-standards/）
 

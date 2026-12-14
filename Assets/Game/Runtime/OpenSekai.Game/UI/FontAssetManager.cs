@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CP;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 
@@ -59,13 +60,14 @@ namespace Sekai
 			UnloadOnDemandFontAsset();
 			// Keep the authored glyphs in the two dynamic fallback atlases.
 
+			// The dynamic fonts of the current language: SC, or the Japanese forms in front of SC.
 			ClearPrimaryFontAssetData(_baseFontEB);
 			ClearFallbackFontAsset(_baseFontEB);
-			AddFallbackFontAsset(_baseFontEB, _dynamicFontEB);
+			AddFallbackFontAsset(_baseFontEB, LanguageFonts.Dynamic(true) ?? _dynamicFontEB);
 
 			ClearPrimaryFontAssetData(_baseFontDB);
 			ClearFallbackFontAsset(_baseFontDB);
-			AddFallbackFontAsset(_baseFontDB, _dynamicFontDB);
+			AddFallbackFontAsset(_baseFontDB, LanguageFonts.Dynamic(false) ?? _dynamicFontDB);
 
 			_isOnDemandFontSetup = false;
 		}

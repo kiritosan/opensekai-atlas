@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using OpenSekai.App.Playback;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -56,8 +57,8 @@ namespace OpenSekai.App.UI
         {
             _root = LibraryUi.CreateRect("DanShare", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "粘贴段位", Close, withSubtitle: true);
-            _modal.Subtitle.text = "粘贴好友复制的段位分享文本，查看曲目和挑战规则";
+            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), L.T("粘贴段位"), Close, withSubtitle: true);
+            _modal.Subtitle.text = L.T("粘贴好友复制的段位分享文本，查看曲目和挑战规则");
             RectTransform body = _modal.Body;
             float footer = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT + 20f;
             yield return null;
@@ -68,11 +69,11 @@ namespace OpenSekai.App.UI
             left.pivot = new Vector2(0f, 0.5f);
             left.offsetMin = new Vector2(0f, footer);
             left.offsetMax = new Vector2(LEFT_WIDTH, 0f);
-            DanWidgets.Caption(left, "分享文本", 4f, 0f);
-            _text = DanWidgets.MultiLineField(left, "Share", "把分享文本粘贴到这里", 17f);
+            DanWidgets.Caption(left, L.T("分享文本"), 4f, 0f);
+            _text = DanWidgets.MultiLineField(left, "Share", L.T("把分享文本粘贴到这里"), 17f);
             LibraryWidgets.Inset((RectTransform)_text.transform, 0f, 72f, 0f, 30f);
             _text.onValueChanged.AddListener(_ => Evaluate());
-            Button paste = ServerWidgets.LabelledButton(left, "Paste", "从剪贴板粘贴", LibraryIcon.Download, PasteClipboard, LEFT_WIDTH, 60f,
+            Button paste = ServerWidgets.LabelledButton(left, "Paste", L.T("从剪贴板粘贴"), LibraryIcon.Download, PasteClipboard, LEFT_WIDTH, 60f,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 19f);
             LibraryWidgets.Outline((Image)paste.targetGraphic, 30f);
             LibraryWidgets.Place((RectTransform)paste.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(LEFT_WIDTH, 60f));
@@ -87,10 +88,10 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_plate.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -4f), _plate.Root.sizeDelta);
             _shape = LibraryWidgets.Label("Shape", _preview, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.TopStrip(_shape.rectTransform, 4f, 0f, 116f, 30f);
-            DanWidgets.Caption(_preview, "每个判定扣除的生命值", 4f, 156f);
+            DanWidgets.Caption(_preview, L.T("每个判定扣除的生命值"), 4f, 156f);
             _damage = new DanJudgeTable(_preview, "Damage", 26f);
             LibraryWidgets.TopStrip(_damage.Root, 0f, 0f, 184f, 72f);
-            DanWidgets.Caption(_preview, "曲目顺序", 4f, 276f);
+            DanWidgets.Caption(_preview, L.T("曲目顺序"), 4f, 276f);
             RectTransform songs = LibraryUi.CreateRect("Songs", _preview);
             LibraryWidgets.Inset(songs, 0f, 0f, 0f, 306f);
             _songContent = PackWidgets.Scroll(songs, out _);
@@ -108,10 +109,10 @@ namespace OpenSekai.App.UI
                 new Vector2(width - 80f, 160f));
 
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            _save = ServerWidgets.LabelledButton(body, "Save", "保存到本机", LibraryIcon.Check, OnSaveClicked, BUTTON_WIDTH, height,
+            _save = ServerWidgets.LabelledButton(body, "Save", L.T("保存到本机"), LibraryIcon.Check, OnSaveClicked, BUTTON_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)_save.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(BUTTON_WIDTH, height));
-            Button cancel = LibraryWidgets.PillButton("Cancel", body, "取消", Close, 200f, height,
+            Button cancel = LibraryWidgets.PillButton("Cancel", body, L.T("取消"), Close, 200f, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Close);
             LibraryWidgets.Outline((Image)cancel.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),
@@ -159,7 +160,7 @@ namespace OpenSekai.App.UI
             if (string.IsNullOrWhiteSpace(clipboard))
             {
                 UiSound.Play(UiCue.Blocked);
-                ShowProblem("剪贴板是空的。请先复制好友发来的段位分享文本");
+                ShowProblem(L.T("剪贴板是空的。请先复制好友发来的段位分享文本"));
                 return;
             }
 
@@ -173,7 +174,7 @@ namespace OpenSekai.App.UI
             _definition = null;
             if (text.Length == 0)
             {
-                ShowProblem("粘贴分享文本后，这里会显示段位牌、曲目顺序和生命值扣减规则");
+                ShowProblem(L.T("粘贴分享文本后，这里会显示段位牌、曲目顺序和生命值扣减规则"));
                 return;
             }
 
@@ -196,7 +197,7 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < 5; i++) _damage.Set(i, DanCopy.Cost(DanCopy.Damage(definition.Damage, i)));
             BindSongs(definition);
             bool saved = _isSaved(definition);
-            ServerWidgets.SetLabelledButton(_save, saved ? "已在本机 · 查看" : "保存到本机", saved ? LibraryIcon.ChevronRight : LibraryIcon.Check,
+            ServerWidgets.SetLabelledButton(_save, saved ? L.T("已在本机 · 查看") : L.T("保存到本机"), saved ? LibraryIcon.ChevronRight : LibraryIcon.Check,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent);
             PackWidgets.SetEnabled(_save, true);
         }
@@ -235,7 +236,7 @@ namespace OpenSekai.App.UI
             _preview.gameObject.SetActive(false);
             _problem.gameObject.SetActive(true);
             _problemText.text = message;
-            ServerWidgets.SetLabelledButton(_save, "保存到本机", LibraryIcon.Check, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent);
+            ServerWidgets.SetLabelledButton(_save, L.T("保存到本机"), LibraryIcon.Check, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent);
             PackWidgets.SetEnabled(_save, false);
         }
 

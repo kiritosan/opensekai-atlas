@@ -11,6 +11,7 @@ using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -396,7 +397,7 @@ namespace OpenSekai.App.UI
             catch (Exception exception)
             {
                 Debug.LogWarning("[Dan] Could not read the courses: " + exception);
-                LoadError = exception is InvalidDataException ? "段位数据无法识别，请检查运行日志" : "段位读取失败，请稍后重试";
+                LoadError = exception is InvalidDataException ? L.T("段位数据无法识别，请检查运行日志") : L.T("段位读取失败，请稍后重试");
             }
 
             reading.Dispose();
@@ -500,15 +501,15 @@ namespace OpenSekai.App.UI
             if (Selected == null) return;
             ClipboardImport.Copy(Selected.Definition.ShareText);
             UiSound.Play(UiCue.Success);
-            ShowToast("已复制分享文本。好友可在「段位 → 粘贴段位」打开并挑战同一套段位");
+            ShowToast(L.T("已复制分享文本。好友可在「段位 → 粘贴段位」打开并挑战同一套段位"));
         }
 
         private bool SaveEdited(DanDefinition original, DanDefinition definition)
         {
             if (!Save(definition)) return false;
             UiSound.Play(UiCue.Success);
-            ShowToast(original == null ? "已保存「" + definition.Label + "」"
-                : "已另存为新的段位，原段位与它的记录都保留");
+            ShowToast(original == null ? L.T("已保存「{0}」", definition.Label)
+                : L.T("已另存为新的段位，原段位与它的记录都保留"));
             return true;
         }
 
@@ -516,13 +517,13 @@ namespace OpenSekai.App.UI
         {
             if (!Save(definition)) return;
             UiSound.Play(UiCue.Success);
-            ShowToast("已保存「" + definition.Label + "」，可以开始挑战了");
+            ShowToast(L.T("已保存「{0}」，可以开始挑战了", definition.Label));
         }
 
         private void ShowShared(DanDefinition definition)
         {
             Select(definition.Id);
-            ShowToast("这个段位已在本机");
+            ShowToast(L.T("这个段位已在本机"));
         }
 
         private bool Save(DanDefinition definition)
@@ -534,14 +535,14 @@ namespace OpenSekai.App.UI
             catch (InvalidOperationException)
             {
                 UiSound.Play(UiCue.Blocked);
-                ShowToast("备份正在进行，完成后再保存段位");
+                ShowToast(L.T("备份正在进行，完成后再保存段位"));
                 return false;
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
                 Debug.LogWarning("[Dan] Could not save a course: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("段位保存失败，请重试");
+                ShowToast(L.T("段位保存失败，请重试"));
                 return false;
             }
 
@@ -565,7 +566,7 @@ namespace OpenSekai.App.UI
             if (IsStarting || running && string.Equals(service.Definition?.Id, record.Definition.Id, StringComparison.Ordinal))
             {
                 UiSound.Play(UiCue.Blocked);
-                ShowToast("这个段位正在挑战，结束后再删除");
+                ShowToast(L.T("这个段位正在挑战，结束后再删除"));
                 return;
             }
 
@@ -582,14 +583,14 @@ namespace OpenSekai.App.UI
             catch (InvalidOperationException)
             {
                 UiSound.Play(UiCue.Blocked);
-                ShowToast("备份正在进行，完成后再删除段位");
+                ShowToast(L.T("备份正在进行，完成后再删除段位"));
                 return;
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
                 Debug.LogWarning("[Dan] Could not delete a course: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("删除失败：文件无法写入");
+                ShowToast(L.T("删除失败：文件无法写入"));
                 return;
             }
 
@@ -597,7 +598,7 @@ namespace OpenSekai.App.UI
             // The course that took its place in the list, or the one above when it was the last.
             if (_records.Count > 0) Select(_records[Mathf.Clamp(index, 0, _records.Count - 1)].Definition.Id);
             UiSound.Play(UiCue.Delete);
-            ShowToast("已删除「" + definition.Label + "」");
+            ShowToast(L.T("已删除「{0}」", definition.Label));
         }
 
         // ---------------------------------------------------------------- wearing
@@ -609,7 +610,7 @@ namespace OpenSekai.App.UI
             if (!Selected.Earned)
             {
                 UiSound.Play(UiCue.Blocked);
-                ShowToast("通过这个段位后才能佩戴它的段位牌");
+                ShowToast(L.T("通过这个段位后才能佩戴它的段位牌"));
                 return;
             }
 
@@ -618,18 +619,19 @@ namespace OpenSekai.App.UI
             if (SetWorn(Selected.Definition, wearing, out string replaced))
             {
                 UiSound.Play(wearing ? UiCue.Success : UiCue.ToggleOff);
-                ShowToast(!wearing ? "已卸下段位牌" : "已佩戴「" + label + "」" + Replaced(replaced));
+                ShowToast(!wearing ? L.T("已卸下段位牌") : L.T("已佩戴「{0}」", label) + Replaced(replaced));
             }
         }
 
         private bool EquipFromResult(DanDefinition definition)
         {
             if (!SetWorn(definition, true, out string replaced)) return false;
-            ShowToast("已佩戴「" + definition.Label + "」" + (replaced != null ? Replaced(replaced) : "，个人信息和首页会展示这块段位牌"));
+            ShowToast(L.T("已佩戴「{0}」", definition.Label) + (replaced != null ? Replaced(replaced) : L.T("，个人信息和首页会展示这块段位牌")));
             return true;
         }
 
-        private static string Replaced(string medal) => medal != null ? "，换下了「" + medal + "」" : string.Empty;
+        // L10N: Follows "已佩戴「…」" in the same toast; {0} names the medal that gave up its slot.
+        private static string Replaced(string medal) => medal != null ? L.T("，换下了「{0}」", medal) : string.Empty;
 
         /// <summary>Wears a 段位's plate or takes it off; <paramref name="replaced"/> names the medal that gave up its slot.</summary>
         private bool SetWorn(DanDefinition definition, bool wear, out string replaced)
@@ -653,14 +655,14 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogWarning("[Dan] Could not wear the medal: " + exception.Message);
                 UiSound.Play(UiCue.Blocked);
-                ShowToast("暂时无法佩戴，请稍后再试");
+                ShowToast(L.T("暂时无法佩戴，请稍后再试"));
                 return false;
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
                 Debug.LogWarning("[Dan] Could not wear the medal: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("段位牌佩戴设置保存失败，请重试");
+                ShowToast(L.T("段位牌佩戴设置保存失败，请重试"));
                 return false;
             }
 
@@ -683,7 +685,7 @@ namespace OpenSekai.App.UI
                 || service.Phase == DanPhase.Playing || service.Phase == DanPhase.BetweenSongs)
             {
                 UiSound.Play(UiCue.Blocked);
-                ShowToast("已有一场挑战正在进行");
+                ShowToast(L.T("已有一场挑战正在进行"));
                 return;
             }
 
@@ -726,7 +728,7 @@ namespace OpenSekai.App.UI
                 if (result.Status == PlayStartStatus.Cancelled)
                 {
                     _prepare.Hide();
-                    ShowToast("已取消挑战");
+                    ShowToast(L.T("已取消挑战"));
                     Reload();
                     return;
                 }
@@ -740,7 +742,7 @@ namespace OpenSekai.App.UI
                 Debug.LogException(exception);
                 if (this == null) return;
                 UiSound.Play(UiCue.Error);
-                _prepare.Apply(DanPhase.Error, Mathf.Max(1, service.SongNumber), "开局失败，请检查运行日志");
+                _prepare.Apply(DanPhase.Error, Mathf.Max(1, service.SongNumber), L.T("开局失败，请检查运行日志。"));
             }
             finally
             {
@@ -773,7 +775,7 @@ namespace OpenSekai.App.UI
             DanRecord record = Find(service.Definition.Id);
             ShowResult(new DanResultModel(service.Definition, service.Attempt, service.NewlyAwarded, record?.Equipped == true,
                 service.Phase != DanPhase.Error ? null
-                    : (service.SaveFailed ? "成绩没能保存：" : "后续曲目没能开始：") + service.Error,
+                    : service.SaveFailed ? L.T("成绩没能保存：{0}", service.Error) : L.T("后续曲目没能开始：{0}", service.Error),
                 SongsOf(record ?? new DanRecord(service.Definition, Array.Empty<DanAttempt>(), false, false)),
                 service.ReachedAchievementIds), true);
         }

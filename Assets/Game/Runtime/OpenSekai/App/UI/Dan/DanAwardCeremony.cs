@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LitMotion;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -134,7 +135,8 @@ namespace OpenSekai.App.UI
             _copy = LibraryUi.CreateRect("Copy", _root);
             LibraryWidgets.Place(_copy, center, new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(1400f, 200f));
             _copyGroup = _copy.gameObject.AddComponent<CanvasGroup>();
-            _eyebrow = LibraryWidgets.Label("Eyebrow", _copy, "段位认定  ·  DAN CERTIFIED", 22f, DanCopy.Pass, FontStyles.Normal,
+            // L10N: Over the course's name when a dan course is passed; the English is decoration. Where it would only repeat the translation, give the translation alone.
+            _eyebrow = LibraryWidgets.Label("Eyebrow", _copy, L.T("段位认定  ·  DAN CERTIFIED"), 22f, DanCopy.Pass, FontStyles.Normal,
                 TextAlignmentOptions.Center);
             LibraryUi.UseSpacedCondensedFont(_eyebrow, 20f);
             LibraryWidgets.TopStrip(_eyebrow.rectTransform, 0f, 0f, 0f, 32f);
@@ -148,10 +150,10 @@ namespace OpenSekai.App.UI
             RectTransform buttons = LibraryUi.CreateRect("Buttons", _root);
             LibraryWidgets.Place(buttons, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 72f), new Vector2(620f, BUTTON_HEIGHT));
             _buttons = buttons.gameObject.AddComponent<CanvasGroup>();
-            _equip = ServerWidgets.LabelledButton(buttons, "Equip", "佩戴段位牌", LibraryIcon.Tag, () => _onEquip?.Invoke(), 320f, BUTTON_HEIGHT,
+            _equip = ServerWidgets.LabelledButton(buttons, "Equip", L.T("佩戴段位牌"), LibraryIcon.Tag, () => _onEquip?.Invoke(), 320f, BUTTON_HEIGHT,
                 DanCopy.Pass, LibraryTheme.Colors.TextOnAccent, UiCue.Success, 24f);
             LibraryWidgets.Place((RectTransform)_equip.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(320f, BUTTON_HEIGHT));
-            Button close = LibraryWidgets.PillButton("Continue", buttons, "继续", Hide, 280f, BUTTON_HEIGHT,
+            Button close = LibraryWidgets.PillButton("Continue", buttons, L.T("继续"), Hide, 280f, BUTTON_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 24f, FontStyles.Bold, UiCue.Close);
             LibraryWidgets.Outline((Image)close.targetGraphic, BUTTON_HEIGHT * 0.5f);
             LibraryWidgets.Place((RectTransform)close.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(280f, BUTTON_HEIGHT));
@@ -174,8 +176,8 @@ namespace OpenSekai.App.UI
             }
 
             for (int i = 0; i < SPARKS; i++) _sparkImages[i].color = i % 3 == 0 ? DanCopy.Pass : (Color32)light;
-            _title.text = "取得「" + model.Definition.Label + "」";
-            _note.text = model.NewlyAwarded ? "首次通过段位，已取得段位牌。可在个人信息中佩戴。" : "再次通过段位。已拥有对应的段位牌。";
+            _title.text = L.T("取得「{0}」", model.Definition.Label);
+            _note.text = model.NewlyAwarded ? L.T("首次通过段位，已取得段位牌。可在个人信息中佩戴。") : L.T("再次通过段位。已拥有对应的段位牌。");
             _equipped = model.Equipped;
             BindEquip();
             _root.gameObject.SetActive(true);
@@ -235,7 +237,7 @@ namespace OpenSekai.App.UI
 
         private void BindEquip()
         {
-            ServerWidgets.SetLabelledButton(_equip, _equipped ? "已佩戴" : "佩戴段位牌", _equipped ? LibraryIcon.Check : LibraryIcon.Tag,
+            ServerWidgets.SetLabelledButton(_equip, _equipped ? L.T("已佩戴") : L.T("佩戴段位牌"), _equipped ? LibraryIcon.Check : LibraryIcon.Tag,
                 _equipped ? LibraryTheme.Colors.Control : DanCopy.Pass, _equipped ? DanCopy.Pass : LibraryTheme.Colors.TextOnAccent);
             PackWidgets.SetEnabled(_equip, !_equipped);
         }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
@@ -35,6 +36,10 @@ namespace OpenSekai.App.UI
         private const float CARD_PADDING = 36f;
         private const float BADGE_SIZE = 148f;
         private const float ROW_CAPTION_WIDTH = 120f;
+
+        /// <summary>The widest the tier name runs before it shrinks: room for a translated name, with the tier-up tag after it.</summary>
+        private const float TIER_NAME_WIDTH = 240f;
+
         private const float TAG_HEIGHT = 30f;
         private const float BREAKDOWN_TOP = 108f;
         private const float STATUS_TOP = 196f;
@@ -147,11 +152,11 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(28f, 0f), new Vector2(ICON, ICON));
 
-            _collections = LibraryWidgets.PillButton("Collections", root, "收藏与歌单", () => CollectionAction?.Invoke(),
+            _collections = LibraryWidgets.PillButton("Collections", root, L.T("收藏与歌单"), () => CollectionAction?.Invoke(),
                 206, height, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 23);
             LibraryWidgets.Place((RectTransform)_collections.transform, Vector2.up, new Vector2(0, 0.5f),
                 new Vector2(MARGIN + BACK_WIDTH + 16, -BAR_HEIGHT * 0.5f), new Vector2(206, height));
-            _skipHint = LibraryWidgets.Label("SkipHint", root, "轻触屏幕跳过动画", LibraryTheme.FontSize.CAPTION,
+            _skipHint = LibraryWidgets.Label("SkipHint", root, L.T("轻触屏幕跳过动画"), LibraryTheme.FontSize.CAPTION,
                 LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryWidgets.Place(_skipHint.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 0.5f),
                 new Vector2(-MARGIN, -BAR_HEIGHT * 0.5f), new Vector2(420f, 30f));
@@ -228,7 +233,7 @@ namespace OpenSekai.App.UI
             LibraryUi.UseCondensedFont(_rank);
             _rank.overflowMode = TextOverflowModes.Overflow;
             LibraryWidgets.Place(_rank.rectTransform, Vector2.zero, Vector2.zero, new Vector2(-6f, -18f), new Vector2(180f, 190f));
-            TextMeshProUGUI caption = Caption(score, "ScoreCaption", "SCORE");
+            TextMeshProUGUI caption = Caption(score, "ScoreCaption", L.Keep("SCORE"));
             LibraryWidgets.Place(caption.rectTransform, Vector2.zero, Vector2.zero, new Vector2(190f, 132f), new Vector2(300f, 26f));
             _score = LibraryWidgets.Label("Score", score, string.Empty, 124f, LibraryTheme.Colors.TextPrimary,
                 FontStyles.Bold, TextAlignmentOptions.BottomLeft);
@@ -241,12 +246,12 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(error);
             _errorHero = error.gameObject;
             TextMeshProUGUI lead = LibraryWidgets.Label(
-                "Lead", error, "这一局没有开始", 40f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+                "Lead", error, L.T("这一局没有开始"), 40f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(lead.rectTransform, 0f, 0f, 8f, 56f);
             Image reason = LibraryWidgets.Panel("Reason", error, LibraryTheme.Radius.ROW, LibraryTheme.Colors.DangerSurface);
             LibraryWidgets.TopStrip(reason.rectTransform, 0f, 0f, 84f, 150f);
             TextMeshProUGUI reasonCaption = LibraryWidgets.Label(
-                "Caption", reason.transform, "原因", LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.Danger, FontStyles.Bold);
+                "Caption", reason.transform, L.T("原因"), LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.Danger, FontStyles.Bold);
             LibraryWidgets.TopStrip(reasonCaption.rectTransform, CARD_PADDING, CARD_PADDING, 22f, 26f);
             _errorBody = LibraryUi.CreateText("Body", reason.transform, string.Empty, 24f, FontStyles.Normal, TextAlignmentOptions.TopLeft);
             _errorBody.color = LibraryTheme.Colors.TextPrimary;
@@ -284,11 +289,11 @@ namespace OpenSekai.App.UI
             }
 
             // Right side: 总键数 against the edge, 最大连击 before it.
-            _totalNotes = Column(strip.transform, "Notes", "总键数", CARD_PADDING, COLUMN);
+            _totalNotes = Column(strip.transform, "Notes", L.T("总键数"), CARD_PADDING, COLUMN);
             RectTransform combo = LibraryUi.CreateRect("Combo", strip.transform);
             LibraryUi.Stretch(combo);
             _comboColumn = combo.gameObject;
-            _maxCombo = Column(combo, "Combo", "最大连击", CARD_PADDING + COLUMN + GAP, COLUMN);
+            _maxCombo = Column(combo, "Combo", L.T("最大连击"), CARD_PADDING + COLUMN + GAP, COLUMN);
 
             _autoNote = LibraryWidgets.Label("AutoNote", strip.transform, string.Empty, 22f, LibraryTheme.Colors.TextSecondary);
             _autoNote.richText = true;
@@ -315,23 +320,24 @@ namespace OpenSekai.App.UI
             BuildPoints(Half(body, "Points", 0f));
             BuildRankingScore(Half(body, "RankingScore", 0.5f));
 
-            _cardMissing = LibraryWidgets.Label("Missing", card.transform, "本局未记录成绩", 24f, LibraryTheme.Colors.TextMuted,
+            _cardMissing = LibraryWidgets.Label("Missing", card.transform, L.T("本局未记录成绩"), 24f, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.Center).gameObject;
             LibraryUi.Stretch((RectTransform)_cardMissing.transform);
         }
 
         private void BuildPoints(RectTransform section)
         {
-            TextMeshProUGUI caption = Caption(section, "Caption", "本局积分");
+            TextMeshProUGUI caption = Caption(section, "Caption", L.T("本局积分"));
             TopLeft(caption.rectTransform, 0f, 26f, 300f, 26f);
             _points = Number(section, "Points", 84f, TextAlignmentOptions.BottomLeft);
             TopLeft(_points.rectTransform, 0f, 52f, 300f, 96f);
             _breakdown = LibraryWidgets.Label("Breakdown", section, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
             TopLeft(_breakdown.rectTransform, 0f, BREAKDOWN_TOP, 420f, 32f);
+            LibraryUi.FitWidth(_breakdown);
 
-            Row(section, "Best", "最高积分", 176f, out _bestValue);
+            Row(section, "Best", L.T("最高积分"), 176f, out _bestValue);
             _recordTag = new Chip(section, "Record", 178f, TAG_HEIGHT);
-            _recordTag.Set(ResultCopy.NEW_RECORD, LibraryTheme.Colors.DefaultAccent);
+            _recordTag.Set(ResultCopy.NewRecord, LibraryTheme.Colors.DefaultAccent);
             Row(section, "Position", "Best 30", 222f, out _positionValue);
         }
 
@@ -339,14 +345,15 @@ namespace OpenSekai.App.UI
         {
             const float BADGE_LEFT = -10f;
             const float TEXT_LEFT = BADGE_SIZE + 28f;
-            TextMeshProUGUI caption = Caption(section, "Caption", "RANKING SCORE");
+            TextMeshProUGUI caption = Caption(section, "Caption", L.Keep("RANKING SCORE"));
             caption.alignment = TextAlignmentOptions.Center;
             TopLeft(caption.rectTransform, BADGE_LEFT, 26f, BADGE_SIZE, 26f);
             _badge = new RankingBadge(section, BADGE_SIZE, animate: true);
             TopLeft(_badge.Root, BADGE_LEFT, 62f, BADGE_SIZE, BADGE_SIZE);
 
             _tierName = LibraryWidgets.Label("TierName", section, string.Empty, 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-            TopLeft(_tierName.rectTransform, TEXT_LEFT, 58f, 160f, 36f);
+            TopLeft(_tierName.rectTransform, TEXT_LEFT, 58f, TIER_NAME_WIDTH, 36f);
+            LibraryUi.FitWidth(_tierName);
             _tierLatin = LibraryWidgets.Label("TierLatin", section, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             LibraryUi.UseSpacedCondensedFont(_tierLatin, 4f);
             TopLeft(_tierLatin.rectTransform, TEXT_LEFT, 58f, 200f, 36f);
@@ -361,7 +368,7 @@ namespace OpenSekai.App.UI
             const float SAVE_WIDTH = 148f;
             const float SAVE_HEIGHT = 44f;
             _saveRetry = LibraryWidgets.PillButton(
-                "SaveRetry", section, "重新保存", RetrySave, SAVE_WIDTH, SAVE_HEIGHT,
+                "SaveRetry", section, L.T("重新保存"), RetrySave, SAVE_WIDTH, SAVE_HEIGHT,
                 LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary, LibraryTheme.FontSize.BODY,
                 FontStyles.Bold, UiCue.None);
             LibraryWidgets.Place((RectTransform)_saveRetry.transform, new Vector2(0f, 1f), new Vector2(0f, 0.5f),
@@ -377,7 +384,7 @@ namespace OpenSekai.App.UI
             _blocks.Add(new Block(actions, 0.24f));
 
             Button retry = LibraryWidgets.PillButton(
-                "Retry", actions, "重试", Retry, RETRY_WIDTH, BUTTON_HEIGHT,
+                "Retry", actions, L.T("重试"), Retry, RETRY_WIDTH, BUTTON_HEIGHT,
                 LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, 26f, FontStyles.Bold, UiCue.Retry);
             LibraryWidgets.Place((RectTransform)retry.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 Vector2.zero, new Vector2(RETRY_WIDTH, BUTTON_HEIGHT));
@@ -455,7 +462,7 @@ namespace OpenSekai.App.UI
             _strip.SetActive(hasScore);
             if (!hasScore)
             {
-                _errorBody.text = string.IsNullOrWhiteSpace(result.Message) ? "无法加载曲包。" : result.Message;
+                _errorBody.text = string.IsNullOrWhiteSpace(result.Message) ? L.T("无法加载曲包。") : result.Message;
                 return;
             }
 
@@ -467,8 +474,8 @@ namespace OpenSekai.App.UI
             _totalNotes.text = ResultCopy.Number(result.TotalCombo);
             if (result.IsAuto)
             {
-                _autoNote.text = "自动判定  <color=#F2F4F7>" + ResultCopy.Number(result.AutoCount)
-                    + "</color>\n<size=80%><color=#9AA6B5>自动演奏不分判定等级，也不计入 Ranking Score</color></size>";
+                _autoNote.text = L.T("自动判定") + "  <color=#F2F4F7>" + ResultCopy.Number(result.AutoCount)
+                    + "</color>\n<size=80%><color=#9AA6B5>" + L.T("自动演奏不区分判定，也不计入 Ranking Score") + "</color></size>";
                 return;
             }
 
@@ -500,7 +507,7 @@ namespace OpenSekai.App.UI
             _points.text = counted ? ResultCopy.Number(0) : finalPoints;
             _points.color = counted ? LibraryTheme.Colors.TextPrimary : LibraryTheme.Colors.TextMuted;
             _breakdown.text = ResultCopy.Breakdown(_ranking);
-            if (_ranking.CoinReward > 0) _breakdown.text += "   金币 +" + ResultCopy.Number(_ranking.CoinReward);
+            if (_ranking.CoinReward > 0) _breakdown.text += "   " + L.T("金币 +{0}", ResultCopy.Number(_ranking.CoinReward));
             RectTransform breakdown = _breakdown.rectTransform;
             breakdown.anchoredPosition = new Vector2(Mathf.Ceil(_points.GetPreferredValues(finalPoints).x) + 20f, -BREAKDOWN_TOP);
 
@@ -510,7 +517,7 @@ namespace OpenSekai.App.UI
             _recordTag.Layout(ROW_CAPTION_WIDTH + Mathf.Ceil(_bestValue.GetPreferredValues(_bestValue.text).x) + 14f);
             _positionValue.text = ResultCopy.Position(_ranking);
 
-            _tierUpTag.Set(ResultCopy.TIER_UP, RankingTiers.Color(_ranking.After.TierId));
+            _tierUpTag.Set(ResultCopy.TierUp, RankingTiers.Color(_ranking.After.TierId));
             _tierUpTag.SetShown(_ranking.TierUp);
             _tierUpTag.Pop(1f);
             // Both crests start drawing now, so the upgrade 2.6 s in has the new one ready.
@@ -522,7 +529,7 @@ namespace OpenSekai.App.UI
             string exclusion = ResultCopy.Exclusion(_current, _ranking);
             if (saveFailed)
             {
-                _status.text = ResultCopy.NOT_SAVED;
+                _status.text = ResultCopy.NotSaved;
                 _status.color = LibraryTheme.Colors.Danger;
             }
             else
@@ -552,7 +559,7 @@ namespace OpenSekai.App.UI
             _retryBackground.color = _accent;
             _rank.color = _accent;
             _glowMain.color = new Color32(_accent.r, _accent.g, _accent.b, 60);
-            _recordTag.Set(ResultCopy.NEW_RECORD, _accent);
+            _recordTag.Set(ResultCopy.NewRecord, _accent);
             if (_ranking != null)
             {
                 _deltaTag.Set(ResultCopy.Signed(_ranking.Delta), _accent);
@@ -708,6 +715,7 @@ namespace OpenSekai.App.UI
             TextMeshProUGUI label = LibraryWidgets.Label(name + "Caption", section, caption, LibraryTheme.FontSize.CAPTION,
                 LibraryTheme.Colors.TextMuted);
             TopLeft(label.rectTransform, 0f, top, ROW_CAPTION_WIDTH, 34f);
+            LibraryUi.FitWidth(label);
             value = LibraryWidgets.Label(name, section, string.Empty, 26f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(value);
             TopLeft(value.rectTransform, ROW_CAPTION_WIDTH, top, 300f, 34f);

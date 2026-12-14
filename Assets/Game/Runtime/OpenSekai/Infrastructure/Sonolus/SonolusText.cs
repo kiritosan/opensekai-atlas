@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.Infrastructure.Sonolus
 {
@@ -25,8 +26,8 @@ namespace OpenSekai.Infrastructure.Sonolus
         private const int MAX_DEPTH = 32;
         private const string PLACEHOLDER_SUFFIX = "_PLACEHOLDER";
 
-        // Simplified Chinese first, then Traditional, then English, then the first one given.
-        private static readonly string[] _languages = { "zhs", "zh-Hans", "zh-CN", "zh", "zht", "zh-Hant", "en" };
+        // After the interface's own language: English, then Simplified and Traditional Chinese, then the first one given.
+        private static readonly string[] _languages = { "en", "zhs", "zh-Hans", "zh-CN", "zh", "zht", "zh-Hant" };
 
         private static readonly Regex _untitledChartsAgo = new Regex(@"^(\d+)(mo|yr|y|w|d|h|m|s) ago$", RegexOptions.CultureInvariant);
 
@@ -38,8 +39,6 @@ namespace OpenSekai.Infrastructure.Sonolus
             ["#PREFIX_LIST"] = "· ",
             ["#PREFIX_QUOTE"] = "> ",
             ["#SEPARATOR_SPACE"] = " ",
-            ["#SEPARATOR_COMMA"] = "，",
-            ["#SEPARATOR_COLON"] = "：",
             ["#SEPARATOR_AND"] = " & ",
             ["#SEPARATOR_PLUS"] = " + ",
             ["#SEPARATOR_SLASH"] = " / ",
@@ -49,126 +48,123 @@ namespace OpenSekai.Infrastructure.Sonolus
             ["#SEPARATOR_QUOTE_SINGLE_RIGHT"] = "’",
             ["#SEPARATOR_QUOTE_DOUBLE_LEFT"] = "“",
             ["#SEPARATOR_QUOTE_DOUBLE_RIGHT"] = "”",
-            ["#SEPARATOR_PARENTHESIS_LEFT"] = "（",
-            ["#SEPARATOR_PARENTHESIS_RIGHT"] = "）",
             ["#SEPARATOR_BRACKET_LEFT"] = "[",
             ["#SEPARATOR_BRACKET_RIGHT"] = "]",
             ["#SURROUND_QUOTES_SINGLE"] = "‘{0}’",
             ["#SURROUND_QUOTES_DOUBLE"] = "“{0}”",
-            ["#SURROUND_PARENTHESES"] = "（{0}）",
             ["#SURROUND_BRACKETS"] = "[{0}]",
 
             // Item kinds
-            ["#CUSTOM_SERVER"] = "自定义服务器",
-            ["#COLLECTION"] = "收藏",
-            ["#SERVER"] = "服务器",
-            ["#POST"] = "帖子",
-            ["#PLAYLIST"] = "歌单",
-            ["#LEVEL"] = "谱面",
-            ["#LEVELS"] = "谱面",
-            ["#SKIN"] = "皮肤",
-            ["#BACKGROUND"] = "背景",
-            ["#EFFECT"] = "音效",
-            ["#PARTICLE"] = "粒子",
-            ["#ENGINE"] = "引擎",
-            ["#REPLAY"] = "回放",
-            ["#USER"] = "用户",
-            ["#ROOM"] = "房间",
+            ["#CUSTOM_SERVER"] = L.Mark("自定义服务器"),
+            ["#COLLECTION"] = L.Mark("合集"),
+            ["#SERVER"] = L.Mark("服务器"),
+            ["#POST"] = L.Mark("帖子"),
+            ["#PLAYLIST"] = L.Mark("歌单"),
+            ["#LEVEL"] = L.Mark("谱面"),
+            ["#LEVELS"] = L.Mark("谱面"),
+            ["#SKIN"] = L.Mark("皮肤"),
+            ["#BACKGROUND"] = L.Mark("背景"),
+            ["#EFFECT"] = L.Mark("音效"),
+            ["#PARTICLE"] = L.Mark("粒子"),
+            ["#ENGINE"] = L.Mark("引擎"),
+            ["#REPLAY"] = L.Mark("回放"),
+            ["#USER"] = L.Mark("用户"),
+            ["#ROOM"] = L.Mark("房间"),
 
             // Results
-            ["#GRADE"] = "评级",
-            ["#ARCADE_SCORE"] = "街机分数",
-            ["#ACCURACY_SCORE"] = "准确度分数",
-            ["#COMBO"] = "连击",
+            ["#GRADE"] = L.Mark("评级"),
+            ["#ARCADE_SCORE"] = L.Mark("街机分数"),
+            ["#ACCURACY_SCORE"] = L.Mark("准确度分数"),
+            ["#COMBO"] = L.Mark("连击"),
             ["#PERFECT"] = "PERFECT",
             ["#GREAT"] = "GREAT",
             ["#GOOD"] = "GOOD",
             ["#MISS"] = "MISS",
-            ["#JUDGMENT"] = "判定",
-            ["#ACCURACY"] = "准确度",
-            ["#SCORE"] = "分数",
-            ["#RANKING"] = "排名",
+            ["#JUDGMENT"] = L.Mark("判定"),
+            ["#ACCURACY"] = L.Mark("准确度"),
+            ["#SCORE"] = L.Mark("分数"),
+            ["#RANKING"] = L.Mark("排名"),
 
             // Fields, search and sorting
-            ["#FILTER"] = "筛选",
-            ["#SORT"] = "排序",
-            ["#SORT_BY"] = "排序方式",
-            ["#SORT_ORDER"] = "排序顺序",
-            ["#ORDER"] = "顺序",
-            ["#KEYWORDS"] = "关键词",
-            ["#KEYWORD"] = "关键词",
-            ["#NAME"] = "名称",
-            ["#SOURCE"] = "来源",
-            ["#RATING"] = "等级",
-            ["#RATING_MINIMUM"] = "最低等级",
-            ["#RATING_MAXIMUM"] = "最高等级",
-            ["#MIN_RATING"] = "最低等级",
-            ["#MAX_RATING"] = "最高等级",
-            ["#TITLE"] = "标题",
-            ["#SUBTITLE"] = "副标题",
-            ["#ARTISTS"] = "艺术家",
-            ["#TIME"] = "时间",
-            ["#DATE"] = "日期",
-            ["#AUTHOR"] = "作者",
-            ["#AUTHORS"] = "作者",
-            ["#COAUTHOR"] = "共同作者",
-            ["#COLLABORATOR"] = "合作者",
-            ["#LYRICIST"] = "作词",
-            ["#COMPOSER"] = "作曲",
-            ["#ARRANGER"] = "编曲",
-            ["#DESCRIPTION"] = "描述",
-            ["#GENRE"] = "曲风",
-            ["#TYPE"] = "类型",
-            ["#CATEGORY"] = "分类",
-            ["#STATUS"] = "状态",
-            ["#LANGUAGE"] = "语言",
-            ["#DIFFICULTY"] = "难度",
-            ["#VERSION"] = "版本",
-            ["#LENGTH"] = "时长",
-            ["#LENGTH_MINIMUM"] = "最短时长",
-            ["#LENGTH_MAXIMUM"] = "最长时长",
-            ["#ADDITIONAL_INFORMATION"] = "附加信息",
-            ["#TIMEZONE"] = "时区",
-            ["#REGION"] = "地区",
-            ["#TAG"] = "标签",
-            ["#TAGS"] = "标签",
-            ["#INCLUDE_TAG"] = "包含标签",
-            ["#EXCLUDE_TAG"] = "排除标签",
-            ["#CONTENT"] = "内容",
-            ["#COMMENT"] = "评论",
-            ["#COMMENTS"] = "评论",
-            ["#MESSAGE"] = "消息",
-            ["#NOTIFICATION"] = "通知",
-            ["#ROLE"] = "身份",
-            ["#PERMISSION"] = "权限",
-            ["#SEARCH"] = "搜索",
-            ["#ADVANCED"] = "高级",
-            ["#QUICK"] = "快速",
-            ["#PUBLISHED_AT"] = "发布时间",
-            ["#CREATED_AT"] = "上传时间",
-            ["#UPDATED_AT"] = "更新时间",
-            ["#PLAYS"] = "游玩次数",
-            ["#DOWNLOADS"] = "下载次数",
-            ["#LIKES"] = "点赞",
+            ["#FILTER"] = L.Mark("筛选"),
+            ["#SORT"] = L.Mark("排序"),
+            ["#SORT_BY"] = L.Mark("排序方式"),
+            ["#SORT_ORDER"] = L.Mark("排序顺序"),
+            ["#ORDER"] = L.Mark("顺序"),
+            ["#KEYWORDS"] = L.Mark("关键词"),
+            ["#KEYWORD"] = L.Mark("关键词"),
+            ["#NAME"] = L.Mark("名称"),
+            ["#SOURCE"] = L.Mark("来源"),
+            ["#RATING"] = L.Mark("等级"),
+            ["#RATING_MINIMUM"] = L.Mark("最低等级"),
+            ["#RATING_MAXIMUM"] = L.Mark("最高等级"),
+            ["#MIN_RATING"] = L.Mark("最低等级"),
+            ["#MAX_RATING"] = L.Mark("最高等级"),
+            ["#TITLE"] = L.Mark("标题"),
+            ["#SUBTITLE"] = L.Mark("副标题"),
+            ["#ARTISTS"] = L.Mark("艺术家"),
+            ["#TIME"] = L.Mark("时间"),
+            ["#DATE"] = L.Mark("日期"),
+            ["#AUTHOR"] = L.Mark("作者"),
+            ["#AUTHORS"] = L.Mark("作者"),
+            ["#COAUTHOR"] = L.Mark("共同作者"),
+            ["#COLLABORATOR"] = L.Mark("合作者"),
+            ["#LYRICIST"] = L.Mark("作词"),
+            ["#COMPOSER"] = L.Mark("作曲"),
+            ["#ARRANGER"] = L.Mark("编曲"),
+            ["#DESCRIPTION"] = L.Mark("描述"),
+            ["#GENRE"] = L.Mark("曲风"),
+            ["#TYPE"] = L.Mark("类型"),
+            ["#CATEGORY"] = L.Mark("分类"),
+            ["#STATUS"] = L.Mark("状态"),
+            ["#LANGUAGE"] = L.Mark("语言"),
+            ["#DIFFICULTY"] = L.Mark("难度"),
+            ["#VERSION"] = L.Mark("版本"),
+            ["#LENGTH"] = L.Mark("时长"),
+            ["#LENGTH_MINIMUM"] = L.Mark("最短时长"),
+            ["#LENGTH_MAXIMUM"] = L.Mark("最长时长"),
+            ["#ADDITIONAL_INFORMATION"] = L.Mark("附加信息"),
+            ["#TIMEZONE"] = L.Mark("时区"),
+            ["#REGION"] = L.Mark("地区"),
+            ["#TAG"] = L.Mark("标签"),
+            ["#TAGS"] = L.Mark("标签"),
+            ["#INCLUDE_TAG"] = L.Mark("包含标签"),
+            ["#EXCLUDE_TAG"] = L.Mark("排除标签"),
+            ["#CONTENT"] = L.Mark("内容"),
+            ["#COMMENT"] = L.Mark("评论"),
+            ["#COMMENTS"] = L.Mark("评论"),
+            ["#MESSAGE"] = L.Mark("消息"),
+            ["#NOTIFICATION"] = L.Mark("通知"),
+            ["#ROLE"] = L.Mark("身份"),
+            ["#PERMISSION"] = L.Mark("权限"),
+            ["#SEARCH"] = L.Mark("搜索"),
+            ["#ADVANCED"] = L.Mark("高级"),
+            ["#QUICK"] = L.Mark("快速"),
+            ["#PUBLISHED_AT"] = L.Mark("发布时间"),
+            ["#CREATED_AT"] = L.Mark("上传时间"),
+            ["#UPDATED_AT"] = L.Mark("更新时间"),
+            ["#PLAYS"] = L.Mark("游玩次数"),
+            ["#DOWNLOADS"] = L.Mark("下载次数"),
+            ["#LIKES"] = L.Mark("点赞数"),
 
             // Common values
-            ["#ON"] = "开",
-            ["#OFF"] = "关",
-            ["#YES"] = "是",
-            ["#NO"] = "否",
-            ["#NONE"] = "无",
-            ["#ANY"] = "任意",
-            ["#ALL"] = "全部",
-            ["#OTHERS"] = "其他",
-            ["#SHORT"] = "短",
-            ["#LONG"] = "长",
-            ["#HIGH"] = "高",
-            ["#MID"] = "中",
-            ["#LOW"] = "低",
-            ["#ASCENDING"] = "升序",
-            ["#DESCENDING"] = "降序",
-            ["#DEFAULT"] = "默认",
-            ["#RANDOM"] = "随机",
+            ["#ON"] = L.Mark("开"),
+            ["#OFF"] = L.Mark("关"),
+            ["#YES"] = L.Mark("是"),
+            ["#NO"] = L.Mark("否"),
+            ["#NONE"] = L.Mark("无"),
+            ["#ANY"] = L.Mark("任意"),
+            ["#ALL"] = L.Mark("全部"),
+            ["#OTHERS"] = L.Mark("其他"),
+            ["#SHORT"] = L.Mark("短"),
+            ["#LONG"] = L.Mark("长"),
+            ["#HIGH"] = L.Mark("高"),
+            ["#MID"] = L.Mark("中"),
+            ["#LOW"] = L.Mark("低"),
+            ["#ASCENDING"] = L.Mark("升序"),
+            ["#DESCENDING"] = L.Mark("降序"),
+            ["#DEFAULT"] = L.Mark("默认"),
+            ["#RANDOM"] = L.Mark("随机"),
 
             // Difficulties stay in the game's own capitals
             ["#SIMPLE"] = "SIMPLE",
@@ -184,160 +180,141 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             // Units and times
             ["#PERCENTAGE_UNIT"] = "{0}%",
-            ["#YEAR_UNIT"] = "{0} 年",
-            ["#MONTH_UNIT"] = "{0} 个月",
-            ["#DAY_UNIT"] = "{0} 天",
-            ["#HOUR_UNIT"] = "{0} 小时",
-            ["#MINUTE_UNIT"] = "{0} 分钟",
-            ["#SECOND_UNIT"] = "{0} 秒",
-            ["#MILLISECOND_UNIT"] = "{0} 毫秒",
-            ["#YEAR_PAST"] = "{0} 年前",
-            ["#MONTH_PAST"] = "{0} 个月前",
-            ["#WEEK_PAST"] = "{0} 周前",
-            ["#DAY_PAST"] = "{0} 天前",
-            ["#HOUR_PAST"] = "{0} 小时前",
-            ["#MINUTE_PAST"] = "{0} 分钟前",
-            ["#SECOND_PAST"] = "{0} 秒前",
-            ["#MILLISECOND_PAST"] = "{0} 毫秒前",
-            ["#YEAR_FUTURE"] = "{0} 年后",
-            ["#MONTH_FUTURE"] = "{0} 个月后",
-            ["#DAY_FUTURE"] = "{0} 天后",
-            ["#HOUR_FUTURE"] = "{0} 小时后",
-            ["#MINUTE_FUTURE"] = "{0} 分钟后",
-            ["#SECOND_FUTURE"] = "{0} 秒后",
-            ["#MILLISECOND_FUTURE"] = "{0} 毫秒后",
 
             // Sections
-            ["#NEWEST"] = "最新",
-            ["#OLDEST"] = "最早",
-            ["#RECOMMENDED"] = "推荐",
-            ["#POPULAR"] = "热门",
-            ["#FEATURED"] = "精选",
-            ["#TRENDING"] = "趋势",
-            ["#HOT"] = "热门",
-            ["#NEW"] = "新",
-            ["#STAFF_PICK"] = "精选",
-            ["#COMPETITIVE"] = "竞技",
-            ["#TOURNAMENT"] = "比赛",
-            ["#HOLIDAY"] = "节日",
-            ["#LIMITED"] = "限定",
-            ["#ANNOUNCEMENT"] = "公告",
-            ["#INFORMATION"] = "信息",
-            ["#HELP"] = "帮助",
-            ["#MAINTENANCE"] = "维护",
-            ["#EVENT"] = "活动",
-            ["#UPDATE"] = "更新",
-            ["#RELATED"] = "相关",
-            ["#SAME_AUTHOR"] = "同一作者",
-            ["#SAME_ARTISTS"] = "同一艺术家",
-            ["#SAME_RATING"] = "同等级",
-            ["#SAME_CATEGORY"] = "同分类",
-            ["#SAME_DIFFICULTY"] = "同难度",
-            ["#SAME_GENRE"] = "同曲风",
-            ["#SAME_VERSION"] = "同版本",
-            ["#OTHER_AUTHORS"] = "其他作者",
-            ["#OTHER_ARTISTS"] = "其他艺术家",
-            ["#OTHER_RATINGS"] = "其他等级",
-            ["#OTHER_CATEGORIES"] = "其他分类",
-            ["#OTHER_DIFFICULTIES"] = "其他难度",
-            ["#OTHER_GENRES"] = "其他曲风",
-            ["#OTHER_VERSIONS"] = "其他版本",
+            ["#NEWEST"] = L.Mark("最新"),
+            ["#OLDEST"] = L.Mark("最早"),
+            ["#RECOMMENDED"] = L.Mark("推荐"),
+            ["#POPULAR"] = L.Mark("人气"),
+            ["#FEATURED"] = L.Mark("特别推荐"),
+            ["#TRENDING"] = L.Mark("趋势"),
+            ["#HOT"] = L.Mark("热门"),
+            ["#NEW"] = L.Mark("新"),
+            ["#STAFF_PICK"] = L.Mark("精选"),
+            ["#COMPETITIVE"] = L.Mark("竞技"),
+            ["#TOURNAMENT"] = L.Mark("比赛"),
+            ["#HOLIDAY"] = L.Mark("节日"),
+            ["#LIMITED"] = L.Mark("限定"),
+            ["#ANNOUNCEMENT"] = L.Mark("公告"),
+            ["#INFORMATION"] = L.Mark("信息"),
+            ["#HELP"] = L.Mark("帮助"),
+            ["#MAINTENANCE"] = L.Mark("维护"),
+            ["#EVENT"] = L.Mark("活动"),
+            ["#UPDATE"] = L.Mark("更新"),
+            ["#RELATED"] = L.Mark("相关"),
+            ["#SAME_AUTHOR"] = L.Mark("同一作者"),
+            ["#SAME_ARTISTS"] = L.Mark("同一艺术家"),
+            ["#SAME_RATING"] = L.Mark("同等级"),
+            ["#SAME_CATEGORY"] = L.Mark("同分类"),
+            ["#SAME_DIFFICULTY"] = L.Mark("同难度"),
+            ["#SAME_GENRE"] = L.Mark("同曲风"),
+            ["#SAME_VERSION"] = L.Mark("同版本"),
+            ["#OTHER_AUTHORS"] = L.Mark("其他作者"),
+            ["#OTHER_ARTISTS"] = L.Mark("其他艺术家"),
+            ["#OTHER_RATINGS"] = L.Mark("其他等级"),
+            ["#OTHER_CATEGORIES"] = L.Mark("其他分类"),
+            ["#OTHER_DIFFICULTIES"] = L.Mark("其他难度"),
+            ["#OTHER_GENRES"] = L.Mark("其他曲风"),
+            ["#OTHER_VERSIONS"] = L.Mark("其他版本"),
 
             // Visibility and level tags
-            ["#DRAFT"] = "草稿",
-            ["#PUBLIC"] = "公开",
-            ["#PRIVATE"] = "私有",
-            ["#UNLISTED"] = "未列出",
-            ["#FAVORITE"] = "收藏",
-            ["#POP"] = "流行",
-            ["#ROCK"] = "摇滚",
-            ["#HIPHOP"] = "嘻哈",
-            ["#COUNTRY"] = "乡村",
-            ["#ELECTRONIC"] = "电子",
-            ["#METAL"] = "金属",
-            ["#CLASSICAL"] = "古典",
-            ["#FOLK"] = "民谣",
-            ["#INDIE"] = "独立",
-            ["#ANIME"] = "动画",
+            ["#DRAFT"] = L.Mark("草稿"),
+            ["#PUBLIC"] = L.Mark("公开"),
+            ["#PRIVATE"] = L.Mark("私有"),
+            ["#UNLISTED"] = L.Mark("未列出"),
+            ["#FAVORITE"] = L.Mark("最爱"),
+            ["#POP"] = L.Mark("流行"),
+            ["#ROCK"] = L.Mark("摇滚"),
+            ["#HIPHOP"] = L.Mark("嘻哈"),
+            ["#COUNTRY"] = L.Mark("乡村"),
+            ["#ELECTRONIC"] = L.Mark("电子"),
+            ["#METAL"] = L.Mark("金属"),
+            ["#CLASSICAL"] = L.Mark("古典"),
+            ["#FOLK"] = L.Mark("民谣"),
+            ["#INDIE"] = L.Mark("独立"),
+            ["#ANIME"] = L.Mark("动画"),
             ["#VOCALOID"] = "VOCALOID",
-            ["#REMIX"] = "混音",
-            ["#INSTRUMENTAL"] = "纯音乐",
-            ["#SHORT_VERSION"] = "短版",
-            ["#LONG_VERSION"] = "长版",
-            ["#CUT_VERSION"] = "剪辑版",
-            ["#FULL_VERSION"] = "完整版",
-            ["#EXTENDED_VERSION"] = "加长版",
-            ["#LIVE_VERSION"] = "现场版",
-            ["#MEDLEY"] = "串烧",
-            ["#EXPLICIT"] = "露骨内容",
-            ["#MULTI_FINGER"] = "多指",
-            ["#FULL_HAND"] = "全手",
-            ["#CROSS_HAND"] = "交叉手",
-            ["#GIMMICK"] = "特殊机制",
-            ["#EPILEPSY"] = "光敏警告",
-            ["#COLLABORATION"] = "合作",
+            ["#REMIX"] = L.Mark("混音"),
+            ["#INSTRUMENTAL"] = L.Mark("纯音乐"),
+            ["#SHORT_VERSION"] = L.Mark("短版"),
+            ["#LONG_VERSION"] = L.Mark("长版"),
+            ["#CUT_VERSION"] = L.Mark("剪辑版"),
+            ["#FULL_VERSION"] = L.Mark("完整版"),
+            ["#EXTENDED_VERSION"] = L.Mark("加长版"),
+            ["#LIVE_VERSION"] = L.Mark("现场版"),
+            ["#MEDLEY"] = L.Mark("串烧"),
+            ["#EXPLICIT"] = L.Mark("露骨内容"),
+            ["#MULTI_FINGER"] = L.Mark("多指"),
+            ["#FULL_HAND"] = L.Mark("全手"),
+            ["#CROSS_HAND"] = L.Mark("交叉手"),
+            ["#GIMMICK"] = L.Mark("特殊机制"),
+            ["#EPILEPSY"] = L.Mark("光敏警告"),
+            ["#COLLABORATION"] = L.Mark("合作"),
 
             // People
-            ["#OWNER"] = "所有者",
-            ["#ADMIN"] = "管理员",
-            ["#DEVELOPER"] = "开发者",
-            ["#MODERATOR"] = "版主",
-            ["#REVIEWER"] = "审核员",
-            ["#BANNED"] = "已封禁",
-            ["#PLAYER"] = "玩家",
-            ["#WINNER"] = "获胜者",
+            ["#OWNER"] = L.Mark("所有者"),
+            ["#ADMIN"] = L.Mark("管理员"),
+            ["#DEVELOPER"] = L.Mark("开发者"),
+            ["#MODERATOR"] = L.Mark("版主"),
+            ["#REVIEWER"] = L.Mark("审核员"),
+            ["#BANNED"] = L.Mark("已封禁"),
+            ["#PLAYER"] = L.Mark("玩家"),
+            ["#WINNER"] = L.Mark("获胜者"),
 
             // Actions and states
-            ["#ADD"] = "添加",
-            ["#ADDED"] = "已添加",
-            ["#CREATE"] = "创建",
-            ["#CREATED"] = "已创建",
-            ["#REPLY"] = "回复",
-            ["#REPLIED"] = "已回复",
-            ["#REVIEW"] = "审核",
-            ["#REVIEWING"] = "审核中",
-            ["#REVIEWED"] = "已审核",
-            ["#VERIFY"] = "验证",
-            ["#VERIFYING"] = "验证中",
-            ["#VERIFIED"] = "已验证",
-            ["#UPLOAD"] = "上传",
-            ["#UPLOADING"] = "上传中",
-            ["#UPLOADED"] = "已上传",
-            ["#SUBMIT"] = "提交",
-            ["#SUBMITTING"] = "提交中",
-            ["#SUBMITTED"] = "已提交",
-            ["#EDIT"] = "编辑",
-            ["#EDITING"] = "编辑中",
-            ["#EDITED"] = "已编辑",
-            ["#LIKE"] = "点赞",
-            ["#LIKED"] = "已点赞",
-            ["#DISLIKE"] = "点踩",
-            ["#DISLIKED"] = "已点踩",
-            ["#BOOKMARK"] = "收藏",
-            ["#BOOKMARKED"] = "已收藏",
-            ["#DELETE"] = "删除",
-            ["#DELETED"] = "已删除",
-            ["#REMOVED"] = "已移除",
-            ["#RESTORED"] = "已恢复",
-            ["#LOCK"] = "锁定",
-            ["#LOCKED"] = "已锁定",
-            ["#UNLOCKED"] = "已解锁",
-            ["#PIN"] = "置顶",
-            ["#PINNED"] = "置顶",
-            ["#UNPINNED"] = "已取消置顶",
-            ["#FOLLOWING"] = "关注中",
-            ["#FOLLOWED"] = "已关注",
-            ["#SUBSCRIBED"] = "已订阅",
-            ["#PUBLISH"] = "发布",
-            ["#PUBLISHING"] = "发布中",
-            ["#PUBLISHED"] = "已发布",
-            ["#APPROVED"] = "已通过",
-            ["#DENIED"] = "已拒绝",
-            ["#ACCEPTED"] = "已接受",
-            ["#REJECTED"] = "已驳回",
-            ["#STARRED"] = "已标星"
+            ["#ADD"] = L.Mark("添加"),
+            ["#ADDED"] = L.Mark("已添加"),
+            ["#CREATE"] = L.Mark("创建"),
+            ["#CREATED"] = L.Mark("已创建"),
+            ["#REPLY"] = L.Mark("回复"),
+            ["#REPLIED"] = L.Mark("已回复"),
+            ["#REVIEW"] = L.Mark("审核"),
+            ["#REVIEWING"] = L.Mark("审核中…"),
+            ["#REVIEWED"] = L.Mark("已审核"),
+            ["#VERIFY"] = L.Mark("验证"),
+            ["#VERIFYING"] = L.Mark("验证中…"),
+            ["#VERIFIED"] = L.Mark("已验证"),
+            ["#UPLOAD"] = L.Mark("上传"),
+            ["#UPLOADING"] = L.Mark("上传中…"),
+            ["#UPLOADED"] = L.Mark("已上传"),
+            ["#SUBMIT"] = L.Mark("提交"),
+            ["#SUBMITTING"] = L.Mark("提交中…"),
+            ["#SUBMITTED"] = L.Mark("已提交"),
+            ["#EDIT"] = L.Mark("编辑"),
+            ["#EDITING"] = L.Mark("编辑中…"),
+            ["#EDITED"] = L.Mark("已编辑"),
+            ["#LIKE"] = L.Mark("点赞"),
+            ["#LIKED"] = L.Mark("已点赞"),
+            ["#DISLIKE"] = L.Mark("点踩"),
+            ["#DISLIKED"] = L.Mark("已点踩"),
+            ["#BOOKMARK"] = L.Mark("收藏"),
+            ["#BOOKMARKED"] = L.Mark("已收藏"),
+            ["#DELETE"] = L.Mark("删除"),
+            ["#DELETED"] = L.Mark("已删除"),
+            ["#REMOVED"] = L.Mark("已移除"),
+            ["#RESTORED"] = L.Mark("已恢复"),
+            ["#LOCK"] = L.Mark("锁定"),
+            ["#LOCKED"] = L.Mark("已锁定"),
+            ["#UNLOCKED"] = L.Mark("已解锁"),
+            ["#PIN"] = L.Mark("置顶"),
+            ["#PINNED"] = L.Mark("已置顶"),
+            ["#UNPINNED"] = L.Mark("已取消置顶"),
+            ["#FOLLOWING"] = L.Mark("关注中"),
+            ["#FOLLOWED"] = L.Mark("已关注"),
+            ["#SUBSCRIBED"] = L.Mark("已订阅"),
+            ["#PUBLISH"] = L.Mark("发布"),
+            ["#PUBLISHING"] = L.Mark("发布中…"),
+            ["#PUBLISHED"] = L.Mark("已发布"),
+            ["#APPROVED"] = L.Mark("已通过"),
+            ["#DENIED"] = L.Mark("已拒绝"),
+            ["#ACCEPTED"] = L.Mark("已接受"),
+            ["#REJECTED"] = L.Mark("已驳回"),
+            ["#STARRED"] = L.Mark("已标星")
         };
 
+        // Publishers' own display text in Simplified Chinese, applied only when the interface is: other
+        // languages show the publisher's words as sent, which beats a translation of a translation.
+        // l10n-ignore-begin: Chinese renderings of publisher text, not interface text
         private static readonly Dictionary<string, string> _untitledCharts = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["Advanced Search"] = "高级搜索",
@@ -441,6 +418,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             ["Dynamic Stages"] = "动态舞台",
             ["CotW"] = "本周谱面"
         };
+        // l10n-ignore-end
 
         /// <summary>Renders Sonolus text, with the translations of this publisher's own display text.</summary>
         public static string Localize(string text, SonolusServerAddress server = null) => Localize(text, server, DateTimeOffset.UtcNow);
@@ -456,7 +434,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             Dictionary<string, string> publisher = PublisherTable(server);
             if (publisher != null && publisher.TryGetValue(text, out string whole))
             {
-                return whole;
+                return InChinese ? whole : text;
             }
 
             if (text.IndexOf('\n') < 0)
@@ -495,7 +473,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         {
             if (publisher != null && publisher.TryGetValue(text, out string translated))
             {
-                return translated;
+                return InChinese ? translated : text;
             }
 
             if (ReferenceEquals(publisher, _untitledCharts) && TryUntitledChartsAgo(text, out string ago))
@@ -521,9 +499,84 @@ namespace OpenSekai.Infrastructure.Sonolus
                 return text;
             }
 
-            string template = Template(head, publisher);
             string value = argument == null ? string.Empty : Evaluate(argument, publisher, now, depth + 1);
+            if (argument != null && TryCount(value, out long count))
+            {
+                string counted = Counted(head, count, value);
+                if (counted != null)
+                {
+                    return counted;
+                }
+            }
+
+            string template = Template(head, publisher);
             return template.Contains("{0}") ? template.Replace("{0}", value) : template + value;
+        }
+
+        /// <summary>True when the interface is in Simplified Chinese, the language the publisher tables are written in.</summary>
+        private static bool InChinese => L.Language.Code == Languages.SOURCE;
+
+        private static bool TryCount(string value, out long count)
+        {
+            count = 0L;
+            if (!double.TryParse(value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double number)
+                || double.IsNaN(number) || Math.Abs(number) > long.MaxValue / 2)
+            {
+                return false;
+            }
+
+            // 1.5 hours reads as plural; only a whole 1 takes the singular.
+            count = number == Math.Floor(number) ? (long)Math.Abs(number) : 2L;
+            return true;
+        }
+
+        /// <summary>
+        /// The units and relative times, by count so each language picks its plural; the number is shown as
+        /// <paramref name="shown"/>. Null for every other key.
+        /// </summary>
+        private static string Counted(string key, long count, string shown)
+        {
+            // L10N: {1} 是服务器给出的数字，按数量取单复数
+            switch (key)
+            {
+                case "#YEAR_UNIT": return L.N("{1} 年", "{1} 年", count, shown);
+                case "#MONTH_UNIT": return L.N("{1} 个月", "{1} 个月", count, shown);
+                case "#DAY_UNIT": return L.N("{1} 天", "{1} 天", count, shown);
+                case "#HOUR_UNIT": return L.N("{1} 小时", "{1} 小时", count, shown);
+                case "#MINUTE_UNIT": return L.N("{1} 分钟", "{1} 分钟", count, shown);
+                case "#SECOND_UNIT": return L.N("{1} 秒", "{1} 秒", count, shown);
+                case "#MILLISECOND_UNIT": return L.N("{1} 毫秒", "{1} 毫秒", count, shown);
+                case "#YEAR_PAST": return L.N("{1} 年前", "{1} 年前", count, shown);
+                case "#MONTH_PAST": return L.N("{1} 个月前", "{1} 个月前", count, shown);
+                case "#WEEK_PAST": return L.N("{1} 周前", "{1} 周前", count, shown);
+                case "#DAY_PAST": return L.N("{1} 天前", "{1} 天前", count, shown);
+                case "#HOUR_PAST": return L.N("{1} 小时前", "{1} 小时前", count, shown);
+                case "#MINUTE_PAST": return L.N("{1} 分钟前", "{1} 分钟前", count, shown);
+                case "#SECOND_PAST": return L.N("{1} 秒前", "{1} 秒前", count, shown);
+                case "#MILLISECOND_PAST": return L.N("{1} 毫秒前", "{1} 毫秒前", count, shown);
+                case "#YEAR_FUTURE": return L.N("{1} 年后", "{1} 年后", count, shown);
+                case "#MONTH_FUTURE": return L.N("{1} 个月后", "{1} 个月后", count, shown);
+                case "#DAY_FUTURE": return L.N("{1} 天后", "{1} 天后", count, shown);
+                case "#HOUR_FUTURE": return L.N("{1} 小时后", "{1} 小时后", count, shown);
+                case "#MINUTE_FUTURE": return L.N("{1} 分钟后", "{1} 分钟后", count, shown);
+                case "#SECOND_FUTURE": return L.N("{1} 秒后", "{1} 秒后", count, shown);
+                case "#MILLISECOND_FUTURE": return L.N("{1} 毫秒后", "{1} 毫秒后", count, shown);
+                default: return null;
+            }
+        }
+
+        /// <summary>Punctuation in the language's own style (<see cref="Shared.Localization.Punctuation"/>). Null for every other key.</summary>
+        private static string Punctuation(string key)
+        {
+            switch (key)
+            {
+                case "#SEPARATOR_COMMA": return Shared.Localization.Punctuation.Comma;
+                case "#SEPARATOR_COLON": return Shared.Localization.Punctuation.Colon;
+                case "#SEPARATOR_PARENTHESIS_LEFT": return Shared.Localization.Punctuation.OpenParenthesis;
+                case "#SEPARATOR_PARENTHESIS_RIGHT": return Shared.Localization.Punctuation.CloseParenthesis;
+                case "#SURROUND_PARENTHESES": return Shared.Localization.Punctuation.Parenthesized("{0}");
+                default: return null;
+            }
         }
 
         // A key is # then capitals, digits and underscores, starting with a letter, so "#1" stays as written.
@@ -548,20 +601,27 @@ namespace OpenSekai.Infrastructure.Sonolus
 
         private static string Template(string key, Dictionary<string, string> publisher)
         {
-            if (publisher != null && publisher.TryGetValue(key, out string own))
+            if (InChinese && publisher != null && publisher.TryGetValue(key, out string own))
             {
                 return own;
             }
 
+            string punctuation = Punctuation(key);
+            if (punctuation != null)
+            {
+                return punctuation;
+            }
+
             if (_table.TryGetValue(key, out string text))
             {
-                return text;
+                return L.T(text);
             }
 
             if (key.EndsWith(PLACEHOLDER_SUFFIX, StringComparison.Ordinal)
                 && _table.TryGetValue(key.Substring(0, key.Length - PLACEHOLDER_SUFFIX.Length), out string field))
             {
-                return "输入" + field;
+                // L10N: 搜索框的占位文字，{0} 是字段名
+                return L.T("输入{0}", L.T(field));
             }
 
             string words = key.Substring(1).Replace('_', ' ').ToLowerInvariant();
@@ -600,7 +660,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 return null;
             }
 
-            foreach (string language in _languages)
+            foreach (string language in PreferredLanguages())
             {
                 if (texts[language] is JValue value && value.Type == JTokenType.String)
                 {
@@ -617,6 +677,25 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
 
             return null;
+        }
+
+        /// <summary>The interface's language first, by Sonolus code and by tag; Chinese readers take the other script before English.</summary>
+        private static IEnumerable<string> PreferredLanguages()
+        {
+            LanguageInfo language = L.Language;
+            if (language.SonolusCode != null) yield return language.SonolusCode;
+            yield return language.Code;
+            int dash = language.Code.IndexOf('-');
+            if (dash > 0) yield return language.Code.Substring(0, dash);
+            if (language.Code == Languages.SOURCE) yield return "zh-CN";
+            if (language.Code == "zh-Hant")
+            {
+                yield return "zh-TW";
+                yield return "zhs";
+                yield return "zh-Hans";
+            }
+
+            foreach (string code in _languages) yield return code;
         }
 
         private static bool TryTime(string argument, out long milliseconds)
@@ -644,7 +723,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             const long DAY = 24L * HOUR;
             if (span < SECOND)
             {
-                return future ? "即将" : "刚刚";
+                return future ? L.T("即将") : L.T("刚刚");
             }
 
             (string unit, long size) = span >= 365L * DAY ? ("YEAR", 365L * DAY)
@@ -653,8 +732,8 @@ namespace OpenSekai.Infrastructure.Sonolus
                 : span >= HOUR ? ("HOUR", HOUR)
                 : span >= MINUTE ? ("MINUTE", MINUTE)
                 : ("SECOND", SECOND);
-            string template = _table["#" + unit + (future ? "_FUTURE" : "_PAST")];
-            return template.Replace("{0}", (span / size).ToString(CultureInfo.InvariantCulture));
+            long count = span / size;
+            return Counted("#" + unit + (future ? "_FUTURE" : "_PAST"), count, count.ToString(CultureInfo.InvariantCulture));
         }
 
         // UntitledCharts formats its own times ("2m ago", "11h ago") instead of sending ##TIME_RELATIVE.
@@ -677,7 +756,8 @@ namespace OpenSekai.Infrastructure.Sonolus
                 "mo" => "#MONTH_PAST",
                 _ => "#YEAR_PAST"
             };
-            translated = _table[key].Replace("{0}", match.Groups[1].Value);
+            string shown = match.Groups[1].Value;
+            translated = Counted(key, long.TryParse(shown, NumberStyles.None, CultureInfo.InvariantCulture, out long count) ? count : 2L, shown);
             return true;
         }
     }

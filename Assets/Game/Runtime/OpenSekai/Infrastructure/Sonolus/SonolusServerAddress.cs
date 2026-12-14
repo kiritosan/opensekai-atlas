@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.Infrastructure.Sonolus
 {
@@ -48,13 +49,13 @@ namespace OpenSekai.Infrastructure.Sonolus
             string text = (input ?? string.Empty).Trim();
             if (text.Length == 0)
             {
-                error = "请输入服务器地址。";
+                error = L.T("请输入服务器地址。");
                 return false;
             }
 
             if (text.Length > 2048)
             {
-                error = "地址过长。";
+                error = L.T("地址过长。");
                 return false;
             }
 
@@ -65,13 +66,13 @@ namespace OpenSekai.Infrastructure.Sonolus
                 string name = text.Substring(0, scheme).ToLowerInvariant();
                 if (name == "http")
                 {
-                    error = "仅支持 HTTPS 服务器。";
+                    error = L.T("仅支持 HTTPS 服务器。");
                     return false;
                 }
 
                 if (name != "https" && name != "sonolus")
                 {
-                    error = "不支持的地址类型：" + name + "://";
+                    error = L.T("不支持的地址类型：{0}://", name);
                     return false;
                 }
 
@@ -94,7 +95,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             string path = slash >= 0 ? rest.Substring(slash) : string.Empty;
             if (!IsValidHost(host))
             {
-                error = "服务器地址无效。";
+                error = L.T("服务器地址无效。");
                 return false;
             }
 
@@ -107,7 +108,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 segments.RemoveAt(0);
                 if (!IsValidHost(host))
                 {
-                    error = "服务器地址无效。";
+                    error = L.T("服务器地址无效。");
                     return false;
                 }
             }
@@ -130,7 +131,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             {
                 if (segment == "." || segment == "..")
                 {
-                    error = "服务器地址无效。";
+                    error = L.T("服务器地址无效。");
                     return false;
                 }
 

@@ -1,0 +1,2 @@
+# Chinese string literals in Assets/Game/Runtime not yet passed through L (docs/plans/localization.md).
+# Counts only go down. Regenerate: pwsh -File Tools/verify-structure.ps1 -UpdateLocalizationBaseline

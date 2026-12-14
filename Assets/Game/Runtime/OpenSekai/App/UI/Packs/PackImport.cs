@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 #if UNITY_EDITOR
@@ -35,7 +36,7 @@ namespace OpenSekai.App.UI
             string path = await IosDocumentPicker.OpenZipAsync(cancel);
 #elif UNITY_EDITOR
             string path = EditorUtility.OpenFilePanelWithFilters(
-                "选择资源包（.zip）", string.Empty, new[] { "资源包", "zip", "所有文件", "*" });
+                L.T("选择资源包（.zip）"), string.Empty, new[] { L.T("资源包"), "zip", L.T("所有文件"), "*" });
 #else
             string path = null;
 #endif
@@ -89,27 +90,29 @@ namespace OpenSekai.App.UI
             switch (exception)
             {
                 case null:
-                    return "资源包导入失败。";
+                    return L.T("资源包导入失败。");
                 case OperationCanceledException:
-                    return "已取消导入。";
+                    return L.T("已取消导入。");
                 case MaterialPackBusyException:
-                    return "本局进行中，结束后再导入资源包。";
+                    return L.T("本局进行中，结束后再导入资源包。");
                 case InvalidDataException invalid:
-                    return "不是有效的资源包：" + invalid.Message;
+                    return L.T("不是有效的资源包：{0}", invalid.Message);
                 case FileNotFoundException:
                 case DirectoryNotFoundException:
-                    return "找不到所选文件，请重新选择。";
+                    return L.T("找不到所选文件，请重新选择。");
                 case UnauthorizedAccessException:
-                    return "没有读取该文件的权限。";
+                    return L.T("没有读取该文件的权限。");
                 case DocumentPickerUnavailableException unavailable:
                     return unavailable.Message;
                 case IOException io:
-                    return io.Message.Contains("空间") ? "存储空间不足，无法安装资源包。" : "无法读取资源包文件：" + io.Message;
+                    // The store words a full disk this way; matched on its source text, which is never translated.
+                    return io.Message.Contains("空间") // l10n-ignore: matches the store's own message
+                        ? L.T("存储空间不足，无法安装资源包。") : L.T("无法读取资源包文件：{0}", io.Message);
                 case JsonException json:
-                    return "资源包索引无法写入：" + json.Message;
+                    return L.T("资源包索引无法写入：{0}", json.Message);
                 default:
                     Debug.LogWarning("[PackImport] " + exception);
-                    return "资源包导入失败：" + exception.Message;
+                    return L.T("资源包导入失败：{0}", exception.Message);
             }
         }
 
@@ -119,29 +122,29 @@ namespace OpenSekai.App.UI
             switch (exception)
             {
                 case null:
-                    return "资源包设置保存失败。";
+                    return L.T("资源包设置保存失败。");
                 case MaterialPackBusyException:
-                    return "本局进行中，结束后再更改资源选择。";
+                    return L.T("本局进行中，结束后再更改资源选择。");
                 case MaterialPackConflictException:
-                    return "资源包选择已在别处更新，已显示最新状态，请重新选择。";
+                    return L.T("资源包选择已在别处更新，已显示最新状态，请重新选择。");
                 case InvalidDataException invalid:
-                    return "无法保存，已保留之前的选择：" + invalid.Message;
+                    return L.T("无法保存，已保留之前的选择：{0}", invalid.Message);
                 case UnauthorizedAccessException:
-                    return "没有写入资源包设置的权限。";
+                    return L.T("没有写入资源包设置的权限。");
                 case IOException io:
-                    return "无法写入资源包设置：" + io.Message;
+                    return L.T("无法写入资源包设置：{0}", io.Message);
                 default:
                     Debug.LogWarning("[PackScreen] " + exception);
-                    return "资源包设置保存失败：" + exception.Message;
+                    return L.T("资源包设置保存失败：{0}", exception.Message);
             }
         }
 
         /// <summary>Why the index could not be opened at all.</summary>
         internal static string DescribeOpen(Exception exception) => exception switch
         {
-            JsonException or InvalidDataException => "资源包索引已损坏，无法读取：" + exception.Message,
-            UnauthorizedAccessException => "没有读取资源包目录的权限。",
-            _ => "无法读取已安装的资源包：" + exception.Message
+            JsonException or InvalidDataException => L.T("资源包索引已损坏，无法读取：{0}", exception.Message),
+            UnauthorizedAccessException => L.T("没有读取资源包目录的权限。"),
+            _ => L.T("无法读取已安装的资源包：{0}", exception.Message)
         };
     }
 }

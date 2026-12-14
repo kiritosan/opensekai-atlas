@@ -6,6 +6,7 @@ using System.Linq;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.App.UI;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using Sekai.Core.Live;
 using UnityEngine;
@@ -105,7 +106,8 @@ namespace OpenSekai.EditorTools.Screenshots
                 screen.Prepare.Apply(DanPhase.Preparing, 3, null);
                 yield return new WaitForSecondsRealtime(0.5f);
                 yield return Capture(shot, stem + "-prepare", "preparing song 3 of 5", null);
-                screen.Prepare.Apply(DanPhase.Error, 3, "无法连接服务器 sample.test，请检查网络后重试");
+                // The real wording of a network failure (SonolusClient), so the shot shows what a player would read.
+                screen.Prepare.Apply(DanPhase.Error, 3, L.T("无法连接服务器，请检查网络（{0}）。", "sample.test"));
                 yield return new WaitForSecondsRealtime(0.3f);
                 yield return Capture(shot, stem + "-prepare-error", "song 3 could not be prepared", null);
                 screen.Prepare.Hide();

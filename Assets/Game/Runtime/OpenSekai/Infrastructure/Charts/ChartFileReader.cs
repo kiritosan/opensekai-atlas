@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using OpenSekai.Charts;
 using OpenSekai.Charts.Serialization;
+using OpenSekai.Shared.Localization;
 using Sekai;
 using Sekai.Live;
 using UnityEngine;
@@ -30,13 +31,13 @@ namespace OpenSekai.Infrastructure.Charts
             if (string.Equals(extension, ".json", StringComparison.OrdinalIgnoreCase)) return ChartJson.Read(text, musicId);
             if (!string.Equals(extension, ".sus", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("不支持的谱面格式：" + extension);
+                throw new InvalidDataException(L.T("不支持的谱面格式：{0}", extension));
 
             // Match the old import: never bake mirror or generated hold-combo notes into source JSON.
             var config = settings ?? new ChartConversionSettings(ResourceCatalog.LiveBundleConfig.Load());
             var score = new SusRuntimeConverter().Convert(text, config, isNeedCombo: false, _isMirror: false);
             if (score == null || LiveUtility.CalculateTotalComboCount(score) == 0)
-                throw new InvalidDataException("SUS 谱面没有可游玩的音符。");
+                throw new InvalidDataException(L.T("SUS 谱面没有可游玩的音符。"));
             var document = RuntimeChartImporter.FromMusicScore(score);
             document.MusicId = musicId;
             return document;

@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -59,9 +60,9 @@ namespace OpenSekai.App.UI
                 TextAlignmentOptions.TopRight);
             LibraryUi.UseCondensedFont(_percent);
             _percent.overflowMode = TextOverflowModes.Overflow;
-            _pending = LibraryWidgets.Label("Pending", Root, "未达成", 21f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
+            _pending = LibraryWidgets.Label("Pending", Root, L.T("未达成"), 21f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.TopRight);
-            _tag = PackWidgets.Tag(Root, "已解锁", AchievementCopy.FullComboTint, out _, 34f, true);
+            _tag = PackWidgets.Tag(Root, L.T("已解锁"), AchievementCopy.FullComboTint, out _, 34f, true);
             _tag.name = "StateTag";
             _tagGroup = _tag.gameObject.AddComponent<CanvasGroup>();
             _tagGroup.blocksRaycasts = false;
@@ -113,7 +114,7 @@ namespace OpenSekai.App.UI
             _rule.text = look.Rule;
 
             _tag.gameObject.SetActive(lit);
-            PackWidgets.SetTag(_tag, state == AchievementState.Claimable ? "可解锁" : "已解锁", tint, true);
+            PackWidgets.SetTag(_tag, state == AchievementState.Claimable ? L.T("可解锁") : L.T("已解锁"), tint, true);
             _percent.gameObject.SetActive(!lit && !oneShot);
             _pending.gameObject.SetActive(!lit && oneShot);
             _bar.gameObject.SetActive(lit || !oneShot);
@@ -124,8 +125,8 @@ namespace OpenSekai.App.UI
             _percent.color = progress.Current > 0 ? (Color32)Color.Lerp(tint, Color.white, 0.25f) : LibraryTheme.Colors.TextMuted;
             switch (state)
             {
-                case AchievementState.Unlocked: _value.text = AchievementCopy.When(progress.UnlockedAtUtc.Value) + " 解锁"; break;
-                case AchievementState.Claimable: _value.text = "点击解锁"; break;
+                case AchievementState.Unlocked: _value.text = L.T("{0} 解锁", AchievementCopy.When(progress.UnlockedAtUtc.Value)); break;
+                case AchievementState.Claimable: _value.text = L.T("点击解锁"); break;
                 default: _value.text = oneShot ? string.Empty : AchievementCopy.Count(progress); break;
             }
 

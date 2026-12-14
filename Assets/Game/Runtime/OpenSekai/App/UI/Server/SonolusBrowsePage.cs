@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -28,7 +29,7 @@ namespace OpenSekai.App.UI
         private const float CARD_GAP_Y = 20f;
         private const float SECTION_HEADER = 66f;
         private const float MODE_HEIGHT = 48f;
-        private const string ALL_LEVELS = "全部谱面";
+        private static string AllLevels => L.T("全部谱面");
         private const string HOME_LIST = "home";
         private const string LEVELS_LIST = "levels";
 
@@ -143,14 +144,14 @@ namespace OpenSekai.App.UI
 
             // The server's own settings (/info's configuration); its announcements are the strip atop the home page.
             const float SETTINGS_WIDTH = 200f;
-            Button settings = ServerWidgets.LabelledButton(bar, "ServerSettings", "服务器设置", LibraryIcon.Globe, OpenServerSettings, SETTINGS_WIDTH, height,
+            Button settings = ServerWidgets.LabelledButton(bar, "ServerSettings", L.T("服务器设置"), LibraryIcon.Globe, OpenServerSettings, SETTINGS_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None);
             LibraryWidgets.Outline((Image)settings.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)settings.transform, right, right, new Vector2(-(rightInset + height + 16f), 0f), new Vector2(SETTINGS_WIDTH, height));
             float buttons = height + 16f + SETTINGS_WIDTH + 16f;
 
             const float FILTER_WIDTH = 150f;
-            _filter = ServerWidgets.LabelledButton(bar, "Filter", "筛选", LibraryIcon.Settings, OpenAdvanced, FILTER_WIDTH, height,
+            _filter = ServerWidgets.LabelledButton(bar, "Filter", L.T("筛选"), LibraryIcon.Settings, OpenAdvanced, FILTER_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None);
             LibraryWidgets.Outline((Image)_filter.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)_filter.transform, right, right, new Vector2(-(rightInset + buttons), 0f), new Vector2(FILTER_WIDTH, height));
@@ -163,7 +164,7 @@ namespace OpenSekai.App.UI
             // Shown once the level home page names an advanced search; not after it failed to load.
             _filter.gameObject.SetActive(FindAdvancedSearch() != null);
 
-            _search = LibraryWidgets.TextField("Search", bar, height, "搜索谱面", LibraryIcon.Search);
+            _search = LibraryWidgets.TextField("Search", bar, height, L.T("搜索谱面"), LibraryIcon.Search);
             _search.characterLimit = 100;
             var searchRect = (RectTransform)_search.transform;
             searchRect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -178,9 +179,9 @@ namespace OpenSekai.App.UI
             float top = LibraryTheme.Layout.TOP_BAR_HEIGHT;
             _modes = LibraryUi.CreateRect("Modes", Root);
             LibraryWidgets.TopStrip(_modes, margin, margin, top, MODE_HEIGHT);
-            _homeChip = new ModeChip(_modes, "首页", () => SetMode(Mode.Home));
-            _allChip = new ModeChip(_modes, "全部谱面", () => ShowAll());
-            _resultChip = new ModeChip(_modes, "搜索结果", () => SetMode(Mode.Results));
+            _homeChip = new ModeChip(_modes, L.T("首页"), () => SetMode(Mode.Home));
+            _allChip = new ModeChip(_modes, L.T("全部谱面"), () => ShowAll());
+            _resultChip = new ModeChip(_modes, L.T("搜索结果"), () => SetMode(Mode.Results));
             _pageInfo = LibraryWidgets.Label("PageInfo", _modes, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryUi.Stretch(_pageInfo.rectTransform);
@@ -439,7 +440,7 @@ namespace OpenSekai.App.UI
             }
             else if (_infoLoad != null)
             {
-                _status.ShowLoading("正在连接 " + _session.Title + "…");
+                _status.ShowLoading(L.T("正在连接 {0}…", _session.Title));
             }
             else if (_homeError != null)
             {
@@ -580,7 +581,7 @@ namespace OpenSekai.App.UI
                 _openSettingsOnInfo = false;
                 if (wanted)
                 {
-                    Screen.ShowToast("没能读取服务器设置：" + SonolusException.MessageOf(exception));
+                    Screen.ShowToast(L.T("没能读取服务器设置：{0}", SonolusException.MessageOf(exception)));
                 }
             }
         }
@@ -589,13 +590,13 @@ namespace OpenSekai.App.UI
         {
             if (_session.Info.ConfigurationOmitted)
             {
-                Screen.ShowToast("这个服务器提供的设置太多，无法显示");
+                Screen.ShowToast(L.T("这个服务器提供的设置太多，无法显示"));
                 return;
             }
 
             if (!_session.Info.Configuration.HasSupportedOptions)
             {
-                Screen.ShowToast("这个服务器没有提供设置");
+                Screen.ShowToast(L.T("这个服务器没有提供设置"));
                 return;
             }
 
@@ -624,7 +625,7 @@ namespace OpenSekai.App.UI
 
             if (!SonolusClient.FitsConfiguration(fields))
             {
-                Screen.ShowToast(SonolusClient.CONFIGURATION_TOO_LONG);
+                Screen.ShowToast(SonolusClient.ConfigurationTooLong);
                 return;
             }
 
@@ -677,13 +678,13 @@ namespace OpenSekai.App.UI
             }
 
             // Read before and not replaced by a search since: coming back from the home page shows it as it was.
-            if (_query == null && _resultLabel == ALL_LEVELS)
+            if (_query == null && _resultLabel == AllLevels)
             {
                 SetMode(Mode.All);
                 return;
             }
 
-            StartList(null, ALL_LEVELS, Mode.All);
+            StartList(null, AllLevels, Mode.All);
         }
 
         private void RunQuickSearch(string text)
@@ -699,7 +700,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
-            if (_mode == Mode.Results && _resultLabel == "“" + text + "”" && !_advancedActive)
+            if (_mode == Mode.Results && _resultLabel == Quoted(text) && !_advancedActive)
             {
                 return;
             }
@@ -713,7 +714,7 @@ namespace OpenSekai.App.UI
                 new KeyValuePair<string, string>("type", "quick"),
                 new KeyValuePair<string, string>("keywords", text)
             };
-            StartList(query, "“" + text + "”", Mode.Results);
+            StartList(query, Quoted(text), Mode.Results);
         }
 
         private void RunAdvancedSearch(List<KeyValuePair<string, string>> query, bool changed)
@@ -727,7 +728,7 @@ namespace OpenSekai.App.UI
             _advancedActive = changed;
             _filterDot.enabled = changed;
             _search.SetTextWithoutNotify(string.Empty);
-            StartList(query, changed ? "筛选结果" : ALL_LEVELS, changed ? Mode.Results : Mode.All);
+            StartList(query, changed ? L.T("筛选结果") : AllLevels, changed ? Mode.Results : Mode.All);
         }
 
         private void StartList(List<KeyValuePair<string, string>> query, string label, Mode mode)
@@ -889,9 +890,11 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private void ShowListLoading() => _status.ShowLoading("正在加载谱面…");
+        private static string Quoted(string text) => L.T("“{0}”", text);
 
-        private void ShowListEmpty() => _status.ShowMessage(_mode == Mode.Results ? "没有找到符合条件的谱面" : "服务器上还没有谱面");
+        private void ShowListLoading() => _status.ShowLoading(L.T("正在加载谱面…"));
+
+        private void ShowListEmpty() => _status.ShowMessage(_mode == Mode.Results ? L.T("没有找到符合条件的谱面") : L.T("服务器上还没有谱面"));
 
         private void ShowListError() => _status.ShowError(_listError, () => StartList(_query, _resultLabel, _mode));
 
@@ -913,34 +916,36 @@ namespace OpenSekai.App.UI
         {
             if (_mode == Mode.Home)
             {
-                _pageInfo.text = _session.LevelsInfo != null ? _session.LevelsInfo.Sections.Count + " 个栏目" : string.Empty;
+                _pageInfo.text = _session.LevelsInfo != null
+                    ? L.N("{0} 个栏目", "{0} 个栏目", _session.LevelsInfo.Sections.Count)
+                    : string.Empty;
                 return;
             }
 
-            string text = _results.Count + " 首";
+            string text = L.N("{0} 首", "{0} 首", _results.Count);
             // Paging that stopped before the server's last page (nothing new, a cursor that did not move, the list
             // limit) shows no page count: "page 2 of 100000, all loaded" would contradict itself.
             bool stoppedEarly = !_hasMore && _nextPage < _pageCount;
             if (_pageCount > 0 && !stoppedEarly)
             {
-                text += "  ·  第 " + Mathf.Min(_nextPage, _pageCount) + " / " + _pageCount + " 页";
+                text += "  ·  " + L.T("第 {0} / {1} 页", Mathf.Min(_nextPage, _pageCount), _pageCount);
             }
 
             if (_loadingMore)
             {
-                text += "  ·  加载中…";
+                text += L.T("  ·  加载中…");
             }
             else if (error != null)
             {
-                text += "  ·  加载失败，稍后滚动到底部重试";
+                text += L.T("  ·  加载失败，稍后滚动到底部重试");
             }
             else if (!_hasMore && _results.Count >= SonolusLimits.LIST_ITEMS)
             {
-                text += "  ·  只列出前 " + SonolusLimits.LIST_ITEMS + " 首，请用搜索缩小范围";
+                text += "  ·  " + L.N("只列出前 {0} 首，请用搜索缩小范围", "只列出前 {0} 首，请用搜索缩小范围", SonolusLimits.LIST_ITEMS);
             }
             else if (!_hasMore && _results.Count > 0)
             {
-                text += "  ·  已全部加载";
+                text += L.T("  ·  已全部加载");
             }
 
             _pageInfo.text = text;
@@ -1003,9 +1008,9 @@ namespace OpenSekai.App.UI
             _gridArea.gameObject.SetActive(!home);
             _homeChip.Set(home);
             _allChip.Set(_mode == Mode.All);
-            bool hasResults = _mode == Mode.Results || (_query != null && _resultLabel != ALL_LEVELS);
+            bool hasResults = _mode == Mode.Results || (_query != null && _resultLabel != AllLevels);
             _resultChip.Root.gameObject.SetActive(hasResults);
-            _resultChip.SetLabel("搜索：" + (_resultLabel ?? string.Empty));
+            _resultChip.SetLabel(L.T("搜索：{0}", _resultLabel ?? string.Empty));
             _resultChip.Set(_mode == Mode.Results);
             float x = 0f;
             x = _homeChip.Place(x);
@@ -1048,7 +1053,7 @@ namespace OpenSekai.App.UI
             }
 
             RectTransform more = ServerWidgets.ListItem(_homeContent, "BrowseAll", 88f);
-            Button all = ServerWidgets.LabelledButton(more, "All", "浏览全部谱面", LibraryIcon.Forward, ShowAll, 300f, 72f,
+            Button all = ServerWidgets.LabelledButton(more, "All", L.T("浏览全部谱面"), LibraryIcon.Forward, ShowAll, 300f, 72f,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Forward);
             LibraryWidgets.Outline((Image)all.targetGraphic, 36f);
             LibraryWidgets.Place((RectTransform)all.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(300f, 72f));
@@ -1222,7 +1227,7 @@ namespace OpenSekai.App.UI
         {
             if (FindAdvancedSearch() == null)
             {
-                Screen.ShowToast("该服务器没有提供高级搜索");
+                Screen.ShowToast(L.T("该服务器没有提供高级搜索"));
                 return;
             }
 

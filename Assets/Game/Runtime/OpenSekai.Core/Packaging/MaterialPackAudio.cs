@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.MaterialPacks
 {
@@ -70,44 +71,44 @@ namespace OpenSekai.MaterialPacks
             using var stream = new MemoryStream(bytes, false);
             using var reader = new BinaryReader(stream, Encoding.ASCII);
             if (bytes.Length < 12 || reader.ReadUInt32() != 0x46464952 || reader.ReadUInt32() != bytes.Length - 8
-                || reader.ReadUInt32() != 0x45564157) throw new InvalidDataException("需要 RIFF WAVE 文件。");
+                || reader.ReadUInt32() != 0x45564157) throw new InvalidDataException(L.T("需要 RIFF WAVE 文件。"));
             var wave = new MaterialPackWave();
             int dataSize = 0;
             while (stream.Position < stream.Length)
             {
-                if (stream.Length - stream.Position < 8) throw new InvalidDataException("WAV 块头不完整。");
+                if (stream.Length - stream.Position < 8) throw new InvalidDataException(L.T("WAV 块头不完整。"));
                 uint id = reader.ReadUInt32();
                 uint size = reader.ReadUInt32();
                 long end = stream.Position + size + (size & 1);
-                if (end > stream.Length) throw new InvalidDataException("WAV 块越界。");
+                if (end > stream.Length) throw new InvalidDataException(L.T("WAV 块越界。"));
                 if (id == 0x20746d66)
                 {
                     if (wave.Channels != 0 || size < 16 || reader.ReadUInt16() != 1)
-                        throw new InvalidDataException("需要单个 PCM fmt 块。");
+                        throw new InvalidDataException(L.T("需要单个 PCM fmt 块。"));
                     wave.Channels = reader.ReadUInt16();
                     wave.Rate = reader.ReadInt32();
                     if (wave.Channels is not (1 or 2) || wave.Rate is not (44100 or 48000)
                         || reader.ReadInt32() != wave.Rate * wave.Channels * 2
                         || reader.ReadUInt16() != wave.Channels * 2 || reader.ReadUInt16() != 16)
-                        throw new InvalidDataException("需要 44.1/48 kHz 单声道或双声道 16 位 PCM。");
+                        throw new InvalidDataException(L.T("需要 44.1/48 kHz 单声道或双声道 16 位 PCM。"));
                 }
                 else if (id == 0x61746164)
                 {
-                    if (wave._offset != 0 || size == 0) throw new InvalidDataException("需要单个非空 data 块。");
+                    if (wave._offset != 0 || size == 0) throw new InvalidDataException(L.T("需要单个非空 data 块。"));
                     wave._offset = (int)stream.Position;
                     dataSize = (int)size;
                 }
                 stream.Position = end;
             }
             if (wave.Channels == 0 || dataSize == 0 || dataSize % (2 * wave.Channels) != 0)
-                throw new InvalidDataException("WAV 缺少格式或完整采样帧。");
+                throw new InvalidDataException(L.T("WAV 缺少格式或完整采样帧。"));
             wave.Frames = dataSize / (2 * wave.Channels);
             return wave;
         }
 
         public float[] Decode(byte[] bytes, int start, int end)
         {
-            if (start < 0 || start >= end || end > Frames) throw new InvalidDataException("循环采样帧越界。");
+            if (start < 0 || start >= end || end > Frames) throw new InvalidDataException(L.T("循环采样帧越界。"));
             var samples = new float[(end - start) * Channels];
             int offset = _offset + start * Channels * 2;
             for (int i = 0; i < samples.Length; i++, offset += 2)

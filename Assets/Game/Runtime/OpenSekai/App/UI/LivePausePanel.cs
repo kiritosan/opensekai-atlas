@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.UI;
 using TMPro;
 using UnityEngine;
@@ -56,7 +57,7 @@ namespace OpenSekai.App.UI
             _onRetry = retry;
             _onQuit = quit;
 
-            _modal.Title.text = string.IsNullOrWhiteSpace(info.Title) ? "未命名曲目" : info.Title;
+            _modal.Title.text = string.IsNullOrWhiteSpace(info.Title) ? L.T("未命名曲目") : info.Title;
             _modal.Subtitle.text = Subtitle(info);
             ApplyCourse();
             _cover.texture = info.Jacket;
@@ -89,14 +90,15 @@ namespace OpenSekai.App.UI
             bool inCourse = course.Phase == OpenSekai.App.Playback.DanPhase.Playing && course.Definition != null;
             if (!inCourse)
             {
-                _retry.SetText("重试", "从头再打一次", "再点一次重试", "这一局的进度会清空");
-                _quit.SetText("返回曲库", "结束这一局，回到曲库", "再点一次返回曲库", "这一局会按中途退出结算");
+                _retry.SetText(L.T("重试"), L.T("从头再打一次"), L.T("再点一次重试"), L.T("这一局的进度会清空"));
+                _quit.SetText(L.T("返回曲库"), L.T("结束这一局，回到曲库"), L.T("再点一次返回曲库"), L.T("这一局会按中途退出结算"));
                 return;
             }
 
-            _retry.SetText("再次挑战", "从第一首曲目开始，重置生命值", "再点一次确认再次挑战", "这一场会记为未完成");
-            _quit.SetText("放弃挑战", "结束这场段位，查看结算", "再点一次放弃挑战", "这一场会记为未完成，不授予段位牌");
-            string line = "段位「" + course.Definition.Label + "」第 " + course.SongNumber + " / " + course.Definition.Songs.Count + " 首";
+            _retry.SetText(L.T("再次挑战"), L.T("从第一首曲目开始，重置生命值"), L.T("再点一次确认再次挑战"), L.T("这一场会记为未完成"));
+            _quit.SetText(L.T("放弃挑战"), L.T("结束这场段位，查看结算"), L.T("再点一次放弃挑战"), L.T("这一场会记为未完成，不授予段位牌"));
+            // L10N: {0} names the dan course; {1} is the song being played, {2} how many the course has.
+            string line = L.T("段位「{0}」第 {1} / {2} 首", course.Definition.Label, course.SongNumber, course.Definition.Songs.Count);
             _modal.Subtitle.text = string.IsNullOrEmpty(_modal.Subtitle.text) ? line : line + "  ·  " + _modal.Subtitle.text;
         }
 
@@ -148,7 +150,7 @@ namespace OpenSekai.App.UI
             _modal.Subtitle.richText = true;
 
             TextMeshProUGUI status = LibraryWidgets.Label(
-                "Status", _modal.Card, "PAUSED", 22f, LibraryTheme.Colors.TextMuted, FontStyles.Bold, TextAlignmentOptions.Right);
+                "Status", _modal.Card, L.Keep("PAUSED"), 22f, LibraryTheme.Colors.TextMuted, FontStyles.Bold, TextAlignmentOptions.Right);
             LibraryUi.UseSpacedCondensedFont(status, 6f);
             LibraryWidgets.Place(status.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 0.5f),
                 new Vector2(-padding, -header * 0.5f), new Vector2(STATUS_WIDTH, 32f));
@@ -157,16 +159,16 @@ namespace OpenSekai.App.UI
             body.offsetMax = new Vector2(body.offsetMax.x, -header - 8f);
 
             _retry = new LibraryActionRow(body, 0, "Retry", LibraryIcon.Refresh,
-                "重试", "从头再打一次",
-                "再点一次重试", "这一局的进度会清空",
+                L.T("重试"), L.T("从头再打一次"),
+                L.T("再点一次重试"), L.T("这一局的进度会清空"),
                 LibraryTheme.Colors.Warning, LibraryTheme.Colors.TextPrimary, OnRetryClicked);
             _quit = new LibraryActionRow(body, 1, "Quit", LibraryIcon.Back,
-                "返回曲库", "结束这一局，回到曲库",
-                "再点一次返回曲库", "这一局会按中途退出结算",
+                L.T("返回曲库"), L.T("结束这一局，回到曲库"),
+                L.T("再点一次返回曲库"), L.T("这一局会按中途退出结算"),
                 LibraryTheme.Colors.Danger, LibraryTheme.Colors.TextPrimary, OnQuitClicked);
 
             Button resume = LibraryWidgets.PillButton(
-                "Resume", body, "继续", OnResumeClicked, 0f, RESUME_HEIGHT,
+                "Resume", body, L.T("继续"), OnResumeClicked, 0f, RESUME_HEIGHT,
                 LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, 28f, FontStyles.Bold, UiCue.Forward);
             LibraryWidgets.BottomStrip((RectTransform)resume.transform, 0f, 0f, 0f, RESUME_HEIGHT);
             _resumeBackground = (Image)resume.targetGraphic;
@@ -232,11 +234,11 @@ namespace OpenSekai.App.UI
             }
             if (!string.IsNullOrWhiteSpace(info.Charter))
             {
-                text += (text.Length > 0 ? "  ·  " : string.Empty) + "谱面作者 " + info.Charter.Trim();
+                text += (text.Length > 0 ? "  ·  " : string.Empty) + L.T("谱面作者 {0}", info.Charter.Trim());
             }
             if (info.IsAuto)
             {
-                text += (text.Length > 0 ? "  ·  " : string.Empty) + LibraryModes.AUTO_TITLE;
+                text += (text.Length > 0 ? "  ·  " : string.Empty) + LibraryModes.AutoTitle;
             }
             return text;
         }

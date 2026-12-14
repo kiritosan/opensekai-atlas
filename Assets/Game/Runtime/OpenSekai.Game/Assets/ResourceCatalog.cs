@@ -75,6 +75,13 @@ namespace Sekai
 		public static readonly ResourceEntry<TMP_FontAsset> MediumDynamicFont =
 			new ResourceEntry<TMP_FontAsset>("font/SourceHanSansSC-Medium SDF_Dynamic");
 
+		/// <summary>Japanese forms put in front of SC in a Japanese interface (<c>LanguageFonts</c>).</summary>
+		public static readonly ResourceEntry<TMP_FontAsset> MediumJapaneseFont =
+			new ResourceEntry<TMP_FontAsset>("font/OpenSekaiSansJP-Medium SDF_Dynamic");
+
+		public static readonly ResourceEntry<TMP_FontAsset> BoldJapaneseFont =
+			new ResourceEntry<TMP_FontAsset>("font/OpenSekaiSansJP-Bold SDF_Dynamic");
+
 		public static readonly ResourceEntry<Font> MediumTtfFont =
 			new ResourceEntry<Font>("Fonts/SourceHanSansSC-Medium");
 

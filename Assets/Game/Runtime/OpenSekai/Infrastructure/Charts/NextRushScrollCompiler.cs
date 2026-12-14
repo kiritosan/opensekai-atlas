@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using OpenSekai.Charts;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.Infrastructure.Charts
 {
@@ -54,23 +55,23 @@ namespace OpenSekai.Infrastructure.Charts
             var marker = Resolve(chart, group, "first", MARKER);
             while (marker != null)
             {
-                if (!visited.Add(marker)) throw Invalid("变速事件链存在循环或共享节点", marker);
+                if (!visited.Add(marker)) throw Invalid(L.T("变速事件链存在循环或共享节点"), marker);
                 var owner = Resolve(chart, marker, GROUP, GROUP);
-                if (owner != null && owner != group) throw Invalid("变速事件所属组不一致", marker);
+                if (owner != null && owner != group) throw Invalid(L.T("变速事件所属组不一致"), marker);
                 // Match the runtime's bounded chart time while retaining double precision. A missing beat reads as 0.
                 double beat = marker.Number("#BEAT");
                 if (Math.Abs(beat) > 1000000)
-                    throw Invalid("变速拍数超出范围", marker);
+                    throw Invalid(L.T("变速拍数超出范围"), marker);
                 var (time, bpm) = timingAt(beat);
                 double speed = marker.Number("#TIMESCALE");
                 double skip = marker.Number("#TIMESCALE_SKIP") * 60 / bpm;
                 double ease = marker.Number("#TIMESCALE_EASE");
                 double style = marker.Number("transitionStyle");
                 if (Math.Abs(time) > NextRushChart.MAX_ABSOLUTE_TIME_SECONDS || Math.Abs(speed) > 1e9 || Math.Abs(skip) > 1e9)
-                    throw Invalid("变速时间、速度或跳距超出范围", marker);
+                    throw Invalid(L.T("变速时间、速度或跳距超出范围"), marker);
                 if (ease < 0 || ease > 41 || ease % 1 != 0 || ease >= 30 && ease <= 37)
-                    throw Invalid("变速缓动无效", marker);
-                if (style != 0 && style != 1) throw Invalid("变速模式无效", marker);
+                    throw Invalid(L.T("变速缓动无效"), marker);
+                if (style != 0 && style != 1) throw Invalid(L.T("变速模式无效"), marker);
                 changes.Add(new NextRushScrollTimeline.Change(time, constantScroll ? 1d : speed, constantScroll ? 0d : skip,
                     constantScroll ? 0 : (int)ease, !constantScroll && style == 1,
                     marker.Number("hideNotes") != 0));
@@ -88,11 +89,12 @@ namespace OpenSekai.Infrastructure.Charts
             string name = source.Reference(field);
             if (name == null) return null;
             if (!chart.NamedEntities.TryGetValue(name, out var target) || target.Archetype != archetype)
-                throw Invalid("变速引用无效 " + field + " → " + name, source);
+                throw Invalid(L.T("变速引用无效 {0} → {1}", field, name), source);
             return target;
         }
 
         private static InvalidDataException Invalid(string message, NextRushEntity entity) =>
-            new InvalidDataException("NextRUSH+ " + message + "：" + (entity.Name ?? entity.Archetype));
+            // L10N: {0} says what is wrong with a speed change; {1} is the entity's name in the chart.
+            new InvalidDataException(L.T("NextRUSH+ {0}：{1}", message, entity.Name ?? entity.Archetype));
     }
 }

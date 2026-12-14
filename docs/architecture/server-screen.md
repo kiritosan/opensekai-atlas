@@ -11,7 +11,8 @@
 它第一次被打开时才构建（冷启动不花这份时间）。
 
 - **进入**：首页的服务器卡像曲库卡一样放大盖住整页、颜色过渡到底色，然后服务器列表从同色幕布里升起。
-- **服务器列表**：游戏不内置任何谱面服务器。列表一开始是空的，中间提示并给出「添加服务器」按钮；之后的每个服务器都是玩家自己添加的。长按卡片可以拖动排序，⋯ 菜单里有「移到最前」（见[服务器排序](#服务器排序)）。
+- **服务器列表**：游戏不内置任何谱面服务器。列表一开始是空的，中间提示并给出「添加服务器」按钮；之后的每个服务器都是玩家自己添加的。长按卡片可以拖动排序，⋯ 菜单里有「移到最前」（见[服务器排序](#服务器排序)）。右上角「添加服务器」左边是「粘贴谱面链接」，见下一条。
+- **粘贴谱面链接**：精简版的「粘贴段位」卡（`LevelLinkPastePanel`）。打开时剪贴板里有谱面链接就直接填进输入框，只填链接本身，前后的文字不要；也可以点「从剪贴板粘贴」或手动输入。下方显示链接指向的服务器和谱面名，以及谱面是否已在曲库中；服务器地址等不是谱面链接的文本会说明原因，「打开谱面」保持禁用。认链接的规则和[剪贴板识别](home-and-brand.md#剪贴板识别)相同（`ClipboardImport.TryFindLevel`），打开方式也一样：谱面详情页压在列表上面，返回回到列表。从剪贴板填入的文本会记为已提示过，切回游戏时不再弹「检测到谱面链接」。
 - **退出**：列表页左上角返回（或 Android 返回键）时幕布落下，服务器卡缩回首页原位。
 - **页面栈**：列表 → Sonolus 首页 / 搜索结果 → 谱面详情，左右滑入滑出；返回键先关掉页面上打开的卡片、下拉框，再回上一页。
 - **试听**播放服务器提供的试听片段，按 64 KB 一片下载：第一片到了就起播，已到的部分只剩 0.5 秒时才请求下一片，每到一片就换成更长的片段接着放，最后一片到了换成完整片段循环。多数人只听一两秒，大多只花一次 64 KB 的请求；听多久下多久。下载过的部分留在缓存里，下次从断点接着下。只有完整音乐的谱面显示「无试听」，不为试听下载整首歌；`preview` 与 `bgm` 地址相同或 SHA-1 相同时也算没有试听（`SonolusLevel.Preview` 为空）。
@@ -30,12 +31,13 @@
 | `Infrastructure/Sonolus/SonolusCoverCache.cs` | 封面缓存的位置与命名（`temporaryCachePath/SonolusCovers`）。内容与声明的 SHA-1 一致的封面按 SHA-1 命名，不管来自哪个地址都共用一份，签名或会变的 URL 也能命中；没有 SHA-1 或内容不符的按「完整 URL + 声明」命名，只在该地址内复用。1.1.3 的旧文件（按 16 到 128 位十六进制哈希命名的，和没有这样的哈希时按 URL 命名的）先校验再接管：哈希是 SHA-1 且内容相符的移到 SHA-1 名下，不是 SHA-1 的（如 64 位）移到该地址自己的名下，不重新下载；内容不对或移动失败的旧文件直接删掉，之后照常重新下载。清理时顺带删掉封面目录和缩略图目录里 10 分钟以上的 `*.tmp`（没写完的写入）。封面和缩略图共用 128 MB 上限，超出时先删最久没用的。`RemoteCovers` 往里存，下载谱面时先从这里取封面，内容与谱面声明的 SHA-1 不符才重新下载 |
 | `Infrastructure/Sonolus/SonolusRequestGate.cs` | 所有发往服务器的请求共用的限流（`SendAsync` 里），按域名计：同时最多 4 个，令牌桶容量 30、每秒补 4 个；收到 429 或 503 后按 `Retry-After`（默认 30 秒，最长 10 分钟）暂停给出应答的域名，期间的请求不发出、直接提示稍后再试。这种本地拒绝没有发出请求，Ranked 核验不因此记 10 分钟冷却 |
 | `Infrastructure/Sonolus/SonolusLevelInstaller.cs` | 下载 data / bgm / cover、校验 SHA-1（只认 40 位十六进制的声明，其它写法视为没有声明，见 `SonolusSrl.Sha1`）、按文件头识别格式、解析一次谱面、写 manifest 与 `sonolus-source.json`，经 `SongPackageManager.ImportFolder` 入库；维护「已下载 / 可更新」索引 |
-| `Infrastructure/Sonolus/SonolusText.cs` | `#NEWEST`、`#KEYWORDS` 等 Sonolus 文本常量的中文 |
+| `Infrastructure/Sonolus/SonolusText.cs` | `#NEWEST`、`#KEYWORDS` 等 Sonolus 文本常量，经 `L` 按界面语言显示（规则见[多语言计划](../plans/localization.md#其他要改的地方)） |
 | `Infrastructure/Sonolus/SonolusPosts.cs` | 公告的数据：帖子列表项与详情的宽松解析、`posts/info` 里 `#ANNOUNCEMENT` 栏目（没有就取第一个帖子栏目）的挑选、正文里链接的提取（见[公告与支持提示](#公告与支持提示)） |
 | `App/Server/ServerSupportHints.cs` | 每个服务器被打开的不同天数（`persistentDataPath/server-visits.json`，按地址记），决定支持提示在哪一天出现 |
 | `App/Server/ServerRegistry.cs` | 保存的服务器（`persistentDataPath/servers.json`），只有玩家自己添加的；游戏不内置任何服务器。文件读不了（不是 JSON 或根不是对象）时改名为 `servers.json.corrupt-<时间>` 放到一边、列表从空开始，之后的保存不会覆盖它；单条坏条目只跳过自己；`servers` 不是数组时记 warning。Sonolus 服务器另存 `card`（`/info` 的副本，见[接口用法](#sonolus-接口用法)）和 `cardRequested`（读过一次，不论成败） |
 | `App/UI/Server/ServerScreen.cs` | 相机、Canvas、背景光晕、页面栈与滑动、模态层与下拉层、提示条、幕布；`ServerPage` 基类、`SonolusSession` |
-| `App/UI/Server/ServerListPage.cs` | 服务器卡片网格（沿用首页卡片框）、⋯ 菜单（打开 / 移到最前 / 编辑 / 移除，第一个服务器没有「移到最前」）。只有顺序变化时移动现有卡片；其他变化先取消进场动画，再一帧一张地重建，重建途中又有变化就从头开始，不会叠出第二套卡片 |
+| `App/UI/Server/ServerListPage.cs` | 服务器卡片网格（沿用首页卡片框）、⋯ 菜单（打开 / 移到最前 / 编辑 / 移除，第一个服务器没有「移到最前」）、顶栏的「粘贴谱面链接」按钮。只有顺序变化时移动现有卡片；其他变化先取消进场动画，再一帧一张地重建，重建途中又有变化就从头开始，不会叠出第二套卡片 |
+| `App/UI/Server/LevelLinkPastePanel.cs` | 粘贴谱面链接卡：链接输入框、「从剪贴板粘贴」、识别结果和「打开谱面」（`ServerScreen.OpenLevelLink`） |
 | `App/UI/Server/ServerCardGrid.cs` | 卡片的三列排布、进场动画和拖动排序：浮起、让位、边缘滚动、放下与取消（见[服务器排序](#服务器排序)） |
 | `App/UI/Server/ServerCard.cs` | 一张服务器卡片：内容、在网格里的位置、滑到新位置和浮起的动画 |
 | `App/UI/Server/ServerCardDrag.cs` | 卡片上的手势分流：按住不动浮起卡片，先移动就把拖动交给列表滚动，点按留给按钮 |

@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,7 +13,8 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// A file on its way in or out, over the page: what is happening, the step it is at, a bar that keeps
     /// moving and 取消. The resource pack, song package and player backup imports share it, so a tap on any
-    /// of them answers the same way.
+    /// of them answers the same way. The library's 刷新 uses it too, with a bar that fills as songs are
+    /// measured (<see cref="SetProgress"/>).
     ///
     /// It appears complete at once, without the fade other cards have: Android stops drawing the game as soon
     /// as the file picker starts, so whatever is on screen then stays until the picker has come up, and a card
@@ -52,7 +54,7 @@ namespace OpenSekai.App.UI
             SetSweep(0.5f);
 
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            _cancel = ServerWidgets.LabelledButton(_modal.Body, "Cancel", "取消", LibraryIcon.Close, () => _onCancel?.Invoke(),
+            _cancel = ServerWidgets.LabelledButton(_modal.Body, "Cancel", L.T("取消"), LibraryIcon.Close, () => _onCancel?.Invoke(),
                 CANCEL_WIDTH, height, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Cancel);
             LibraryWidgets.Place((RectTransform)_cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero,
                 new Vector2(CANCEL_WIDTH, height));
@@ -75,15 +77,27 @@ namespace OpenSekai.App.UI
             if (_modal.IsOpen) return;
 
             _modal.Open(UiCue.None, animate: false);
-            _sweep.TryCancel();
-            // Starts in the middle of the track: the frame the picker freezes shows the bar, not an empty track.
-            _sweep = LMotion.Create(0.5f, 1.5f, SWEEP_SECONDS)
-                .WithLoops(-1)
-                .WithScheduler(HomeMotion.Scheduler)
-                .Bind(phase => SetSweep(phase % 1f));
+            StartSweep();
         }
 
         internal void SetStatus(string status) => _status.text = status;
+
+        /// <summary>Fills the bar to this share of the work; null sets it moving again, for work of unknown length.</summary>
+        internal void SetProgress(float? done)
+        {
+            if (done == null)
+            {
+                if (!_sweep.IsActive()) StartSweep();
+                return;
+            }
+
+            _sweep.TryCancel();
+            _sweep = default;
+            _fill.anchorMin = Vector2.zero;
+            _fill.anchorMax = new Vector2(Mathf.Clamp01(done.Value), 1f);
+            _fill.offsetMin = Vector2.zero;
+            _fill.offsetMax = Vector2.zero;
+        }
 
         internal void Hide()
         {
@@ -115,10 +129,20 @@ namespace OpenSekai.App.UI
         /// <param name="what">What is being chosen: 资源包, 曲包, 备份.</param>
         internal static string Describe(DocumentPickStage stage, string what) => stage switch
         {
-            DocumentPickStage.Choosing => "请在系统文件选择器中选择" + what + "文件",
-            DocumentPickStage.Reading => "正在读取所选文件…",
-            _ => "正在打开系统文件选择器…"
+            DocumentPickStage.Choosing => L.T("请在系统文件选择器中选择{0}文件", what),
+            DocumentPickStage.Reading => L.T("正在读取所选文件…"),
+            _ => L.T("正在打开系统文件选择器…")
         };
+
+        private void StartSweep()
+        {
+            _sweep.TryCancel();
+            // Starts in the middle of the track: the frame the picker freezes shows the bar, not an empty track.
+            _sweep = LMotion.Create(0.5f, 1.5f, SWEEP_SECONDS)
+                .WithLoops(-1)
+                .WithScheduler(HomeMotion.Scheduler)
+                .Bind(phase => SetSweep(phase % 1f));
+        }
 
         private void SetSweep(float phase)
         {

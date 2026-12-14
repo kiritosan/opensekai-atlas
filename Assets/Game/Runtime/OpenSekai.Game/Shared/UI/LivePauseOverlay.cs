@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using Sekai;
 using TMPro;
 using UnityEngine;
@@ -23,8 +24,6 @@ namespace OpenSekai.Shared.UI
         private static Color32 AccentColor => UiTheme.Current.Accent;
         private static Color32 SongColor => UiTheme.Current.TextSecondary;
 
-        private static TMP_FontAsset _font;
-        private static bool _fontResolved;
 
         private Action _onResume;
         private Action _onRetry;
@@ -94,7 +93,7 @@ namespace OpenSekai.Shared.UI
             panelImage.color = PanelColor;
 
             TextMeshProUGUI title = CreateText(
-                "Title", panel, "暂停", 44f, FontStyles.Bold, TextAlignmentOptions.Center);
+                "Title", panel, L.T("暂停"), 44f, FontStyles.Bold, TextAlignmentOptions.Center);
             title.rectTransform.anchorMin = new Vector2(0f, 1f);
             title.rectTransform.anchorMax = new Vector2(1f, 1f);
             title.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -109,13 +108,13 @@ namespace OpenSekai.Shared.UI
             _songText.rectTransform.offsetMax = new Vector2(-32f, -110f);
             _songText.color = SongColor;
 
-            Button resume = CreateButton("Resume", panel, "继续", Resume, 420f, 68f);
+            Button resume = CreateButton("Resume", panel, L.T("继续"), Resume, 420f, 68f);
             Place((RectTransform)resume.transform, 250f);
 
-            Button retry = CreateButton("Retry", panel, "重试", Retry, 420f, 68f);
+            Button retry = CreateButton("Retry", panel, L.T("重试"), Retry, 420f, 68f);
             Place((RectTransform)retry.transform, 160f);
 
-            Button quit = CreateButton("Quit", panel, "返回曲库", Quit, 420f, 68f);
+            Button quit = CreateButton("Quit", panel, L.T("返回曲库"), Quit, 420f, 68f);
             Place((RectTransform)quit.transform, 70f);
         }
 
@@ -228,19 +227,8 @@ namespace OpenSekai.Shared.UI
         /// </summary>
         private static TMP_FontAsset ResolveFont()
         {
-            if (_fontResolved)
-            {
-                return _font;
-            }
-
-            _fontResolved = true;
-            _font = ResourceCatalog.MediumDynamicFont.Load();
-            if (_font == null)
-            {
-                _font = ResourceCatalog.BoldDynamicFont.Load();
-            }
-
-            return _font;
+            // Asked each time the layer is built: the language, and with it the font, can change between lives.
+            return LanguageFonts.Dynamic(false) ?? LanguageFonts.Dynamic(true);
         }
     }
 }

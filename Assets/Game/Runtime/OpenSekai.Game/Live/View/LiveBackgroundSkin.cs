@@ -77,6 +77,7 @@ namespace Sekai
     {
         private readonly GameObject _root;
         private readonly Camera _camera;
+        private readonly float _baseFieldOfView;
         private readonly int _layer;
         private readonly Material _material;
         private readonly List<(Transform transform, MaterialBackgroundLayer layout, Sprite sprite)> _planes = new();
@@ -100,6 +101,7 @@ namespace Sekai
             _camera = Object.Instantiate(reference, _root.transform, false);
             _camera.enabled = false;
             _camera.tag = "Untagged";
+            _baseFieldOfView = reference.fieldOfView;
             _layer = reference.gameObject.layer;
             _material = material;
         }
@@ -205,10 +207,12 @@ namespace Sekai
         private void LayOut(RenderTexture target)
         {
             _camera.aspect = (float)target.width / target.height;
+            // Narrower than 16:9 the view keeps the 16:9 width, as the lanes do, and grows taller than 1080 units.
+            _camera.fieldOfView = Sekai.Core.SekaiCameraAspect.CalculateVerticalFov(_baseFieldOfView, _camera.aspect);
             _camera.ResetProjectionMatrix();
             float distance = -_camera.transform.localPosition.z;
             float height = 2f * distance * Mathf.Tan(.5f * _camera.fieldOfView * Mathf.Deg2Rad);
-            _canvasUnits = height / 1080f;
+            _canvasUnits = 2f * distance * Mathf.Tan(.5f * _baseFieldOfView * Mathf.Deg2Rad) / 1080f;
             foreach (var (plane, layout, sprite) in _planes)
             {
                 var box = layout.Size == null ? new Vector2(height * _camera.aspect, height) : Vector(layout.Size) * _canvasUnits;

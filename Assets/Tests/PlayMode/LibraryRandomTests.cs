@@ -10,12 +10,13 @@ using OpenSekai.Infrastructure.Packages;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TestTools;
+using ApplicationLocalSettings = Sekai.ApplicationLocalSettings;
 using UnityEngine.UI;
 
 namespace OpenSekai.Tests.PlayMode
 {
     /// <summary>
-    /// The 随机 entry at the end of the library: 开始演奏 spins the list to a drawn song. The tests go back before that
+    /// The 随机 entry at the top of the library: 开始演奏 spins the list to a drawn song. The tests go back before that
     /// song's loading screen, so none of them enters a live.
     /// </summary>
     public sealed class LibraryRandomTests
@@ -27,6 +28,7 @@ namespace OpenSekai.Tests.PlayMode
         private LibraryScreen _screen;
         private ILibraryPage _originalPage;
         private GameObject _replaced;
+        private ApplicationLocalSettings.RandomEntryPosition _savedPosition;
 
         [SetUp]
         public void SetUp()
@@ -40,6 +42,11 @@ namespace OpenSekai.Tests.PlayMode
                 package.Manifest.title = title;
                 packages.SaveManifest(package, package.Manifest);
             }
+
+            // These cases find 随机 in the first row; the setting itself is LibraryPresenterTests'.
+            ApplicationLocalSettings local = ApplicationLocalSettings.LoadFromStorage();
+            _savedPosition = local.LibraryRandomPosition;
+            local.LibraryRandomPosition = ApplicationLocalSettings.RandomEntryPosition.Top;
 
             _originalPage = LibraryPageRegistry.Current;
             if (_originalPage is LibraryScreen shown && shown.gameObject.activeSelf)
@@ -61,6 +68,7 @@ namespace OpenSekai.Tests.PlayMode
             if (_replaced != null) _replaced.SetActive(true);
             _replaced = null;
             Directory.Delete(_root, true);
+            ApplicationLocalSettings.LoadFromStorage().LibraryRandomPosition = _savedPosition;
         }
 
         private Button Button(string path) => _screen.transform.Find(path).GetComponent<Button>();
@@ -82,8 +90,8 @@ namespace OpenSekai.Tests.PlayMode
 
         private void SelectRandom()
         {
-            RectTransform cell = List.CellAt(_titles.Length);
-            Assert.That(TitleOf(cell), Is.EqualTo("随机"), "it comes after every song");
+            RectTransform cell = List.CellAt(0);
+            Assert.That(TitleOf(cell), Is.EqualTo("随机"), "set to the top, it comes before every song");
             cell.GetComponent<Button>().onClick.Invoke();
         }
 
@@ -107,7 +115,7 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(Button("Main/DetailColumn/Detail/Actions/Start").interactable, Is.True);
             Assert.That(Button("Main/DetailColumn/Detail/Actions/More").interactable, Is.False);
 
-            List.CellAt(0).GetComponent<Button>().onClick.Invoke();
+            List.CellAt(1).GetComponent<Button>().onClick.Invoke();
             Assert.That(Detail("Info/Title"), Is.EqualTo("A"));
             Assert.That(Button("Main/DetailColumn/Detail/Actions/More").interactable, Is.True);
         }
@@ -132,7 +140,7 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(_screen.TryHandleBack(), Is.True);
             yield return WaitFor(() => !IsBlocked, "going back before the song starts");
             Assert.That(Detail("Info/Title"), Is.EqualTo("随机"));
-            Assert.That(TitleOf(List.CellAt(_titles.Length)), Is.EqualTo("随机"), "the list is its own length again");
+            Assert.That(TitleOf(List.CellAt(0)), Is.EqualTo("随机"), "the list is its own length again");
             Assert.That(List.EndActiveIndex, Is.EqualTo(_titles.Length + 1));
         }
 

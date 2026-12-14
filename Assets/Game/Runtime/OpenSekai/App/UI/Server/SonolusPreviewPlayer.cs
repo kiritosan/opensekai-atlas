@@ -6,6 +6,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Localization;
 using Sekai;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -213,7 +214,7 @@ namespace OpenSekai.App.UI
             catch (Exception exception)
             {
                 Debug.LogWarning("[Sonolus] Preview failed: " + exception.Message);
-                LastFailure = exception is SonolusException ? exception.Message : "无法播放试听音乐。";
+                LastFailure = exception is SonolusException ? exception.Message : L.T("无法播放试听音乐。");
                 _load?.Dispose();
                 _load = null;
                 StateChanged?.Invoke(false);
@@ -298,14 +299,14 @@ namespace OpenSekai.App.UI
 
             if (request.result != UnityWebRequest.Result.Success)
             {
-                throw new SonolusException("无法播放试听音乐。");
+                throw new SonolusException(L.T("无法播放试听音乐。"));
             }
 
             AudioClip clip;
             using (FrameSpans.Measure("preview.clip")) clip = DownloadHandlerAudioClip.GetContent(request);
             if (clip == null)
             {
-                throw new SonolusException("无法播放试听音乐。");
+                throw new SonolusException(L.T("无法播放试听音乐。"));
             }
 
             if (cancellationToken.IsCancellationRequested)
@@ -530,7 +531,7 @@ namespace OpenSekai.App.UI
                     // Broken from here on, or made to look so: each further chunk would be asked for at once, for nothing.
                     Destroy(clip);
                     DeletePlayFile(copy);
-                    part.Failure = "试听音乐不完整。";
+                    part.Failure = L.T("试听音乐不完整。");
                     Downloads.Refuse(part.Server, part.Resource, part.Failure);
                     return;
                 }
@@ -554,7 +555,7 @@ namespace OpenSekai.App.UI
             {
                 DeletePlayFile(copy);
                 Debug.LogWarning("[Sonolus] Preview chunk failed: " + exception.Message);
-                part.Failure = exception is SonolusException ? exception.Message : "无法播放试听音乐。";
+                part.Failure = exception is SonolusException ? exception.Message : L.T("无法播放试听音乐。");
             }
             finally
             {

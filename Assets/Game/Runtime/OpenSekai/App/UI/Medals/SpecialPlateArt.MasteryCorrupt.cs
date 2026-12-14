@@ -54,12 +54,14 @@ namespace OpenSekai.App.UI
 
             // Mojibake, block elements and what an engine prints when a value is gone; δ, the grade it
             // should have been, and the level show through now and then.
+            // l10n-ignore-begin: garbled glyphs drawn as art
             private static readonly string[] _garble =
             {
                 "▚δ", "縺繧", "譁蟄", "怜喧", "▓▒", "δ?", "░█", "NaN", "蟄▚", "╬δ", "0x", "▞▚", "繝?", "δ", "鬮倬",
                 "ERR", "¿δ", "▒░", "?!", "縺▓", "╳╳", "NUL", "譁▞", "δ▒", "%s", "繧╬", "--", "▓δ", "螟▞", "39?",
                 "█▄", "蜿δ", "::", "▀▚", "#39", "髯▒", "δ", "∅", "▒▓░", "?"
             };
+            // l10n-ignore-end
 
             private readonly bool _light;
             private readonly Ink _line;

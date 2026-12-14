@@ -184,11 +184,14 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(popup.Bind(new[] { "manual_hits_10000", "fc_lv28_10" }, "合并备份后可解锁"), Is.True);
             popup.Seek(1f);
             Assert.That(popup.IsShowing, Is.True);
-            Assert.That(Text(_canvas, "UnlockTitle"), Is.EqualTo("万键之路、十面全连"));
+            Assert.That(Text(_canvas, "UnlockTitle"), Is.EqualTo("「万键之路」「十面全连」"));
             Assert.That(Text(_canvas, "UnlockLine"), Is.EqualTo("同时达成 2 项成就  ·  合并备份后可解锁"));
 
             popup.Seek(AchievementUnlockPopup.LENGTH);
             Assert.That(popup.IsShowing, Is.False, "the card lifts away at the end of its timeline");
+
+            Assert.That(popup.Bind(new[] { "manual_hits_10000", "fc_lv28_10", "first_ap", "first_dan_pass" }, null), Is.True);
+            Assert.That(Text(_canvas, "UnlockTitle"), Is.EqualTo("「万键之路」「十面全连」 +2"), "two names, then how many more");
             popup.Dispose();
         }
 

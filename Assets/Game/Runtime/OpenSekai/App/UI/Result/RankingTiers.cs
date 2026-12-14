@@ -1,3 +1,5 @@
+using System;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
@@ -15,7 +17,8 @@ namespace OpenSekai.App.UI
     {
         internal const int TOP = 6;
 
-        private static readonly string[] _names = { "星尘", "新星", "流星", "银河", "星海", "天穹", "寰宇" };
+        // L10N: The Ranking Score tiers, lowest to highest: Stardust, Nova, Meteor, Galaxy, Starfield, Zenith, Cosmos. Keep them short; each sits under its badge in a narrow column.
+        private static readonly string[] _names = { L.Mark("星尘"), L.Mark("新星"), L.Mark("流星"), L.Mark("银河"), L.Mark("星海"), L.Mark("天穹"), L.Mark("寰宇") };
         private static readonly string[] _latinNames = { "STARDUST", "NOVA", "METEOR", "GALAXY", "STARFIELD", "ZENITH", "COSMOS" };
 
         private static readonly Color32[] _colors =
@@ -31,9 +34,26 @@ namespace OpenSekai.App.UI
 
         internal static int Count => _names.Length;
 
-        internal static string Name(int tier) => _names[Clamp(tier)];
+        internal static string Name(int tier) => L.T(_names[Clamp(tier)]);
 
+        /// <summary>The tier's English name: the decoration of <see cref="Suffix"/>, and a stable name for files and objects.</summary>
         internal static string LatinName(int tier) => _latinNames[Clamp(tier)];
+
+        /// <summary>
+        /// What follows the name: its English, in languages written in Chinese characters, kana or hangul, where the
+        /// name is two or three characters and the English fills out the line. Elsewhere the name alone is as long
+        /// and the English would only repeat it, so nothing. Nothing either where the translated name is the English
+        /// itself, as Japanese keeps it.
+        /// </summary>
+        internal static string Suffix(int tier) =>
+            L.Language.IsCjk && !string.Equals(Name(tier), LatinName(tier), StringComparison.OrdinalIgnoreCase) ? LatinName(tier) : string.Empty;
+
+        /// <summary>The name and its <see cref="Suffix"/> in one line, for a label that holds both.</summary>
+        internal static string Label(int tier)
+        {
+            string suffix = Suffix(tier);
+            return suffix.Length == 0 ? Name(tier) : Name(tier) + "  " + suffix;
+        }
 
         internal static Color32 Color(int tier) => _colors[Clamp(tier)];
 

@@ -139,9 +139,36 @@ namespace OpenSekai.App.UI
 
             TextMeshProUGUI text = Label("Label", image.transform, label, fontSize, foreground, style, TextAlignmentOptions.Center);
             LibraryUi.Stretch(text.rectTransform);
+            // Kept off the rounded ends, so a long label shrinks before it touches them.
+            float padding = PillPadding(width, height);
+            text.rectTransform.offsetMin = new Vector2(padding, 0f);
+            text.rectTransform.offsetMax = new Vector2(-padding, 0f);
+            LibraryUi.FitWidth(text);
             LibraryPressFeedback.Attach(image.gameObject);
             return button;
         }
+
+        /// <summary>
+        /// Resizes a <see cref="PillButton"/> to its label at full size, between <paramref name="min"/> and
+        /// <paramref name="max"/>, and returns the width; a label longer than that still shrinks. For a button
+        /// whose label is longer in some languages than others (エクスポート against 导出).
+        /// </summary>
+        internal static float FitPill(Button button, float min, float max)
+        {
+            var rect = (RectTransform)button.transform;
+            TextMeshProUGUI text = button.GetComponentInChildren<TextMeshProUGUI>();
+            float height = rect.sizeDelta.y;
+            float padding = PillPadding(max, height);
+            float width = Mathf.Clamp(Mathf.Ceil(text.GetPreferredValues(text.text).x) + padding * 2f + 4f, min, max);
+            padding = PillPadding(width, height);
+            rect.sizeDelta = new Vector2(width, height);
+            text.rectTransform.offsetMin = new Vector2(padding, 0f);
+            text.rectTransform.offsetMax = new Vector2(-padding, 0f);
+            return width;
+        }
+
+        // The ends' curve, but less on a near-round button, whose short label needs the room.
+        private static float PillPadding(float width, float height) => Mathf.Round(Mathf.Min(height * 0.3f, width * 0.12f));
 
         /// <summary>
         /// Rounded single-line text field with a hairline, an optional icon on the left and a

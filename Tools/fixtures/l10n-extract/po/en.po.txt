@@ -1,0 +1,20 @@
+# Sample translation for the extractor's check.
+msgid ""
+msgstr ""
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. 按钮
+#: Old.cs
+msgid "删除"
+msgstr "Delete"
+
+# A translator's note is kept.
+msgid "改过原文"
+msgstr "Changed source"
+
+msgid "已经删掉的文案"
+msgstr "Removed text"
+
+msgid "没翻译也删掉了"
+msgstr ""

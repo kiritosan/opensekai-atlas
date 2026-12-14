@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -79,19 +80,16 @@ namespace OpenSekai.App.UI
     /// <summary>The words around medals.</summary>
     internal static class MedalCopy
     {
-        private static readonly string[] _tiers = { "初阶", "进阶", "高阶", "星阶", "虹阶", "特殊" };
-        private static readonly string[] _slots = { "第一块", "第二块", "第三块", "第四块" };
+        private static readonly string[] _tiers = { L.Mark("初阶"), L.Mark("进阶"), L.Mark("高阶"), L.Mark("星阶"), L.Mark("虹阶"), L.Mark("特殊") };
+        private static readonly string[] _slots = { L.Mark("第一块"), L.Mark("第二块"), L.Mark("第三块"), L.Mark("第四块") };
 
-        internal static string Tier(int tier) => _tiers[Mathf.Clamp(tier, 0, _tiers.Length - 1)];
+        internal static string Tier(int tier) => L.T(_tiers[Mathf.Clamp(tier, 0, _tiers.Length - 1)]);
 
         /// <summary>The slot's name, for as many slots as <see cref="Medal.SLOTS"/> has.</summary>
-        internal static string Slot(int slot) => slot >= 0 && slot < _slots.Length ? _slots[slot] : "第 " + (slot + 1) + " 块";
+        internal static string Slot(int slot) => slot >= 0 && slot < _slots.Length ? L.T(_slots[slot]) : L.T("第 {0} 块", slot + 1);
 
-        /// <summary>"段位奖牌" or "成就奖牌" beside a medal in a list: only where it came from, not its tier or rarity.</summary>
-        internal static string Describe(Medal medal) => medal.Kind == MedalKind.Dan ? "段位奖牌" : "成就奖牌";
-
-        /// <summary>"稀有" for a medal that moves; null for the others.</summary>
-        internal static string Rarity(AchievementGoal goal) => goal.MedalRare ? "稀有" : null;
+        /// <summary>"段位牌" or "成就奖牌" beside a medal in a list: only where it came from, not its tier or rarity.</summary>
+        internal static string Describe(Medal medal) => medal.Kind == MedalKind.Dan ? L.T("段位牌") : L.T("成就奖牌");
 
         /// <summary>The medal's text with its grade, as a toast names it.</summary>
         internal static string Name(Medal medal)

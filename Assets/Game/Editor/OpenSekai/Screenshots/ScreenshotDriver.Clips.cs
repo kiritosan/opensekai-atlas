@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using OpenSekai.App.Library;
 using OpenSekai.App.UI;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -94,7 +95,7 @@ namespace OpenSekai.EditorTools.Screenshots
                 {
                     card = new AchievementUnlockPopup((RectTransform)host.transform, 18f);
                     string[] ids = variant == 0 ? new[] { "FC-01" } : new[] { "HIT-01", "FC-02", "AP-01" };
-                    card.Bind(ids, variant == 0 ? null : "合并备份后可解锁");
+                    card.Bind(ids, variant == 0 ? null : L.T("合并备份后可解锁"));
                 }
                 yield return DrawSequence(shot, time => card?.Seek(time), ground);
             }

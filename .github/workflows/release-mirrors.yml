@@ -14,7 +14,8 @@
 # Runs when a release is published, or by hand with `release_tag` after the variable changed. The
 # section sits between <!-- release-mirrors --> and <!-- /release-mirrors -->, is replaced in place
 # on re-runs, and is kept ahead of the iOS section that ios-build.yml appends (that workflow drops
-# everything after its own marker).
+# everything after its own marker) and of the English and Japanese block that ends the notes
+# (<!-- translations --> to <!-- /translations -->).
 name: release-mirrors
 
 on:
@@ -76,8 +77,9 @@ jobs:
             echo "<!-- /release-mirrors -->"
           } > section.md
 
-          # Drop an earlier mirror section, then put the new one before the iOS section if there is
-          # one, else at the end. Trailing blank lines and CRs are trimmed.
+          # Drop an earlier mirror section, then put the new one before the iOS section or the
+          # translations block, whichever comes first, else at the end. Trailing blank lines and CRs
+          # are trimmed.
           awk -v section=section.md '
             function emit_section(  l) {
               if (printed) print ""
@@ -88,7 +90,7 @@ jobs:
             line == "<!-- release-mirrors -->" { skipping = 1; next }
             skipping { if (line == "<!-- /release-mirrors -->") skipping = 0; next }
             line == "" { blank++; next }
-            line == "<!-- ios-build -->" && !done { emit_section(); blank = 1 }
+            (line == "<!-- ios-build -->" || line == "<!-- translations -->") && !done { emit_section(); blank = 1 }
             {
               if (printed) { while (blank > 0) { print ""; blank-- } }
               blank = 0; print line; printed = 1

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
 
@@ -50,7 +51,7 @@ namespace OpenSekai.Shared.Audio
             token.ThrowIfCancellationRequested();
             if (original == null || original.samples <= 0 || original.channels <= 0 || original.frequency <= 0 ||
                 original.loadType == AudioClipLoadType.Streaming)
-                throw new InvalidDataException("练习模式需要可读取采样的歌曲音频。");
+                throw new InvalidDataException(L.T("练习模式需要可读取采样的歌曲音频。"));
 
             int firstStride = FirstStrideForBudget(original.samples, original.channels, budgetBytes);
             var bank = new PracticeAudioBank(original, firstStride);
@@ -73,7 +74,7 @@ namespace OpenSekai.Shared.Audio
 
                     var proxy = AudioClip.Create(original.name + "-practice-" + stride,
                         ReducedFrames(frames, reduction), channels, original.frequency, false);
-                    if (proxy == null) throw new InvalidDataException("设备无法分配练习音频缓存。");
+                    if (proxy == null) throw new InvalidDataException(L.T("设备无法分配练习音频缓存。"));
                     bank._clips.Add(proxy);
                     // Every supported stride divides BLOCK_FRAMES, so adjacent writes never
                     // share a partial sample group. Only the very last source block has a tail.
@@ -87,10 +88,10 @@ namespace OpenSekai.Shared.Audio
                         var read = count == BLOCK_FRAMES ? input : new float[count * channels];
                         var write = count == BLOCK_FRAMES ? output : new float[ReducedFrames(count, reduction) * channels];
                         if (!source.GetData(read, offset))
-                            throw new InvalidDataException("无法读取歌曲的 PCM 采样，无法准备练习变速。");
+                            throw new InvalidDataException(L.T("无法读取歌曲的 PCM 采样，无法准备练习变速。"));
                         Reduce(read, count, channels, write, reduction);
                         if (!proxy.SetData(write, offset / reduction))
-                            throw new InvalidDataException("无法写入练习音频缓存。");
+                            throw new InvalidDataException(L.T("无法写入练习音频缓存。"));
                         offset += count;
 
                         // Give the loading UI a frame after allocating the first large clip.
@@ -110,7 +111,7 @@ namespace OpenSekai.Shared.Audio
             {
                 bank.Dispose();
                 if (error is OutOfMemoryException)
-                    throw new InvalidDataException("设备可用内存不足，无法准备练习音频。", error);
+                    throw new InvalidDataException(L.T("设备可用内存不足，无法准备练习音频。"), error);
                 throw;
             }
         }
@@ -125,7 +126,7 @@ namespace OpenSekai.Shared.Audio
             {
                 if (EstimateBytes(frames, channels, first) <= budgetBytes) return first;
                 if (first * MAX_PITCH >= PracticeStep.MAX_SPEED)
-                    throw new InvalidDataException("设备无法分配这首歌曲所需的最小练习音频缓存。");
+                    throw new InvalidDataException(L.T("设备无法分配这首歌曲所需的最小练习音频缓存。"));
             }
         }
 

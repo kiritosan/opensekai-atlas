@@ -6,6 +6,7 @@ using System.IO;
 using OpenSekai.Infrastructure.Sonolus;
 using Cysharp.Threading.Tasks;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using Sekai;
 using UnityEngine;
@@ -88,9 +89,9 @@ namespace OpenSekai.App.Playback
             SonolusHashMismatchPrompt confirmMismatch = null)
         {
             if (_operation != null || PlayService.Instance.IsStarting)
-                return new PlayStartResult(PlayStartStatus.Busy, "已有游玩正在准备或进行。");
+                return new PlayStartResult(PlayStartStatus.Busy, L.T("已有游玩正在准备或进行。"));
             if (SceneManager.Instance.CurrentScene != SceneManager.Scene.Library)
-                return new PlayStartResult(PlayStartStatus.Failed, "请从段位页开始挑战。");
+                return new PlayStartResult(PlayStartStatus.Failed, L.T("请从段位页开始挑战。"));
             Definition = definition ?? throw new ArgumentNullException(nameof(definition));
             Attempt = null;
             SongNumber = 1;
@@ -134,7 +135,7 @@ namespace OpenSekai.App.Playback
             {
                 DiscardUnplayedAttempt();
                 EndOperation(null, true);
-                return new PlayStartResult(PlayStartStatus.Cancelled, "已取消段位准备。");
+                return new PlayStartResult(PlayStartStatus.Cancelled, L.T("已取消段位准备。"));
             }
             catch (Exception e)
             {

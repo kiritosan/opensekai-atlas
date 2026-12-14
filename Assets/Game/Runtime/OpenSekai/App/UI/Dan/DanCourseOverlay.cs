@@ -7,6 +7,7 @@ using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
+using OpenSekai.Shared.Localization;
 using Sekai;
 using TMPro;
 using UnityEngine;
@@ -178,16 +179,16 @@ namespace OpenSekai.App.UI
                         var song = DanSongInfo.FromDirectory(service.SongDirectory(number), service.Definition.Songs[number - 1]);
                         // Owned by the outgoing Core scene while the song is prepared.
                         var loading = LibraryLoadingOverlay.Create(null, service.Quit);
-                        loading.Show(song.Title, "正在载入第 " + number + " 首…", null, DanStyles.ParseColor(service.Definition.Color));
+                        loading.Show(song.Title, L.T("正在载入第 {0} 首…", number), null, DanStyles.ParseColor(service.Definition.Color));
                         RequestJacket(song, thumbnail =>
                         {
                             if (loading != null) loading.SetArtwork(thumbnail.Sprite, thumbnail.Palette.Accent);
                         });
                     }
-                    else if (_restShown) SetLoading("正在载入第 " + service.SongNumber + " 首…");
+                    else if (_restShown) SetLoading(L.T("正在载入第 {0} 首…", service.SongNumber));
                     break;
                 case DanPhase.Playing:
-                    if (_restShown) SetLoading("正在进入第 " + service.SongNumber + " 首…");
+                    if (_restShown) SetLoading(L.T("正在进入第 {0} 首…", service.SongNumber));
                     break;
                 case DanPhase.Finished:
                 case DanPhase.Error:
@@ -196,7 +197,7 @@ namespace OpenSekai.App.UI
                     {
                         // Hold the cover over the old live until the library scene replaces it.
                         _leaving = true;
-                        SetLoading("正在结算…");
+                        SetLoading(L.T("正在结算…"));
                     }
 
                     break;
@@ -279,7 +280,7 @@ namespace OpenSekai.App.UI
             _settings?.Hide();
             UiSound.Play(UiCue.Start);
             _service.ContinueNow();
-            SetLoading("正在载入第 " + _service.SongNumber + " 首…");
+            SetLoading(L.T("正在载入第 {0} 首…", _service.SongNumber));
         }
 
         private void OnQuitClicked()
@@ -300,13 +301,13 @@ namespace OpenSekai.App.UI
         {
             UiSound.Play(UiCue.Warning);
             _quitArmedUntil = Time.unscaledTime + QUIT_WINDOW;
-            ServerWidgets.SetLabelledButton(_quit, "再点一次放弃挑战", LibraryIcon.Close, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
+            ServerWidgets.SetLabelledButton(_quit, L.T("再点一次放弃挑战"), LibraryIcon.Close, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
         }
 
         private void DisarmQuit()
         {
             _quitArmedUntil = -1f;
-            ServerWidgets.SetLabelledButton(_quit, "放弃挑战", LibraryIcon.Close, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
+            ServerWidgets.SetLabelledButton(_quit, L.T("放弃挑战"), LibraryIcon.Close, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
         }
 
         private void OpenSettings()
@@ -330,14 +331,14 @@ namespace OpenSekai.App.UI
             _plate.SetLocked(false);
             _fingerprint.Bind(definition);
             int count = definition.Songs.Count;
-            _songCaption.text = "下一首  ·  第 " + songNumber + " / " + count + " 首";
+            _songCaption.text = L.T("下一首") + "  ·  " + L.N("第 {1} / {0} 首", "第 {1} / {0} 首", count, songNumber);
 
             DanSongInfo next = songNumber >= 1 && songNumber <= songs.Count ? songs[songNumber - 1] : null;
-            _title.text = next?.Title ?? "第 " + songNumber + " 首";
+            _title.text = next?.Title ?? L.T("第 {0} 首", songNumber);
             bool hasDifficulty = next?.Difficulty != null;
             _difficulty.gameObject.SetActive(hasDifficulty);
             if (hasDifficulty) PackWidgets.SetTag(_difficulty, next.Difficulty, LibraryTheme.Colors.Difficulty(next.DifficultyType));
-            _meta.text = next?.Charter != null ? "谱面作者  " + next.Charter : next?.Host ?? string.Empty;
+            _meta.text = next?.Charter != null ? L.T("谱面作者  {0}", next.Charter) : next?.Host ?? string.Empty;
             _meta.rectTransform.anchoredPosition = new Vector2(hasDifficulty ? _difficulty.sizeDelta.x + 16f : 0f, _meta.rectTransform.anchoredPosition.y);
             _jacketMark.text = songNumber.ToString(CultureInfo.InvariantCulture);
             _jacket.sprite = null;
@@ -367,8 +368,9 @@ namespace OpenSekai.App.UI
             if (last != null)
             {
                 int lost = last.StartingLife - last.Score.life;
-                _lastSong.text = "上一首「" + last.Title + "」" + (lost > 0 ? "  −" + DanCopy.Number(lost) : "  未损失生命值")
-                    + "  ·  " + DanCopy.Number(last.Score.totalScore) + " 分  ·  MISS " + DanCopy.Number(last.Score.missCount);
+                _lastSong.text = L.T("上一首「{0}」", last.Title) + (lost > 0 ? "  −" + DanCopy.Number(lost) : "  " + L.T("未损失生命值"))
+                    + "  ·  " + L.N("{1} 分", "{1} 分", last.Score.totalScore, DanCopy.Number(last.Score.totalScore))
+                    + "  ·  MISS " + DanCopy.Number(last.Score.missCount);
             }
             else
             {
@@ -432,7 +434,7 @@ namespace OpenSekai.App.UI
             if (shown != _countdownShown)
             {
                 _countdownShown = shown;
-                _countdown.text = shown.ToString(CultureInfo.InvariantCulture) + " 秒后自动开始";
+                _countdown.text = L.N("{0} 秒后自动开始", "{0} 秒后自动开始", shown);
             }
             _countdownFill.rectTransform.anchorMax = new Vector2(_restDuration > 0 ? Mathf.Clamp01(seconds / _restDuration) : 0f, 1f);
         }
@@ -571,7 +573,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(bar, margin, margin, DanWidgets.PAGE_TOP + (LibraryTheme.Layout.TOP_BAR_HEIGHT - BAR_HEIGHT) * 0.5f, BAR_HEIGHT);
             _plate = new MedalPlate(bar, "Plate", new Vector2(360f, 72f));
             LibraryWidgets.Place(_plate.Root, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, _plate.Root.sizeDelta);
-            var eyebrow = LibraryWidgets.Label("Eyebrow", bar, "休息  ·  REST", 22f, LibraryTheme.Colors.TextSecondary);
+            // L10N: Over the break between the songs of a dan course; the English is decoration. Where it would only repeat the translation, give the translation alone.
+            var eyebrow = LibraryWidgets.Label("Eyebrow", bar, L.T("休息  ·  REST"), 22f, LibraryTheme.Colors.TextSecondary);
             LibraryUi.UseSpacedCondensedFont(eyebrow, 18f);
             LibraryWidgets.Place(eyebrow.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(392f, 0f), new Vector2(520f, 36f));
             _fingerprint = new DanFingerprint(bar);
@@ -579,11 +582,11 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_fingerprint.Root, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(392f + eyebrowWidth + 28f, 0f),
                 _fingerprint.Root.sizeDelta);
             float control = LibraryTheme.Layout.CONTROL_HEIGHT;
-            _settingsButton = ServerWidgets.LabelledButton(bar, "Settings", "设置", LibraryIcon.Settings, OpenSettings, 168f, control,
+            _settingsButton = ServerWidgets.LabelledButton(bar, "Settings", L.T("设置"), LibraryIcon.Settings, OpenSettings, 168f, control,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Open);
             LibraryWidgets.Outline((Image)_settingsButton.targetGraphic, control * 0.5f);
             LibraryWidgets.Place((RectTransform)_settingsButton.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(168f, control));
-            TextMeshProUGUI settingsNote = LibraryWidgets.Label("SettingsNote", bar, "设置从下一首开始生效", 17f, LibraryTheme.Colors.TextMuted,
+            TextMeshProUGUI settingsNote = LibraryWidgets.Label("SettingsNote", bar, L.T("设置从下一首开始生效"), 17f, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryWidgets.Place(settingsNote.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-188f, 0f), new Vector2(300f, 30f));
 
@@ -630,7 +633,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Outline(lifeCard, 30f);
             LibraryWidgets.Place(lifeCard.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(580f, 300f));
             Transform life = lifeCard.transform;
-            TextMeshProUGUI lifeCaption = LibraryWidgets.Label("Caption", life, "剩余生命值", 20f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
+            TextMeshProUGUI lifeCaption = LibraryWidgets.Label("Caption", life, L.T("剩余生命值"), 20f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
             LibraryWidgets.TopStrip(lifeCaption.rectTransform, 36f, 36f, 30f, 30f);
             _life = LibraryWidgets.Label("Life", life, "0", 104f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(_life);
@@ -680,7 +683,7 @@ namespace OpenSekai.App.UI
             _progress.offsetMax = new Vector2(0f, -12f);
 
             const float BUTTON_HEIGHT = 92f;
-            _start = ServerWidgets.LabelledButton(bottom, "Start", "立即开始", LibraryIcon.Play, StartNow, 380f, BUTTON_HEIGHT,
+            _start = ServerWidgets.LabelledButton(bottom, "Start", L.T("立即开始"), LibraryIcon.Play, StartNow, 380f, BUTTON_HEIGHT,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None, 26f);
             LibraryWidgets.Place((RectTransform)_start.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 38f), new Vector2(380f, BUTTON_HEIGHT));
             _countdown = LibraryWidgets.Label("Countdown", bottom, string.Empty, 18f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
@@ -693,7 +696,7 @@ namespace OpenSekai.App.UI
             _countdownFill.rectTransform.anchorMax = Vector2.one;
             _countdownFill.rectTransform.offsetMin = Vector2.zero;
             _countdownFill.rectTransform.offsetMax = Vector2.zero;
-            _quit = ServerWidgets.LabelledButton(bottom, "Quit", "放弃挑战", LibraryIcon.Close, OnQuitClicked, 300f, BUTTON_HEIGHT,
+            _quit = ServerWidgets.LabelledButton(bottom, "Quit", L.T("放弃挑战"), LibraryIcon.Close, OnQuitClicked, 300f, BUTTON_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 22f);
             LibraryWidgets.Outline((Image)_quit.targetGraphic, BUTTON_HEIGHT * 0.5f);
             LibraryWidgets.Place((RectTransform)_quit.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-400f, 38f), new Vector2(300f, BUTTON_HEIGHT));
@@ -776,7 +779,7 @@ namespace OpenSekai.App.UI
                 _ring.color = next ? (Color)HomeTheme.Colors.WithAlpha(DanStyles.Light(tint), 200) : Color.clear;
                 _number.color = next || done ? LibraryTheme.Colors.TextPrimary : LibraryTheme.Colors.TextMuted;
                 _title.color = next ? LibraryTheme.Colors.TextPrimary : done ? LibraryTheme.Colors.TextSecondary : LibraryTheme.Colors.TextMuted;
-                _detail.text = done ? DanCopy.Number(song.Score.totalScore) + " 分" : next ? "下一首" : string.Empty;
+                _detail.text = done ? L.N("{1} 分", "{1} 分", song.Score.totalScore, DanCopy.Number(song.Score.totalScore)) : next ? L.T("下一首") : string.Empty;
                 _detail.color = next ? DanStyles.Light(tint) : LibraryTheme.Colors.TextMuted;
             }
         }

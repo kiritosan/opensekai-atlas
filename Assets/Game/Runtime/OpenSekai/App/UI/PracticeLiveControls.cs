@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
@@ -115,7 +116,7 @@ namespace OpenSekai.App.UI
             Row(_position.transform, ref top, TIME_HEIGHT);
 
             float row = top;
-            var name = LibraryWidgets.Label("RateName", panel, "倍速", 20f, LibraryTheme.Colors.TextSecondary,
+            var name = LibraryWidgets.Label("RateName", panel, L.T("倍速"), 20f, LibraryTheme.Colors.TextSecondary,
                 alignment: TextAlignmentOptions.Center);
             Row(name.transform, ref row, ROW, 0f, 0.3f);
             row = top;
@@ -132,7 +133,7 @@ namespace OpenSekai.App.UI
             Row(PracticeWidgets.IconButton(panel, "Faster", LibraryIcon.Add, null, () => Nudge(RATE_STEP),
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary).transform, ref top, ROW, 0.5f, 1f);
 
-            var title = LibraryWidgets.Label("MarksTitle", panel, "标记", 18f, LibraryTheme.Colors.TextSecondary,
+            var title = LibraryWidgets.Label("MarksTitle", panel, L.T("标记"), 18f, LibraryTheme.Colors.TextSecondary,
                 alignment: TextAlignmentOptions.Center);
             Row(title.transform, ref top, TITLE_HEIGHT);
             row = top;
@@ -140,11 +141,11 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary).transform, ref row, ROW, 0f, 0.5f);
             Row(PracticeWidgets.IconButton(panel, "Next", LibraryIcon.Forward, null, () => JumpToMark(1),
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary).transform, ref top, ROW, 0.5f, 1f);
-            var toggle = PracticeWidgets.IconButton(panel, "Toggle", LibraryIcon.Tag, "添加标记", ToggleMark,
+            var toggle = PracticeWidgets.IconButton(panel, "Toggle", LibraryIcon.Tag, L.T("添加标记"), ToggleMark,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
             _toggleLabel = toggle.GetComponentInChildren<TextMeshProUGUI>();
             Row(toggle.transform, ref top, ROW);
-            Row(PracticeWidgets.IconButton(panel, "Reset", LibraryIcon.Trash, "重置标记", ResetMarks,
+            Row(PracticeWidgets.IconButton(panel, "Reset", LibraryIcon.Trash, L.T("重置标记"), ResetMarks,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary).transform, ref top, ROW);
         }
 
@@ -153,16 +154,16 @@ namespace OpenSekai.App.UI
             float top = PADDING;
             float button = (height - 2f * PADDING - 2f * GAP) / 3f;
             RectTransform panel = Column("Actions", 1f, COLUMN_TOP, height);
-            var pause = PracticeWidgets.IconButton(panel, "Pause", LibraryIcon.Play, "暂停", () =>
+            var pause = PracticeWidgets.IconButton(panel, "Pause", LibraryIcon.Play, L.T("暂停"), () =>
             {
                 if (_controls.Completed) _controls.Restart();
                 else _controls.TogglePause();
             }, LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, bold: true);
             _pauseLabel = pause.GetComponentInChildren<TextMeshProUGUI>();
             Row(pause.transform, ref top, button);
-            Row(PracticeWidgets.IconButton(panel, "Restart", LibraryIcon.Refresh, "回到锚点", ReplayFromAnchor,
+            Row(PracticeWidgets.IconButton(panel, "Restart", LibraryIcon.Refresh, L.T("回到锚点"), ReplayFromAnchor,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary).transform, ref top, button);
-            Row(PracticeWidgets.IconButton(panel, "Quit", LibraryIcon.Close, "退出练习", Leave,
+            Row(PracticeWidgets.IconButton(panel, "Quit", LibraryIcon.Close, L.T("退出练习"), Leave,
                 LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger).transform, ref top, button);
         }
 
@@ -315,7 +316,7 @@ namespace OpenSekai.App.UI
             else if (_marks.Count >= MAX_MARKS)
             {
                 // Every mark is a view and a hit area on the bar; past this many they only overlap (X-A11).
-                _position.text = $"最多 {MAX_MARKS} 个标记";
+                _position.text = L.N("最多 {0} 个标记", "最多 {0} 个标记", MAX_MARKS);
                 _errorUntil = Time.unscaledTime + 2f;
                 _displayedSecond = long.MinValue;
                 return;
@@ -503,12 +504,12 @@ namespace OpenSekai.App.UI
                 _displayedSecond = second;
                 _position.text = Clock(second) + " / " + Clock((long)System.Math.Floor(To - From));
             }
-            _pauseLabel.text = _controls.Completed ? "重播" : "继续";
+            _pauseLabel.text = _controls.Completed ? L.T("重播") : L.T("继续");
             bool onMark = MarkAtAnchor() >= 0;
             if (_displayedOnMark != onMark)
             {
                 _displayedOnMark = onMark;
-                _toggleLabel.text = onMark ? "删除标记" : "添加标记";
+                _toggleLabel.text = onMark ? L.T("删除标记") : L.T("添加标记");
             }
 
             _slider.interactable = To > From;

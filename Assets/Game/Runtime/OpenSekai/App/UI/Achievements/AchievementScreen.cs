@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -278,7 +279,7 @@ namespace OpenSekai.App.UI
             catch (Exception exception)
             {
                 Debug.LogWarning("[Achievements] Could not read the progress: " + exception);
-                LoadError = exception is InvalidDataException ? "游玩记录无法识别，请检查运行日志" : "成就读取失败，请稍后重试";
+                LoadError = exception is InvalidDataException ? L.T("游玩记录无法识别，请检查运行日志") : L.T("成就读取失败，请稍后重试");
             }
 
             View.Bind();
@@ -327,7 +328,7 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogWarning("[Achievements] Could not unlock " + id + ": " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                _toast.Show(exception is InvalidOperationException ? "现在还不能解锁，请稍后再试" : "解锁没有保存，请稍后再试");
+                _toast.Show(exception is InvalidOperationException ? L.T("现在还不能解锁，请稍后再试") : L.T("解锁没有保存，请稍后再试"));
                 return null;
             }
 
@@ -347,7 +348,7 @@ namespace OpenSekai.App.UI
                 Debug.LogWarning("[Achievements] Unlocked " + id + " but could not read the progress again: " + exception.Message);
                 UiSound.Play(UiCue.Error);
                 Reload();
-                _toast.Show("已解锁，进度暂时读不出来，请稍后再试");
+                _toast.Show(L.T("已解锁，进度暂时读不出来，请稍后再试"));
                 return null;
             }
 

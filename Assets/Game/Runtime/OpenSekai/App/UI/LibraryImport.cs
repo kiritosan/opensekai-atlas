@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 #if UNITY_EDITOR
@@ -36,7 +37,7 @@ namespace OpenSekai.App.UI
 #elif UNITY_EDITOR
             // Two filters so an exported .oskp (a zip under another name) stays selectable.
             string path = EditorUtility.OpenFilePanelWithFilters(
-                "选择曲包（.zip / .oskp）", string.Empty, new[] { "曲包", "zip,oskp", "所有文件", "*" });
+                "选择曲包（.zip / .oskp）", string.Empty, new[] { "曲包", "zip,oskp", "所有文件", "*" }); // l10n-ignore: editor only
 #else
             string path = null;
 #endif
@@ -76,7 +77,7 @@ namespace OpenSekai.App.UI
             }
 
 #if UNITY_EDITOR
-            string path = EditorUtility.OpenFolderPanel("选择曲包文件夹", string.Empty, string.Empty);
+            string path = EditorUtility.OpenFolderPanel("选择曲包文件夹", string.Empty, string.Empty); // l10n-ignore: editor only
             onPicked(string.IsNullOrEmpty(path) ? null : path);
 #else
             onPicked(null);
@@ -93,7 +94,7 @@ namespace OpenSekai.App.UI
             }
 
 #if UNITY_EDITOR
-            string path = EditorUtility.SaveFilePanel("导出曲包", string.Empty, defaultFileName, "oskp");
+            string path = EditorUtility.SaveFilePanel("导出曲包", string.Empty, defaultFileName, "oskp"); // l10n-ignore: editor only
             return string.IsNullOrEmpty(path) ? null : path;
 #else
             return null;
@@ -104,22 +105,22 @@ namespace OpenSekai.App.UI
         {
             if (exception == null)
             {
-                return "曲包导入失败。";
+                return L.T("曲包导入失败。");
             }
 
             Debug.LogWarning("[LibraryImport] " + exception);
 
             if (exception is InvalidDataException)
             {
-                return "无法导入该曲包，请检查谱面、音乐和清单是否完整。";
+                return L.T("无法导入该曲包，请检查谱面、音乐和清单是否完整。");
             }
 
             if (exception is IOException)
             {
-                return "无法读写曲包文件，请检查文件是否被占用。";
+                return L.T("无法读写曲包文件，请检查文件是否被占用。");
             }
 
-            return "曲包导入失败：" + exception.Message;
+            return L.T("曲包导入失败：{0}", exception.Message);
         }
     }
 }

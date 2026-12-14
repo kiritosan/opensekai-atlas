@@ -91,7 +91,7 @@ Unity 电子书原文把 `#region` 点名为"很多开发者视为 code smell"�
 
 ### 本项目的现状
 
-根目录的 [.editorconfig](../../.editorconfig) 为游戏代码和测试设置常量命名、花括号换行和行末空白规则。结构检查工作流另用 C# 语法树区分序列化字段和普通私有字段，检查命名与声明特性换行。
+根目录的 [.editorconfig](../../.editorconfig) 为游戏代码和测试设置常量命名、花括号换行和行末空白规则。结构检查工作流另用 C# 语法树区分序列化字段和普通私有字段，检查命名与声明特性换行；还检查界面字距只走 `LibraryUi` 的接口，以及眉题、说明、状态标签不直接写纯大写英文（见 [`localization.md`](../plans/localization.md#抽取与-ci)）。
 
 本地在仓库根目录运行 `pwsh -File Tools/verify-coding-standards.ps1`。用 `-Path` 可只检查指定文件或模块。检查器会列出违规位置，发现问题时返回非零退出码。
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -120,10 +121,10 @@ namespace OpenSekai.App.UI
 
         private void BindTabs()
         {
-            var names = new List<string>(4) { "总评" };
-            if (_timingPage >= 0) names.Add("延迟统计");
-            if (_mistakesPage >= 0) names.Add("失误热图");
-            if (_ghostPage >= 0) names.Add("幽灵战报");
+            var names = new List<string>(4) { L.T("总评") };
+            if (_timingPage >= 0) names.Add(L.T("延迟统计"));
+            if (_mistakesPage >= 0) names.Add(L.T("失误热图"));
+            if (_ghostPage >= 0) names.Add(L.T("幽灵战报"));
             _pageTabs?.Root.gameObject.SetActive(false);
             if (names.Count == 1) return;
 

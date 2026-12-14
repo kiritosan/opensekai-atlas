@@ -81,19 +81,19 @@ namespace OpenSekai.App.UI
 
             _owned = LibraryUi.CreateRect("Owned", _face);
             LibraryWidgets.Place(_owned, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-20f, 20f), new Vector2(140f, 30f));
-            TextMeshProUGUI ownedText = LibraryWidgets.Label("OwnedLabel", _owned, ShopCopy.OWNED, 18f, ShopCopy.OwnedTint, FontStyles.Bold,
+            TextMeshProUGUI ownedText = LibraryWidgets.Label("OwnedLabel", _owned, ShopCopy.Owned, 18f, ShopCopy.OwnedTint, FontStyles.Bold,
                 TextAlignmentOptions.Right);
             LibraryUi.Stretch(ownedText.rectTransform);
-            float ownedWidth = Mathf.Ceil(ownedText.GetPreferredValues(ShopCopy.OWNED).x);
+            float ownedWidth = Mathf.Ceil(ownedText.GetPreferredValues(ShopCopy.Owned).x);
             Image check = LibraryWidgets.Icon(_owned, LibraryIcon.Check, ShopCopy.OwnedTint, 20f);
             LibraryWidgets.Place(check.rectTransform, new Vector2(1f, 0.5f), center, new Vector2(-ownedWidth - 18f, 0f), new Vector2(20f, 20f));
 
             // Over the picture's upper right corner: a solid tag, as on the resource pack cards.
             _inUse = LibraryWidgets.Panel("InUse", _face, 15f, LibraryTheme.Colors.TextPrimary).rectTransform;
-            TextMeshProUGUI inUseText = LibraryWidgets.Label("InUseLabel", _inUse, ShopCopy.IN_USE, 16f, LibraryTheme.Colors.TextOnAccent, FontStyles.Bold,
+            TextMeshProUGUI inUseText = LibraryWidgets.Label("InUseLabel", _inUse, ShopCopy.InUse, 16f, LibraryTheme.Colors.TextOnAccent, FontStyles.Bold,
                 TextAlignmentOptions.Center);
             LibraryUi.Stretch(inUseText.rectTransform);
-            float inUseWidth = Mathf.Ceil(inUseText.GetPreferredValues(ShopCopy.IN_USE).x) + 24f;
+            float inUseWidth = Mathf.Ceil(inUseText.GetPreferredValues(ShopCopy.InUse).x) + 24f;
             LibraryWidgets.Place(_inUse, Vector2.one, Vector2.one, new Vector2(-INSET - 10f, -INSET - 10f), new Vector2(inUseWidth, 30f));
             _inUse.gameObject.SetActive(false);
         }
@@ -217,7 +217,7 @@ namespace OpenSekai.App.UI
             picture.gameObject.AddComponent<CanvasGroup>().alpha = 0.7f;
             var preview = new ShopPreview(picture, "Preview", PREVIEW, LibraryTheme.Radius.Grow(RADIUS, -INSET * 0.5f));
             preview.BindCategory(category);
-            RectTransform coming = PackWidgets.Tag(_face, ShopCopy.COMING, tint, out float comingWidth, 32f);
+            RectTransform coming = PackWidgets.Tag(_face, ShopCopy.Coming, tint, out float comingWidth, 32f);
             LibraryWidgets.Place(coming, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(INSET + 14f, -INSET - 14f), new Vector2(comingWidth, 32f));
 
             TextMeshProUGUI title = LibraryWidgets.Label("Title", _face, ShopCopy.Name(category), 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);

@@ -15,6 +15,31 @@ function Report($Token, $Message) {
     [void]$issues.Add("${file}:${line}: $Message")
 }
 
+# English decoration over a title must go through L.Eyebrow, and a term kept in English through L.Keep
+# (docs/plans/localization.md). Only plain literals count: anything inside a call has been through one.
+$labelName = [regex]'Eyebrow|Caption|Status'
+$labelField = [regex]'(?i)eyebrow|caption|status'
+$upperEnglish = [regex]'^(?=(?:.*[A-Z]){2})[A-Z0-9 .,:;+&''/!?%#()·\-]+$'
+function Get-Literals($Expression) {
+    switch ($Expression) {
+        { $_ -is [Microsoft.CodeAnalysis.CSharp.Syntax.LiteralExpressionSyntax] } { $_; break }
+        { $_ -is [Microsoft.CodeAnalysis.CSharp.Syntax.ParenthesizedExpressionSyntax] } { Get-Literals $_.Expression; break }
+        { $_ -is [Microsoft.CodeAnalysis.CSharp.Syntax.ConditionalExpressionSyntax] } {
+            Get-Literals $_.WhenTrue; Get-Literals $_.WhenFalse; break
+        }
+        { $_ -is [Microsoft.CodeAnalysis.CSharp.Syntax.BinaryExpressionSyntax] -and $_.OperatorToken.Text -in '+', '??' } {
+            Get-Literals $_.Left; Get-Literals $_.Right; break
+        }
+    }
+}
+function Test-LabelText($Expression) {
+    foreach ($literal in Get-Literals $Expression) {
+        if ($literal.Token.ValueText -cmatch $upperEnglish) {
+            Report $literal "English label text '$($literal.Token.ValueText)' should go through L.Eyebrow, or L.Keep when it stays English in every language."
+        }
+    }
+}
+
 $files = foreach ($entry in $Path) {
     Get-ChildItem -LiteralPath $entry -File -Recurse | Where-Object Extension -eq '.cs'
 }
@@ -23,6 +48,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 foreach ($item in $files) {
     $file = [IO.Path]::GetRelativePath($PWD, $item.FullName)
     $relative = [IO.Path]::GetRelativePath($repoRoot, $item.FullName).Replace('\', '/')
+    $checkEnglish = $relative.StartsWith('Assets/Game/Runtime/')
     $checkSpacing = $relative.StartsWith('Assets/Game/Runtime/OpenSekai/App/UI/') -and
         $relative -ne 'Assets/Game/Runtime/OpenSekai/App/UI/LibraryUi.cs'
     $source = [IO.File]::ReadAllText($item.FullName)
@@ -30,6 +56,22 @@ foreach ($item in $files) {
         $tree = [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText(
             $source, $options.WithPreprocessorSymbols([string[]]($symbols.Split(',') + 'UNITY_5_3_OR_NEWER' + 'UNITY_2022_2_OR_NEWER')))
         foreach ($node in $tree.GetRoot().DescendantNodes()) {
+            if ($checkEnglish -and $node -is [Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax]) {
+                $arguments = @($node.ArgumentList.Arguments)
+                $name = $arguments | Where-Object {
+                    @(Get-Literals $_.Expression | Where-Object { $_.Token.ValueText -cmatch $labelName }).Count
+                } | Select-Object -First 1
+                $method = $node.Expression.GetLastToken().ValueText
+                if ($null -ne $name -or ($method -cmatch $labelName -and $node.Expression.ToString() -cne 'L.Eyebrow')) {
+                    foreach ($argument in $arguments) { if ($argument -ne $name) { Test-LabelText $argument.Expression } }
+                }
+            }
+            if ($checkEnglish -and $node -is [Microsoft.CodeAnalysis.CSharp.Syntax.AssignmentExpressionSyntax] -and
+                $node.Left -is [Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax] -and
+                $node.Left.Name.Identifier.ValueText -ceq 'text' -and
+                $node.Left.Expression.GetLastToken().ValueText -match $labelField) {
+                Test-LabelText $node.Right
+            }
             if ($checkSpacing) {
                 $target = if ($node -is [Microsoft.CodeAnalysis.CSharp.Syntax.AssignmentExpressionSyntax]) { $node.Left }
                     elseif (($node -is [Microsoft.CodeAnalysis.CSharp.Syntax.PrefixUnaryExpressionSyntax] -or

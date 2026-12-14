@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.CompilerServices;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.NextSekai
 {
@@ -26,7 +27,7 @@ namespace OpenSekai.NextSekai
         private void SpendLoopIteration()
         {
             if (--_loopBudget < 0)
-                throw new InvalidDataException("谱面数据让引擎陷入循环，无法游玩（引用可能成环）。");
+                throw new InvalidDataException(L.T("谱面数据让引擎陷入循环，无法游玩（引用可能成环）。"));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

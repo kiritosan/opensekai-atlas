@@ -100,19 +100,28 @@ namespace OpenSekai.Tests.PlayMode
             try
             {
                 if (Object.FindFirstObjectByType<AudioListener>() == null) listenerHost.AddComponent<AudioListener>();
+                // The listener's output is captured only once something reads it, and that first read is empty: start
+                // the capture now, or a fresh session (a batch run) reads silence at the end however loud the mix is.
+                var output = new float[4096];
+                AudioListener.GetOutputData(output, 0);
+
                 // More layers than any pooled playback has, so the runtime makes new ones (with their idle filters)
                 // and parks them at once, as it warms its pool.
                 var layers = Enumerable.Repeat(new CriAtomExAcb.CueAudioClip(clip, 1f), 8).ToArray();
                 CriAtomAudioRuntime.Stop(CriAtomAudioRuntime.Play(layers, .1f, 0f).id);
-                yield return null;
+                // Waits count audio time, not frames: in batch mode frames are unthrottled and thirty of them pass
+                // before the mixer has run even a few buffers, so the filters would never be exercised and the
+                // spectrum would read a window of near silence.
+                yield return WaitForMixer(.05);
 
                 // The music's way in (SoundManager.PrepareIngameBGM): played, held at once, let go later.
                 id = CriAtomAudioRuntime.Play(new[] { new CriAtomExAcb.CueAudioClip(clip, 1f) }, .1f, 0f).id;
                 Assert.That(id, Is.Not.Zero);
                 CriAtomAudioRuntime.Pause(id);
-                for (int frame = 0; frame < 10; frame++) yield return null;
+                yield return WaitForMixer(.1);
                 CriAtomAudioRuntime.Resume(id);
-                for (int frame = 0; frame < 20; frame++) yield return null;
+                // Well past the spectrum's window (4096 samples, about 85 ms at 48 kHz), so it holds only the tone.
+                yield return WaitForMixer(.2);
 
                 var spectrum = new float[2048];
                 AudioListener.GetSpectrumData(spectrum, 0, FFTWindow.BlackmanHarris);
@@ -124,8 +133,14 @@ namespace OpenSekai.Tests.PlayMode
                     if (spectrum[i] > spectrum[peak]) peak = i;
                 }
 
+                // Silence is read from the samples: its spectrum is not zero but a floor of about 1e-4 in bin 0. The
+                // broken mix is silent here on Windows (a buzz on the phone in 1.1.4), so silence fails the test.
+                AudioListener.GetOutputData(output, 0);
+                float energy = 0f;
+                for (int i = 0; i < output.Length; i++) energy += output[i] * output[i];
+
                 float binHz = AudioSettings.outputSampleRate / 2f / spectrum.Length;
-                Assume.That(spectrum[peak], Is.GreaterThan(1e-6f), "no audio output to listen to");
+                Assert.That(energy, Is.GreaterThan(0f), "the mix is silent");
                 Assert.That(peak * binHz, Is.EqualTo(TONE).Within(3f * binHz), "the mix carries the playback, nothing else");
             }
             finally
@@ -134,6 +149,12 @@ namespace OpenSekai.Tests.PlayMode
                 Object.Destroy(listenerHost);
                 Object.Destroy(clip);
             }
+        }
+
+        private static IEnumerator WaitForMixer(double seconds)
+        {
+            double end = AudioSettings.dspTime + seconds;
+            while (AudioSettings.dspTime < end) yield return null;
         }
 
         private static AudioSource SourceOf(AudioClip clip) =>

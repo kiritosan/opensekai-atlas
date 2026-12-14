@@ -29,13 +29,9 @@ namespace Sekai.Core.Live
 
 		private LiveContext _context;
 
-		/// <summary>Lives alive now: a retry can build the next one before the last is destroyed.</summary>
-		private static int _activeLives;
-
 		protected override void OnAwake()
 		{
 			base.OnAwake();
-			HoldPlayerLoopOnFocusLoss(true);
 			// The context arrives from the scene entry point right after AddComponent, so the boot body
 			// runs from Initialize. Awake only prepares the base state.
 			if (_context != null)
@@ -98,6 +94,25 @@ namespace Sekai.Core.Live
 			RecordRetryStart();
 		}
 
+		/// <summary>
+		/// The system holds the screen: the notification shade, a call overlay, the other side of a split screen. Never
+		/// in the Editor, where clicking another window would hold every test play.
+		/// </summary>
+		private static bool LacksFocus => !Application.isEditor && !Application.isFocused;
+
+		/// <summary>
+		/// A live loaded while the system held the screen waits with its music prepared, behind the library's loading
+		/// screen, until the player is back: the info page and the song start in front of them.
+		/// </summary>
+		protected override IEnumerator MusicReady()
+		{
+			// Stepped through by hand, not as a nested coroutine, so a live that has the focus starts on the same
+			// frame as before.
+			IEnumerator ready = base.MusicReady();
+			while (ready.MoveNext()) yield return ready.Current;
+			while (LacksFocus) yield return null;
+		}
+
 		protected override void OnMusicStart()
 		{
 			LiveTransitioner.SafeFinish(null, null);
@@ -135,12 +150,15 @@ namespace Sekai.Core.Live
 				// same intro skip here and the same outro skip near the end (UpdatePracticeSkip).
 				if (PracticePlan.RecordResult && timelineSpan.HasIntroSkip)
 					ShowSkip(SkipPracticeIntro, IntroSkipTargetMs);
-				return;
 			}
-			if (timelineSpan.HasIntroSkip)
+			else if (timelineSpan.HasIntroSkip)
 			{
 				ShowSkip(SkipIntro, IntroSkipTargetMs);
 			}
+
+			// The focus went during the info page, where there is nothing to pause yet (OnApplicationFocus): the song
+			// stops on its first frame, as it would have a moment later.
+			if (LacksFocus) PauseForSystem();
 		}
 
 		/// <summary>How long past the end of the timeline a live may stay open before it is ended by force.</summary>
@@ -732,24 +750,7 @@ namespace Sekai.Core.Live
 			(BootData as FreeLiveBootData)?.ReleaseMaterialAudio();
 			LatencyCapture.End("destroy");
 			if (_context?.BootData != null) LiveTrace.Shutdown();
-			HoldPlayerLoopOnFocusLoss(false);
 			base.OnDestroy();
-		}
-
-		/// <summary>
-		/// The project runs in the background, so the other screens keep animating while the notification
-		/// shade or another window has the focus. A live is the exception: it stops with the focus, as it
-		/// always did, and its pause dialog waits for the return (<see cref="OnApplicationFocus"/>). Not in
-		/// the Editor, which already leaves focus changes alone and whose capture tools need the loop.
-		/// </summary>
-		private static void HoldPlayerLoopOnFocusLoss(bool entering)
-		{
-			if (Application.isEditor)
-			{
-				return;
-			}
-			_activeLives = Mathf.Max(0, _activeLives + (entering ? 1 : -1));
-			Application.runInBackground = _activeLives <= 0;
 		}
 
 		private void OnFailed()

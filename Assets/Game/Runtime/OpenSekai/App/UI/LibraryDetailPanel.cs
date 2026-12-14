@@ -5,6 +5,7 @@ using LitMotion;
 using LitMotion.Extensions;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 using TMPro;
 using UnityEngine;
@@ -35,6 +36,9 @@ namespace OpenSekai.App.UI
         private const float INFO_LEFT = 40f;
         private const float ACTION_HEIGHT = LibraryTheme.Layout.PRIMARY_BUTTON_HEIGHT;
         private const float MODE_WIDTH = 212f;
+        // The play icon sits this far left of the start label's centre, plus half the label's width:
+        // the label is inset 40 on the left, and the icon (26 wide) keeps a 14 gap before the text.
+        private const float START_ICON_LEAD = 7f;
         private const float CARD_PADDING_X = 36f;
         private const float CARD_PADDING_Y = 28f;
         private const float JUDGE_WIDTH = 108f;
@@ -100,7 +104,8 @@ namespace OpenSekai.App.UI
         private const float MODE_TILE_GAP = 6f;
         private const float MODE_ICON_SIZE = 28f;
         private const float MODE_LABEL_GAP = 12f;
-        private const float MODE_LABEL_WIDTH = 48f;
+        private const float MODE_PADDING = 18f;
+        private const float PREVIEW_LABEL_MAX_WIDTH = 160f;
         private Image _modesIcon;
         private TextMeshProUGUI _modesLabel;
         private readonly Image[] _modeTiles = new Image[LibraryModes.All.Length];
@@ -164,7 +169,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(placeholderLabel.rectTransform, Vector2.zero, Vector2.zero,
                 new Vector2(20f, 18f), new Vector2(82f, 26f));
             TextMeshProUGUI placeholder = LibraryWidgets.Label(
-                "Label", placeholderLabel.transform, "封面占位", 14f, LibraryTheme.Colors.TextPrimary,
+                "Label", placeholderLabel.transform, L.T("封面占位"), 14f, LibraryTheme.Colors.TextPrimary,
                 alignment: TextAlignmentOptions.Center);
             LibraryUi.Stretch(placeholder.rectTransform);
             _coverPlaceholder = placeholderLabel.gameObject;
@@ -180,7 +185,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(info, coverSize + INFO_LEFT, 0f, coverTop + 8f, coverSize - 8f);
 
             // Stays tappable when blocked, so the tap can explain itself.
-            Button detailsButton = LibraryWidgets.PillButton("Details", info, "详情", () => details?.Invoke(), DETAILS_WIDTH, 48f,
+            Button detailsButton = LibraryWidgets.PillButton("Details", info, L.T("详情"), () => details?.Invoke(), DETAILS_WIDTH, 48f,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 21f, sound: UiCue.None);
             _details = (Image)detailsButton.targetGraphic;
             _detailsLabel = detailsButton.GetComponentInChildren<TextMeshProUGUI>();
@@ -211,7 +216,7 @@ namespace OpenSekai.App.UI
                 _title.lineSpacing = (TITLE_LINE_HEIGHT - defaultLineHeight) * 100f / _title.fontSize;
             }
 
-            string[] creditNames = { "演唱", "作曲", "谱面作者" };
+            string[] creditNames = { L.T("演唱"), L.T("作曲"), L.T("谱面作者") };
             for (int i = 0; i < _credits.Length; i++)
             {
                 TextMeshProUGUI name = LibraryWidgets.Label(
@@ -238,11 +243,14 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_previewIcon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 Vector2.zero, new Vector2(26f, 26f));
             TextMeshProUGUI previewLabel = LibraryWidgets.Label(
-                "Label", _previewRow, "试听中", 18f, LibraryTheme.Colors.TextSecondary);
+                "Label", _previewRow, L.T("试听中"), 18f, LibraryTheme.Colors.TextSecondary);
+            // As wide as the label in the current language: the track takes the rest of the row.
+            float previewLabelWidth = Mathf.Min(
+                Mathf.Ceil(previewLabel.GetPreferredValues(previewLabel.text).x), PREVIEW_LABEL_MAX_WIDTH);
             LibraryWidgets.Place(previewLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(40f, 0f), new Vector2(58f, 26f));
+                new Vector2(40f, 0f), new Vector2(previewLabelWidth, 26f));
             Image track = LibraryWidgets.Panel("Track", _previewRow, 2f, LibraryTheme.Colors.Overlay(31));
-            LibraryWidgets.BottomStrip(track.rectTransform, 112f, 0f, 11f, 4f);
+            LibraryWidgets.BottomStrip(track.rectTransform, 40f + previewLabelWidth + 14f, 0f, 11f, 4f);
             _previewFill = LibraryWidgets.Panel("Progress", track.transform, 2f, LibraryTheme.Colors.DefaultAccent);
             _previewFill.rectTransform.anchorMin = Vector2.zero;
             _previewFill.rectTransform.anchorMax = Vector2.one;
@@ -274,7 +282,7 @@ namespace OpenSekai.App.UI
             _rank.overflowMode = TextOverflowModes.Overflow;
             LibraryWidgets.Place(_rank.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(96f, 96f));
             TextMeshProUGUI bestCaption = LibraryWidgets.Label(
-                "BestCaption", record, "最佳成绩  ·  统计与歌单", LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
+                "BestCaption", record, L.T("最佳成绩  ·  统计与歌单"), LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(bestCaption.rectTransform, 128f, 240f, 4f, 26f);
             _score = LibraryWidgets.Label(
                 "Score", record, string.Empty, LibraryTheme.FontSize.SCORE, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
@@ -331,7 +339,7 @@ namespace OpenSekai.App.UI
             }
 
             TextMeshProUGUI comboCaption = LibraryWidgets.Label(
-                "ComboCaption", record, "最大连击", 16f, LibraryTheme.Colors.TextMuted,
+                "ComboCaption", record, L.T("最大连击"), 16f, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryWidgets.Place(
                 comboCaption.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(0f, 40f), new Vector2(220f, 22f));
@@ -370,7 +378,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Outline((Image)modes.targetGraphic, ACTION_HEIGHT * 0.5f);
             _modesIcon = LibraryWidgets.Icon(modes.transform, LibraryIcon.Grid, LibraryTheme.Colors.TextSecondary, MODE_ICON_SIZE);
             _modesLabel = LibraryWidgets.Label(
-                "ModesLabel", modes.transform, "模式", 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+                "ModesLabel", modes.transform, L.T("模式"), 22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.Place((RectTransform)modes.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 Vector2.zero, new Vector2(MODE_WIDTH, ACTION_HEIGHT));
             for (int i = 0; i < _modeTiles.Length; i++)
@@ -392,7 +400,7 @@ namespace OpenSekai.App.UI
                 new Vector2(ACTION_HEIGHT, ACTION_HEIGHT));
 
             _startButton = LibraryWidgets.PillButton(
-                "Start", actions, "开始演奏", Start, 0f, ACTION_HEIGHT,
+                "Start", actions, L.T("开始演奏"), Start, 0f, ACTION_HEIGHT,
                 LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, 28f, FontStyles.Bold, UiCue.None);
             LibraryWidgets.Inset((RectTransform)_startButton.transform, MODE_WIDTH + 20f, 0f, ACTION_HEIGHT + 20f, 0f);
             _startBackground = (Image)_startButton.targetGraphic;
@@ -404,9 +412,22 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
+        /// Puts the play icon just before the start label's text, which is centred and as wide as the
+        /// language makes it; a fixed offset only fits the source text.
+        /// </summary>
+        private void PlaceStartIcon()
+        {
+            float width = _startLabel.GetPreferredValues(_startLabel.text).x;
+            float room = _startLabel.rectTransform.rect.width;
+            if (room > 0f) width = Mathf.Min(width, room);
+            _startIcon.rectTransform.anchoredPosition = new Vector2(-START_ICON_LEAD - width * 0.5f, 0f);
+        }
+
+        /// <summary>
         /// Lays the 模式 button out: its label, led by the plain mode icon while nothing is on and by
         /// the square of each mode that is on otherwise, so the page says how the next play will run
-        /// without opening the card. The whole group stays centered.
+        /// without opening the card. The whole group stays centered. The label takes its own width in the
+        /// current language and is left out when the squares leave no room for all of it: they say enough.
         /// </summary>
         internal void RefreshModes()
         {
@@ -417,14 +438,17 @@ namespace OpenSekai.App.UI
             }
 
             float lead = count == 0 ? MODE_ICON_SIZE : count * MODE_TILE_SIZE + (count - 1) * MODE_TILE_GAP;
-            float left = -(lead + MODE_LABEL_GAP + MODE_LABEL_WIDTH) * 0.5f;
+            float labelWidth = Mathf.Ceil(_modesLabel.GetPreferredValues(_modesLabel.text).x);
+            bool labelFits = labelWidth <= MODE_WIDTH - MODE_PADDING * 2f - lead - MODE_LABEL_GAP;
+            _modesLabel.enabled = labelFits;
+            float left = -(lead + (labelFits ? MODE_LABEL_GAP + labelWidth : 0f)) * 0.5f;
             Vector2 center = new Vector2(0.5f, 0.5f);
             Vector2 leftCenter = new Vector2(0f, 0.5f);
 
             _modesIcon.enabled = count == 0;
             LibraryWidgets.Place(_modesIcon.rectTransform, center, leftCenter, new Vector2(left, 0f), new Vector2(MODE_ICON_SIZE, MODE_ICON_SIZE));
             LibraryWidgets.Place(_modesLabel.rectTransform, center, leftCenter,
-                new Vector2(left + lead + MODE_LABEL_GAP, 0f), new Vector2(MODE_LABEL_WIDTH, 32f));
+                new Vector2(left + lead + MODE_LABEL_GAP, 0f), new Vector2(labelWidth, 32f));
 
             float x = left;
             for (int i = 0; i < _modeTiles.Length; i++)
@@ -449,7 +473,8 @@ namespace OpenSekai.App.UI
             _details.color = blocked ? BlockedControl : LibraryTheme.Colors.Control;
             _detailsLabel.color = blocked ? BlockedLabel
                 : access == ChartInfoAccess.Checking ? LibraryTheme.Colors.TextMuted : LibraryTheme.Colors.TextPrimary;
-            _detailsLabel.text = access == ChartInfoAccess.Check ? "检查" : access == ChartInfoAccess.Checking ? "检查中" : "详情";
+            _detailsLabel.text = access == ChartInfoAccess.Check ? L.T("检查")
+                : access == ChartInfoAccess.Checking ? L.T("检查中…") : L.T("详情");
         }
 
         /// <summary>A short note under the 详情 button, gone again after a moment.</summary>
@@ -524,10 +549,11 @@ namespace OpenSekai.App.UI
 
             _startButton.interactable = _playable;
             string unavailableReason = item.StatusText;
-            _startLabel.text = _playable ? "开始演奏" : "无法演奏 · " + unavailableReason;
-            _startLabel.fontSize = _playable ? 28f : 24f;
+            _startLabel.text = _playable ? L.T("开始演奏") : L.T("无法演奏 · {0}", unavailableReason);
+            LibraryUi.SetFontSize(_startLabel, _playable ? 28f : 24f);
             LibraryWidgets.Inset(_startLabel.rectTransform, _playable ? 40f : 0f, 0f, 0f, 0f);
             _startIcon.enabled = _playable;
+            if (_playable) PlaceStartIcon();
             ApplyAccent();
 
             _showMotion.TryCancel();
@@ -576,7 +602,7 @@ namespace OpenSekai.App.UI
                 _score.text = best.TotalScore.ToString("N0", CultureInfo.InvariantCulture);
                 _clear.text = LibraryModel.ClearLabel(summary);
                 StyleClear(best.IsAllPerfect, !best.IsAllPerfect && best.IsFullCombo);
-                _played.text = "上次游玩 " + FormatDate(summary.LastPlayedAtUtc);
+                _played.text = L.T("上次游玩 {0}", FormatDate(summary.LastPlayedAtUtc));
                 _judges[0].text = best.PerfectCount.ToString("N0", CultureInfo.InvariantCulture);
                 _judges[1].text = best.GreatCount.ToString("N0", CultureInfo.InvariantCulture);
                 _judges[2].text = best.GoodCount.ToString("N0", CultureInfo.InvariantCulture);
@@ -589,19 +615,19 @@ namespace OpenSekai.App.UI
             else if (_random)
             {
                 _noRecordTitle.text = LibraryModel.UNKNOWN;
-                _noRecordBody.text = "从当前列表随机抽取，全部抽完后再开始下一轮。";
+                _noRecordBody.text = L.T("从当前列表随机抽取，全部抽完后再开始下一轮。");
             }
             else
             {
                 bool playable = LibraryModel.IsPlayable(item);
                 // Failed runs are plays too (the home card counts them) but leave no best (X-D1).
                 int plays = summary?.PlayCount ?? 0;
-                _noRecordTitle.text = !playable ? "曲包不完整" : plays > 0 ? NoClearTitle(plays) : "还没有游玩记录";
+                _noRecordTitle.text = !playable ? L.T("曲包不完整") : plays > 0 ? NoClearTitle(plays) : L.T("还没有游玩记录");
                 _noRecordBody.text = !playable
-                    ? item.StatusText + "。重新导入完整的曲包后即可演奏。"
+                    ? L.T("{0}。重新导入完整的曲包后即可演奏。", item.StatusText)
                     : plays > 0
-                        ? "打完整首（不失败、不中途退出）后，这里会显示最佳成绩、判定分布和最大连击。"
-                        : "点此查看谱面统计与歌单。完成演奏后，这里会显示最佳成绩。";
+                        ? L.T("打完整首（不失败、不中途退出）后，这里会显示最佳成绩、判定分布和最大连击。")
+                        : L.T("点此查看谱面统计与歌单。完成演奏后，这里会显示最佳成绩。");
             }
         }
 
@@ -629,7 +655,8 @@ namespace OpenSekai.App.UI
         }
 
         internal static string NoClearTitle(int plays) =>
-            "已游玩 " + plays.ToString("N0", CultureInfo.InvariantCulture) + " 次，还没有完成记录";
+            L.N("已游玩 {1} 次，还没有完成记录", "已游玩 {1} 次，还没有完成记录", plays,
+                plays.ToString("N0", CultureInfo.InvariantCulture));
 
         private void LayoutDifficulty()
         {

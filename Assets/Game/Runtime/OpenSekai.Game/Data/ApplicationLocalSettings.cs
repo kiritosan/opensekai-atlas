@@ -22,6 +22,17 @@ namespace Sekai
 		/// <summary>服务器支持提示: once per server, after a few days of use, mention that someone pays to run it.</summary>
 		public bool ShowServerSupportHints { get; set; } = true;
 
+		/// <summary>Where the library's list shows its 随机 entry.</summary>
+		public enum RandomEntryPosition
+		{
+			Top,
+			Bottom,
+			Hidden
+		}
+
+		/// <summary>随机的位置: the 随机 entry ends the library's list (by default), heads it, or is not shown.</summary>
+		public RandomEntryPosition LibraryRandomPosition { get; set; } = RandomEntryPosition.Bottom;
+
 		public class VolumeSettings
 		{
 						private float _bgm = 1f;
@@ -141,6 +152,10 @@ namespace Sekai
 		{
 			SystemVolume ??= new VolumeSettings();
 			LiveVolume ??= new VolumeSettings();
+			if (!Enum.IsDefined(typeof(RandomEntryPosition), LibraryRandomPosition))
+			{
+				LibraryRandomPosition = RandomEntryPosition.Bottom;
+			}
 		}
 	}
 }

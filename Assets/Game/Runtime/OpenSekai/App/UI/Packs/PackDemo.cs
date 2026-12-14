@@ -10,6 +10,7 @@ using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Live.Conversion;
 using OpenSekai.MaterialPacks;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Settings;
 using Sekai;
 using Sekai.Core.Live;
@@ -134,7 +135,7 @@ namespace OpenSekai.App.UI
             try
             {
                 await UniTask.Delay(SETTLE_MILLISECONDS, DelayType.UnscaledDeltaTime, PlayerLoopTiming.Update, token);
-                MaterialPackStore store = _store() ?? throw new InvalidDataException("资源包尚未就绪。");
+                MaterialPackStore store = _store() ?? throw new InvalidDataException(L.T("资源包尚未就绪。"));
                 var bindings = await Task.Run(() => store.Bind(configuration), token);
                 token.ThrowIfCancellationRequested();
                 // Converting the chart is the boot's main cost; the play service converts on a worker too.
@@ -152,7 +153,7 @@ namespace OpenSekai.App.UI
                     LiveSettingData settings = LiveSettingsStore.Shared.CaptureSnapshot()
                         .WithBuiltinSets(material.Builtin.Notes - 1, material.Builtin.HitFx - 1, material.Builtin.Audio - 1)
                         .ToLegacyData();
-                    boot = CreateBoot(settings, score, PackDemoChart.TITLE, material);
+                    boot = CreateBoot(settings, score, PackDemoChart.Title, material);
                     material = null;
                     target = TextureForScreen();
                 }
@@ -189,14 +190,14 @@ namespace OpenSekai.App.UI
             {
                 // A demo is only a demo: say why, and keep the page working.
                 Debug.LogWarning("[PackDemo] " + e);
-                Error = e is InvalidDataException or IOException ? e.Message : "演示暂时无法播放。";
+                Error = e is InvalidDataException or IOException ? e.Message : L.T("演示暂时无法播放。");
             }
             catch (Exception e)
             {
                 // Anything else is a bug in the live the demo runs: still keep the page working, but log
                 // it as an error and name it, instead of passing it off as an unplayable pack (X-C9).
                 Debug.LogException(e);
-                Error = "演示出错（" + e.GetType().Name + "）。";
+                Error = L.T("演示出错（{0}）。", e.GetType().Name);
             }
             finally
             {
@@ -329,7 +330,7 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal static class PackDemoChart
     {
-        internal const string TITLE = "资源包演示";
+        internal static string Title => L.T("资源包演示");
         internal const int LEVEL = 26;
         private const double BPM = 150d;
         private const int BEAT = 480;

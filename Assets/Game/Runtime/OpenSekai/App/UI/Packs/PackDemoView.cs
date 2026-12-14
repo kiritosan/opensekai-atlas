@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -33,11 +34,11 @@ namespace OpenSekai.App.UI
             Frame = new HomeCardFrame(parent, "Demo", 26f, null, 1f);
             RectTransform content = Frame.Content;
 
-            TextMeshProUGUI eyebrow = PackWidgets.Eyebrow(content, "LIVE DEMO", tint, 18f, 22f);
+            TextMeshProUGUI eyebrow = PackWidgets.Eyebrow(content, L.Eyebrow("LIVE DEMO", "实时演示"), tint, 18f, 22f);
             LibraryWidgets.TopStrip(eyebrow.rectTransform, PAD, SOUND_WIDTH + PAD + 20f, PAD - 8f, 24f);
             _title = PackWidgets.UserLabel("Title", content, string.Empty, 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(_title.rectTransform, PAD, SOUND_WIDTH + PAD + 20f, PAD + 16f, 38f);
-            _sound = ServerWidgets.LabelledButton(content, "Sound", "声音 关", LibraryIcon.Wave, ToggleSound, SOUND_WIDTH, SOUND_HEIGHT,
+            _sound = ServerWidgets.LabelledButton(content, "Sound", L.T("声音 关"), LibraryIcon.Wave, ToggleSound, SOUND_WIDTH, SOUND_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary, UiCue.None, LibraryTheme.FontSize.CAPTION);
             LibraryWidgets.Place((RectTransform)_sound.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-PAD + 6f, -PAD + 8f),
                 new Vector2(SOUND_WIDTH, SOUND_HEIGHT));
@@ -64,7 +65,7 @@ namespace OpenSekai.App.UI
             _status = PackWidgets.Paragraph(screen, "Status", string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
             _status.alignment = TextAlignmentOptions.Center;
             LibraryWidgets.Inset(_status.rectTransform, 40f, 0f, 40f, 0f);
-            _busy = ServerWidgets.Chip(screen, "正在更新演示", LibraryIcon.Clock, LibraryTheme.Colors.Shade(150), LibraryTheme.Colors.TextPrimary,
+            _busy = ServerWidgets.Chip(screen, L.T("正在更新演示…"), LibraryIcon.Clock, LibraryTheme.Colors.Shade(150), LibraryTheme.Colors.TextPrimary,
                 out float busyWidth, 40f);
             LibraryWidgets.Place(_busy, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -16f), new Vector2(busyWidth, 40f));
 
@@ -96,12 +97,12 @@ namespace OpenSekai.App.UI
             _fitter.aspectRatio = _demo.Aspect;
             bool running = _demo.IsRunning;
             _status.text = running ? string.Empty
-                : _demo.Error != null ? "演示暂时无法播放：" + _demo.Error
-                : "正在准备演示…";
+                : _demo.Error != null ? L.T("演示暂时无法播放：{0}", _demo.Error)
+                : L.T("正在准备演示…");
             _status.gameObject.SetActive(!running);
             _busy.gameObject.SetActive(running && _demo.IsLoading);
             bool audible = _demo.Audible;
-            ServerWidgets.SetLabelledButton(_sound, audible ? "声音 开" : "声音 关", LibraryIcon.Wave,
+            ServerWidgets.SetLabelledButton(_sound, audible ? L.T("声音 开") : L.T("声音 关"), LibraryIcon.Wave,
                 audible ? PackWidgets.Accent : LibraryTheme.Colors.Control,
                 audible ? LibraryTheme.Colors.TextOnAccent : LibraryTheme.Colors.TextSecondary);
         }

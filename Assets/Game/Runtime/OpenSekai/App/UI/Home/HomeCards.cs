@@ -1,5 +1,6 @@
 using System;
 using LitMotion;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -126,8 +127,6 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal sealed class HomeLibraryCard : IHomeCard
     {
-        private const string DESCRIPTION = "导入曲包 · 试听音乐 · 开始演奏";
-
         private const int COLUMNS = 3;
         private const int ROWS = 6;
         private const float TEXT_WIDTH = 600f;
@@ -233,16 +232,17 @@ namespace OpenSekai.App.UI
             Vector2 topLeft = new Vector2(0f, 1f);
             Vector2 bottomLeft = Vector2.zero;
 
-            _eyebrow = LibraryWidgets.Label("Eyebrow", copyRoot, "LIBRARY", 24f, LibraryTheme.Colors.DefaultAccent);
-            LibraryUi.UseSpacedCondensedFont(_eyebrow, 30f);
+            _eyebrow = LibraryWidgets.Label("Eyebrow", copyRoot, L.Eyebrow("LIBRARY", "你的谱面"), 24f, LibraryTheme.Colors.DefaultAccent);
+            LibraryUi.UseEyebrowFont(_eyebrow, 30f);
             LibraryWidgets.Place(_eyebrow.rectTransform, topLeft, topLeft, new Vector2(pad, -pad + 4f), new Vector2(TEXT_WIDTH - pad, 30f));
 
             TextMeshProUGUI title = LibraryWidgets.Label(
-                "Title", copyRoot, "曲库", 96f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+                "Title", copyRoot, L.T("曲库"), 96f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            LibraryUi.FitWidth(title);
             LibraryWidgets.Place(title.rectTransform, topLeft, topLeft, new Vector2(pad - 4f, -pad - 34f), new Vector2(TEXT_WIDTH, 120f));
 
             _description = LibraryWidgets.Label(
-                "Description", copyRoot, DESCRIPTION, 23f, LibraryTheme.Colors.TextSecondary);
+                "Description", copyRoot, L.T("导入曲包 · 试听音乐 · 开始演奏"), 23f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.Place(_description.rectTransform, topLeft, topLeft, new Vector2(pad, -pad - 160f),
                 new Vector2(TEXT_WIDTH - pad - 24f, 34f));
 
@@ -255,8 +255,9 @@ namespace OpenSekai.App.UI
             _cta = LibraryWidgets.Panel("Cta", copyRoot, LibraryTheme.Radius.Pill(CTA_HEIGHT), LibraryTheme.Colors.DefaultAccent);
             LibraryWidgets.Place(_cta.rectTransform, bottomLeft, bottomLeft, new Vector2(pad, pad), new Vector2(CTA_WIDTH, CTA_HEIGHT));
             TextMeshProUGUI ctaLabel = LibraryWidgets.Label(
-                "Label", _cta.transform, "进入曲库", 26f, LibraryTheme.Colors.TextOnAccent, FontStyles.Bold, TextAlignmentOptions.Left);
-            LibraryWidgets.Inset(ctaLabel.rectTransform, 44f, 0f, 60f, 0f);
+                "Label", _cta.transform, L.T("进入曲库"), 26f, LibraryTheme.Colors.TextOnAccent, FontStyles.Bold, TextAlignmentOptions.Left);
+            LibraryUi.FitWidth(ctaLabel);
+            LibraryWidgets.Inset(ctaLabel.rectTransform, 44f, 0f, 72f, 0f);
             Image arrow = LibraryWidgets.Icon(_cta.transform, LibraryIcon.Forward, LibraryTheme.Colors.TextOnAccent, 28f);
             LibraryWidgets.Place(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-38f, 0f), new Vector2(28f, 28f));
 
@@ -273,7 +274,7 @@ namespace OpenSekai.App.UI
             _recentJacket.enabled = false;
             LibraryUi.Stretch(_recentJacket.rectTransform);
 
-            _recentCaption = LibraryWidgets.Label("RecentCaption", copyRoot, "最近游玩", 17f, LibraryTheme.Colors.TextMuted);
+            _recentCaption = LibraryWidgets.Label("RecentCaption", copyRoot, L.T("最近游玩"), 17f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.Place(_recentCaption.rectTransform, bottomLeft, bottomLeft, new Vector2(pad + 72f, recentBottom + 30f),
                 new Vector2(TEXT_WIDTH - pad - 96f, 24f));
             _recentTitle = LibraryWidgets.Label("RecentTitle", copyRoot, string.Empty, 22f, LibraryTheme.Colors.TextPrimary);
@@ -282,9 +283,9 @@ namespace OpenSekai.App.UI
 
             // Two big numbers above it.
             float statsBottom = recentBottom + 56f + 34f;
-            _packageCount = Stat(copyRoot, "Packages", "曲包", new Vector2(pad, statsBottom));
+            _packageCount = Stat(copyRoot, "Packages", L.T("曲包"), new Vector2(pad, statsBottom));
             // Only the songs still here: the profile card beside it counts every run, deleted songs too (X-G7).
-            _playCount = Stat(copyRoot, "Plays", "次游玩（现有曲包）", new Vector2(pad + 220f, statsBottom));
+            _playCount = Stat(copyRoot, "Plays", L.T("次游玩（现有曲包）"), new Vector2(pad + 220f, statsBottom));
 
             SetAccent(LibraryTheme.Colors.DefaultAccent, JacketPalette.Default.Glow);
             SetSummary(HomeLibrarySummary.Empty);
@@ -302,22 +303,23 @@ namespace OpenSekai.App.UI
             ApplyCount(_counted);
             if (_summary.PackageCount == 0)
             {
-                _description.text = "曲库为空，导入曲包即可游玩";
+                _description.text = L.T("曲库为空，导入曲包即可游玩");
             }
             else
             {
-                _description.text = DESCRIPTION;
+                _description.text = L.T("导入曲包 · 试听音乐 · 开始演奏");
             }
 
             if (string.IsNullOrEmpty(_summary.RecentTitle))
             {
-                _recentCaption.text = _summary.PackageCount == 0 ? "支持 ZIP / OSKP 曲包与文件夹" : "还没有游玩记录";
-                _recentTitle.text = _summary.PackageCount == 0 ? "从右上角的“导入”开始" : "挑一首，开始第一次演奏";
+                _recentCaption.text = _summary.PackageCount == 0 ? L.T("支持 ZIP / OSKP 曲包与文件夹") : L.T("还没有游玩记录");
+                _recentTitle.text = _summary.PackageCount == 0 ? L.T("从右上角的「导入」开始") : L.T("挑一首，开始第一次演奏");
                 _recentTitle.color = LibraryTheme.Colors.TextSecondary;
             }
             else
             {
-                _recentCaption.text = "最近游玩 · " + _summary.RecentWhen;
+                // L10N: {0} 是「刚刚」「3 小时前」这类相对时间
+                _recentCaption.text = L.T("最近游玩 · {0}", _summary.RecentWhen);
                 _recentTitle.text = _summary.RecentTitle;
                 _recentTitle.color = LibraryTheme.Colors.TextPrimary;
             }
@@ -512,11 +514,12 @@ namespace OpenSekai.App.UI
             float pad = HomeTheme.Layout.CARD_PADDING;
             Vector2 topLeft = new Vector2(0f, 1f);
             TextMeshProUGUI eyebrowLabel = LibraryWidgets.Label("Eyebrow", content, eyebrow, 22f, tint);
-            LibraryUi.UseSpacedCondensedFont(eyebrowLabel, 28f);
+            LibraryUi.UseEyebrowFont(eyebrowLabel, 28f);
             Stretch(eyebrowLabel.rectTransform, pad, pad - 2f, 28f);
 
             TextMeshProUGUI titleLabel = LibraryWidgets.Label(
                 "Title", content, title, 54f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            LibraryUi.FitWidth(titleLabel);
             Stretch(titleLabel.rectTransform, pad - 2f, pad + 30f, 72f);
 
             TextMeshProUGUI descriptionLabel = LibraryWidgets.Label(
@@ -538,7 +541,8 @@ namespace OpenSekai.App.UI
             _statusDot.gameObject.AddComponent<Canvas>();
             LibraryWidgets.Place(_statusDot.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(26f, 0f), new Vector2(10f, 10f));
             TextMeshProUGUI chipLabel = LibraryWidgets.Label(
-                "Label", chip.transform, status ?? (available ? "进入社区" : "即将推出"), 19f, LibraryTheme.Colors.TextSecondary, FontStyles.Normal, TextAlignmentOptions.Left);
+                "Label", chip.transform, status ?? (available ? L.T("进入社区") : L.T("即将推出")), 19f, LibraryTheme.Colors.TextSecondary, FontStyles.Normal, TextAlignmentOptions.Left);
+            LibraryUi.FitWidth(chipLabel);
             LibraryWidgets.Inset(chipLabel.rectTransform, 44f, 0f, 12f, 0f);
             _chipLabel = chipLabel;
 

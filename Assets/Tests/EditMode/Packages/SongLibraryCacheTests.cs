@@ -259,6 +259,26 @@ namespace OpenSekai.Tests.EditMode.Packages
         }
 
         [Test]
+        public void AQuickRescanKeepsLoudnessOnlyWhereTheAudioIsUnchanged()
+        {
+            SongPackage kept = _manager.CreateNewEntry();
+            File.WriteAllText(kept.AudioPath, "audio");
+            SongPackage changed = _manager.CreateNewEntry();
+            File.WriteAllText(changed.AudioPath, "first audio");
+            _manager.RescanItems();
+            foreach (SongPackageItem item in _manager.ItemsWithoutLoudness()) _manager.SetLoudness(item, -8f);
+            File.WriteAllText(changed.AudioPath, "audio written outside the app");
+            File.SetLastWriteTimeUtc(changed.AudioPath, DateTime.UtcNow.AddMinutes(1));
+
+            _manager.RescanItems(keepLoudness: true);
+
+            SongPackageItem pending = _manager.ItemsWithoutLoudness().Single();
+            Assert.That(pending.Entry.RootDirectory, Is.EqualTo(changed.RootDirectory), "only the changed audio is measured again");
+            SongPackageItem unchanged = _manager.LoadItems().Single(item => item.Entry.RootDirectory == kept.RootDirectory);
+            Assert.That(unchanged.LoudnessLufs, Is.EqualTo(-8f));
+        }
+
+        [Test]
         public void ReplacingTheAudioMeasuresItAgain()
         {
             SongPackage entry = EntryWithAudio();

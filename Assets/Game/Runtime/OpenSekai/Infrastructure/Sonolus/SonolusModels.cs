@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json.Linq;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 
 namespace OpenSekai.Infrastructure.Sonolus
@@ -451,7 +452,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         internal static SonolusSearch Configuration(JToken configuration) => new SonolusSearch
         {
             Type = CONFIGURATION_TYPE,
-            Title = "服务器设置",
+            Title = L.T("服务器设置"),
             Options = OptionsFrom((configuration as JObject)?["options"], _reservedConfiguration)
         };
 

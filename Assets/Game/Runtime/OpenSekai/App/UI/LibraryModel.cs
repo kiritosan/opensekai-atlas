@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 
 namespace OpenSekai.App.UI
@@ -88,25 +90,26 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal sealed class LibraryModel
     {
-        private const string UNKNOWN_DIFFICULTY = "未知";
-        private const string UNSET_FIELD = "未填写";
+        // Group names double as keys (fixed order, placeholders last); GroupName shows them in the player's language.
+        private const string UNKNOWN_DIFFICULTY = "未知"; // l10n-ignore: group key, shown through GroupName
+        private const string UNSET_FIELD = "未填写"; // l10n-ignore: group key, shown through GroupName
         private const string LEVEL_LOW = "Lv 1–19";
         private const string LEVEL_MID = "Lv 20–29";
         private const string LEVEL_HIGH = "Lv 30+";
-        private const string LEVEL_NONE = "未定级";
+        private const string LEVEL_NONE = "未定级"; // l10n-ignore: group key, shown through GroupName
         internal const string BADGE_ALL_PERFECT = "AP";
         internal const string BADGE_FULL_COMBO = "FC";
         private const string CLEAR_ALL_PERFECT = "ALL PERFECT";
         private const string CLEAR_FULL_COMBO = "FULL COMBO";
-        private const string CLEAR_CLEARED = "已通关";
-        private const string CLEAR_FAILED = "未通关";
-        private const string CLEAR_UNPLAYED = "未游玩";
+        private const string CLEAR_CLEARED = "已通关"; // l10n-ignore: group key, shown through GroupName
+        private const string CLEAR_FAILED = "未通关"; // l10n-ignore: group key, shown through GroupName
+        private const string CLEAR_UNPLAYED = "未游玩"; // l10n-ignore: group key, shown through GroupName
 
         /// <summary>Stands in for everything about the 随机 entry.</summary>
         internal const string UNKNOWN = "???";
 
         /// <summary>
-        /// The 随机 entry at the end of the library's list. It is no package (it has no entry): its details are
+        /// The 随机 entry at the top of the library's list. It is no package (it has no entry): its details are
         /// all question marks, and starting it plays a song drawn from the list.
         /// </summary>
         internal static readonly SongPackageItem Random =
@@ -177,12 +180,12 @@ namespace OpenSekai.App.UI
         {
             switch (key)
             {
-                case LibrarySortKey.Level: return "等级";
-                case LibrarySortKey.RecentlyPlayed: return "最近游玩";
-                case LibrarySortKey.Imported: return "导入时间";
-                case LibrarySortKey.BestScore: return "最高分";
-                case LibrarySortKey.Charter: return "谱面作者";
-                default: return "标题";
+                case LibrarySortKey.Level: return L.T("等级");
+                case LibrarySortKey.RecentlyPlayed: return L.T("最近游玩");
+                case LibrarySortKey.Imported: return L.T("导入时间");
+                case LibrarySortKey.BestScore: return L.T("最高分");
+                case LibrarySortKey.Charter: return L.T("谱面作者");
+                default: return L.T("标题");
             }
         }
 
@@ -190,14 +193,33 @@ namespace OpenSekai.App.UI
         {
             switch (key)
             {
-                case LibraryGroupKey.Difficulty: return "难度";
-                case LibraryGroupKey.Level: return "等级";
-                case LibraryGroupKey.Charter: return "谱面作者";
-                case LibraryGroupKey.Singer: return "演唱";
-                case LibraryGroupKey.ClearStatus: return "通关状态";
-                case LibraryGroupKey.RankStatus: return "Ranked 状态";
-                case LibraryGroupKey.Collections: return "收藏与歌单";
-                default: return "不分组";
+                case LibraryGroupKey.Difficulty: return L.T("难度");
+                case LibraryGroupKey.Level: return L.T("等级");
+                case LibraryGroupKey.Charter: return L.T("谱面作者");
+                case LibraryGroupKey.Singer: return L.T("演唱");
+                case LibraryGroupKey.ClearStatus: return L.T("通关状态");
+                case LibraryGroupKey.RankStatus: return L.T("Ranked 状态");
+                case LibraryGroupKey.Collections: return L.T("收藏与歌单");
+                default: return L.T("不分组");
+            }
+        }
+
+        /// <summary>
+        /// A group's name as the chips show it: the fixed names in the player's language, charters, singers,
+        /// difficulties and Ranked labels as they are.
+        /// </summary>
+        internal static string GroupName(string key)
+        {
+            switch (key)
+            {
+                case UNKNOWN_DIFFICULTY: return L.T("未知");
+                case UNSET_FIELD: return L.T("未填写");
+                case LEVEL_NONE: return L.T("未定级");
+                case CLEAR_CLEARED: return L.T("已通关");
+                case CLEAR_FAILED: return L.T("未通关");
+                case CLEAR_UNPLAYED: return L.T("未游玩");
+                case ChartRankLookup.PENDING: return L.T("待确认");
+                default: return key;
             }
         }
 
@@ -250,15 +272,15 @@ namespace OpenSekai.App.UI
         {
             if (IsRandom(item))
             {
-                return "随机";
+                return L.T("随机");
             }
 
             SongPackageManifest manifest = item.Entry?.Manifest;
             if (manifest == null)
             {
-                return "未命名曲包";
+                return L.T("未命名曲包");
             }
-            return string.IsNullOrWhiteSpace(manifest.title) ? (manifest.scoreTitle ?? "未命名曲包") : manifest.title;
+            return string.IsNullOrWhiteSpace(manifest.title) ? (manifest.scoreTitle ?? L.T("未命名曲包")) : manifest.title;
         }
 
         /// <summary>Second line of a row: who sings and who charted, or what is missing.</summary>
@@ -266,12 +288,12 @@ namespace OpenSekai.App.UI
         {
             if (IsRandom(item))
             {
-                return UNKNOWN + " · 谱面作者 " + UNKNOWN;
+                return L.T("{0} · 谱面作者 {1}", UNKNOWN, UNKNOWN);
             }
 
             if (!IsPlayable(item))
             {
-                return item.StatusText + "，无法演奏";
+                return L.T("{0}，无法演奏", item.StatusText);
             }
 
             SongPackageManifest manifest = item.Entry?.Manifest;
@@ -285,7 +307,7 @@ namespace OpenSekai.App.UI
             {
                 return singer;
             }
-            return string.IsNullOrWhiteSpace(singer) ? "谱面作者 " + charter : singer + " · 谱面作者 " + charter;
+            return string.IsNullOrWhiteSpace(singer) ? L.T("谱面作者 {0}", charter) : L.T("{0} · 谱面作者 {1}", singer, charter);
         }
 
         internal static bool IsPlayable(SongPackageItem item)
@@ -293,7 +315,9 @@ namespace OpenSekai.App.UI
             return item != null && item.HasManifest && item.HasScore && item.HasAudio;
         }
 
-        internal static string DifficultyLabel(SongPackageItem item)
+        internal static string DifficultyLabel(SongPackageItem item) => GroupName(DifficultyKey(item));
+
+        private static string DifficultyKey(SongPackageItem item)
         {
             if (IsRandom(item))
             {
@@ -331,7 +355,9 @@ namespace OpenSekai.App.UI
         internal static bool IsRanked(SongPackageItem item) =>
             item != null && ChartRankLookup.CachedLabel(item) == ChartRankLookup.RANKED;
 
-        internal static string ClearLabel(CustomMusicScorePlayHistorySummary summary)
+        internal static string ClearLabel(CustomMusicScorePlayHistorySummary summary) => GroupName(ClearKey(summary));
+
+        private static string ClearKey(CustomMusicScorePlayHistorySummary summary)
         {
             CustomMusicScorePlayHistoryRecord best = summary?.Best;
             if (best == null)
@@ -361,6 +387,28 @@ namespace OpenSekai.App.UI
             // before the game learned so still keeps it under the score key.
             return history.TryGetValue(CustomMusicScorePlayHistoryStorage.SummaryKeyOf(key), out CustomMusicScorePlayHistorySummary summary)
                 || history.TryGetValue(key, out summary) ? summary : null;
+        }
+
+        /// <summary>
+        /// The song of <paramref name="items"/> played last, the first of them on a tie; null when none was played.
+        /// </summary>
+        internal static SongPackageItem MostRecentlyPlayed(
+            IReadOnlyList<SongPackageItem> items, IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
+        {
+            SongPackageItem recent = null;
+            DateTimeOffset recentWhen = default;
+            for (int i = 0; i < items.Count; i++)
+            {
+                string played = SummaryOf(items[i], history)?.LastPlayedAtUtc;
+                if (DateTimeOffset.TryParse(played, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset when)
+                    && (recent == null || when > recentWhen))
+                {
+                    recent = items[i];
+                    recentWhen = when;
+                }
+            }
+
+            return recent;
         }
 
         /// <summary>Whether <paramref name="summaryKey"/>, as <see cref="CustomMusicScorePlayHistoryStorage.Recorded"/> names it, is this package's.</summary>
@@ -463,7 +511,7 @@ namespace OpenSekai.App.UI
             switch (GroupKey)
             {
                 case LibraryGroupKey.Difficulty:
-                    return DifficultyLabel(item);
+                    return DifficultyKey(item);
                 case LibraryGroupKey.Level:
                     int level = PlayLevelOf(item);
                     return level <= 0 ? LEVEL_NONE : level < 20 ? LEVEL_LOW : level < 30 ? LEVEL_MID : LEVEL_HIGH;
@@ -472,7 +520,7 @@ namespace OpenSekai.App.UI
                 case LibraryGroupKey.Singer:
                     return string.IsNullOrWhiteSpace(manifest?.singer) ? UNSET_FIELD : manifest.singer.Trim();
                 case LibraryGroupKey.ClearStatus:
-                    return ClearLabel(SummaryOf(item, history));
+                    return ClearKey(SummaryOf(item, history));
                 case LibraryGroupKey.RankStatus:
                     return ChartRankLookup.CachedLabel(item);
                 default:

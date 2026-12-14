@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
 
@@ -38,7 +39,7 @@ namespace OpenSekai.Shared.Playback
             skipped = 0;
             if (!File.Exists(_path)) return new List<PracticeClip>();
             var clips = JsonConvert.DeserializeObject<List<PracticeClip>>(File.ReadAllText(_path));
-            if (clips == null) throw new InvalidDataException("无法读取已保存的剪辑。");
+            if (clips == null) throw new InvalidDataException(L.T("无法读取已保存的剪辑。"));
             skipped = clips.RemoveAll(c => c?.Template == null || string.IsNullOrEmpty(c.Id) || string.IsNullOrEmpty(c.ChartKey));
             if (skipped > 0) Debug.LogWarning("[Clips] Left out " + skipped + " unreadable clip(s) in " + _path);
             return clips;

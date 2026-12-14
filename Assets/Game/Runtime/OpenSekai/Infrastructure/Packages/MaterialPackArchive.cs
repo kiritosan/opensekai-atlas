@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using Newtonsoft.Json.Linq;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.Infrastructure.Packages
 {
@@ -23,11 +24,11 @@ namespace OpenSekai.Infrastructure.Packages
         internal static InstalledMaterialPack Unpack(string zipPath, string stage, long? available, CancellationToken token)
         {
             using var file = File.OpenRead(zipPath);
-            if (file.Length > MAX_ZIP_BYTES) throw new InvalidDataException("资源包 ZIP 过大。");
+            if (file.Length > MAX_ZIP_BYTES) throw new InvalidDataException(L.T("资源包 ZIP 过大。"));
             CheckDirectory(file);
             file.Position = 0;
             using var zip = new ZipArchive(file, ZipArchiveMode.Read);
-            if (zip.Entries.Count > MAX_ENTRIES) throw new InvalidDataException("资源包最多支持 256 项。");
+            if (zip.Entries.Count > MAX_ENTRIES) throw new InvalidDataException(L.T("资源包最多支持 256 项。"));
             var files = new SortedSet<string>(StringComparer.Ordinal);
             var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var entries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -39,24 +40,24 @@ namespace OpenSekai.Infrastructure.Packages
                 bool directory = name.EndsWith("/", StringComparison.Ordinal);
                 if (directory) name = name.Substring(0, name.Length - 1);
                 MaterialPackManifest.CheckPath(name);
-                if (!entries.Add(name)) throw new InvalidDataException("重复 ZIP 路径 " + name);
+                if (!entries.Add(name)) throw new InvalidDataException(L.T("重复 ZIP 路径 {0}", name));
                 string prefix = "";
                 foreach (string part in name.Split('/'))
                 {
                     prefix = prefix.Length == 0 ? part : prefix + "/" + part;
                     if (paths.TryGetValue(prefix, out string previous) && prefix != previous)
-                        throw new InvalidDataException("ZIP 路径大小写冲突 " + prefix);
+                        throw new InvalidDataException(L.T("ZIP 路径大小写冲突 {0}", prefix));
                     paths[prefix] = prefix;
                 }
                 total += entry.Length;
                 if (total > MAX_ARCHIVE_BYTES)
-                    throw new InvalidDataException($"资源包解压后超过 {MAX_ARCHIVE_BYTES / (1024 * 1024)} MB 上限。");
+                    throw new InvalidDataException(L.T("资源包解压后超过 {0} MB 上限。", MAX_ARCHIVE_BYTES / (1024 * 1024)));
                 if (entry.Length > FileBudget(name) || directory && entry.Length != 0
                     || name == "pack.json" && entry.Length > 256 * 1024)
-                    throw new InvalidDataException("资源包文件超过大小限制 " + name);
+                    throw new InvalidDataException(L.T("资源包文件超过大小限制 {0}", name));
                 if (!directory) files.Add(name);
             }
-            if (!files.Contains("pack.json")) throw new InvalidDataException("资源包根目录缺少 pack.json。");
+            if (!files.Contains("pack.json")) throw new InvalidDataException(L.T("资源包根目录缺少 pack.json。"));
             SafeZipExtractor.Extract(zip, stage, _ => token.ThrowIfCancellationRequested(), available);
             return Inspect(stage, files, token);
         }
@@ -73,31 +74,31 @@ namespace OpenSekai.Infrastructure.Packages
         {
             const int END_SIZE = 22;
             int tail = (int)Math.Min(file.Length, END_SIZE + ushort.MaxValue);
-            if (tail < END_SIZE) throw new InvalidDataException("资源包不是有效的 ZIP。");
+            if (tail < END_SIZE) throw new InvalidDataException(L.T("资源包不是有效的 ZIP。"));
             var buffer = new byte[tail];
             file.Position = file.Length - tail;
             ReadExactly(file, buffer, 0, tail);
             int end = -1;
             for (int i = tail - END_SIZE; i >= 0; i--)
                 if (Read32(buffer, i) == 0x06054b50u) { end = i; break; }
-            if (end < 0) throw new InvalidDataException("资源包不是有效的 ZIP。");
+            if (end < 0) throw new InvalidDataException(L.T("资源包不是有效的 ZIP。"));
             ulong count = Read16(buffer, end + 10);
             ulong size = Read32(buffer, end + 12);
             if (count == ushort.MaxValue || size == uint.MaxValue)
             {
                 // A ZIP64 locator sits right before the end record and points at the ZIP64 end record.
-                if (end < 20 || Read32(buffer, end - 20) != 0x07064b50u) throw new InvalidDataException("资源包不是有效的 ZIP。");
+                if (end < 20 || Read32(buffer, end - 20) != 0x07064b50u) throw new InvalidDataException(L.T("资源包不是有效的 ZIP。"));
                 ulong at = Read64(buffer, end - 20 + 8);
-                if (at > (ulong)file.Length - 56) throw new InvalidDataException("资源包不是有效的 ZIP。");
+                if (at > (ulong)file.Length - 56) throw new InvalidDataException(L.T("资源包不是有效的 ZIP。"));
                 var record = new byte[56];
                 file.Position = (long)at;
                 ReadExactly(file, record, 0, record.Length);
-                if (Read32(record, 0) != 0x06064b50u) throw new InvalidDataException("资源包不是有效的 ZIP。");
+                if (Read32(record, 0) != 0x06064b50u) throw new InvalidDataException(L.T("资源包不是有效的 ZIP。"));
                 count = Read64(record, 32);
                 size = Read64(record, 40);
             }
-            if (count > MAX_ENTRIES) throw new InvalidDataException("资源包最多支持 256 项。");
-            if (size > MAX_DIRECTORY_BYTES) throw new InvalidDataException("资源包的 ZIP 目录过大。");
+            if (count > MAX_ENTRIES) throw new InvalidDataException(L.T("资源包最多支持 256 项。"));
+            if (size > MAX_DIRECTORY_BYTES) throw new InvalidDataException(L.T("资源包的 ZIP 目录过大。"));
         }
 
         private static void ReadExactly(Stream stream, byte[] buffer, int offset, int count)
@@ -105,7 +106,7 @@ namespace OpenSekai.Infrastructure.Packages
             while (count > 0)
             {
                 int read = stream.Read(buffer, offset, count);
-                if (read <= 0) throw new InvalidDataException("资源包不是有效的 ZIP。");
+                if (read <= 0) throw new InvalidDataException(L.T("资源包不是有效的 ZIP。"));
                 offset += read;
                 count -= read;
             }
@@ -140,10 +141,10 @@ namespace OpenSekai.Infrastructure.Packages
         internal static byte[] ReadVerified(string path, string expectedHash)
         {
             using var stream = File.OpenRead(path);
-            if (stream.Length > FileBudget(path)) throw new InvalidDataException("文件大小已改变。");
+            if (stream.Length > FileBudget(path)) throw new InvalidDataException(L.T("文件大小已改变。"));
             using var reader = new BinaryReader(stream);
             var bytes = reader.ReadBytes((int)stream.Length);
-            if (Hex(Hash(bytes)) != expectedHash) throw new InvalidDataException("文件内容与安装修订不符。");
+            if (Hex(Hash(bytes)) != expectedHash) throw new InvalidDataException(L.T("文件内容与安装修订不符。"));
             return bytes;
         }
 
@@ -177,9 +178,10 @@ namespace OpenSekai.Infrastructure.Packages
                     continue;
                 }
                 if (!name.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("需要 WAV 或 PNG：" + name);
+                    throw new InvalidDataException(L.T("需要 WAV 或 PNG：{0}", name));
                 try { media.Add(name, (Hex(hash), MaterialPackWave.Read(bytes))); }
-                catch (InvalidDataException e) { throw new InvalidDataException(name + "：" + e.Message, e); }
+                // L10N: {0} is a file in the pack, {1} what is wrong with it.
+            catch (InvalidDataException e) { throw new InvalidDataException(L.T("{0}：{1}", name, e.Message), e); }
             }
             string json = _utf8.GetString(File.ReadAllBytes(Path.Combine(stage, "pack.json"))).TrimStart('\uFEFF');
             var pack = MaterialPackManifest.Parse(json, Hex(Hash(digestBytes.ToArray())), media, images, cubismFiles);

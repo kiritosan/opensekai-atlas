@@ -10,6 +10,7 @@ using Newtonsoft.Json;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -41,8 +42,8 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _pickCancel;
         private CancellationTokenSource _importCancel;
         private CancellationTokenSource _backfill;
-        private const string IMPORT_TITLE = "导入资源包或角色合集";
-        private const string IMPORT_SUBTITLE = "校验资源包的清单、文件与大小后安装";
+        private static string ImportTitle => L.T("导入资源包或角色合集");
+        private static string ImportSubtitle => L.T("校验资源包的清单、文件与大小后安装");
         private bool _presented;
         private Task<(MaterialPackStore Store, MaterialPackState State)> _entryRead;
 
@@ -371,7 +372,7 @@ namespace OpenSekai.App.UI
             {
                 Store.SaveConfiguration(next, State.Revision);
                 Reload();
-                ShowToast(success ?? "已保存，下一次开局生效");
+                ShowToast(success ?? L.T("已保存，下一次开局生效"));
                 return true;
             }
             catch (Exception e) when (IsWriteFailure(e))
@@ -392,7 +393,7 @@ namespace OpenSekai.App.UI
                 Store.SaveBuiltinBundle(sets, revision);
                 Reload();
                 UiSound.Play(UiCue.Select);
-                ShowToast("已保存内置整合包，下一次开局生效");
+                ShowToast(L.T("已保存内置整合包，下一次开局生效"));
                 return true;
             }
             catch (Exception e) when (IsWriteFailure(e))
@@ -415,9 +416,9 @@ namespace OpenSekai.App.UI
                 Reload();
                 UiSound.Play(UiCue.Select);
                 bool used = State != null && State.IsPresetMode && State.Preset.IsFrom(pack.PackId, pack.Digest);
-                ShowToast(used ? "已保存整合包设置，下一次开局生效"
-                    : State?.IsPresetMode == false ? "已保存整合包设置，点整合包可载入混搭"
-                    : "已保存整合包设置，使用此整合包时生效");
+                ShowToast(used ? L.T("已保存整合包设置，下一次开局生效")
+                    : State?.IsPresetMode == false ? L.T("已保存整合包设置，点整合包可载入混搭")
+                    : L.T("已保存整合包设置，使用此整合包时生效"));
                 return true;
             }
             catch (Exception e) when (IsWriteFailure(e))
@@ -438,13 +439,13 @@ namespace OpenSekai.App.UI
                 if (!State.IsPresetMode)
                 {
                     MaterialPackConfiguration candidate = State.BundleConfiguration(choice);
-                    return candidate.SameChoicesAs(State.MixConfiguration()) || Save(candidate, "已套用整合包的配置，可继续调整各类别");
+                    return candidate.SameChoicesAs(State.MixConfiguration()) || Save(candidate, L.T("已套用整合包的配置，可继续调整各类别"));
                 }
                 if (State.Preset.SameAs(choice)) return true;
                 Store.ChoosePreset(choice, State.Revision);
                 Reload();
                 UiSound.Play(UiCue.Success);
-                ShowToast("已使用预设「" + PresetName(choice) + "」，下一次开局生效");
+                ShowToast(L.T("已使用预设「{0}」，下一次开局生效", PresetName(choice)));
                 return true;
             }
             catch (Exception e) when (IsWriteFailure(e))
@@ -467,8 +468,8 @@ namespace OpenSekai.App.UI
                 Reload();
                 UiSound.Play(UiCue.Select);
                 ShowToast(mode == MaterialPackModes.MIX
-                    ? "已切换到混搭：按类别选择资源组，下一次开局生效"
-                    : "已切换到预设「" + PresetName(State.Preset) + "」，下一次开局生效");
+                    ? L.T("已切换到混搭：按类别选择资源组，下一次开局生效")
+                    : L.T("已切换到预设「{0}」，下一次开局生效", PresetName(State.Preset)));
                 return true;
             }
             catch (Exception e) when (IsWriteFailure(e))
@@ -489,7 +490,9 @@ namespace OpenSekai.App.UI
                 Store.Uninstall(pack.PackId, pack.Digest, State.Revision, out MaterialUninstallImpact impact);
                 Reload();
                 UiSound.Play(UiCue.Delete);
-                ShowToast("已卸载 " + PackWidgets.PackName(pack) + (impact.ClearedPreset != null ? "，预设改为" + PresetName(State?.Preset) : string.Empty));
+                ShowToast(impact.ClearedPreset != null
+                    ? L.T("已卸载 {0}，预设改为{1}", PackWidgets.PackName(pack), PresetName(State?.Preset))
+                    : L.T("已卸载 {0}", PackWidgets.PackName(pack)));
                 return true;
             }
             catch (Exception e) when (IsWriteFailure(e))
@@ -522,14 +525,14 @@ namespace OpenSekai.App.UI
             if (Store == null || State == null)
             {
                 UiSound.Play(UiCue.Blocked);
-                ShowToast(LoadError ?? "资源包尚未就绪。");
+                ShowToast(LoadError ?? L.T("资源包尚未就绪。"));
                 return false;
             }
 
             if (IsImporting)
             {
                 UiSound.Play(UiCue.Blocked);
-                ShowToast("正在导入资源包，请稍候。");
+                ShowToast(L.T("正在导入资源包，请稍候。"));
                 return false;
             }
 
@@ -544,12 +547,12 @@ namespace OpenSekai.App.UI
                 string aside = MaterialPackStore.SetAsideShared();
                 Debug.LogWarning("[PackScreen] unreadable index moved to " + aside);
                 Reload();
-                if (State != null) ShowToast("已重置资源包索引，原文件保存在 " + Path.GetFileName(aside));
+                if (State != null) ShowToast(L.T("已重置资源包索引，原文件保存在 {0}", Path.GetFileName(aside)));
             }
             catch (Exception e) when (IsWriteFailure(e))
             {
                 Debug.LogWarning("[PackScreen] " + e);
-                ShowToast("无法重置资源包索引：" + e.Message);
+                ShowToast(L.T("无法重置资源包索引：{0}", e.Message));
             }
         }
 
@@ -570,7 +573,7 @@ namespace OpenSekai.App.UI
                 Reload();
                 if (Store == null)
                 {
-                    ShowToast(LoadError ?? "资源包尚未就绪。");
+                    ShowToast(LoadError ?? L.T("资源包尚未就绪。"));
                     return;
                 }
             }
@@ -578,7 +581,7 @@ namespace OpenSekai.App.UI
             if (Store.IsInSession)
             {
                 UiSound.Play(UiCue.Blocked);
-                ShowToast("本局进行中，结束后再导入资源包。");
+                ShowToast(L.T("本局进行中，结束后再导入资源包。"));
                 return;
             }
 
@@ -598,14 +601,14 @@ namespace OpenSekai.App.UI
             string message = null;
             try
             {
-                _importPanel.Show(IMPORT_TITLE, IMPORT_SUBTITLE, FileTaskPanel.Describe(DocumentPickStage.Opening, "资源包"),
+                _importPanel.Show(ImportTitle, ImportSubtitle, FileTaskPanel.Describe(DocumentPickStage.Opening, L.T("资源包")),
                     () => cancellation.Cancel());
                 await FileTaskPanel.DrawnAsync(cancellation.Token);
                 path = await PackImport.PickZipAsync(stage =>
                 {
-                    if (this != null) _importPanel.SetStatus(FileTaskPanel.Describe(stage, "资源包"));
+                    if (this != null) _importPanel.SetStatus(FileTaskPanel.Describe(stage, L.T("资源包")));
                 }, cancellation.Token);
-                if (path == null) message = "没有选择资源包文件";
+                if (path == null) message = L.T("没有选择资源包文件");
             }
             catch (Exception e)
             {
@@ -647,7 +650,7 @@ namespace OpenSekai.App.UI
             var cancellation = new CancellationTokenSource();
             _importCancel = cancellation;
             var before = new HashSet<string>(State?.Installed.Select(p => p.PackId + "/" + p.Digest) ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
-            _importPanel.Show(IMPORT_TITLE, PackImport.DisplayName(path) ?? IMPORT_SUBTITLE, "正在校验并安装…", () => cancellation.Cancel());
+            _importPanel.Show(ImportTitle, PackImport.DisplayName(path) ?? ImportSubtitle, L.T("正在校验并安装…"), () => cancellation.Cancel());
             try
             {
                 var packs = await Store.ImportSelectionAsync(path, cancellation.Token);
@@ -662,10 +665,10 @@ namespace OpenSekai.App.UI
                 string name = PackWidgets.PackName(installed ?? pack);
                 bool sibling = !duplicate && State != null && State.Installed.Count(p => p.PackId == pack.PackId) > 1;
                 int added = packs.Count(x => !before.Contains(x.PackId + "/" + x.Digest));
-                ShowToast(packs.Length > 1 ? $"角色合集 · 新装 {added} 个，已安装 {packs.Length - added} 个，当前配置保留"
-                    : duplicate ? "已安装相同的资源包「" + name + "」"
-                    : sibling ? "已安装资源包「" + name + "」的新修订，详情页可切换版本"
-                    : "已安装资源包「" + name + "」，可在下方选用");
+                ShowToast(packs.Length > 1 ? L.T("角色合集 · 新装 {0} 个，已安装 {1} 个，当前配置保留", added, packs.Length - added)
+                    : duplicate ? L.T("已安装相同的资源包「{0}」", name)
+                    : sibling ? L.T("已安装资源包「{0}」的新修订，详情页可切换版本", name)
+                    : L.T("已安装资源包「{0}」，可在下方选用", name));
                 if (installed != null && Top is PackOverviewPage) OpenPack(installed);
             }
             catch (Exception e) when (e is OperationCanceledException || IsWriteFailure(e) || e is ArgumentException)
@@ -681,7 +684,7 @@ namespace OpenSekai.App.UI
                 Debug.LogException(e);
                 if (this == null) return;
                 UiSound.Play(UiCue.Error);
-                ShowToast("导入失败：无法读取这个资源包。");
+                ShowToast(L.T("导入失败：无法读取这个资源包。"));
             }
             finally
             {
@@ -718,24 +721,24 @@ namespace OpenSekai.App.UI
         /// <summary>"组名 · 包名", or the raw reference when it no longer resolves.</summary>
         internal string DescribeGroup(string reference)
         {
-            if (reference == null) return "内置";
+            if (reference == null) return L.T("内置");
             if (State != null && State.TryFindGroup(reference, out InstalledMaterialPack pack, out MaterialPackGroup group))
                 return PackWidgets.GroupName(group) + " · " + PackWidgets.PackName(pack);
             return reference;
         }
 
         /// <summary>What the next live uses: the chosen preset's name, or 混搭.</summary>
-        internal string ActiveName => State == null ? string.Empty : State.IsPresetMode ? PresetName(State.Preset) : "混搭";
+        internal string ActiveName => State == null ? string.Empty : State.IsPresetMode ? PresetName(State.Preset) : L.T("混搭");
 
         /// <summary>A preset's name: the pack's preset name, or 游戏内置 with the set.</summary>
         internal string PresetName(MaterialPresetChoice choice)
         {
-            if (choice == null || choice.IsBuiltin) return BUILTIN_BUNDLE_NAME;
+            if (choice == null || choice.IsBuiltin) return BuiltinBundleName;
             InstalledMaterialPack pack = State?.FindPack(choice.PackId, choice.Digest);
             return pack == null ? choice.PackId : pack.Preset?.Name ?? PackWidgets.PackName(pack);
         }
 
-        internal const string BUILTIN_BUNDLE_NAME = "游戏内置整合包";
+        internal static string BuiltinBundleName => L.T("游戏内置整合包");
 
         // ---------------------------------------------------------------- building
 

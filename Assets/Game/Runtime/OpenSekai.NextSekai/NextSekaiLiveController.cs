@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using CP;
 using CriWare;
 using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Live.Simulation;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.UI;
 using Sekai;
@@ -170,6 +172,7 @@ namespace OpenSekai.NextSekai.Live
         {
             // Take the hand-over first: a base start that throws must not leave it waiting in the slot.
             _boot = NextSekaiBoot.Take();
+            if (_boot != null) CaptureBoot?.Invoke(_boot);
             base.Start();
             if (_boot?.Level == null)
             {
@@ -207,7 +210,7 @@ namespace OpenSekai.NextSekai.Live
             {
                 Debug.LogException(exception);
                 ReleaseViews();
-                AbortWithLoadError("Next SEKAI 引擎加载失败。");
+                AbortWithLoadError(L.T("Next SEKAI 引擎加载失败。"));
                 return;
             }
 
@@ -226,7 +229,7 @@ namespace OpenSekai.NextSekai.Live
                 Debug.LogException(exception);
                 string message = exception is System.IO.InvalidDataException or InvalidOperationException
                     ? exception.Message
-                    : "Next SEKAI 引擎无法加载这张谱面。";
+                    : L.T("Next SEKAI 引擎无法加载这张谱面。");
                 AbortWithLoadError(message);
             }
         }
@@ -724,7 +727,7 @@ namespace OpenSekai.NextSekai.Live
                 else
                 {
                     ReturnToLibrary(PlayResult.FromLoadError(_boot.Title, _boot.IsAuto, _boot.PackageDirectory,
-                        FormattableString.Invariant($"Next SEKAI 引擎在 {logicChart:0.0} 秒处出错，已停止游玩。")));
+                        L.T("Next SEKAI 引擎在 {0} 秒处出错，已停止游玩。", logicChart.ToString("0.0", CultureInfo.InvariantCulture))));
                 }
 
                 return;
@@ -903,6 +906,12 @@ namespace OpenSekai.NextSekai.Live
 
         private void AdvanceClockCore()
         {
+            if (CaptureClock)
+            {
+                AdvanceCapturedClock();
+                return;
+            }
+
             switch (_clockPhase)
             {
                 case ClockPhase.RunIn:
@@ -938,6 +947,48 @@ namespace OpenSekai.NextSekai.Live
         }
 
         private void AdvanceFree() => _timeline += Math.Min(Time.unscaledDeltaTime, MAX_FREE_STEP_SECONDS) * _playbackRate;
+
+        // ---------------------------------------------------------------- screenshot capture
+        // The editor's screenshot driver (OpenSekai.Editor) owns the clock, as it owns the original live's through
+        // BaseLiveController.CaptureTimeMs: it moves CaptureTimelineSeconds before each frame and the music never
+        // plays, so a frame depends on the times asked for and not on the audio device or the wall clock.
+
+        /// <summary>Set by the screenshot driver for its runs; the live then keeps the clock where the driver puts it.</summary>
+        internal static bool CaptureClock { get; set; }
+
+        /// <summary>Lets the screenshot driver set the views' options on the boot this live takes, before it starts.</summary>
+        internal static Action<NextSekaiBootData> CaptureBoot { get; set; }
+
+        /// <summary>The audio-file timeline the next frame runs at, for the screenshot driver.</summary>
+        internal double CaptureTimelineSeconds { get => _timeline; set => _timeline = value; }
+
+        /// <summary>Whether the run has left the info page and its clock moves.</summary>
+        internal bool CaptureStarted => _phase is Phase.Active or Phase.Outro or Phase.Finished;
+
+        /// <summary>Whether every note is done.</summary>
+        internal bool CaptureFinished => _phase is Phase.Outro or Phase.Finished;
+
+        /// <summary>Leaves the live as the pause card's quit does, for the screenshot driver between shots.</summary>
+        internal void CaptureQuit() => Quit();
+
+        /// <summary>
+        /// The clock's phases without the music: the views' movie still starts where the music would, so the
+        /// frames match the ones a played run draws at the same timeline.
+        /// </summary>
+        private void AdvanceCapturedClock()
+        {
+            if (_clockPhase != ClockPhase.RunIn) return;
+            if (_hasMusic && _timeline * 1000.0 >= _musicStartMs)
+            {
+                _clockPhase = ClockPhase.Playing;
+                _viewPlaybackPending = true;
+                StartViewPlaybackWhenDue();
+            }
+            else if (!_hasMusic && _timeline >= 0.0)
+            {
+                _clockPhase = ClockPhase.Ended;
+            }
+        }
 
         /// <summary>Whether the run is paused or counting down back to play.</summary>
         internal bool IsPaused => _phase == Phase.Paused || _phase == Phase.CountDown;

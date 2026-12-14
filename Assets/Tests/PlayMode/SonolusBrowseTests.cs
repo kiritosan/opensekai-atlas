@@ -706,7 +706,7 @@ namespace OpenSekai.Tests.PlayMode
                 for (int i = 0; i < 120 && !(browse.IsHomeReady && !browse.IsWaitingForServerInfo); i++) yield return null;
                 Assert.That(browse.IsServerSettingsOpen, Is.False);
                 Assert.That(asked, Is.EqualTo(new[] { "/sonolus/levels/info", "/sonolus/info" }), "the one read for an older save");
-                Assert.That(browse.Notice.Text, Is.EqualTo(SonolusNoticeBar.UNREAD));
+                Assert.That(browse.Notice.Text, Is.EqualTo(SonolusNoticeBar.Unread));
 
                 // The next visit does not try again by itself.
                 next = new SonolusBrowsePage(screen, new SonolusSession(entry, address), (query, page, cursor, token) =>
@@ -774,7 +774,7 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.That(panel.ChipCount, Is.EqualTo(SonolusSearchPanel.MAX_CHIPS));
                 Transform form = screen.ModalLayer.Cast<Transform>().Last(child => child.name == "ServerSettings");
                 TextMeshProUGUI[] notes = form.GetComponentsInChildren<TextMeshProUGUI>(true).Where(text => text.name == "Note").ToArray();
-                Assert.That(notes.Any(text => text.text == SonolusSearchPanel.TOO_MANY_CHOICES), Is.True);
+                Assert.That(notes.Any(text => text.text == SonolusSearchPanel.TooManyChoices), Is.True);
                 Assert.That(notes.Select(text => text.text.Split('\n').Length), Has.All.LessThanOrEqualTo(SonolusSearchPanel.MAX_NOTE_LINES));
 
                 List<KeyValuePair<string, string>> query = panel.BuildQuery(out bool changed);

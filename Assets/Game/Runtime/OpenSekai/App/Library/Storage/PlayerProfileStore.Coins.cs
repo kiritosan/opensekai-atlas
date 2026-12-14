@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Storage;
 
 namespace OpenSekai.App.Library
@@ -27,7 +28,7 @@ namespace OpenSekai.App.Library
         internal CoinPurchase(string id, string item, int amount, DateTimeOffset time)
         {
             if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(item) || amount <= 0 || time == default)
-                throw new ArgumentException("无效的金币兑换记录。");
+                throw new ArgumentException(L.T("无效的金币兑换记录。"));
             Id = id;
             Item = item;
             Amount = amount;
@@ -61,7 +62,7 @@ namespace OpenSekai.App.Library
         {
             if (!_transactions.TryGetValue(id, out var existing)) return false;
             if (existing.Item != item || existing.Amount != amount)
-                throw new InvalidDataException("同一笔兑换的商品或金额不一致。");
+                throw new InvalidDataException(L.T("同一笔兑换的商品或金额不一致。"));
             return true;
         }
 
@@ -106,7 +107,7 @@ namespace OpenSekai.App.Library
         {
             var spending = ProfileBackupArchive.Parse(json).ToObject<CoinSpending>();
             if (spending._transactions.Any(pair => pair.Value == null || pair.Key != pair.Value.Id))
-                throw new InvalidDataException("无效的金币兑换记录。");
+                throw new InvalidDataException(L.T("无效的金币兑换记录。"));
             return spending;
         }
     }
@@ -218,7 +219,7 @@ namespace OpenSekai.App.Library
             if (_liveSettings.Save(settings)) return;
             settings.LiveBackgroundId = stage;
             settings.UiThemeId = theme;
-            throw new IOException("无法保存默认背景和主题。");
+            throw new IOException(L.T("无法保存默认背景和主题。"));
         }
 
         public IReadOnlyList<CoinPurchase> ReadPurchases() => ReadPurchases(out _);
@@ -236,7 +237,7 @@ namespace OpenSekai.App.Library
             var row = new CoinPurchase(transactionId, item, amount, DateTimeOffset.UtcNow);
             long balance = ReadCoins();
             if (Spending.Contains(row.Id, row.Item, row.Amount)) return false;
-            if (balance < amount) throw new InvalidOperationException("金币余额不足。");
+            if (balance < amount) throw new InvalidOperationException(L.T("金币余额不足。"));
             var next = Spending.With(row);
             AtomicFile.WriteAllText(SpendingPath, JsonConvert.SerializeObject(next));
             _spending = next;

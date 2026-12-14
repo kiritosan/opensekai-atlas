@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -36,7 +37,7 @@ namespace OpenSekai.App.UI
             float height = LibraryTheme.Layout.MODAL_HEADER_HEIGHT + MESSAGE_HEIGHT + LibraryTheme.Spacing.S + HASH_HEIGHT
                 + LibraryTheme.Spacing.L + button + LibraryTheme.Layout.MODAL_PADDING;
             _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, height), string.Empty, Decline, withSubtitle: true, scrimCloses: false);
-            _modal.Subtitle.text = "服务器给出的 SHA-1 与下载的文件不符";
+            _modal.Subtitle.text = L.T("服务器给出的 SHA-1 与下载的文件不符");
             RectTransform body = _modal.Body;
 
             _message = LibraryWidgets.Label("Message", body, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary,
@@ -52,10 +53,10 @@ namespace OpenSekai.App.UI
             _hashes.overflowMode = TextOverflowModes.Ellipsis;
             LibraryWidgets.TopStrip(_hashes.rectTransform, 0f, 0f, MESSAGE_HEIGHT + LibraryTheme.Spacing.S, HASH_HEIGHT);
 
-            Button keep = ServerWidgets.LabelledButton(body, "Continue", "仍然继续", LibraryIcon.Forward, Accept, CONTINUE_WIDTH, button,
+            Button keep = ServerWidgets.LabelledButton(body, "Continue", L.T("仍然继续"), LibraryIcon.Forward, Accept, CONTINUE_WIDTH, button,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.Press);
             LibraryWidgets.Place((RectTransform)keep.transform, Vector2.right, Vector2.right, Vector2.zero, new Vector2(CONTINUE_WIDTH, button));
-            Button cancel = LibraryWidgets.PillButton("Cancel", body, "取消", Decline, CANCEL_WIDTH, button,
+            Button cancel = LibraryWidgets.PillButton("Cancel", body, L.T("取消"), Decline, CANCEL_WIDTH, button,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Cancel);
             LibraryWidgets.Outline((Image)cancel.targetGraphic, button * 0.5f);
             LibraryWidgets.Place((RectTransform)cancel.transform, Vector2.right, Vector2.right,
@@ -71,11 +72,12 @@ namespace OpenSekai.App.UI
         {
             cancellationToken.ThrowIfCancellationRequested();
             Answer(false);
-            _modal.Title.text = mismatch.Item + "校验不一致";
-            _message.text = "文件可能已损坏或被修改。" + (mismatch.Optional ? "取消则不使用" + mismatch.Item + "，下载照常进行。"
-                : mismatch.Item == "谱面" ? "点击仍然继续会下载谱面，但是不计入 Ranked。" : "点击仍然继续会下载" + mismatch.Item + "。");
-            _hashes.text = "应为 " + Show(mismatch.Expected) + "\n实际 " + Show(mismatch.Actual);
-            _cancelLabel.text = mismatch.Optional ? "不用" + mismatch.Item : "取消";
+            // mismatch.Item is already in the player's language: 谱面, 音乐 or 封面 as the installer translated it.
+            _modal.Title.text = L.T("{0}校验不一致", mismatch.Item);
+            _message.text = Punctuation.Sentences(L.T("文件可能已损坏或被修改。"), mismatch.Optional ? L.T("取消则不使用{0}，下载照常进行。", mismatch.Item)
+                : mismatch.Item == L.T("谱面") ? L.T("点击「仍然继续」会下载谱面，但是不计入 Ranked。") : L.T("点击「仍然继续」会下载{0}。", mismatch.Item));
+            _hashes.text = L.T("应为 {0}\n实际 {1}", Show(mismatch.Expected), Show(mismatch.Actual));
+            _cancelLabel.text = mismatch.Optional ? L.T("不用{0}", mismatch.Item) : L.T("取消");
 
             var answer = new UniTaskCompletionSource<bool>();
             _answer = answer;

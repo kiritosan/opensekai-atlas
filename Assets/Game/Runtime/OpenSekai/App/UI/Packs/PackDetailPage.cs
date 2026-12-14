@@ -4,6 +4,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -86,7 +87,7 @@ namespace OpenSekai.App.UI
             }
             LibraryWidgets.Place(iconRoot, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(pad, -pad), new Vector2(ICON_SIZE, ICON_SIZE));
             float textLeft = pad + ICON_SIZE + 24f;
-            TextMeshProUGUI eyebrow = PackWidgets.Eyebrow(hero.Content, "RESOURCE PACK", HomeTheme.Colors.Rose, 18f, 22f);
+            TextMeshProUGUI eyebrow = PackWidgets.Eyebrow(hero.Content, L.Eyebrow("RESOURCE PACK", "资源包"), HomeTheme.Colors.Rose, 18f, 22f);
             LibraryWidgets.TopStrip(eyebrow.rectTransform, textLeft, pad, pad, 26f);
             // IDs have no spaces to wrap at, so a long name shrinks to fit its two lines instead.
             _name = PackWidgets.UserLabel("Name", hero.Content, string.Empty, 38f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
@@ -105,27 +106,27 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(_counts.rectTransform, pad, pad, pad + ICON_SIZE + 80f, 28f);
 
             // Its preset.
-            PackWidgets.Caption(left, IsBuiltin ? "整合包配置" : "随包预设", 0f, 0f, HERO_HEIGHT + 10f);
+            PackWidgets.Caption(left, IsBuiltin ? L.T("整合包配置") : L.T("随包预设"), 0f, 0f, HERO_HEIGHT + 10f);
             Image preset = PackWidgets.Group(left, "Preset");
             _presetPanel = preset.rectTransform;
             LibraryWidgets.TopStrip(_presetPanel, 0f, 0f, HERO_HEIGHT + 10f + LibraryTheme.Layout.SECTION_CAPTION_HEIGHT, 220f);
             _presetName = PackWidgets.UserLabel("Name", _presetPanel, string.Empty, 28f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(_presetName.rectTransform, 26f, 160f, 20f, 40f);
-            _presetTag = PackWidgets.Tag(_presetPanel, "正在使用", HomeTheme.Colors.Rose, out _, 32f, filled: true);
+            _presetTag = PackWidgets.Tag(_presetPanel, L.T("正在使用"), HomeTheme.Colors.Rose, out _, 32f, filled: true);
             LibraryWidgets.Place(_presetTag, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-22f, -24f), _presetTag.sizeDelta);
             _presetText = PackWidgets.Paragraph(_presetPanel, "Text", string.Empty, 18f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(_presetText.rectTransform, 26f, 26f, 66f, 62f);
-            _presetButton = ServerWidgets.LabelledButton(_presetPanel, "UseBundle", "使用整合包", LibraryIcon.Check, UsePreset, 240f, 60f,
+            _presetButton = ServerWidgets.LabelledButton(_presetPanel, "UseBundle", L.T("使用整合包"), LibraryIcon.Check, UsePreset, 240f, 60f,
                 PackWidgets.Accent, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)_presetButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 22f), new Vector2(240f, 60f));
 
             if (!IsBuiltin)
             {
                 _legacyHint = PackWidgets.Paragraph(left, "Legacy",
-                    "此修订安装于旧版本，暂未读取包名、图标与预设。重新导入同一 ZIP 即可显示。", 17f, LibraryTheme.Colors.Warning);
+                    L.T("此修订安装于旧版本，暂未读取包名、图标与预设。重新导入同一 ZIP 即可显示。"), 17f, LibraryTheme.Colors.Warning);
                 LibraryWidgets.TopStrip(_legacyHint.rectTransform, 8f, 0f, HERO_HEIGHT + 286f, 50f);
 
-                Button uninstall = ServerWidgets.LabelledButton(left, "Uninstall", "卸载此修订", LibraryIcon.Trash, OpenUninstall, 260f, 64f,
+                Button uninstall = ServerWidgets.LabelledButton(left, "Uninstall", L.T("卸载此修订"), LibraryIcon.Trash, OpenUninstall, 260f, 64f,
                     LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger, UiCue.None);
                 LibraryWidgets.Place((RectTransform)uninstall.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(260f, 64f));
                 _uninstallCard = new PackUninstallPanel(screen);
@@ -134,7 +135,7 @@ namespace OpenSekai.App.UI
             // Its groups.
             RectTransform right = LibraryUi.CreateRect("Groups", body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + COLUMN_GAP, 0f, 0f, 0f);
-            PackWidgets.Caption(right, "资源组", 0f, 0f, 0f);
+            PackWidgets.Caption(right, L.T("资源组"), 0f, 0f, 0f);
             RectTransform listArea = LibraryUi.CreateRect("List", right);
             LibraryWidgets.Inset(listArea, -6f, 0f, -6f, LibraryTheme.Layout.SECTION_CAPTION_HEIGHT);
             _groups = ServerWidgets.VerticalList(listArea, out _groupScroll, 10f, new RectOffset(6, 6, 0, 16));
@@ -171,12 +172,13 @@ namespace OpenSekai.App.UI
             {
                 var sets = state.Preset.GetBuiltinSets();
                 var categories = MaterialCategories.All.Where(MaterialCategories.HasBuiltinSets).ToList();
-                _title.text = _name.text = PackScreen.BUILTIN_BUNDLE_NAME;
-                _subtitle.text = "游戏自带资源";
-                _meta.text = string.Join("、", categories.Select(c => MaterialSlotCatalog.Category(c).Title));
-                _counts.text = categories.Count + " 个类别  ·  " + categories.Sum(MaterialCategories.BuiltinSetCount) + " 个资源组";
-                _presetName.text = string.Join(" · ", categories.Select(c => MaterialSlotCatalog.BuiltinLabel(c, sets)));
-                _presetText.text = "右侧选用的资源组也用于补全其他整合包和混搭缺少的资源。";
+                _title.text = _name.text = PackScreen.BuiltinBundleName;
+                _subtitle.text = L.T("游戏自带资源");
+                _meta.text = UiText.List(categories.Select(c => MaterialSlotCatalog.Category(c).Title));
+                _counts.text = L.N("{0} 个类别", "{0} 个类别", categories.Count) + "  ·  "
+                    + L.N("{0} 个资源组", "{0} 个资源组", categories.Sum(MaterialCategories.BuiltinSetCount));
+                _presetName.text = string.Join(L.T(" · "), categories.Select(c => MaterialSlotCatalog.BuiltinLabel(c, sets)));
+                _presetText.text = L.T("右侧选用的资源组也用于补全其他整合包和混搭缺少的资源。");
                 bool selected = state.IsPresetMode ? state.Preset.IsBuiltin :
                     state.MixConfiguration().SameChoicesAs(new MaterialPackConfiguration { Builtin = sets });
                 ShowInUse(state, selected);
@@ -196,26 +198,28 @@ namespace OpenSekai.App.UI
             _subtitle.text = "v" + _pack.Version + "  ·  " + _pack.PackId + "  ·  " + _pack.ShortDigest;
             _name.text = name;
             int revisions = state.Installed.Count(p => p.PackId == _pack.PackId);
-            _meta.text = "版本 " + _pack.Version + "  ·  包 ID " + _pack.PackId + "\n摘要 " + _pack.Digest.Substring(0, 16) + "…"
-                + (revisions > 1 ? "  ·  同一包共 " + revisions + " 个修订" : string.Empty);
+            _meta.text = L.T("版本 {0}  ·  包 ID {1}", _pack.Version, _pack.PackId) + "\n" + L.T("摘要 {0}…", _pack.Digest.Substring(0, 16))
+                + (revisions > 1 ? "  ·  " + L.N("同一包共 {0} 个修订", "同一包共 {0} 个修订", revisions) : string.Empty);
             int categoryCount = _pack.Groups.Select(g => g.Category).Distinct().Count();
-            _counts.text = categoryCount + " 个类别  ·  " + _pack.Groups.Count + " 个资源组" + (_pack.Icon == null ? "  ·  无图标" : string.Empty);
+            _counts.text = L.N("{0} 个类别", "{0} 个类别", categoryCount) + "  ·  " + L.N("{0} 个资源组", "{0} 个资源组", _pack.Groups.Count)
+                + (_pack.Icon == null ? "  ·  " + L.T("无图标") : string.Empty);
             LoadIcon().Forget();
 
             if (_pack.Preset != null)
             {
                 _presetName.text = _pack.Preset.Name;
-                string declared = string.Join("、", MaterialCategories.All.Where(_pack.Preset.Categories.ContainsKey)
+                string declared = UiText.List(MaterialCategories.All.Where(_pack.Preset.Categories.ContainsKey)
                     .Select(c => MaterialSlotCatalog.Category(c).Title));
                 bool choices = MaterialCategories.All.Any(c => MaterialPresets.Options(_pack, c).Count > 1);
-                _presetText.text = (declared.Length > 0 ? "设置 " + declared + "。" : string.Empty) + "缺少的资源跟随游戏内置整合包。"
-                    + (choices ? "右侧可为各类别选用资源组。" : string.Empty);
+                // L10N: {0} lists the categories the pack's preset sets.
+                _presetText.text = Punctuation.Sentences(declared.Length > 0 ? L.T("设置 {0}。", declared) : null, L.T("缺少的资源跟随游戏内置整合包。"),
+                    choices ? L.T("右侧可为各类别选用资源组。") : null);
                 ShowInUse(state, InUse(state));
             }
             else
             {
-                _presetName.text = "未附带预设";
-                _presetText.text = "可以在混搭的各类别中启用此包的资源组。";
+                _presetName.text = L.T("未附带预设");
+                _presetText.text = L.T("可以在混搭的各类别中启用此包的资源组。");
                 _presetTag.gameObject.SetActive(false);
                 _presetButton.gameObject.SetActive(false);
             }
@@ -249,8 +253,8 @@ namespace OpenSekai.App.UI
                     {
                         int set = i;
                         bool selected = sets.Get(category) == set;
-                        AddGroupRow(category + "-" + set, category, MaterialSlotCatalog.BuiltinLabel(category, set), PackScreen.BUILTIN_BUNDLE_NAME,
-                            selected ? "已选用" : null, selected, () => Screen.Preview.OpenBuiltin(category, set),
+                        AddGroupRow(category + "-" + set, category, MaterialSlotCatalog.BuiltinLabel(category, set), PackScreen.BuiltinBundleName,
+                            selected ? L.T("已选用") : null, selected, () => Screen.Preview.OpenBuiltin(category, set),
                             selected ? null : () => SelectBuiltin(category, set));
                     }
                 }
@@ -286,16 +290,16 @@ namespace OpenSekai.App.UI
                 IReadOnlyList<MaterialPackGroup> options = MaterialPresets.Options(_pack, category);
                 if (options.Count < 2) continue;
                 string main = MaterialPresets.MainGroup(_pack, category, chosen);
-                string behind = string.Join("、", _pack.Preset.Categories[category].Groups.Skip(1)
+                string behind = UiText.List(_pack.Preset.Categories[category].Groups.Skip(1)
                     .Select(id => PackWidgets.GroupName(_pack.Groups.Find(g => g.Id == id))));
                 AddCaption(category);
                 foreach (MaterialPackGroup group in options)
                 {
                     bool selected = group.Id == main;
-                    string description = group.Id + "  ·  " + Coverage(group) + (behind.Length > 0 ? "  ·  缺项由 " + behind + " 补上" : string.Empty);
+                    string description = group.Id + "  ·  " + Coverage(group) + (behind.Length > 0 ? "  ·  " + L.T("缺项由 {0} 补上", behind) : string.Empty);
                     string id = group.Id;
                     string groupCategory = category;
-                    AddGroupRow(id, category, PackWidgets.GroupName(group), description, selected ? "已选用" : null, selected,
+                    AddGroupRow(id, category, PackWidgets.GroupName(group), description, selected ? L.T("已选用") : null, selected,
                         () => Screen.Preview.OpenGroup(_pack, group), selected ? null : () => Screen.SaveBundleGroup(_pack, groupCategory, id));
                 }
             }
@@ -303,7 +307,7 @@ namespace OpenSekai.App.UI
             if (_rows.Count > 0) return;
             RectTransform empty = ServerWidgets.ListItem(_groups, "NoChoices", 120f);
             TextMeshProUGUI text = PackWidgets.Paragraph(empty, "Text",
-                "这个整合包的每个类别只有一个资源组，已全部选用，无需设置。", 19f, LibraryTheme.Colors.TextMuted);
+                L.T("这个整合包的每个类别只有一个资源组，已全部选用，无需设置。"), 19f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.Inset(text.rectTransform, 8f, 16f, 8f, 16f);
             _rows.Add(empty.gameObject);
         }
@@ -329,10 +333,11 @@ namespace OpenSekai.App.UI
             int total = MaterialCategories.Slots(group.Category).Count();
             int provided = MaterialCategories.Slots(group.Category).Count(group.Provides);
             string coverage = group.Category == MaterialCategories.BACKGROUND
-                ? group.Background.Layers.Length + " 个图层，整组替换"
-                : "提供 " + provided + " / " + total + " 个槽位";
-            if (group.Layout != null) coverage += "  ·  含 连击布局";
-            if (group.Sprites.Values.Any(s => s.TemplateSet.HasValue)) coverage += "  ·  模板套装 " + group.Sprites.Values.First(s => s.TemplateSet.HasValue).TemplateSet;
+                ? L.N("{0} 个图层，整组替换", "{0} 个图层，整组替换", group.Background.Layers.Length)
+                : L.N("提供 {1} / {0} 个槽位", "提供 {1} / {0} 个槽位", total, provided);
+            if (group.Layout != null) coverage += "  ·  " + L.T("含连击布局");
+            if (group.Sprites.Values.Any(s => s.TemplateSet.HasValue))
+                coverage += "  ·  " + L.T("模板套装 {0}", group.Sprites.Values.First(s => s.TemplateSet.HasValue).TemplateSet);
             return coverage;
         }
 
@@ -362,7 +367,8 @@ namespace OpenSekai.App.UI
             string reference = _pack.GroupReference(group.Id);
             MaterialGroupSelection selection = state.Selection(group.Category);
             int order = selection.Groups.IndexOf(reference);
-            string usage = order < 0 ? null : "混搭第 " + (order + 1) + " 位";
+            // L10N: The group's place in the mix: {0} is 1 for the group that covers all the others.
+            string usage = order < 0 ? null : L.T("混搭第 {0} 位", order + 1);
             AddGroupRow(group.Id, group.Category, PackWidgets.GroupName(group), group.Id + "  ·  " + Coverage(group), usage, order == 0,
                 () => Screen.Preview.OpenGroup(_pack, group), () => Screen.OpenCategory(group.Category));
         }
@@ -392,23 +398,23 @@ namespace OpenSekai.App.UI
             void Confirm(bool pending)
             {
                 confirming = pending;
-                preview.GetComponentInChildren<TextMeshProUGUI>().text = pending ? "取消" : "保留配置";
-                use.GetComponentInChildren<TextMeshProUGUI>().text = pending ? "确认切换" : "切换";
-                meta.text = pending ? "迁移此版本的混搭和预设引用，保留原包" : description;
+                preview.GetComponentInChildren<TextMeshProUGUI>().text = pending ? L.T("取消") : L.T("保留配置");
+                use.GetComponentInChildren<TextMeshProUGUI>().text = pending ? L.T("确认切换") : L.T("切换");
+                meta.text = pending ? L.T("迁移此版本的混搭和预设引用，保留原包") : description;
             }
-            string previewLabel = revision ? "保留配置" : category == MaterialCategories.AUDIO ? "试听" : "预览";
+            string previewLabel = revision ? L.T("保留配置") : category == MaterialCategories.AUDIO ? L.T("试听") : L.T("预览");
             preview = ServerWidgets.LabelledButton(row, "Preview", previewLabel, LibraryIcon.Search, () =>
             {
                 UiSound.Play(UiCue.Open);
                 if (revision)
                 {
                     Confirm(false);
-                    Screen.ShowToast("已保留两个版本，配置未变");
+                    Screen.ShowToast(L.T("已保留两个版本，配置未变"));
                 }
                 else previewGroup();
             }, 124f, 56f, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None);
             LibraryWidgets.Place((RectTransform)preview.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-156f, 0f), new Vector2(124f, 56f));
-            use = ServerWidgets.LabelledButton(row, "Use", revision ? "切换" : "选用", LibraryIcon.Forward, () =>
+            use = ServerWidgets.LabelledButton(row, "Use", revision ? L.T("切换") : L.T("选用"), LibraryIcon.Forward, () =>
             {
                 if (revision && !confirming) Confirm(true);
                 else useGroup?.Invoke();
@@ -429,10 +435,10 @@ namespace OpenSekai.App.UI
             _presetButton.gameObject.SetActive(true);
             _presetButton.interactable = !selected;
             if (selected)
-                ServerWidgets.SetLabelledButton(_presetButton, "正在使用", LibraryIcon.Check,
+                ServerWidgets.SetLabelledButton(_presetButton, L.T("正在使用"), LibraryIcon.Check,
                     LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary);
             else
-                ServerWidgets.SetLabelledButton(_presetButton, state.IsPresetMode ? "使用整合包" : "用作混搭起点",
+                ServerWidgets.SetLabelledButton(_presetButton, state.IsPresetMode ? L.T("使用整合包") : L.T("用作混搭起点"),
                     LibraryIcon.Check, PackWidgets.Accent, LibraryTheme.Colors.TextOnAccent);
         }
 
@@ -461,7 +467,7 @@ namespace OpenSekai.App.UI
             if (Screen.IsImporting)
             {
                 UiSound.Play(UiCue.Blocked);
-                Screen.ShowToast("正在导入资源包，请稍候。");
+                Screen.ShowToast(L.T("正在导入资源包，请稍候。"));
                 return;
             }
 

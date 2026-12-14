@@ -12,7 +12,7 @@ NextRUSH 的 Damage 键身和节点沿用 Friction 的轮廓，使用紫色配�
 
 `Notes`、`NotesV2` 里的 `next_sekai.png` 是动态舞台（Next SEKAI 谱面）用的图集：同一套画法画出的音符格、节点、长条、同时线和箭头，`Tools/StagePieces.cs` 按 `Hud.cs` 的车道和判定线公式摊平画出的舞台地面、分割线、边线、判定线和判定线刻度，加上纯色、渐变、光晕三种白色形状，按 `Assets/Game/Runtime/OpenSekai.Core/NextSekai/NextSekaiSkinLayout.cs` 的布局拼成一张 2048 × 1536 的图（生成器也编译这个文件）。改 `Hud.cs` 的车道或判定线画法时，`StagePieces.cs` 要跟着改。单独重画时用 `-Group Notes,NotesV2 -Only next_sekai.png`。精灵怎么摆见[动态舞台计划的渲染一节](../docs/plans/next-sekai-stage-engine.md#47-渲染)。
 
-`SampleCovers` 存放截图和宣传片使用的 22 张虚构曲目封面。从项目根目录运行 `node ArtSource/Tools/SampleCovers/render_covers.js` 可用 Edge 重画封面，命令末尾加曲目 ID 可只画一张。
+`SampleCovers` 存放截图和宣传片使用的 22 张虚构曲目封面，用 ChatGPT 生图后由作者手动调整，文件名是曲目 ID。换封面时直接替换同名 PNG，再重拍用到它的截图和宣传片素材。
 
 ## 画
 

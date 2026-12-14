@@ -17,7 +17,7 @@
 | Unity 版本 | `6000.7.0f1` | `ProjectSettings/ProjectVersion.txt` |
 | 渲染管线 | URP 17.7.0 | `Packages/manifest.json` |
 | 脚本后端 | 编辑器用 Mono；Android 和 iOS 用 IL2CPP | `ProjectSettings/ProjectSettings.asset` |
-| 版本号 | `1.1.5`（versionCode 100） | 同上 |
+| 版本号 | `1.1.6`（versionCode 101） | 同上 |
 | Android SDK | minSdk 26，targetSdk 随构建环境选择（0.5.0 发布包为 36） | 同上 |
 | iOS 最低版本 | 16.0 | 同上（`iOSTargetOSVersionString`） |
 | 构建场景（按序） | `Assets/Game/Scenes/Library.unity` → `Assets/Game/Scenes/TransitionBlank.unity` → `Assets/Game/Scenes/Core.unity` → `Assets/Game/Scenes/NextSekaiLive.unity` | `ProjectSettings/EditorBuildSettings.asset` |

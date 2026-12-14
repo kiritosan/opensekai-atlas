@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -45,7 +46,7 @@ namespace OpenSekai.App.UI
             _root = LibraryUi.CreateRect("AchievementReward", layer);
             _root.gameObject.SetActive(false);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(WIDTH, HEIGHT), "成就奖励", Close, withSubtitle: true);
+            _modal = new LibraryModal(_root, new Vector2(WIDTH, HEIGHT), L.T("成就奖励"), Close, withSubtitle: true);
         }
 
         internal IEnumerable<object> Build()
@@ -81,7 +82,7 @@ namespace OpenSekai.App.UI
             bool avatar = progress.Goal.AvatarId != null;
             AchievementState state = progress.State;
             bool unlocked = state == AchievementState.Unlocked;
-            _modal.Subtitle.text = "「" + look.Title + "」  ·  " + look.Goal;
+            _modal.Subtitle.text = L.T("「{0}」", look.Title) + "  ·  " + look.Goal;
 
             // Side by side, centered together; alone, the medal takes its full size.
             float body = WIDTH - PAD * 2f;
@@ -91,7 +92,7 @@ namespace OpenSekai.App.UI
             if (!medal && !avatar)
             {
                 _coinItem.Place(0f, body, 1f);
-                _coinItem.Bind(ProfileCopy.Number(progress.Goal.CoinReward) + " 金币", string.Empty);
+                _coinItem.Bind(ProfileCopy.Coins(progress.Goal.CoinReward), string.Empty);
             }
             _medalItem.Root.gameObject.SetActive(medal);
             if (medal)
@@ -100,7 +101,8 @@ namespace OpenSekai.App.UI
                 _medal.SetLook(plate);
                 _medal.SetLocked(false);
                 _medalItem.Place(avatar ? left + medalWidth * 0.5f : 0f, medalWidth, Mathf.Min(1f, (medalWidth - 60f) / _medalSize.x));
-                _medalItem.Bind("奖牌「" + (progress.Goal.MedalDisplayName ?? look.Title) + "」", MedalCopy.Rarity(progress.Goal) + "奖牌，可以佩戴在个人信息页和首页");
+                _medalItem.Bind(L.T("奖牌「{0}」", progress.Goal.MedalDisplayName ?? look.Title), progress.Goal.MedalRare
+                    ? L.T("稀有奖牌，可以佩戴在个人信息页和首页") : L.T("奖牌，可以佩戴在个人信息页和首页"));
                 if (unlocked) _medal.Shine(0.25f);
             }
 
@@ -109,17 +111,17 @@ namespace OpenSekai.App.UI
             {
                 _avatar.SetAvatar(progress.Goal.AvatarId);
                 _avatarItem.Place(medal ? -left - AVATAR * 0.5f : 0f, AVATAR + 40f, 1f);
-                _avatarItem.Bind(progress.Goal.AvatarName ?? "专属头像", "在编辑资料里选用");
+                _avatarItem.Bind(progress.Goal.AvatarName ?? L.T("专属头像"), L.T("在编辑资料里选用"));
             }
 
             _footer.color = unlocked || state == AchievementState.Claimable ? HomeTheme.Colors.WithAlpha(look.Tint, 30) : LibraryTheme.Colors.Control;
             _footerIcon.sprite = LibraryShapes.Icon(unlocked ? LibraryIcon.Check : state == AchievementState.Claimable ? LibraryIcon.Star : LibraryIcon.Lock);
             _footerIcon.color = state == AchievementState.InProgress ? LibraryTheme.Colors.TextMuted : look.Tint;
-            _state.text = unlocked ? "已领取  ·  " + AchievementCopy.When(progress.UnlockedAtUtc.Value)
-                : state == AchievementState.Claimable ? "目标已达成，点击这项成就解锁后领取"
-                : AchievementCopy.IsOneShot(progress) ? "尚未达成，解锁成就后领取"
-                : "尚未达成（" + AchievementCopy.Count(progress) + "），解锁成就后领取";
-            if (medal || avatar) _state.text = ProfileCopy.Number(progress.Goal.CoinReward) + " 金币  ·  " + _state.text;
+            _state.text = unlocked ? L.T("已领取  ·  {0}", AchievementCopy.When(progress.UnlockedAtUtc.Value))
+                : state == AchievementState.Claimable ? L.T("目标已达成，点击这项成就解锁后领取")
+                : AchievementCopy.IsOneShot(progress) ? L.T("尚未达成，解锁成就后领取")
+                : L.T("尚未达成（{0}），解锁成就后领取", AchievementCopy.Count(progress));
+            if (medal || avatar) _state.text = ProfileCopy.Coins(progress.Goal.CoinReward) + "  ·  " + _state.text;
             _modal.Open();
         }
 

@@ -1,5 +1,6 @@
 using OpenSekai.Shared.Diagnostics;
 using System;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -72,7 +73,7 @@ namespace OpenSekai.App.UI
             _liveFitter = _liveImage.gameObject.AddComponent<AspectRatioFitter>();
             _liveFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             _liveFitter.aspectRatio = ShopStageDemo.Aspect;
-            RectTransform chip = ServerWidgets.Chip(_live, ShopCopy.LIVE_PREVIEW, LibraryIcon.Play, LibraryTheme.Colors.Shade(150),
+            RectTransform chip = ServerWidgets.Chip(_live, ShopCopy.LivePreview, LibraryIcon.Play, LibraryTheme.Colors.Shade(150),
                 LibraryTheme.Colors.TextPrimary, out float chipWidth, 36f);
             // Bottom left: the live's own score and life sit along the top.
             LibraryWidgets.Place(chip, Vector2.zero, Vector2.zero, new Vector2(14f, 14f), new Vector2(chipWidth, 36f));
@@ -88,9 +89,9 @@ namespace OpenSekai.App.UI
 
             _ledger = LibraryWidgets.Panel("Ledger", body, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Control).rectTransform;
             PlaceLedger(3);
-            _price = new Line(_ledger, "PriceLine", "价格", 0);
-            _balance = new Line(_ledger, "BalanceLine", ShopCopy.BALANCE, 1);
-            _after = new Line(_ledger, "AfterLine", "兑换后余额", 2);
+            _price = new Line(_ledger, "PriceLine", L.T("价格"), 0);
+            _balance = new Line(_ledger, "BalanceLine", ShopCopy.Balance, 1);
+            _after = new Line(_ledger, "AfterLine", L.T("兑换后余额"), 2);
             _priceCoin = LibraryWidgets.CoinIcon(_price.Root, 26f);
 
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
@@ -98,10 +99,10 @@ namespace OpenSekai.App.UI
             _note.richText = false;
             // Under the picture, level with the buttons.
             LibraryWidgets.BottomStrip(_note.rectTransform, 4f, BUTTON_WIDTH + CANCEL_WIDTH + 40f, 0f, height);
-            _exchange = ServerWidgets.LabelledButton(body, "Exchange", ShopCopy.EXCHANGE, LibraryIcon.Check, OnExchange, BUTTON_WIDTH, height,
+            _exchange = ServerWidgets.LabelledButton(body, "Exchange", ShopCopy.Exchange, LibraryIcon.Check, OnExchange, BUTTON_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)_exchange.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(BUTTON_WIDTH, height));
-            _cancel = LibraryWidgets.PillButton("Cancel", body, "取消", Close, CANCEL_WIDTH, height,
+            _cancel = LibraryWidgets.PillButton("Cancel", body, L.T("取消"), Close, CANCEL_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Close);
             LibraryWidgets.Outline((Image)_cancel.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)_cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),
@@ -160,28 +161,28 @@ namespace OpenSekai.App.UI
             {
                 // An owned background or theme is put to use from here, and taken down again.
                 bool inUse = _screen.IsInUse(item);
-                if (inUse) ServerWidgets.SetLabelledButton(_exchange, ShopCopy.STOP_USING, null, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
-                else ServerWidgets.SetLabelledButton(_exchange, ShopCopy.USE, LibraryIcon.Check, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent);
+                if (inUse) ServerWidgets.SetLabelledButton(_exchange, ShopCopy.StopUsing, null, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
+                else ServerWidgets.SetLabelledButton(_exchange, ShopCopy.Use, LibraryIcon.Check, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent);
                 _exchange.interactable = true;
             }
             else if (owned)
             {
-                ServerWidgets.SetLabelledButton(_exchange, ShopCopy.OWNED, LibraryIcon.Check, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary);
+                ServerWidgets.SetLabelledButton(_exchange, ShopCopy.Owned, LibraryIcon.Check, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary);
                 _exchange.interactable = false;
             }
             else if (!affordable)
             {
-                ServerWidgets.SetLabelledButton(_exchange, ShopCopy.SHORT, null, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary);
+                ServerWidgets.SetLabelledButton(_exchange, ShopCopy.NotEnough, null, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextSecondary);
                 _exchange.interactable = false;
             }
             else
             {
-                ServerWidgets.SetLabelledButton(_exchange, ShopCopy.EXCHANGE, LibraryIcon.Check, LibraryTheme.Colors.TextPrimary,
+                ServerWidgets.SetLabelledButton(_exchange, ShopCopy.Exchange, LibraryIcon.Check, LibraryTheme.Colors.TextPrimary,
                     LibraryTheme.Colors.TextOnAccent);
                 _exchange.interactable = true;
             }
 
-            _cancel.GetComponentInChildren<TextMeshProUGUI>().text = owned ? "关闭" : "取消";
+            _cancel.GetComponentInChildren<TextMeshProUGUI>().text = owned ? L.T("关闭") : L.T("取消");
         }
 
         internal void Close()

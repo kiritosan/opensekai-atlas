@@ -1,0 +1,33 @@
+{
+  "VersionCode": 10000,
+  "MusicScoreTicksMax": 11520,
+  "MusicScoreEventDataList": [
+    {"id": 1, "ticks": 0, "eventType": 0, "changeValue": 200},
+    {"id": 2, "ticks": 1920, "eventType": 1, "changeValue": -1000},
+    {"id": 3, "ticks": 2400, "eventType": 1, "changeValue": -1},
+    {"id": 4, "ticks": 3360, "eventType": 1, "changeValue": 0},
+    {"id": 5, "ticks": 5640, "eventType": 1, "changeValue": 0.1},
+    {"id": 6, "ticks": 5760, "eventType": 1, "changeValue": 0.2},
+    {"id": 7, "ticks": 5880, "eventType": 1, "changeValue": 0.3},
+    {"id": 8, "ticks": 6000, "eventType": 1, "changeValue": 0.4},
+    {"id": 9, "ticks": 6120, "eventType": 1, "changeValue": 0.5},
+    {"id": 10, "ticks": 6240, "eventType": 1, "changeValue": 0.6},
+    {"id": 11, "ticks": 6360, "eventType": 1, "changeValue": 0.7},
+    {"id": 12, "ticks": 6480, "eventType": 1, "changeValue": 0.8},
+    {"id": 13, "ticks": 6600, "eventType": 1, "changeValue": 0.9},
+    {"id": 14, "ticks": 6720, "eventType": 1, "changeValue": 1.0}
+  ],
+  "EventArray": [],
+  "NoteList": [
+    {"id": 3, "ticks": 6720, "laneStart": 0, "laneEnd": 2, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 0, "noteBaseType": 1, "previousConnectionId": -1, "nextConnectionId": -1},
+    {"id": 4, "ticks": 6960, "laneStart": 3, "laneEnd": 5, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 0, "noteBaseType": 1, "previousConnectionId": -1, "nextConnectionId": -1},
+    {"id": 5, "ticks": 7200, "laneStart": 6, "laneEnd": 8, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 0, "noteBaseType": 1, "previousConnectionId": -1, "nextConnectionId": -1},
+    {"id": 6, "ticks": 7440, "laneStart": 9, "laneEnd": 11, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 0, "noteBaseType": 1, "previousConnectionId": -1, "nextConnectionId": -1},
+    {"id": 7, "ticks": 7680, "laneStart": 0, "laneEnd": 2, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 0, "noteBaseType": 1, "previousConnectionId": -1, "nextConnectionId": -1},
+    {"id": 8, "ticks": 7920, "laneStart": 3, "laneEnd": 5, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 0, "noteBaseType": 1, "previousConnectionId": -1, "nextConnectionId": -1},
+    {"id": 9, "ticks": 8160, "laneStart": 6, "laneEnd": 8, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 0, "noteBaseType": 1, "previousConnectionId": -1, "nextConnectionId": -1},
+    {"id": 10, "ticks": 8400, "laneStart": 9, "laneEnd": 11, "category": 0, "type": 0, "speedRatio": 1.0, "noteLineType": 0, "noteBaseType": 1, "previousConnectionId": -1, "nextConnectionId": -1},
+    {"id": 1, "ticks": 8640, "laneStart": 9, "laneEnd": 11, "category": 1, "type": 0, "speedRatio": 1.0, "noteLineType": 0, "noteBaseType": 2, "previousConnectionId": -1, "nextConnectionId": 2},
+    {"id": 2, "ticks": 9120, "laneStart": 9, "laneEnd": 11, "category": 1, "type": 0, "speedRatio": 1.0, "noteLineType": 0, "noteBaseType": 1, "previousConnectionId": 1, "nextConnectionId": -1}
+  ]
+}

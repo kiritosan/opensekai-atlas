@@ -217,6 +217,11 @@ namespace OpenSekai.App.UI
         /// <summary>How far the content is scrolled down.</summary>
         internal float Offset => _content.anchoredPosition.y;
 
+        /// <summary>The furthest the content scrolls down; 0 when it fits in the viewport.</summary>
+        internal float MaxOffset => Mathf.Max(0f, _content.sizeDelta.y - _viewportSize.y);
+
+        internal float ViewportHeight => _viewportSize.y;
+
         /// <summary>The offset that puts an item in the middle of the viewport, as far as the content reaches.</summary>
         internal float OffsetToCenter(int index) => _layout.OffsetToCenter(index, _viewportSize.y, _itemCount);
 

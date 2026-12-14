@@ -24,6 +24,129 @@ namespace OpenSekai.Tests.EditMode.Live
 	/// </summary>
 	public sealed class NegativeSpeedSectionTests
 	{
+		[Test]
+		public void DelayedPictureKeepsTheTailAndKeyTogetherBeforeASpeedJump()
+		{
+			var score = AutoplayCompletionTests.LoadFixture("tail-speed-jump");
+			using var harness = new LiveHarness();
+			float previousLead = LiveConfig.ViewLeadSeconds;
+			var host = new UnityEngine.GameObject("tail at speed jump");
+			try
+			{
+				LiveConfig.ViewLeadSeconds = -0.05f;
+				harness.Arrange(score, displayTimeOffset: 0.5f);
+				harness.BindViews();
+				var bar = score.NoteArray.OfType<LongNote>().Single();
+				var tail = (NoteBase)bar.TailNote;
+				var key = score.NoteArray.Single(n => n is NormalNote);
+				float now = tail.MusicScoreInfo.time + 0.01f;
+				harness.OnUpdate(now, now + 10d);
+				float time = now + LiveConfig.ViewLeadSeconds;
+				Assert.That(tail.CalcTimeOffset(tail), Is.LessThan(0.001f));
+				var line = host.AddComponent<Sekai.NoteLineView>();
+				line.Setup(null, "longNoteLine.png", 1f);
+				line.Add(bar);
+				line.Excute(time);
+				var vertices = host.GetComponent<UnityEngine.MeshFilter>().sharedMesh.vertices;
+				Assert.That(vertices.Length, Is.GreaterThanOrEqualTo(8));
+				float expectedY = UnityEngine.Mathf.Lerp(LiveConfig.SpawnPosition.y, LiveConfig.JudgmentPositions[0].y,
+					LiveConfig.GetNoteViewProgress(0.92f));
+				Assert.That(vertices[vertices.Length - 1].y, Is.EqualTo(expectedY).Within(0.001f));
+				Assert.That(LiveConfig.ViewProgressOf(key, time), Is.EqualTo(0.92f).Within(0.001f));
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(host);
+				LiveConfig.ViewLeadSeconds = previousLead;
+			}
+		}
+
+		[TestCase(0f)]
+		[TestCase(-0.03f)]
+		public void ReversalTakesTheTailOffScreenAndBringsItBackWithTheBody(float lead)
+		{
+			var score = AutoplayCompletionTests.LoadFixture("reverse-tail");
+			using var harness = new LiveHarness();
+			float previousLead = LiveConfig.ViewLeadSeconds;
+			var host = new UnityEngine.GameObject("reversing tail");
+			try
+			{
+				LiveConfig.ViewLeadSeconds = lead;
+				harness.Arrange(score, displayTimeOffset: 0.65f, auto: true);
+				harness.BindViews();
+				var bar = score.NoteArray.OfType<LongNote>().Single();
+				var tail = bar.TailNote;
+				var key = host.AddComponent<Sekai.DefaultNoteView>();
+				key.Setup(LiveConfig.SpawnPosition, LiveConfig.JudgmentPositions, 1f);
+				key.Spawn(tail, 0f);
+				for (int frame = 0; frame <= 180; frame++)
+				{
+					float now = 118f + frame / 120f;
+					harness.OnUpdate(now, now + 10d);
+					harness.Logic.OnAutoInput();
+					float time = now + lead;
+					key.Move(time);
+					if (time < 118.35f) continue;
+					// At the stop the tail is 0.6 s above the line. It retreats for
+					// 0.3 s, then approaches again. Only the first 0.65 s fit.
+					float travel = time < 118.8f ? 0.6f : time < 119.1f ? time - 118.2f : 120f - time;
+					if (UnityEngine.Mathf.Abs(travel - 0.65f) < 0.001f) continue;
+					Assert.That(key.transform.localScale.x > 0f, Is.EqualTo(travel < 0.65f),
+						$"tail at {time:F4}, travel {travel:F4}, cached progress {tail.Progress:F4}");
+				}
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(host);
+				LiveConfig.ViewLeadSeconds = previousLead;
+			}
+		}
+
+		[TestCase(0.65f, 0f)]
+		[TestCase(1.65f, 0f)]
+		[TestCase(1.65f, -0.03f)]
+		[TestCase(1.65f, 0.03f)]
+		public void OpeningReversalClearsKeysThatRetreatBeforeTheStop(float window, float lead)
+		{
+			var score = AutoplayCompletionTests.LoadFixture("opening-reversal");
+			using var harness = new LiveHarness();
+			float previousLead = LiveConfig.ViewLeadSeconds;
+			try
+			{
+				LiveConfig.ViewLeadSeconds = lead;
+				harness.Arrange(score, displayTimeOffset: window, auto: true);
+				harness.BindViews();
+				var bar = score.NoteArray.OfType<LongNote>().First();
+				var keys = score.NoteArray.Where(n => n.MusicScoreInfo.time <= 5.41f).Append(bar.TailNote).ToArray();
+				for (int frame = 0; frame <= 480; frame++)
+				{
+					float now = frame / 120f;
+					harness.OnUpdate(now, now + 10d);
+					harness.Logic.OnAutoInput();
+					float time = now + lead;
+					foreach (var key in keys)
+					{
+						if (time < 1.45f)
+						{
+							Assert.That(LiveConfig.IsKeyVisible(key, time), Is.False);
+							continue;
+						}
+						if (time < 1.8f || time > 3.5f) continue;
+						// At the stop the nine 75 ms steps from 0.1 to 0.9 leave
+						// 0.3375 s of travel before the first pair at 4.2 s.
+						float travel = key.MusicScoreInfo.time - 4.2f + 0.3375f - UnityEngine.Mathf.Max(0f, 2.1f - time);
+						if (UnityEngine.Mathf.Abs(travel - window) < 0.001f) continue;
+						Assert.That(LiveConfig.IsKeyVisible(key, time), Is.EqualTo(travel < window),
+							$"key {key.MusicScoreInfo.time:F3} at {time:F4}, travel {travel:F4}, cached {key.Progress:F4}");
+					}
+				}
+			}
+			finally
+			{
+				LiveConfig.ViewLeadSeconds = previousLead;
+			}
+		}
+
 		private const float FIRST_BAR = 37f;
 		private const float LAST_BAR = 39f;
 

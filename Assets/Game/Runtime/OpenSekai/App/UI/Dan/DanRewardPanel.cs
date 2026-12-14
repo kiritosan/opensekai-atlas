@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -35,7 +36,7 @@ namespace OpenSekai.App.UI
             _root = LibraryUi.CreateRect("DanReward", layer);
             _root.gameObject.SetActive(false);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(WIDTH, HEIGHT), "段位奖励", Close, withSubtitle: true);
+            _modal = new LibraryModal(_root, new Vector2(WIDTH, HEIGHT), L.T("段位奖励"), Close, withSubtitle: true);
         }
 
         internal IEnumerable<object> Build()
@@ -75,8 +76,9 @@ namespace OpenSekai.App.UI
             _medal.SetLocked(false);
             _medal.SetLook(look);
             _medal.Shine(0.25f);
-            _name.text = "奖牌「" + MedalCopy.Name(medal) + "」";
-            _note.text = MedalCopy.Tier(dan.Tier) + "段位奖牌，可以佩戴在个人信息页和首页";
+            _name.text = L.T("奖牌「{0}」", MedalCopy.Name(medal));
+            // L10N: {0} is the medal's tier (铜, 银, 金…).
+            _note.text = L.T("{0}段位牌，可以佩戴在个人信息页和首页", MedalCopy.Tier(dan.Tier));
 
             _footer.color = HomeTheme.Colors.WithAlpha(look.Color, 30);
             _footerIcon.color = look.Color;
@@ -94,7 +96,8 @@ namespace OpenSekai.App.UI
 
         /// <summary>"「…」  ·  3 首曲目连续挑战，初始生命值 1,000".</summary>
         internal static string Subtitle(DanDefinition dan) =>
-            "「" + dan.Label + "」  ·  " + dan.Songs.Count + " 首曲目连续挑战，初始生命值 " + DanCopy.Number(dan.InitialLife);
+            UiText.Quoted(dan.Label) + "  ·  "
+            + L.N("{0} 首曲目连续挑战，初始生命值 {1}", "{0} 首曲目连续挑战，初始生命值 {1}", dan.Songs.Count, DanCopy.Number(dan.InitialLife));
 
         /// <summary>
         /// "首次通过  ·  2026-11-30 21:04  ·  共通过 2 次  ·  最高剩余生命值 640"; only "已通过" when no
@@ -113,9 +116,9 @@ namespace OpenSekai.App.UI
                 bestLife = Math.Max(bestLife, attempt.RemainingLife(dan));
             }
 
-            if (passes == 0) return "已通过";
-            return "首次通过  ·  " + AchievementCopy.When(first.Value) + "  ·  共通过 " + passes + " 次  ·  "
-                + DanCopy.BEST_REMAINING_LIFE + " " + DanCopy.Number(bestLife);
+            if (passes == 0) return L.T("已通过");
+            return L.T("首次通过") + "  ·  " + AchievementCopy.When(first.Value) + "  ·  " + L.N("共通过 {0} 次", "共通过 {0} 次", passes)
+                + "  ·  " + DanCopy.BestRemainingLife + " " + DanCopy.Number(bestLife);
         }
     }
 }

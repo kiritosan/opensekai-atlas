@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using OpenSekai.Charts;
 using OpenSekai.Live.Conversion;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Scoring;
 using Sekai;
 using Sekai.Live;
@@ -30,7 +31,7 @@ namespace OpenSekai.Infrastructure.Charts
 
         internal static NextRushChart Read(Stream file)
         {
-            if (file.Length > MAX_FILE_BYTES) throw new InvalidDataException("NextRUSH+ 谱面文件超过大小限制。");
+            if (file.Length > MAX_FILE_BYTES) throw new InvalidDataException(L.T("NextRUSH+ 谱面文件超过大小限制。"));
             int first = file.ReadByte(), second = file.ReadByte();
             file.Position = 0;
             bool gzip = first == 0x1f && second == 0x8b;
@@ -42,7 +43,7 @@ namespace OpenSekai.Infrastructure.Charts
             while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
             {
                 if (text.Length + read > NextRushChart.MAX_JSON_CHARACTERS)
-                    throw new InvalidDataException("NextRUSH+ 解压后的谱面超过大小限制。");
+                    throw new InvalidDataException(L.T("NextRUSH+ 解压后的谱面超过大小限制。"));
                 text.Append(buffer, 0, read);
             }
             return NextRushChart.Parse(text.ToString());
@@ -59,10 +60,11 @@ namespace OpenSekai.Infrastructure.Charts
         internal static RuntimeChartDefinition Load(NextRushChart source, ChartConversionSettings config, bool showPair, bool isMirror)
         {
             var compatibility = NextRushCompatibility.Analyze(source);
-            if (compatibility.InvalidData.Count > 0) throw Invalid(string.Join("、", compatibility.InvalidData.Take(8)));
+            if (compatibility.InvalidData.Count > 0) throw Invalid(string.Join(Punctuation.ListSeparator, compatibility.InvalidData.Take(8)));
             var stage = compatibility.Archetypes.FirstOrDefault(a => a.Status == NextRushEntityStatus.Unsupported);
-            if (stage.Archetype != null) throw Unsupported("动态舞台（" + stage.Archetype + "）");
-            if (compatibility.UnsupportedFeatures.Count > 0) throw Unsupported(string.Join("、", compatibility.UnsupportedFeatures.Take(8)));
+            // L10N: {0} is the archetype's name in the chart, e.g. #STAGE_SPIN.
+            if (stage.Archetype != null) throw Unsupported(L.T("动态舞台（{0}）", stage.Archetype));
+            if (compatibility.UnsupportedFeatures.Count > 0) throw Unsupported(string.Join(Punctuation.ListSeparator, compatibility.UnsupportedFeatures.Take(8)));
             return new Builder(source, config, showPair, isMirror).Build(compatibility);
         }
 
@@ -167,7 +169,7 @@ namespace OpenSekai.Infrastructure.Charts
                 SeparateBranchedSections();
                 var incoming = new HashSet<NextRushEntity>();
                 foreach (var edge in _edges.Values)
-                    if (!incoming.Add(edge.tail)) throw Invalid("长条连接存在共享节点");
+                    if (!incoming.Add(edge.tail)) throw Invalid(L.T("长条连接存在共享节点"));
                 var roots = new List<NoteBase>();
                 BindGraphEdges(roots);
                 foreach (var entry in _notes)
@@ -181,7 +183,7 @@ namespace OpenSekai.Infrastructure.Charts
                     if (entry.Value.IsDecoration || !IsChainNode(kind) || IsIndependentHoldHead(kind) || IsStandaloneTail(kind, entry.Value))
                         roots.Add(entry.Value);
                 }
-                if (_outgoingBars.Count != _edges.Count) throw Invalid("长条连接存在循环");
+                if (_outgoingBars.Count != _edges.Count) throw Invalid(L.T("长条连接存在循环"));
                 BindCrossChainGuides(roots);
                 foreach (var entry in _notes)
                 {
@@ -219,7 +221,7 @@ namespace OpenSekai.Infrastructure.Charts
                     bool standaloneTick = kind == "TickNote" && !onPath && !endpointTick
                         && !entry.Key.Has("next") && !entry.Key.Has("prev") && !entry.Key.Has("activeHead");
                     if (!entry.Value.IsDecoration && member && !onPath && !endpointTick && !independentBridgeTail && !standaloneTick)
-                        throw Invalid("孤立的长条节点 " + entry.Key.Name);
+                        throw Invalid(L.T("孤立的长条节点 {0}", entry.Key.Name));
                     _incomingBars.TryGetValue(entry.Key, out var before);
                     _outgoingBars.TryGetValue(entry.Key, out var after);
                     LongNote activeSection = null;
@@ -228,7 +230,7 @@ namespace OpenSekai.Infrastructure.Charts
                         var active = Resolve(entry.Key, "activeHead", true);
                         if (!_activeSections.TryGetValue(active, out activeSection)
                             || activeSection != before && activeSection != after)
-                            throw Invalid("长条 activeHead 与相邻判定区间不一致");
+                            throw Invalid(L.T("长条 activeHead 与相邻判定区间不一致"));
                     }
                     if (entry.Value.IsDecoration) continue;
                     if (endpointTick)
@@ -353,7 +355,7 @@ namespace OpenSekai.Infrastructure.Charts
                         // so a missing, zero or negative meter changes nothing and every bar is filed as 4/4.
                         double nextBpm = entity.Number("#BPM");
                         if (!(nextBpm > 0) || nextBpm > MAX_BPM)
-                            throw Invalid(FormattableString.Invariant($"BPM 必须是不超过 {MAX_BPM} 的正数（第 {Beat(entity)} 拍为 {nextBpm}）"));
+                            throw Invalid(L.T("BPM 必须是不超过 {0} 的正数（第 {1} 拍为 {2}）", MAX_BPM, Beat(entity), nextBpm));
                         _bpm.Add((Beat(entity), 0, nextBpm));
                     }
                     if (_bpm.Count == 0) _bpm.Add((0, 0, 60));
@@ -404,7 +406,7 @@ namespace OpenSekai.Infrastructure.Charts
                 private static MusicScoreInfo Info(double beat, double time, double bpm)
                 {
                     if (double.IsNaN(time) || Math.Abs(time) > NextRushChart.MAX_ABSOLUTE_TIME_SECONDS)
-                        throw Invalid("谱面时间超出播放范围");
+                        throw Invalid(L.T("谱面时间超出播放范围"));
                     int bar = (int)Math.Floor(beat / 4);
                     return new MusicScoreInfo(bar, (float)(beat / 4 - bar), (float)time, (float)bpm, 4f, 1f, 1f);
                 }
@@ -416,10 +418,10 @@ namespace OpenSekai.Infrastructure.Charts
                 bool fake = entity.Archetype.StartsWith("Fake", StringComparison.Ordinal);
                 var type = TypeOf(entity);
                 var group = Resolve(entity, "#TIMESCALE_GROUP", false);
-                if (group != null && group.Archetype != "#TIMESCALE_GROUP") throw Invalid("音符引用的变速组无效");
+                if (group != null && group.Archetype != "#TIMESCALE_GROUP") throw Invalid(L.T("音符引用的变速组无效"));
                 double elevation = entity.Number("elevation");
                 if (elevation != 0)
-                    throw Unsupported(FormattableString.Invariant($"音符高度（第 {entity.Number("#BEAT")} 拍，高度 {elevation}）"));
+                    throw Unsupported(L.T("音符高度（第 {0} 拍，高度 {1}）", entity.Number("#BEAT"), elevation));
                 // NextRushChart.Parse already reads flags and enums the way upstream imports them.
                 bool attached = entity.Number("isAttached") == 1;
                 double segment = entity.Number("segmentKind", type == NoteType.Critical ? 2 : 1);
@@ -434,7 +436,7 @@ namespace OpenSekai.Infrastructure.Charts
                 var direction = kind.Contains("Flick") ? (NoteDirection)(int)rawDirection : NoteDirection.Default;
                 double size = entity.Number("size"), lane = entity.Number("lane");
                 // A missing lane reads as 0, as upstream imports it.
-                if (!attached && size < 0) throw Invalid("音符宽度为负");
+                if (!attached && size < 0) throw Invalid(L.T("音符宽度为负"));
                 if (attached) { lane = 0; size = 0; }
                 if (_isMirror)
                 {
@@ -448,7 +450,7 @@ namespace OpenSekai.Infrastructure.Charts
                     if (Math.Abs(right) > Math.Abs(left)) left = right + 1f;
                     else right = left - 1f;
                     if ((double)right - left != -1)
-                        throw Unsupported("零宽音符的位置超出轨道坐标精度");
+                        throw Unsupported(L.T("零宽音符的位置超出轨道坐标精度"));
                 }
                 var info = _timing.At(Beat(entity));
                 int id = ++_nextId;
@@ -565,7 +567,7 @@ namespace OpenSekai.Infrastructure.Charts
                     while (true)
                     {
                         var next = edge.tail;
-                        if (!_geometryNodes.Add(next)) throw Invalid("长条连接存在循环或共享节点");
+                        if (!_geometryNodes.Add(next)) throw Invalid(L.T("长条连接存在循环或共享节点"));
                         _linearPositions.Add(next, (path, path.Count));
                         path.Add(next);
                         _outgoingBars.Add(current, bar);
@@ -577,7 +579,7 @@ namespace OpenSekai.Infrastructure.Charts
                         if (!sameSection)
                         {
                             if (first.activeTail != null && first.activeTail != next)
-                                throw Unsupported("Connector 的判定区间须与连续几何片段对齐");
+                                throw Unsupported(L.T("Connector 的判定区间须与连续几何片段对齐"));
                             BindSectionTail(bar, next, continues ? following.activeHead : null, roots);
                             current = next;
                             break;
@@ -648,7 +650,7 @@ namespace OpenSekai.Infrastructure.Charts
                 var activeHead = edge.activeHead;
                 if (kind == "TickNote") _endpointTicks.Add(start);
                 if (activeHead != null && activeHead != start)
-                    throw Unsupported("Connector 的判定区间须与连续几何片段对齐");
+                    throw Unsupported(L.T("Connector 的判定区间须与连续几何片段对齐"));
                 if (edge.segment.IsFake || edge.segment.IsDamage && activeHead != null)
                 {
                     if (source is LongNote) RegisterStandaloneHead(start);
@@ -663,10 +665,10 @@ namespace OpenSekai.Infrastructure.Charts
                     }
                     if (!source.IsDecoration && !IsIndependentHoldHead(kind) && !HasStandaloneConnectorHead(kind)
                         && kind is not ("AnchorNote" or "TickNote" or "TransientHiddenTickNote" or "TransientHiddenDamageTickNote"))
-                        throw Unsupported("长条判定起点 " + start.Archetype);
+                        throw Unsupported(L.T("长条判定起点 {0}", start.Archetype));
                     return CreatePlayableCarrier(start, activeHead);
                 }
-                if (IsHoldHead(kind) && !source.IsDecoration) throw Unsupported("长条头缺少从该节点开始的判定区间");
+                if (IsHoldHead(kind) && !source.IsDecoration) throw Unsupported(L.T("长条头缺少从该节点开始的判定区间"));
                 return CreateGuide(start);
             }
 
@@ -776,13 +778,13 @@ namespace OpenSekai.Infrastructure.Charts
                         }
                     }
                 }
-                if (incoming.Count != 0) throw Invalid("跨链 Connector 存在同拍循环");
+                if (incoming.Count != 0) throw Invalid(L.T("跨链 Connector 存在同拍循环"));
 
                 void CheckAttachedLink(NextRushEntity head, NextRushEntity tail)
                 {
                     if (!IsAttachedLinkPoint(head) && !IsAttachedLinkPoint(tail)) return;
                     if (!IsLinkPoint(head) || !IsLinkPoint(tail) || Beat(head) > Beat(tail))
-                        throw Invalid("附着节点的 next/prev 引用无效");
+                        throw Invalid(L.T("附着节点的 next/prev 引用无效"));
                     AddSameBeat(head, tail);
                 }
 
@@ -811,7 +813,7 @@ namespace OpenSekai.Infrastructure.Charts
                 }
                 if (!note.IsDecoration && IsHoldHead(kind) && nextActiveHead != end
                     && (!_edges.TryGetValue(end, out var next) || !next.segment.IsFake))
-                    throw Unsupported("长条头缺少从该节点开始的判定区间");
+                    throw Unsupported(L.T("长条头缺少从该节点开始的判定区间"));
                 if (realTail) BindIndependentTail(end, roots);
                 if (!note.IsDecoration && kind == "AnchorNote" && !_edges.ContainsKey(end))
                 {
@@ -872,7 +874,7 @@ namespace OpenSekai.Infrastructure.Charts
                 if (active != null)
                 {
                     if (!_notes.TryGetValue(active, out var owner) || Beat(active) > Beat(entity))
-                        throw Invalid("隐藏判定点的 activeHead 无效");
+                        throw Invalid(L.T("隐藏判定点的 activeHead 无效"));
                     if (_standaloneKeys.TryGetValue(active, out var key)) owner = key;
                     tick.SetConnectorOwner(owner, isAttached: false);
                 }
@@ -949,7 +951,7 @@ namespace OpenSekai.Infrastructure.Charts
                     if (active != null)
                     {
                         if (!_notes.ContainsKey(active) || Beat(active) > beat)
-                            throw Invalid("隐藏伤害点的 activeHead 无效");
+                            throw Invalid(L.T("隐藏伤害点的 activeHead 无效"));
                         start = Math.Max(start, Beat(active));
                     }
                     var head = entity.Number("isAttached") == 1 ? Resolve(entity, "attachHead", true) : entity;
@@ -1017,7 +1019,7 @@ namespace OpenSekai.Infrastructure.Charts
             {
                 string kind = Kind(entity);
                 if (IsHoldHead(kind) || IsBoundTailKind(kind, note))
-                    throw Invalid("孤立的附着长条节点");
+                    throw Invalid(L.T("孤立的附着长条节点"));
                 if (kind == "TickNote")
                 {
                     var hold = AttachmentHold(entity, attachment.head, attachment.tail);
@@ -1041,7 +1043,7 @@ namespace OpenSekai.Infrastructure.Charts
                     var owner = Resolve(entity, "activeHead", true);
                     if (kind is not ("TapNote" or "FlickNote" or "TraceNote" or "TraceFlickNote" or "ReleaseNote" or "DamageNote")
                         || !PlayableSectionCovers(owner, Beat(entity)))
-                        throw Unsupported("独立附着音符的判定区间");
+                        throw Unsupported(L.T("独立附着音符的判定区间"));
                 }
             }
 
@@ -1053,7 +1055,7 @@ namespace OpenSekai.Infrastructure.Charts
                 foreach (var point in _notes.Keys)
                 {
                     if (point.Has("next") && !IsLinkPoint(Resolve(point, "next", true)))
-                        throw Invalid("长条 next 未指向音符");
+                        throw Invalid(L.T("长条 next 未指向音符"));
                     if (point.Number("isAttached") != 1 || _attachments.ContainsKey(point)) continue;
                     pending.Push((point, false));
                     while (pending.Count != 0)
@@ -1063,7 +1065,7 @@ namespace OpenSekai.Infrastructure.Charts
                         var head = Resolve(current, "attachHead", true);
                         var tail = Resolve(current, "attachTail", true);
                         if (!_notes.ContainsKey(head) || !_notes.ContainsKey(tail))
-                            throw Invalid("音符的附着连接无效");
+                            throw Invalid(L.T("音符的附着连接无效"));
                         if (finish)
                         {
                             var attachment = ResolveAttachment(current, head, tail);
@@ -1072,7 +1074,7 @@ namespace OpenSekai.Infrastructure.Charts
                             visiting.Remove(current);
                             continue;
                         }
-                        if (!visiting.Add(current)) throw Invalid("音符附着引用存在循环");
+                        if (!visiting.Add(current)) throw Invalid(L.T("音符附着引用存在循环"));
                         pending.Push((current, true));
                         if (tail != head && tail.Number("isAttached") == 1) pending.Push((tail, false));
                         if (head.Number("isAttached") == 1) pending.Push((head, false));
@@ -1097,7 +1099,7 @@ namespace OpenSekai.Infrastructure.Charts
             {
                 if (!_notes.ContainsKey(head) || !_notes.ContainsKey(tail)
                     || Beat(entity) < Beat(head) || Beat(entity) > Beat(tail))
-                    throw Invalid("音符的附着连接无效");
+                    throw Invalid(L.T("音符的附着连接无效"));
                 bool attachedHead = _attachments.TryGetValue(head, out var parent);
                 if (head == tail && attachedHead) return parent;
                 int ease = attachedHead ? parent.ease : (int)head.Number("connectorEase", 1);
@@ -1128,7 +1130,7 @@ namespace OpenSekai.Infrastructure.Charts
                         point = cached;
                         break;
                     }
-                    if (!_attachments.TryGetValue(point, out var source)) throw Invalid("音符的附着引用不属于连接路径");
+                    if (!_attachments.TryGetValue(point, out var source)) throw Invalid(L.T("音符的附着引用不属于连接路径"));
                     point = start ? source.head : source.tail;
                 }
                 if (point != initial) _pathEndpoints[(initial, start)] = point;
@@ -1233,7 +1235,7 @@ namespace OpenSekai.Infrastructure.Charts
                 if (_graphBars.TryGetValue((head, tail), out var branch))
                 {
                     if (!IsTickHold(branch) || active != null && _graphEdges[(head, tail)].activeHead != active)
-                        throw Invalid("附着判定点与分支判定区间不一致");
+                        throw Invalid(L.T("附着判定点与分支判定区间不一致"));
                     return branch;
                 }
                 if (_crossChainGuides.ContainsKey((head, tail))) return DecorativeSegmentTick(entity, active);
@@ -1243,7 +1245,7 @@ namespace OpenSekai.Infrastructure.Charts
                 var root = outgoing ?? incoming;
                 if (active != null && (!_activeSections.TryGetValue(active, out root)
                     || root != outgoing && root != incoming))
-                    throw Unsupported("附着判定点的独立判定区间");
+                    throw Unsupported(L.T("附着判定点的独立判定区间"));
                 if (!IsTickHold(root)) return DecorativeSegmentTick(entity, active);
                 return root;
             }
@@ -1255,7 +1257,7 @@ namespace OpenSekai.Infrastructure.Charts
             /// a hidden tick there has no upstream meaning this engine knows and is still refused.
             /// </summary>
             private static LongNote DecorativeSegmentTick(NextRushEntity entity, NextRushEntity active) =>
-                active == null && Kind(entity) == "TickNote" ? null : throw Unsupported("装饰段上的附着判定点");
+                active == null && Kind(entity) == "TickNote" ? null : throw Unsupported(L.T("装饰段上的附着判定点"));
 
             private static bool IsTickHold(LongNote bar) => bar != null
                 && (bar is not GuideNote guide || guide.IsFakeHold);
@@ -1279,7 +1281,7 @@ namespace OpenSekai.Infrastructure.Charts
                     }
                     else if (priority == best) selected = null;
                 }
-                return selected ?? throw Invalid("分支同点附着缺少可确定的判定段");
+                return selected ?? throw Invalid(L.T("分支同点附着缺少可确定的判定段"));
             }
 
             private NextRushEntity EdgeOwner(NextRushEntity head, NextRushEntity tail)
@@ -1320,7 +1322,7 @@ namespace OpenSekai.Infrastructure.Charts
                         next.Add(current);
                     }
                 }
-                if (!successors.ContainsKey(head)) throw Invalid("附着端点之间缺少连接路径");
+                if (!successors.ContainsKey(head)) throw Invalid(L.T("附着端点之间缺少连接路径"));
                 return successors;
             }
 
@@ -1361,7 +1363,7 @@ namespace OpenSekai.Infrastructure.Charts
                     }
                     else if (priority == best && selected != bar) selected = null;
                 }
-                return selected ?? throw Invalid("跨边附着判定点缺少可确定的判定段");
+                return selected ?? throw Invalid(L.T("跨边附着判定点缺少可确定的判定段"));
             }
 
             private void SetAttachmentGeometry(NoteBase note, Attachment attachment)
@@ -1400,10 +1402,10 @@ namespace OpenSekai.Infrastructure.Charts
                         tail = b;
                     }
                     if (!_notes.ContainsKey(head) || !_notes.ContainsKey(tail) || head == tail || Beat(tail) < Beat(head))
-                        throw Invalid("Connector 的几何端点无效");
+                        throw Invalid(L.T("Connector 的几何端点无效"));
                     if (!_notes.TryGetValue(a, out var styleHead) || !_notes.ContainsKey(b)
                         || Beat(a) > Beat(head) || Beat(b) < Beat(tail))
-                        throw Invalid("Connector 的样式区间没有覆盖连接");
+                        throw Invalid(L.T("Connector 的样式区间没有覆盖连接"));
                     double defaultKind = activeHead == null ? 101 : TypeOf(a) == NoteType.Critical ? 2 : 1;
                     int kind = (int)a.Number("segmentKind", defaultKind);
                     // A guide ending at the next hold head can already reference that hold.
@@ -1411,7 +1413,7 @@ namespace OpenSekai.Infrastructure.Charts
                     if ((activeHead == null) != (activeTail == null)
                         || activeHead != null && (!_notes.ContainsKey(activeHead) || !_notes.ContainsKey(activeTail)
                             || Beat(activeHead) > Beat(head) && !guideLeadIn || Beat(activeTail) < Beat(tail)))
-                        throw Invalid("Connector 的判定区间没有覆盖连接");
+                        throw Invalid(L.T("Connector 的判定区间没有覆盖连接"));
                     if (guideLeadIn)
                     {
                         activeHead = null;
@@ -1452,7 +1454,7 @@ namespace OpenSekai.Infrastructure.Charts
                 while (next != null && _attachments.TryGetValue(next, out var attachment)
                     && attachment.head == head && attachment.tail == tail)
                 {
-                    if (++visited > _attachments.Count) throw Invalid("附着节点的 next 引用存在循环");
+                    if (++visited > _attachments.Count) throw Invalid(L.T("附着节点的 next 引用存在循环"));
                     next = Resolve(next, "next", false);
                 }
                 return next == tail;
@@ -1564,11 +1566,11 @@ namespace OpenSekai.Infrastructure.Charts
                 var next = Resolve(entity, "next", false);
                 var prev = Resolve(entity, "prev", false);
                 if (!_geometryNodes.Contains(entity) && (next != null || prev != null))
-                    throw Invalid("判定区间端点缺少 Connector");
+                    throw Invalid(L.T("判定区间端点缺少 Connector"));
                 if (next != null && !ValidBranchLink(entity, next) || prev != null && !ValidBranchLink(prev, entity))
-                    throw Invalid("分支节点的 next/prev 无效");
+                    throw Invalid(L.T("分支节点的 next/prev 无效"));
                 var active = Resolve(entity, "activeHead", false);
-                if (active != null && !_graphOwners.Contains((entity, active))) throw Invalid("分支节点的 activeHead 无效");
+                if (active != null && !_graphOwners.Contains((entity, active))) throw Invalid(L.T("分支节点的 activeHead 无效"));
                 if (note.IsDecoration) return;
                 if (note is LongNote)
                 {
@@ -1635,7 +1637,7 @@ namespace OpenSekai.Infrastructure.Charts
             {
                 string name = entity.Reference(field);
                 if (name == null && !required) return null;
-                if (name == null || !_source.NamedEntities.TryGetValue(name, out var result)) throw Invalid("找不到实体引用 " + field + ": " + name);
+                if (name == null || !_source.NamedEntities.TryGetValue(name, out var result)) throw Invalid(L.T("找不到实体引用 {0}: {1}", field, name));
                 return result;
             }
             private float Offset(NoteCategory category) => _config.LaneOffsetFor(category);
@@ -1645,7 +1647,7 @@ namespace OpenSekai.Infrastructure.Charts
                 // Legacy view data stores both indices and their difference as signed integers.
                 if (!(start >= int.MinValue && start <= int.MaxValue && end >= int.MinValue
                     && end <= int.MaxValue && end - start <= int.MaxValue))
-                    throw Unsupported("音符边界或宽度超出运行时轨道索引范围");
+                    throw Unsupported(L.T("音符边界或宽度超出运行时轨道索引范围"));
                 return ((int)start, (int)end);
             }
             private void SetGeometry(NoteBase note, float left, float right)
@@ -1701,11 +1703,13 @@ namespace OpenSekai.Infrastructure.Charts
             {
                 // A missing beat reads as 0, as upstream imports it.
                 double beat = entity.Number("#BEAT");
-                if (Math.Abs(beat) > 1000000) throw Invalid("拍数超出范围");
+                if (Math.Abs(beat) > 1000000) throw Invalid(L.T("拍数超出范围"));
                 return beat;
             }
         }
-        private static InvalidDataException Unsupported(string feature) => new InvalidDataException("暂不支持：" + feature + "。");
-        private static InvalidDataException Invalid(string reason) => new InvalidDataException("谱面无效：" + reason + "。");
+        // L10N: {0} names what the NextRUSH+ chart uses that the game cannot play yet.
+        private static InvalidDataException Unsupported(string feature) => new InvalidDataException(L.T("暂不支持：{0}。", feature));
+        // L10N: {0} says what is wrong in the NextRUSH+ chart.
+        private static InvalidDataException Invalid(string reason) => new InvalidDataException(L.T("谱面无效：{0}。", reason));
     }
 }

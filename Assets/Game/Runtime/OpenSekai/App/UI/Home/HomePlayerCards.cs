@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -156,8 +157,8 @@ namespace OpenSekai.App.UI
             Vector2 topLeft = new Vector2(0f, 1f);
             Vector2 bottomLeft = Vector2.zero;
 
-            _eyebrow = LibraryWidgets.Label("Eyebrow", copyRoot, "PLAYER", 24f, LibraryTheme.Colors.DefaultAccent);
-            LibraryUi.UseSpacedCondensedFont(_eyebrow, 30f);
+            _eyebrow = LibraryWidgets.Label("Eyebrow", copyRoot, L.Eyebrow("PLAYER", "你的档案"), 24f, LibraryTheme.Colors.DefaultAccent);
+            LibraryUi.UseEyebrowFont(_eyebrow, 30f);
             LibraryWidgets.Place(_eyebrow.rectTransform, topLeft, topLeft, new Vector2(pad, -pad + 4f), new Vector2(TEXT_WIDTH - pad, 30f));
 
             // Who: avatar, nickname and the worn medals.
@@ -184,27 +185,29 @@ namespace OpenSekai.App.UI
             _cta = LibraryWidgets.Panel("Cta", copyRoot, LibraryTheme.Radius.Pill(CTA_HEIGHT), LibraryTheme.Colors.DefaultAccent);
             LibraryWidgets.Place(_cta.rectTransform, bottomLeft, bottomLeft, new Vector2(pad, pad), new Vector2(CTA_WIDTH, CTA_HEIGHT));
             TextMeshProUGUI ctaLabel = LibraryWidgets.Label(
-                "Label", _cta.transform, "个人信息", 26f, LibraryTheme.Colors.TextOnAccent, FontStyles.Bold, TextAlignmentOptions.Left);
+                "Label", _cta.transform, L.T("个人信息"), 26f, LibraryTheme.Colors.TextOnAccent, FontStyles.Bold, TextAlignmentOptions.Left);
+            LibraryUi.FitWidth(ctaLabel);
             LibraryWidgets.Inset(ctaLabel.rectTransform, 44f, 0f, 60f, 0f);
             Image arrow = LibraryWidgets.Icon(_cta.transform, LibraryIcon.Forward, LibraryTheme.Colors.TextOnAccent, 28f);
             LibraryWidgets.Place(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-38f, 0f), new Vector2(28f, 28f));
 
             // Charts and plays behind the score.
             float statsBottom = pad + CTA_HEIGHT + 38f;
-            _charts = Stat(copyRoot, "Charts", "Best 30 谱面", new Vector2(pad, statsBottom));
-            _plays = Stat(copyRoot, "Plays", "次游玩", new Vector2(pad + 230f, statsBottom));
+            _charts = Stat(copyRoot, "Charts", L.T("Best 30 谱面"), new Vector2(pad, statsBottom));
+            _plays = Stat(copyRoot, "Plays", L.T("次游玩"), new Vector2(pad + 230f, statsBottom));
 
             // The Ranking Score, from the bottom up: tier, number, caption.
             float rankBottom = statsBottom + 96f + 30f;
             _tier = LibraryWidgets.Label("Tier", copyRoot, string.Empty, 26f, LibraryTheme.Colors.DefaultAccent, FontStyles.Bold);
             LibraryWidgets.Place(_tier.rectTransform, bottomLeft, bottomLeft, new Vector2(pad, rankBottom), new Vector2(TEXT_WIDTH - pad, 36f));
+            LibraryUi.FitWidth(_tier);
             _score = LibraryWidgets.Label("Score", copyRoot, "0", 112f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(_score);
             _score.overflowMode = TextOverflowModes.Overflow;
             _score.alignment = TextAlignmentOptions.BottomLeft;
             LibraryWidgets.Place(_score.rectTransform, bottomLeft, bottomLeft, new Vector2(pad - 4f, rankBottom + 26f),
                 new Vector2(TEXT_WIDTH - pad, 124f));
-            TextMeshProUGUI caption = LibraryWidgets.Label("ScoreCaption", copyRoot, "RANKING SCORE", 22f, LibraryTheme.Colors.TextMuted);
+            TextMeshProUGUI caption = LibraryWidgets.Label("ScoreCaption", copyRoot, L.Keep("RANKING SCORE"), 22f, LibraryTheme.Colors.TextMuted);
             LibraryUi.UseSpacedCondensedFont(caption, 18f);
             LibraryWidgets.Place(caption.rectTransform, bottomLeft, bottomLeft, new Vector2(pad, rankBottom + 156f),
                 new Vector2(TEXT_WIDTH - pad, 28f));
@@ -229,8 +232,8 @@ namespace OpenSekai.App.UI
             _badge.SetTier(_summary.TierId);
             _score.text = _summary.Unreadable ? "—" : _summary.Total.ToString("N0", CultureInfo.InvariantCulture);
             _tier.text = _summary.Unreadable
-                ? "档案暂时无法读取"
-                : RankingTiers.Name(_summary.TierId) + "  " + RankingTiers.LatinName(_summary.TierId);
+                ? L.T("档案暂时无法读取")
+                : RankingTiers.Label(_summary.TierId);
             if (_summary.Unreadable)
             {
                 _tier.enableVertexGradient = false;
@@ -248,7 +251,7 @@ namespace OpenSekai.App.UI
                 // With none worn, one empty chip holds the place.
                 _medals[i].Root.gameObject.SetActive(worn || i == 0);
                 if (worn) _medals[i].SetLook(_summary.Medals[i]);
-                else _medals[i].SetEmpty("未佩戴奖牌");
+                else _medals[i].SetEmpty(L.T("未佩戴奖牌"));
             }
 
             LayOutMedals(_summary.Medals.Count);

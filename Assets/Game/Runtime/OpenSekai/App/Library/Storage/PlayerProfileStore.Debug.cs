@@ -28,7 +28,7 @@ namespace OpenSekai.App.Library
         private ProfileDebugGrants _debugProfile;
         private ProfileDebugGrants DebugProfile => _debugProfile ??= File.Exists(DebugProfilePath)
             ? JsonConvert.DeserializeObject<ProfileDebugGrants>(File.ReadAllText(DebugProfilePath))
-                ?? throw new InvalidDataException("无效的调试奖励。")
+                ?? throw new InvalidDataException("无效的调试奖励。") // l10n-ignore: a debug file
             : new ProfileDebugGrants();
 
         private void SaveDebugProfile(ProfileDebugGrants next)
@@ -38,6 +38,7 @@ namespace OpenSekai.App.Library
             CancelPendingPreview();
         }
 
+        // l10n-ignore-begin: debug codes for testers; their feedback is not part of the game
         /// <summary>Returns feedback for a recognized code, or null for an unknown code.</summary>
         public string RedeemDebugCode(string code)
         {
@@ -76,6 +77,8 @@ namespace OpenSekai.App.Library
             SaveDebugProfile(new ProfileDebugGrants(DebugProfile.RankingTier, DebugProfile.MedalIds.Concat(missing).ToArray()));
             return $"已发放 {missing.Length} 枚临时成就奖牌";
         }
+
+        // l10n-ignore-end
 
         public void RefreshRanking()
         {

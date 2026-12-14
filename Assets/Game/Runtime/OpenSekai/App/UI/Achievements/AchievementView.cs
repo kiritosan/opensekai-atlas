@@ -4,6 +4,7 @@ using System.Globalization;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -103,8 +104,8 @@ namespace OpenSekai.App.UI
         internal IEnumerable<object> Build()
         {
             var screen = _screen;
-            ServerWidgets.TopBar(_root, "成就", screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out _);
-            subtitle.text = "达成目标后在这里点击解锁，奖牌和头像随之领取";
+            ServerWidgets.TopBar(_root, L.T("成就"), screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out _);
+            subtitle.text = L.T("达成目标后在这里点击解锁，奖牌和头像随之领取");
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             RectTransform body = LibraryUi.CreateRect("Body", _root);
@@ -123,7 +124,7 @@ namespace OpenSekai.App.UI
             _leftGroup = left.gameObject.AddComponent<CanvasGroup>();
             _leftCard = left;
             RectTransform summary = Card(left, "SummaryCard");
-            TextMeshProUGUI summaryTitle = LibraryWidgets.Label("Title", summary, "解锁进度", 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            TextMeshProUGUI summaryTitle = LibraryWidgets.Label("Title", summary, L.T("解锁进度"), 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(summaryTitle.rectTransform, PAD, PAD, 26f, 40f);
 
             yield return null;
@@ -151,7 +152,7 @@ namespace OpenSekai.App.UI
             _countTotal = LibraryWidgets.Label("Total", ring, "/ 0", 38f, LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.BottomLeft);
             LibraryUi.UseCondensedFont(_countTotal);
             _countTotal.overflowMode = TextOverflowModes.Overflow;
-            _countCaption = LibraryWidgets.Label("Caption", ring, "已解锁", 18f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
+            _countCaption = LibraryWidgets.Label("Caption", ring, L.T("已解锁"), 18f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Center);
             LibraryWidgets.Place(_countCaption.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(RING, 26f));
 
@@ -163,7 +164,7 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(_stats[i].Root, topLeft, topLeft, new Vector2(PAD + i * (statWidth + 16f), -STAT_TOP), new Vector2(statWidth, STAT_HEIGHT));
             }
 
-            DanWidgets.Caption(summary, "最近解锁", PAD + 2f, RECENT_TOP);
+            DanWidgets.Caption(summary, L.T("最近解锁"), PAD + 2f, RECENT_TOP);
             RectTransform recentArea = LibraryUi.CreateRect("RecentArea", summary);
             LibraryWidgets.Inset(recentArea, 16f, 16f, 16f, RECENT_TOP + 38f);
             PackWidgets.Scroll(recentArea, out ScrollRect recentScroll);
@@ -297,7 +298,7 @@ namespace OpenSekai.App.UI
             _listScroll.StopMovement();
             bool empty = _screen.LoadError != null || _items.Count == 0;
             _listEmpty.gameObject.SetActive(empty);
-            _listEmpty.text = _screen.LoadError ?? (_screen.Items.Count == 0 ? "暂时没有可以挑战的成就" : "这个分类里还没有成就");
+            _listEmpty.text = _screen.LoadError ?? (_screen.Items.Count == 0 ? L.T("暂时没有可以挑战的成就") : L.T("这个分类里还没有成就"));
         }
 
         private void SetItems(IReadOnlyList<AchievementSeries> items)
@@ -634,7 +635,7 @@ namespace OpenSekai.App.UI
                 }
             }
 
-            _filterCount.text = _screen.LoadError != null || items.Count == 0 ? string.Empty : "已解锁 " + unlocked + " / " + total;
+            _filterCount.text = _screen.LoadError != null || items.Count == 0 ? string.Empty : L.T("已解锁 {0} / {1}", unlocked, total);
         }
 
         /// <summary>The running totals: hits, and every play on record.</summary>
@@ -646,8 +647,8 @@ namespace OpenSekai.App.UI
                 if (item.Metric == AchievementMetric.ManualHits && hits == null) hits = item;
             }
 
-            _stats[0].Bind(hits != null ? AchievementCopy.Number(hits.Current) : "—", "累计击打", AchievementCopy.HitsTint);
-            _stats[1].Bind(_screen.PlayCount.HasValue ? AchievementCopy.Number(_screen.PlayCount.Value) : "—", "游戏次数",
+            _stats[0].Bind(hits != null ? AchievementCopy.Number(hits.Current) : "—", L.T("累计击打"), AchievementCopy.HitsTint);
+            _stats[1].Bind(_screen.PlayCount.HasValue ? AchievementCopy.Number(_screen.PlayCount.Value) : "—", L.T("游戏次数"),
                 AchievementCopy.FullComboTint);
         }
 
@@ -657,7 +658,7 @@ namespace OpenSekai.App.UI
             _recent = _screen.Recent;
             _recentList.SetItemCount(_recent.Count, keepScrollPosition: true);
             _recentEmpty.gameObject.SetActive(_recent.Count == 0);
-            _recentEmpty.text = _screen.LoadError ?? "还没有解锁的成就。\n打一局或挑战一个段位，进度就会累计起来";
+            _recentEmpty.text = _screen.LoadError ?? L.T("还没有解锁的成就。\n打一局或挑战一个段位，进度就会累计起来");
         }
 
         /// <summary>The page's own card: a raised surface with the home cards' light from above.</summary>

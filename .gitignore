@@ -192,3 +192,6 @@ Assets/_Recovery.meta
 
 # Local default wireless ADB target for Tools/lib/AndroidAdb.psm1 (machine-specific IP)
 /Tools/.android-wifi-target
+
+# Translation workflow runs (Tools/l10n-translate.ps1): batches, model output, decisions
+/Tools/l10n/runs/

@@ -17,6 +17,8 @@ namespace OpenSekai.App.UI
         internal const float HEIGHT = 104f;
         internal const float GAP = 12f;
         private const float ICON_SIZE = 60f;
+        // Room kept clear of the chevron by stretched text.
+        private const float TEXT_RIGHT = 64f;
 
         private readonly RectTransform _row;
         private readonly Image _background;
@@ -81,6 +83,22 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>Replaces both states' text and disarms the row.</summary>
+        /// <summary>
+        /// Lets the title and the line under it run to the chevron instead of stopping at 520 px, for a card wider
+        /// than the usual one whose text is longer in some languages.
+        /// </summary>
+        internal void StretchText()
+        {
+            foreach (TextMeshProUGUI label in new[] { _title, _body })
+            {
+                RectTransform rect = label.rectTransform;
+                float left = rect.anchoredPosition.x;
+                rect.anchorMin = new Vector2(0f, rect.anchorMin.y);
+                rect.anchorMax = new Vector2(1f, rect.anchorMax.y);
+                rect.sizeDelta = new Vector2(-(left + TEXT_RIGHT), rect.sizeDelta.y);
+            }
+        }
+
         internal void SetText(string idleTitle, string idleBody, string armedTitle, string armedBody)
         {
             _idleTitle = idleTitle;

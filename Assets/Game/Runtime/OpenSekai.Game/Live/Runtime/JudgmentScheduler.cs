@@ -740,6 +740,8 @@ namespace Sekai.Core.Live
 				: _session.BootData is FreeLiveBootData { Death: true } ? _comboIntact : null;
 			note.OnUpdateResult = OnUpdateResult;
 			note.CalcTimeOffset = _noteFrame.CalcTimeOffset;
+			note.CalcViewOffset = note.NativeScroll == null && _session.MusicScore?.musicScoreInfoArray?.Length > 1
+				? _noteFrame.ViewOffset : null;
 			if (note.NativeScroll == null)
 				note.ScrollApproachStart = NoteSpeedRatio.FindApproachStart(reversalEvents,
 					note.MusicScoreInfo, _session.NoteDisplayTimeOffset, note.speedRatio);

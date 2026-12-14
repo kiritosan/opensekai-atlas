@@ -11,6 +11,7 @@ using OpenSekai.NextSekai;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Audio;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 using Sekai;
 using Sekai.Live;
@@ -43,7 +44,7 @@ namespace OpenSekai.App.Playback
         internal DanSongPreparation(SonolusLevelInstaller installer, string root)
         {
             var config = ResourceCatalog.LiveBundleConfig.Load();
-            if (config == null) throw new InvalidOperationException("打歌配置尚未就绪。");
+            if (config == null) throw new InvalidOperationException(L.T("打歌配置尚未就绪。"));
             _config = new ChartConversionSettings(config);
             _installer = installer;
             Directory.CreateDirectory(root);
@@ -65,8 +66,8 @@ namespace OpenSekai.App.Playback
             {
                 local = librarySong.FindInstalled(_installer.Packages)?.Entry.RootDirectory
                     ?? throw new InvalidDataException(librarySong.PageUrl != null
-                        ? "请打开来源网页下载对应版本，导入后重试。"
-                        : "请先将对应版本的曲包导入曲库。");
+                        ? L.T("请打开来源网页下载对应版本，导入后重试。")
+                        : L.T("请先将对应版本的曲包导入曲库。"));
                 fallbackTitle = librarySong.Title;
             }
             else
@@ -89,7 +90,7 @@ namespace OpenSekai.App.Playback
             // Opened as a stream only to see that the music reads: the full decode ran on Unity's thread
             // for every song before the first could start, and was thrown away at once (X-D4).
             var clip = await PackageAudio.LoadClipAsync(copy, token, stream: true);
-            if (clip == null) throw new InvalidDataException("无法读取曲目的音乐文件。");
+            if (clip == null) throw new InvalidDataException(L.T("无法读取曲目的音乐文件。"));
             UnityEngine.Object.Destroy(clip);
             string title = copy.Manifest.scoreTitle;
             var original = SongPackageStorage.LoadEntry(local);
@@ -103,7 +104,7 @@ namespace OpenSekai.App.Playback
 
         private (SongPackage, string) Pin(string source, string pinned, DanLibrarySong reference, CancellationToken token)
         {
-            var package = SongPackageStorage.LoadEntry(source) ?? throw new InvalidDataException("曲包信息无效。");
+            var package = SongPackageStorage.LoadEntry(source) ?? throw new InvalidDataException(L.T("曲包信息无效。"));
             Directory.CreateDirectory(pinned);
             var copy = new SongPackage(pinned, package.Manifest);
             File.Copy(package.ManifestPath, copy.ManifestPath);
@@ -113,11 +114,11 @@ namespace OpenSekai.App.Playback
             if (File.Exists(package.VideoPath)) File.Copy(package.VideoPath, copy.VideoPath);
             token.ThrowIfCancellationRequested();
             if (!HasPlayableNotes(copy))
-                throw new InvalidDataException("该谱面没有可手动演奏的音符。");
+                throw new InvalidDataException(L.T("该谱面没有可手动演奏的音符。"));
             string hash = SongPackageHash.Compute(copy.ScorePath);
-            if (string.IsNullOrEmpty(hash)) throw new IOException("无法确认谱面版本。");
+            if (string.IsNullOrEmpty(hash)) throw new IOException(L.T("无法确认谱面版本。"));
             if (reference != null && (hash != reference.ScoreKey || !reference.MatchesAudio(copy.AudioPath)))
-                throw new InvalidDataException("曲包内容已变化，请导入对应版本后重试。");
+                throw new InvalidDataException(L.T("曲包内容已变化，请导入对应版本后重试。"));
             return (copy, hash);
         }
 

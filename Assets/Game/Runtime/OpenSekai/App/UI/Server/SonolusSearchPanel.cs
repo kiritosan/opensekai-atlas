@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Newtonsoft.Json.Linq;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -31,7 +32,7 @@ namespace OpenSekai.App.UI
         internal const int MAX_NOTE_LINES = 4;
         internal const int MAX_NOTE_CHARS = 400;
 
-        internal const string TOO_MANY_CHOICES = "服务器提供的选项过多，只显示了一部分。";
+        internal static string TooManyChoices => L.T("服务器提供的选项过多，只显示了一部分。");
 
         private readonly ServerScreen _screen;
         private readonly SonolusServerAddress _address;
@@ -58,11 +59,11 @@ namespace OpenSekai.App.UI
             _address = address;
             _run = run;
             _settings = settings;
-            _caption = settings ? "选项" : "搜索条件";
+            _caption = settings ? L.T("选项") : L.T("搜索条件");
             _root = LibraryUi.CreateRect(settings ? "ServerSettings" : "AdvancedSearch", screen.ModalLayer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(WIDTH, HEIGHT), "高级搜索", Close, withSubtitle: true);
-            _modal.Subtitle.text = settings ? "选项由服务器提供，随每次请求发给这个服务器" : "条件由服务器提供";
+            _modal = new LibraryModal(_root, new Vector2(WIDTH, HEIGHT), L.T("高级搜索"), Close, withSubtitle: true);
+            _modal.Subtitle.text = settings ? L.T("选项由服务器提供，随每次请求发给这个服务器") : L.T("条件由服务器提供");
             // The title is the server's name for the form (P3-23).
             _modal.Title.richText = false;
 
@@ -71,11 +72,11 @@ namespace OpenSekai.App.UI
             _content = ServerWidgets.VerticalList(area, out _scroll, 0f, stack: false);
 
             float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            Button reset = ServerWidgets.LabelledButton(_modal.Body, "Reset", "重置", LibraryIcon.Refresh, Reset, 200f, button,
+            Button reset = ServerWidgets.LabelledButton(_modal.Body, "Reset", L.T("重置"), LibraryIcon.Refresh, Reset, 200f, button,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
             LibraryWidgets.Outline((Image)reset.targetGraphic, button * 0.5f);
             LibraryWidgets.Place((RectTransform)reset.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(200f, button));
-            Button search = ServerWidgets.LabelledButton(_modal.Body, "Search", settings ? "保存" : "搜索", settings ? LibraryIcon.Check : LibraryIcon.Search, Submit, 260f, button,
+            Button search = ServerWidgets.LabelledButton(_modal.Body, "Search", settings ? L.T("保存") : L.T("搜索"), settings ? LibraryIcon.Check : LibraryIcon.Search, Submit, 260f, button,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.Forward);
             LibraryWidgets.Place((RectTransform)search.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(260f, button));
             _root.gameObject.SetActive(false);
@@ -89,7 +90,7 @@ namespace OpenSekai.App.UI
         internal void SetSearch(SonolusSearch search, JObject saved = null)
         {
             _search = search;
-            _modal.Title.text = search != null ? SonolusText.Localize(search.Title, _address) : "高级搜索";
+            _modal.Title.text = search != null ? SonolusText.Localize(search.Title, _address) : L.T("高级搜索");
             ResetValues();
             RestoreValues(saved);
             Rebuild();
@@ -312,7 +313,7 @@ namespace OpenSekai.App.UI
 
             if (cut)
             {
-                _rows.AddNote(section, TOO_MANY_CHOICES);
+                _rows.AddNote(section, TooManyChoices);
             }
 
             // A row of many tag chips wraps and grows, so the content follows the rows' real height.
@@ -325,11 +326,11 @@ namespace OpenSekai.App.UI
         {
             bool whole = true;
             string label = option.Query == "order" && option.Name == "#SORT"
-                ? "排序顺序"
+                ? L.T("排序顺序")
                 : SonolusText.Localize(option.Name, _address);
             if (!string.IsNullOrEmpty(option.Unit))
             {
-                label += "（" + SonolusText.Localize(option.Unit, _address) + "）";
+                label += Punctuation.Parenthesized(SonolusText.Localize(option.Unit, _address));
             }
 
             string key = option.Query;

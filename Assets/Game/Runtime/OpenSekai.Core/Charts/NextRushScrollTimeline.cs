@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.Charts
 {
@@ -73,7 +74,7 @@ namespace OpenSekai.Charts
         public NextRushScrollTimeline(IReadOnlyList<Change> changes, double forceSpeed)
         {
             if (double.IsNaN(forceSpeed) || double.IsInfinity(forceSpeed))
-                throw new InvalidDataException("NextRUSH+ forceNoteSpeed 必须是有限数值");
+                throw new InvalidDataException(L.T("NextRUSH+ forceNoteSpeed 必须是有限数值"));
             // The upstream curve ends at 0.35 seconds. Its fractional power has no real value above speed 12.
             _forcePreempt = forceSpeed > 0 ? 0.35 + 3.65 * Math.Pow(Math.Max(0, 12 - forceSpeed) / 11, 1.31) : 0;
             _markers = new Change[changes.Count];
@@ -89,9 +90,9 @@ namespace OpenSekai.Charts
             {
                 var change = changes[i];
                 if (i > 0 && change.Time < changes[i - 1].Time)
-                    throw new InvalidDataException("NextRUSH+ 变速事件必须按时间排列");
+                    throw new InvalidDataException(L.T("NextRUSH+ 变速事件必须按时间排列"));
                 if (change.Ease < 0 || change.Ease > 41 || change.Ease >= 30 && change.Ease <= 37)
-                    throw new InvalidDataException("NextRUSH+ 变速缓动无效");
+                    throw new InvalidDataException(L.T("NextRUSH+ 变速缓动无效"));
                 _markers[i] = change;
                 var previous = i == 0 ? default : _markers[i - 1];
                 double beforeSkip = i == 0 ? change.Time :
@@ -127,12 +128,12 @@ namespace OpenSekai.Charts
             }
             // Bound all query subranges, including those that cross two indexed blocks.
             if (maxLogRatio - minLogRatio > 500)
-                throw new InvalidDataException("NextRUSH+ 变速模式组合超出数值范围");
+                throw new InvalidDataException(L.T("NextRUSH+ 变速模式组合超出数值范围"));
             for (int i = size - 1; i > 0; i--)
             {
                 var summary = _runIndex[i] = _runIndex[2 * i].Then(_runIndex[2 * i + 1]);
                 if (!Finite(summary.Ratio) || summary.Ratio == 0 || !Finite(summary.Forward) || !Finite(summary.Backward))
-                    throw new InvalidDataException("NextRUSH+ 变速模式组合超出数值范围");
+                    throw new InvalidDataException(L.T("NextRUSH+ 变速模式组合超出数值范围"));
             }
         }
 

@@ -1,5 +1,6 @@
 using System;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -185,7 +186,7 @@ namespace OpenSekai.App.UI
                 _avatarSlot.localScale = new Vector3(size / 76f, size / 76f, 1f);
             }
 
-            _caption.text = "+" + ProfileCopy.Number(progress.Goal.CoinReward) + " 金币";
+            _caption.text = "+" + ProfileCopy.Coins(progress.Goal.CoinReward);
             AchievementState state = progress.State;
             bool unlocked = state == AchievementState.Unlocked;
             bool under = state == AchievementState.InProgress;

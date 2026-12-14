@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Settings;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Storage;
@@ -181,7 +182,7 @@ namespace OpenSekai.App.Library
             RequireIdle();
             var appearance = new ProfileAppearance(nickname, avatarId);
             if (!OwnsAvatar(appearance.AvatarId))
-                throw new InvalidOperationException("尚未取得该头像。");
+                throw new InvalidOperationException(L.T("尚未取得该头像。"));
             AtomicFile.WriteAllText(ProfilePath, JsonConvert.SerializeObject(appearance));
             CancelPendingPreview();
         }

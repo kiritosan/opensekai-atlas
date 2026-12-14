@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LitMotion;
 using OpenSekai.App.Playback;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -49,8 +50,8 @@ namespace OpenSekai.App.UI
         {
             _root = LibraryUi.CreateRect("DanPrepare", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "准备挑战", null, withSubtitle: true);
-            _modal.Subtitle.text = "准备全部曲目后开始挑战";
+            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), L.T("准备挑战"), null, withSubtitle: true);
+            _modal.Subtitle.text = L.T("准备全部曲目后开始挑战");
             RectTransform body = _modal.Body;
             float width = CARD_WIDTH - LibraryTheme.Layout.MODAL_PADDING * 2f;
             yield return null;
@@ -67,14 +68,14 @@ namespace OpenSekai.App.UI
 
             yield return null;
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            _cancel = ServerWidgets.LabelledButton(body, "Cancel", "取消", LibraryIcon.Close, () => cancel?.Invoke(), BUTTON_WIDTH, height,
+            _cancel = ServerWidgets.LabelledButton(body, "Cancel", L.T("取消"), LibraryIcon.Close, () => cancel?.Invoke(), BUTTON_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Cancel);
             LibraryWidgets.Outline((Image)_cancel.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)_cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(BUTTON_WIDTH, height));
-            _retry = ServerWidgets.LabelledButton(body, "Retry", "重试", LibraryIcon.Refresh, () => retry?.Invoke(), BUTTON_WIDTH, height,
+            _retry = ServerWidgets.LabelledButton(body, "Retry", L.T("重试"), LibraryIcon.Refresh, () => retry?.Invoke(), BUTTON_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.Retry);
             LibraryWidgets.Place((RectTransform)_retry.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(BUTTON_WIDTH, height));
-            _close = LibraryWidgets.PillButton("Close", body, "关闭", () => close?.Invoke(), BUTTON_WIDTH, height,
+            _close = LibraryWidgets.PillButton("Close", body, L.T("关闭"), () => close?.Invoke(), BUTTON_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Close);
             LibraryWidgets.Outline((Image)_close.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)_close.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-(BUTTON_WIDTH + 16f), 0f),
@@ -130,22 +131,22 @@ namespace OpenSekai.App.UI
                 Color32 color;
                 if (starting || number < songNumber)
                 {
-                    tag = "就绪";
+                    tag = L.T("就绪");
                     color = DanCopy.Life;
                 }
                 else if (number == songNumber)
                 {
-                    tag = failed ? (info.Installed && info.RequiresLocalPackage ? "本机已有" : "失败") : "准备中";
+                    tag = failed ? (info.Installed && info.RequiresLocalPackage ? L.T("本机已有") : L.T("失败")) : L.T("准备中");
                     color = failed ? LibraryTheme.Colors.Danger : HomeTheme.Colors.Violet;
                 }
                 else
                 {
-                    tag = "等待";
+                    tag = L.T("等待");
                     color = LibraryTheme.Colors.TextMuted;
                 }
 
                 string meta = info.Installed
-                    ? "本机已有" + (info.Difficulty != null ? "  ·  " + info.Difficulty : string.Empty)
+                    ? L.T("本机已有") + (info.Difficulty != null ? "  ·  " + info.Difficulty : string.Empty)
                     : info.Host + "  ·  " + info.Availability;
                 _lines[i].Bind(number, info.Title, meta, tag, color,
                     number == songNumber && !starting ? HomeTheme.Colors.WithAlpha(color, 60) : HomeTheme.Colors.Chip,
@@ -156,14 +157,14 @@ namespace OpenSekai.App.UI
             _pulse.alpha = 1f;
             if (failed)
             {
-                _status.text = "第 " + songNumber + " 首没有准备好：" + (error ?? "未知错误");
+                _status.text = L.T("第 {0} 首没有准备好：{1}", songNumber, error ?? L.T("未知错误"));
                 _status.color = LibraryTheme.Colors.Danger;
             }
             else
             {
                 _status.text = starting
-                    ? "全部就绪，正在进入第 1 首…"
-                    : "正在准备第 " + songNumber + " / " + _songs.Count + " 首…";
+                    ? L.T("全部就绪，正在进入第 1 首…")
+                    : L.N("正在准备第 {1} / {0} 首…", "正在准备第 {1} / {0} 首…", _songs.Count, songNumber);
                 _status.color = LibraryTheme.Colors.TextSecondary;
                 _breathe = LMotion.Create(0f, Mathf.PI * 2f, 1.6f)
                     .WithLoops(-1)

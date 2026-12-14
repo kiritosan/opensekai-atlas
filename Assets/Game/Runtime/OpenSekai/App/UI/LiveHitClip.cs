@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -61,7 +62,7 @@ namespace OpenSekai.App.UI
                 if (!clip.SetData(samples, 0))
                 {
                     UnityEngine.Object.Destroy(clip);
-                    throw new InvalidOperationException("无法写入音效采样。");
+                    throw new InvalidOperationException(L.T("无法写入音效采样。"));
                 }
 
                 return clip;

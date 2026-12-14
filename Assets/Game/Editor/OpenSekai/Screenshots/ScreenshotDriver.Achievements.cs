@@ -5,6 +5,7 @@ using System.IO;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.App.UI;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using Sekai.Core.Live;
 using UnityEngine;
@@ -137,7 +138,7 @@ namespace OpenSekai.EditorTools.Screenshots
                 screen.PreviewUnlock(new[] { "FC-01" }, null, 1.6f);
                 yield return null;
                 yield return Capture(shot, stem + "-unlock", "the card for one goal reached", null, 1.6f);
-                screen.PreviewUnlock(new[] { "HIT-01", "FC-02", "AP-01" }, "合并备份后可解锁", 1.6f);
+                screen.PreviewUnlock(new[] { "HIT-01", "FC-02", "AP-01" }, L.T("合并备份后可解锁"), 1.6f);
                 yield return null;
                 yield return Capture(shot, stem + "-unlock-multi", "one card for three goals after a backup merge", null, 1.6f);
                 screen.PreviewUnlock(new[] { "DAN-01", "HIT-01" }, null, 0.3f);

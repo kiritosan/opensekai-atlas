@@ -2,6 +2,7 @@ using System;
 using LitMotion;
 using LitMotion.Extensions;
 using OpenSekai.App.Server;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -52,7 +53,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(art.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-34f, -70f), new Vector2(ART_SIZE, ART_SIZE));
 
             float pad = 36f;
-            TextMeshProUGUI eyebrow = LibraryWidgets.Label("Eyebrow", content, sonolus ? "SONOLUS" : "WEB", 20f, tint);
+            TextMeshProUGUI eyebrow = LibraryWidgets.Label("Eyebrow", content, L.Keep(sonolus ? "SONOLUS" : "WEB"), 20f, tint);
             LibraryUi.UseSpacedCondensedFont(eyebrow, 26f);
             LibraryWidgets.TopStrip(eyebrow.rectTransform, pad, pad + 120f, pad - 4f, 28f);
 
@@ -61,10 +62,10 @@ namespace OpenSekai.App.UI
             TextMeshProUGUI address = ServerWidgets.ServerLabel("Address", content, entry.DisplayAddress, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.TopStrip(address.rectTransform, pad, pad + 100f, pad + 94f, 30f);
 
-            string what = sonolus ? "游戏内浏览 · 高级搜索 · 下载"
+            string what = sonolus ? L.T("游戏内浏览 · 高级搜索 · 下载")
                 : Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer
-                    ? "曲包下载后自动导入"
-                    : "网页浏览 · 曲包下载";
+                    ? L.T("曲包下载后自动导入")
+                    : L.T("网页浏览 · 曲包下载");
             RectTransform chip = ServerWidgets.Chip(content, what, sonolus ? LibraryIcon.Search : LibraryIcon.Download,
                 HomeTheme.Colors.Chip, LibraryTheme.Colors.TextSecondary, out float chipWidth, 44f);
             LibraryWidgets.Place(chip, Vector2.zero, Vector2.zero, new Vector2(pad, pad - 6f), new Vector2(chipWidth, 44f));

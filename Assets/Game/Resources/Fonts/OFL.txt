@@ -1,15 +1,20 @@
-NotoSansSC-UI.ttf
+Fonts in this folder under the SIL Open Font License 1.1 (text below)
 
-Source font: Noto Sans SC (https://github.com/notofonts/noto-cjk), SIL Open Font License 1.1.
-This file is a Modified Version: a static regular (wght=400) instance of NotoSansSC-VF.ttf,
-subset to Latin + GB2312 symbols + GB2312 level-1 Hanzi (5265 glyphs) for the OpenSekai
-lightweight library UI. It is not the original font file and is distributed under the same
-license.
+SourceHanSansSC-Medium.otf, SourceHanSansSC-Bold.otf
+  Source Han Sans SC, unmodified, from https://github.com/adobe-fonts/source-han-sans
+  Copyright 2014-2025 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 
-The upstream font license is reproduced below. Noto CJK is derived from Source Han Sans;
-the Reserved Font Name of that project is "Source", which this subset does not use.
+OpenSekaiSansJP-Medium.otf, OpenSekaiSansJP-Bold.otf
+  A Modified Version of Source Han Sans JP (region-specific subset OTFs, same repository):
+  subset to the Japanese forms of JIS X 0208 plus half-width katakana, without Latin, Greek or
+  Cyrillic, for the Japanese interface of Open Sekai Atlas. Because 'Source' is a Reserved Font
+  Name of the original, these files are renamed OpenSekai Sans JP throughout their name table and
+  CFF names. They are distributed under the same license; the original copyright and trademark
+  notices are kept in the fonts.
+  Copyright 2014-2025 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+  Regenerate with Tools/subset-ui-font.ps1.
 
-Regenerate with Tools/subset-ui-font.ps1 after changing UI text that needs new glyphs.
+BarlowCondensed-SemiBold.ttf has its own license file, BarlowCondensed-OFL.txt.
 
 -----------------------------------------------------------
 

@@ -10,6 +10,7 @@ using OpenSekai.Shared.Diagnostics;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using Sekai;
 using UnityEngine;
 using UnityEngine.UI;
@@ -1126,7 +1127,7 @@ namespace OpenSekai.App.UI
                 server.Preview.Stop(false);
                 if (_serverLoading == null)
                     _serverLoading = LibraryLoadingOverlay.Create(transform, () => _serverPlayCancellation?.Cancel());
-                _serverLoading.Show(title, "正在准备…", server.CurrentCover, server.Accent);
+                _serverLoading.Show(title, L.T("正在准备…"), server.CurrentCover, server.Accent);
 
                 // Keep the page objects, including the search query, virtual list and cover cache.
                 // Detach before starting because playback can begin unloading the menu scene.
@@ -1145,7 +1146,7 @@ namespace OpenSekai.App.UI
                 if (started)
                 {
                     server.SetPresented(false, false);
-                    _serverLoading.SetMessage("正在进入…");
+                    _serverLoading.SetMessage(L.T("正在进入…"));
                 }
                 else if (result.Status == PlayStartStatus.Failed)
                 {
@@ -1159,7 +1160,7 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogException(exception);
                 if (this != null)
-                    server.ShowResult(PlayResult.FromLoadError(title, isAuto, packageDirectory, "开局失败，请检查运行日志。"));
+                    server.ShowResult(PlayResult.FromLoadError(title, isAuto, packageDirectory, L.T("开局失败，请检查运行日志。")));
             }
             finally
             {
@@ -1366,7 +1367,8 @@ namespace OpenSekai.App.UI
         private void ShowComingSoon(string part)
         {
             UiSound.Play(UiCue.Blocked);
-            _view.ShowToast(part + "还在路上，敬请期待");
+            // L10N: 点到还没做的功能时的提示，{0} 是功能名（如「多人模式」）
+            _view.ShowToast(L.T("{0}还在路上，敬请期待", part));
         }
 
         private void ShowServerStatus(string message) => _view.ShowToast(message);
@@ -1630,7 +1632,7 @@ namespace OpenSekai.App.UI
             }
 
             _quitArmedUntil = Time.unscaledTime + HomeTheme.Motion.QUIT_WINDOW;
-            _view.ShowToast("再按一次返回键退出");
+            _view.ShowToast(L.T("再按一次返回键退出"));
         }
 
         // ---------------------------------------------------------------- idle clock
@@ -1829,10 +1831,13 @@ namespace OpenSekai.App.UI
                 using (FrameSpans.Measure("profile.history")) plays = store.ReadHistory(0, 1).TotalCount;
                 _view.SetProfile(new HomeProfileSummary(snapshot.Appearance.Nickname, snapshot.Appearance.AvatarId,
                     snapshot.RankingScore, snapshot.RankingTier, snapshot.Best30.Entries.Count, plays, MedalLook.Of(snapshot.WornMedals), false));
-                _view.SetShopStatus("金币 " + ProfileCopy.Number(snapshot.Coins));
+                _view.SetShopStatus(L.T("金币 {0}", ProfileCopy.Number(snapshot.Coins)));
                 int courses;
                 using (FrameSpans.Measure("profile.dan")) courses = store.ReadDanDefinitions().Count;
-                _view.SetDanStatus(courses == 0 ? "开始挑战" : courses + " 套段位  ·  已通过 " + snapshot.EarnedDanIds.Count + " 套");
+                // L10N: 首页段位卡片底部的状态胶囊，约 10 个汉字宽
+                _view.SetDanStatus(courses == 0
+                    ? L.T("开始挑战")
+                    : L.N("{0} 套段位  ·  已通过 {1} 套", "{0} 套段位  ·  已通过 {1} 套", courses, snapshot.EarnedDanIds.Count));
                 int goals = 0;
                 int unlocked = 0;
                 int claimable = 0;
@@ -1850,7 +1855,7 @@ namespace OpenSekai.App.UI
             }
             catch (Exception exception)
             {
-                _view.SetShopStatus("余额读取失败");
+                _view.SetShopStatus(L.T("余额读取失败"));
                 Debug.LogWarning("[Home] Could not read the player profile: " + exception.Message);
                 _view.SetProfile(new HomeProfileSummary(HomeProfileSummary.Empty.Nickname, ProfileAvatars.DEFAULT_ID, 0L, 0, 0, 0, null, true));
             }
@@ -1918,22 +1923,22 @@ namespace OpenSekai.App.UI
             TimeSpan ago = DateTimeOffset.UtcNow - when;
             if (ago.TotalMinutes < 1d)
             {
-                return "刚刚";
+                return L.T("刚刚");
             }
 
             if (ago.TotalHours < 1d)
             {
-                return (int)ago.TotalMinutes + " 分钟前";
+                return L.N("{0} 分钟前", "{0} 分钟前", (int)ago.TotalMinutes);
             }
 
             if (ago.TotalDays < 1d)
             {
-                return (int)ago.TotalHours + " 小时前";
+                return L.N("{0} 小时前", "{0} 小时前", (int)ago.TotalHours);
             }
 
             if (ago.TotalDays < 7d)
             {
-                return (int)ago.TotalDays + " 天前";
+                return L.N("{0} 天前", "{0} 天前", (int)ago.TotalDays);
             }
 
             return when.ToLocalTime().ToString("yyyy-MM-dd");

@@ -7,6 +7,7 @@ using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -312,7 +313,7 @@ namespace OpenSekai.App.UI
             if (IsBusy || Snapshot == null)
             {
                 UiSound.Play(UiCue.Blocked);
-                if (Snapshot == null) ShowToast(LoadError ?? "档案暂时无法读取");
+                if (Snapshot == null) ShowToast(LoadError ?? L.T("档案暂时无法读取"));
                 return;
             }
 
@@ -340,7 +341,7 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogWarning("[Profile] Could not read the 段位 history: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("段位记录读取失败，请重试");
+                ShowToast(L.T("段位记录读取失败，请重试"));
                 return;
             }
 
@@ -349,7 +350,7 @@ namespace OpenSekai.App.UI
 
         private void RefreshRewards(int? medalSlot = null)
         {
-            if (IsBusy) { ShowToast("备份完成后可以刷新"); return; }
+            if (IsBusy) { ShowToast(L.T("备份完成后可以刷新")); return; }
             try
             {
                 if (medalSlot.HasValue) Store.RefreshMedals();
@@ -359,12 +360,12 @@ namespace OpenSekai.App.UI
                 if (medalSlot.HasValue) _medals.Refresh(Medals, Snapshot.WornMedals, medalSlot.Value);
                 else OpenBadges();
                 DataChanged?.Invoke(false);
-                ShowToast(medalSlot.HasValue ? "已刷新奖牌" : "已按 Best 30 重算个人评级");
+                ShowToast(medalSlot.HasValue ? L.T("已刷新奖牌") : L.T("已按 Best 30 重算个人评级"));
             }
             catch (Exception exception)
             {
                 Debug.LogWarning("[Profile] Could not refresh rewards: " + exception.Message);
-                ShowToast(medalSlot.HasValue ? "奖牌刷新失败，请重试" : "个人评级刷新失败，请重试");
+                ShowToast(medalSlot.HasValue ? L.T("奖牌刷新失败，请重试") : L.T("个人评级刷新失败，请重试"));
             }
         }
 
@@ -374,7 +375,7 @@ namespace OpenSekai.App.UI
             if (string.Equals(key, Snapshot?.WornMedals[slot]?.Key, StringComparison.Ordinal))
             {
                 // Nothing to change; 不佩戴 on an empty slot still answers (X-F7).
-                if (key == null) ShowToast("这一块还没有佩戴奖牌");
+                if (key == null) ShowToast(L.T("这一块还没有佩戴奖牌"));
                 return Snapshot?.WornMedals;
             }
             try
@@ -384,21 +385,21 @@ namespace OpenSekai.App.UI
             catch (InvalidOperationException)
             {
                 UiSound.Play(UiCue.Blocked);
-                ShowToast("备份正在进行，完成后再更换奖牌");
+                ShowToast(L.T("备份正在进行，完成后再更换奖牌"));
                 return null;
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
                 Debug.LogWarning("[Profile] Could not save medal selection: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("奖牌佩戴设置保存失败，请重试");
+                ShowToast(L.T("奖牌佩戴设置保存失败，请重试"));
                 return null;
             }
 
             Reload(true);
             UiSound.Play(key != null ? UiCue.Success : UiCue.ToggleOff);
             Medal worn = Snapshot?.WornMedals[slot];
-            ShowToast(worn != null ? "已佩戴「" + MedalCopy.Name(worn) + "」" : "已卸下奖牌");
+            ShowToast(worn != null ? L.T("已佩戴「{0}」", MedalCopy.Name(worn)) : L.T("已卸下奖牌"));
             DataChanged?.Invoke(false);
             return Snapshot?.WornMedals;
         }
@@ -436,7 +437,7 @@ namespace OpenSekai.App.UI
                 Medals = Array.Empty<Medal>();
                 HistoryCount = 0;
                 HistoryBackedUp = false;
-                LoadError = exception is InvalidDataException ? "档案数据无法识别，请检查运行日志" : "档案读取失败，请稍后重试";
+                LoadError = exception is InvalidDataException ? L.T("档案数据无法识别，请检查运行日志") : L.T("档案读取失败，请稍后重试");
             }
 
             UpdateGlow();
@@ -495,13 +496,13 @@ namespace OpenSekai.App.UI
                 Debug.LogWarning("[Profile] Could not delete history: " + e.Message);
                 Reload(true);
                 UiSound.Play(UiCue.Error);
-                ShowToast(play == null && !HistoryBackedUp ? "历史有了新记录，请重新导出备份后再清空" : "删除失败，请重试");
+                ShowToast(play == null && !HistoryBackedUp ? L.T("历史有了新记录，请重新导出备份后再清空") : L.T("删除失败，请重试"));
                 return;
             }
             Reload(true);
             DataChanged?.Invoke(true);
             UiSound.Play(UiCue.Delete);
-            ShowToast(play == null ? "已清空全部游玩记录" : "已删除这条游玩记录");
+            ShowToast(play == null ? L.T("已清空全部游玩记录") : L.T("已删除这条游玩记录"));
         }
 
         /// <summary>The run at <paramref name="index"/> of the history, newest first; null when it cannot be read.</summary>
@@ -622,7 +623,7 @@ namespace OpenSekai.App.UI
             if (IsBusy || Snapshot == null)
             {
                 UiSound.Play(UiCue.Blocked);
-                if (Snapshot == null) ShowToast(LoadError ?? "档案暂时无法读取");
+                if (Snapshot == null) ShowToast(LoadError ?? L.T("档案暂时无法读取"));
                 return;
             }
 
@@ -645,26 +646,26 @@ namespace OpenSekai.App.UI
             catch (ArgumentException)
             {
                 UiSound.Play(UiCue.Error);
-                ShowToast("昵称不能为空，也不能包含控制字符");
+                ShowToast(L.T("昵称不能为空，也不能包含控制字符"));
                 return false;
             }
             catch (InvalidOperationException)
             {
                 UiSound.Play(UiCue.Blocked);
-                ShowToast("备份正在进行，完成后再保存资料");
+                ShowToast(L.T("备份正在进行，完成后再保存资料"));
                 return false;
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
                 Debug.LogWarning("[Profile] Could not save the profile: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                ShowToast("个人资料保存失败，请重试");
+                ShowToast(L.T("个人资料保存失败，请重试"));
                 return false;
             }
 
             UiSound.Play(UiCue.Success);
             Reload();
-            ShowToast("资料已保存");
+            ShowToast(L.T("资料已保存"));
             DataChanged?.Invoke(false);
             return true;
         }
@@ -730,7 +731,7 @@ namespace OpenSekai.App.UI
         {
             var cancellation = new CancellationTokenSource();
             _operation = cancellation;
-            _busy.Show("正在导出备份…", "打包头像、昵称与全部游玩记录", "准备完成后会打开系统的保存位置", () => cancellation.Cancel());
+            _busy.Show(L.T("正在导出备份…"), L.T("打包头像、昵称与全部游玩记录"), L.T("准备完成后会打开系统的保存位置"), () => cancellation.Cancel());
             try
             {
                 bool saved = await ProfileBackupPicker.ExportAsync(cancellation.Token, Store);
@@ -741,7 +742,7 @@ namespace OpenSekai.App.UI
                     Reload(true);
                     UiSound.Play(UiCue.Success);
                     int skipped = Store.LastExportSkippedRows;
-                    ShowToast(skipped > 0 ? "备份已导出，跳过 " + skipped + " 条无法读取的记录" : "备份已导出");
+                    ShowToast(skipped > 0 ? L.N("备份已导出，跳过 {0} 条无法读取的记录", "备份已导出，跳过 {0} 条无法读取的记录", skipped) : L.T("备份已导出"));
                     if (thenClear && _presented && HistoryBackedUp && HistoryCount > 0)
                     {
                         _deletion.ShowClear(HistoryCount, true, () => ApplyDeletion(null), ExportThenClear);
@@ -749,12 +750,12 @@ namespace OpenSekai.App.UI
                 }
                 else
                 {
-                    ShowToast("已取消导出备份");
+                    ShowToast(L.T("已取消导出备份"));
                 }
             }
             catch (OperationCanceledException)
             {
-                if (this != null) ShowToast("已取消导出备份");
+                if (this != null) ShowToast(L.T("已取消导出备份"));
             }
             catch (Exception exception)
             {
@@ -776,7 +777,7 @@ namespace OpenSekai.App.UI
             var cancellation = new CancellationTokenSource();
             _operation = cancellation;
             DiscardPreview();
-            _busy.Show("导入备份", "确认合并之前不会改动本机档案", FileTaskPanel.Describe(DocumentPickStage.Opening, "备份"), () => cancellation.Cancel());
+            _busy.Show(L.T("导入备份"), L.T("确认合并之前不会改动本机档案"), FileTaskPanel.Describe(DocumentPickStage.Opening, L.T("备份")), () => cancellation.Cancel());
             PlayerProfileStore store = Store;
             try
             {
@@ -784,7 +785,7 @@ namespace OpenSekai.App.UI
                 await FileTaskPanel.DrawnAsync(cancellation.Token);
                 ProfileImportPreview preview = await ProfileBackupPicker.PickImportAsync(cancellation.Token, store, stage =>
                 {
-                    if (this != null) _busy.SetStatus(FileTaskPanel.Describe(stage, "备份"));
+                    if (this != null) _busy.SetStatus(FileTaskPanel.Describe(stage, L.T("备份")));
                 });
                 if (this == null || !_presented)
                 {
@@ -795,7 +796,7 @@ namespace OpenSekai.App.UI
                 _busy.Hide();
                 if (preview == null)
                 {
-                    ShowToast("没有选择备份文件");
+                    ShowToast(L.T("没有选择备份文件"));
                     return;
                 }
 
@@ -804,7 +805,7 @@ namespace OpenSekai.App.UI
             }
             catch (OperationCanceledException)
             {
-                if (this != null) ShowToast("已取消导入");
+                if (this != null) ShowToast(L.T("已取消导入"));
             }
             catch (Exception exception)
             {
@@ -844,7 +845,7 @@ namespace OpenSekai.App.UI
                 ForgetPreview();
                 _import.Close();
                 UiSound.Play(UiCue.Warning);
-                ShowToast("本机档案在预览之后有变化，请重新选择备份");
+                ShowToast(L.T("本机档案在预览之后有变化，请重新选择备份"));
                 Reload();
                 return;
             }
@@ -854,7 +855,7 @@ namespace OpenSekai.App.UI
                 Debug.LogWarning("[Profile] Could not commit the backup: " + exception.Message);
                 _import.SetWorking(false);
                 UiSound.Play(UiCue.Error);
-                ShowToast("合并没有写入，本机档案保持原样，可以再试一次");
+                ShowToast(L.T("合并没有写入，本机档案保持原样，可以再试一次"));
                 return;
             }
 
@@ -865,17 +866,19 @@ namespace OpenSekai.App.UI
             long after = result?.RankingScore ?? before;
             string score = after != before
                 ? " · Ranking Score " + ProfileCopy.Number(before) + " → " + ProfileCopy.Number(after)
-                : " · Ranking Score 保持 " + ProfileCopy.Number(after);
+                : " · " + L.T("Ranking Score 保持 {0}", ProfileCopy.Number(after));
             int dan = preview.DanDefinitionsAdded + preview.DanAttemptsAdded;
             ShowToast(preview.Added > 0
-                ? "已合并 " + ProfileCopy.Number(preview.Added) + " 局" + (dan > 0 ? "与段位记录" : string.Empty) + score
-                : dan > 0 ? "已合并备份中的段位与挑战记录"
-                : preview.PurchasesAdded > 0 ? "已合并 " + preview.PurchasesAdded + " 笔兑换记录"
-                : preview.RestoresAppearance ? "已恢复备份中的头像与昵称"
-                : preview.AchievementsAdded > 0 || preview.RetryStartsAdded > 0 ? "已合并备份中解锁的成就"
-                : "已按备份归并同一张谱的成绩" + score);
+                ? (dan > 0
+                    ? L.N("已合并 {1} 局与段位记录", "已合并 {1} 局与段位记录", preview.Added, ProfileCopy.Number(preview.Added))
+                    : L.N("已合并 {1} 局", "已合并 {1} 局", preview.Added, ProfileCopy.Number(preview.Added))) + score
+                : dan > 0 ? L.T("已合并备份中的段位与挑战记录")
+                : preview.PurchasesAdded > 0 ? L.N("已合并 {0} 笔兑换记录", "已合并 {0} 笔兑换记录", preview.PurchasesAdded)
+                : preview.RestoresAppearance ? L.T("已恢复备份中的头像与昵称")
+                : preview.AchievementsAdded > 0 || preview.RetryStartsAdded > 0 ? L.T("已合并备份中解锁的成就")
+                : L.T("已按备份归并同一张谱的成绩") + score);
             // One card for every goal the merged history reaches; a backup merged twice reaches nothing new.
-            if (_unlock.Bind(preview.ReachedAchievementIds, "合并备份后可解锁")) _unlock.Play();
+            if (_unlock.Bind(preview.ReachedAchievementIds, L.T("合并备份后可解锁"))) _unlock.Play();
             DataChanged?.Invoke(preview.Added > 0);
         }
 

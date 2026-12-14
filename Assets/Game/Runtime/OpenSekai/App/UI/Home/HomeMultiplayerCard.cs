@@ -1,5 +1,6 @@
 using System;
 using LitMotion;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -20,11 +21,12 @@ namespace OpenSekai.App.UI
         private const float FEATURE_PITCH = 58f;
         private const float BREATHE_SECONDS = 2.4f;
 
+        // L10N: 多人模式卡片上的功能列表，每行约 16 个汉字宽
         private static readonly (LibraryIcon Icon, string Text)[] _features =
         {
-            (LibraryIcon.User, "好友房间 · 局域网或公网联机"),
-            (LibraryIcon.Star, "AI 对战 · 晋级挑战 Boss"),
-            (LibraryIcon.Trophy, "大赛模式 · 接入 OBS 直播")
+            (LibraryIcon.User, L.Mark("好友房间 · 局域网或公网联机")),
+            (LibraryIcon.Star, L.Mark("AI 对战 · 晋级挑战 Boss")),
+            (LibraryIcon.Trophy, L.Mark("大赛模式 · 接入 OBS 直播"))
         };
 
         private readonly HomeCardFrame _frame;
@@ -56,15 +58,16 @@ namespace OpenSekai.App.UI
             Vector2 topLeft = new Vector2(0f, 1f);
             Vector2 bottomLeft = Vector2.zero;
 
-            TextMeshProUGUI eyebrow = LibraryWidgets.Label("Eyebrow", content, "MULTIPLAYER", 24f, tint);
-            LibraryUi.UseSpacedCondensedFont(eyebrow, 30f);
+            TextMeshProUGUI eyebrow = LibraryWidgets.Label("Eyebrow", content, L.Eyebrow("MULTIPLAYER", "一起来打"), 24f, tint);
+            LibraryUi.UseEyebrowFont(eyebrow, 30f);
             LibraryWidgets.Place(eyebrow.rectTransform, topLeft, topLeft, new Vector2(pad, -pad + 4f), new Vector2(TEXT_WIDTH - pad, 30f));
 
-            TextMeshProUGUI title = LibraryWidgets.Label("Title", content, "多人模式", 96f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            TextMeshProUGUI title = LibraryWidgets.Label("Title", content, L.T("多人模式"), 96f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            LibraryUi.FitWidth(title);
             LibraryWidgets.Place(title.rectTransform, topLeft, topLeft, new Vector2(pad - 4f, -pad - 34f), new Vector2(TEXT_WIDTH, 120f));
 
             TextMeshProUGUI description = LibraryWidgets.Label(
-                "Description", content, "和朋友联机，挑战 AI，或办一场直播比赛", 23f, LibraryTheme.Colors.TextSecondary);
+                "Description", content, L.T("和朋友联机，挑战 AI，或办一场直播比赛"), 23f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.Place(description.rectTransform, topLeft, topLeft, new Vector2(pad, -pad - 160f),
                 new Vector2(TEXT_WIDTH - pad, 34f));
 
@@ -78,7 +81,7 @@ namespace OpenSekai.App.UI
                 Image badge = LibraryWidgets.Panel("Badge", row, 22f, HomeTheme.Colors.WithAlpha(tint, 34));
                 LibraryWidgets.Place(badge.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(44f, 44f));
                 LibraryWidgets.Icon(badge.transform, _features[i].Icon, Color.Lerp(tint, Color.white, 0.35f), 24f);
-                TextMeshProUGUI text = LibraryWidgets.Label("Text", row, _features[i].Text, 22f, LibraryTheme.Colors.TextSecondary);
+                TextMeshProUGUI text = LibraryWidgets.Label("Text", row, L.T(_features[i].Text), 22f, LibraryTheme.Colors.TextSecondary);
                 LibraryWidgets.Inset(text.rectTransform, 62f, 0f, 0f, 0f);
             }
 
@@ -89,7 +92,8 @@ namespace OpenSekai.App.UI
             _statusDot = LibraryWidgets.Panel("Dot", status.transform, 6f, tint);
             LibraryWidgets.Place(_statusDot.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(38f, 0f), new Vector2(12f, 12f));
             TextMeshProUGUI statusLabel = LibraryWidgets.Label(
-                "Label", status.transform, "即将推出", 25f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+                "Label", status.transform, L.T("即将推出"), 25f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            LibraryUi.FitWidth(statusLabel);
             LibraryWidgets.Inset(statusLabel.rectTransform, 62f, 0f, 20f, 0f);
         }
 
@@ -186,11 +190,11 @@ namespace OpenSekai.App.UI
             board.localEulerAngles = new Vector3(0f, 0f, TILT);
 
             // The hardest chart has the most notes; GREAT marks the notes that player is a little off on.
-            _lanes[0] = new Lane(board, 0, HomeTheme.Colors.Periwinkle, "MASTER", "master",
+            _lanes[0] = new Lane(board, 0, HomeTheme.Colors.Periwinkle, L.Keep("MASTER"), "master",
                 new[] { 0, 2, 3, 4, 6, 8, 9, 10, 12, 13, 14 }, new[] { 9 });
-            _lanes[1] = new Lane(board, 1, HomeTheme.Colors.Violet, "EXPERT", "expert",
+            _lanes[1] = new Lane(board, 1, HomeTheme.Colors.Violet, L.Keep("EXPERT"), "expert",
                 new[] { 0, 2, 4, 6, 8, 10, 12, 14 }, new[] { 6 });
-            _lanes[2] = new Lane(board, 2, HomeTheme.Colors.Rose, "HARD", "hard",
+            _lanes[2] = new Lane(board, 2, HomeTheme.Colors.Rose, L.Keep("HARD"), "hard",
                 new[] { 0, 4, 6, 8, 12, 14 }, Array.Empty<int>());
             _lanes[3] = Lane.Waiting(board, 3);
             Tick(0d);
@@ -298,8 +302,8 @@ namespace OpenSekai.App.UI
                         _noteImages[i] = note;
                     }
 
-                    _perfect = Judgement(lane, "PERFECT", DanCopy.JudgeColors[0]);
-                    _greatLabel = Judgement(lane, "GREAT", DanCopy.JudgeColors[1]);
+                    _perfect = Judgement(lane, L.Keep("PERFECT"), DanCopy.JudgeColors[0]);
+                    _greatLabel = Judgement(lane, L.Keep("GREAT"), DanCopy.JudgeColors[1]);
                 }
 
                 // The player: avatar, score and difficulty under the line.
@@ -334,7 +338,7 @@ namespace OpenSekai.App.UI
                 }
                 else
                 {
-                    TextMeshProUGUI waiting = LibraryWidgets.Label("Waiting", lane, "等待加入", 18f, LibraryTheme.Colors.TextMuted,
+                    TextMeshProUGUI waiting = LibraryWidgets.Label("Waiting", lane, L.T("等待加入"), 18f, LibraryTheme.Colors.TextMuted,
                         FontStyles.Normal, TextAlignmentOptions.Center);
                     waiting.overflowMode = TextOverflowModes.Overflow;
                     LibraryWidgets.Place(waiting.rectTransform, center, center, new Vector2(0f, JUDGE_Y - 120f), new Vector2(LANE_WIDTH, 28f));

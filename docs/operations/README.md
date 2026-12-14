@@ -4,6 +4,7 @@
 - [Android 性能](android-performance.md) · [延迟基线采集](android-latency-p0.md) · [日志采集](android-logs.md) · [无线 adb](android-wireless-adb.md)
 - [界面首次打开卡顿 · 性能优化交接](ui-performance-handoff.md)
 - [编辑器菜单](editor-menus.md) · [截图工具](screenshot-tools.md) · [故障排查](troubleshooting.md)
+- [翻译工作流](l10n-translation-workflow.md)（界面文案的多模型翻译、审查与写回）
 - [素材来源](asset-provenance.md) · [发布前素材审计](pre-release-asset-audit.md) · [素材包导入](material-pack-import.md)
 - 材质包各类别：[音效](material-pack-audio.md) · [背景](material-pack-background.md) · [COMBO](material-pack-combo.md) · [打击特效](material-pack-hit-fx.md) · [HUD](material-pack-hud.md) · [判定字](material-pack-judgment.md) · [轨道](material-pack-lane.md) · [音符](material-pack-notes.md) · [结算特效](material-pack-result-fx.md)
 - [音符皮肤制作](note-skin-authoring.md) · [音符图集规格](notes-atlas-spec.md)

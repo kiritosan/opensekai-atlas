@@ -13,7 +13,7 @@ namespace OpenSekai.App.Library
         {
             store ??= PlayerProfileStore.Local;
 #if UNITY_EDITOR
-            string destination = UnityEditor.EditorUtility.SaveFilePanel("导出备份", "", "OpenSekai-Player", "zip");
+            string destination = UnityEditor.EditorUtility.SaveFilePanel("导出备份", "", "OpenSekai-Player", "zip"); // l10n-ignore: the editor's own dialog
             if (string.IsNullOrEmpty(destination)) return false;
             await store.ExportBackupAsync(destination, cancel);
             return true;
@@ -54,7 +54,7 @@ namespace OpenSekai.App.Library
         {
             store ??= PlayerProfileStore.Local;
 #if UNITY_EDITOR
-            string path = UnityEditor.EditorUtility.OpenFilePanel("导入备份", "", "zip");
+            string path = UnityEditor.EditorUtility.OpenFilePanel("导入备份", "", "zip"); // l10n-ignore: the editor's own dialog
             return string.IsNullOrEmpty(path) ? null : await store.PreviewBackupAsync(path, cancel);
 #elif UNITY_ANDROID
             string path = await AndroidDocumentPicker.OpenPlayerBackupAsync(onStage, cancel);

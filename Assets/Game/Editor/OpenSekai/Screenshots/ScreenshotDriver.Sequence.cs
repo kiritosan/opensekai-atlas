@@ -17,7 +17,7 @@ namespace OpenSekai.EditorTools.Screenshots
     {
         private static ScreenshotDriver _active;
         private readonly Stack<IEnumerator> _stack = new Stack<IEnumerator>();
-        private readonly ManualMotionDispatcher _homeClock = new ManualMotionDispatcher();
+        private readonly CaptureMotionClock _homeClock = new CaptureMotionClock();
         private readonly Stopwatch _timer = new Stopwatch();
         private float _previousDelta;
         private SequenceReport _sequence;

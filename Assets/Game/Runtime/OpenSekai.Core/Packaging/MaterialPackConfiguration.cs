@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.MaterialPacks
 {
@@ -44,7 +45,7 @@ namespace OpenSekai.MaterialPacks
             BACKGROUND => new[] { MaterialBackgroundScene.SLOT },
             HUD => MaterialHudSlots.Slots,
             RESULT_FX => MaterialResultFxSlots.Slots,
-            _ => throw new InvalidDataException("未知资源类别 " + category)
+            _ => throw new InvalidDataException(L.T("未知资源类别 {0}", category))
         };
 
         public static bool HasSlot(string category, string slot) => category switch
@@ -71,18 +72,18 @@ namespace OpenSekai.MaterialPacks
             MaterialCategories.NOTES => Notes,
             MaterialCategories.HIT_FX => HitFx,
             MaterialCategories.AUDIO => Audio,
-            _ => throw new InvalidDataException(category + " 没有可选的内置套装。")
+            _ => throw new InvalidDataException(L.T("{0} 没有可选的内置套装。", category))
         };
 
         public void Set(string category, int set)
         {
-            if (set is < 1 or > MaterialCategories.BUILTIN_SET_COUNT) throw new InvalidDataException("内置套装编号需要 1 或 2。");
+            if (set is < 1 or > MaterialCategories.BUILTIN_SET_COUNT) throw new InvalidDataException(L.T("内置套装编号需要 1 或 2。"));
             switch (category)
             {
                 case MaterialCategories.NOTES: Notes = set; break;
                 case MaterialCategories.HIT_FX: HitFx = set; break;
                 case MaterialCategories.AUDIO: break;
-                default: throw new InvalidDataException(category + " 没有可选的内置套装。");
+                default: throw new InvalidDataException(L.T("{0} 没有可选的内置套装。", category));
             }
         }
 
@@ -181,7 +182,7 @@ namespace OpenSekai.MaterialPacks
             MaterialCategories.BACKGROUND => Background,
             MaterialCategories.HUD => Hud,
             MaterialCategories.RESULT_FX => ResultFx,
-            _ => throw new InvalidDataException("未知资源类别 " + category)
+            _ => throw new InvalidDataException(L.T("未知资源类别 {0}", category))
         };
 
         public void Set(string category, MaterialGroupSelection selection)
@@ -198,7 +199,7 @@ namespace OpenSekai.MaterialPacks
                 case MaterialCategories.BACKGROUND: Background = selection; break;
                 case MaterialCategories.HUD: Hud = selection; break;
                 case MaterialCategories.RESULT_FX: ResultFx = selection; break;
-                default: throw new InvalidDataException("未知资源类别 " + category);
+                default: throw new InvalidDataException(L.T("未知资源类别 {0}", category));
             }
         }
 
@@ -251,34 +252,34 @@ namespace OpenSekai.MaterialPacks
         {
             var preset = pack?.Preset;
             if (preset == null) return;
-            if (string.IsNullOrWhiteSpace(preset.Name) || preset.Categories == null) throw Error("需要预设名称与类别。");
+            if (string.IsNullOrWhiteSpace(preset.Name) || preset.Categories == null) throw Error(L.T("需要预设名称与类别。"));
             var groups = pack.Groups.ToDictionary(g => g.Id, StringComparer.Ordinal);
             foreach (var item in preset.Categories)
             {
                 string category = item.Key;
                 var value = item.Value;
-                if (!MaterialCategories.IsKnown(category)) throw Error("未知类别 " + category);
-                if (value?.Groups == null) throw Error(category + " 的预设无效");
+                if (!MaterialCategories.IsKnown(category)) throw Error(L.T("未知类别 {0}", category));
+                if (value?.Groups == null) throw Error(L.T("{0} 的预设无效", category));
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 foreach (string id in value.Groups)
                 {
-                    if (id == null || !seen.Add(id)) throw Error(category + " 的组重复或为空");
+                    if (id == null || !seen.Add(id)) throw Error(L.T("{0} 的组重复或为空", category));
                     if (!groups.TryGetValue(id, out var group) || group.Category != category)
-                        throw Error(category + " 引用了不属于本包该类别的组 " + id);
+                        throw Error(L.T("{0} 引用了不属于本包该类别的组 {1}", category, id));
                 }
-                if (value.Overrides == null) throw Error("需要逐槽选择对象", ".categories." + category + ".overrides");
+                if (value.Overrides == null) throw Error(L.T("需要逐槽选择对象"), ".categories." + category + ".overrides");
                 foreach (var slot in value.Overrides)
                 {
                     string path = ".categories." + category + ".overrides['" + slot.Key + "']";
                     if (category != MaterialCategories.AUDIO || !MaterialPackAudio.HasSlot(slot.Key))
-                        throw Error("未知音效槽位", path);
+                        throw Error(L.T("未知音效槽位"), path);
                     if (slot.Value != null && (!groups.TryGetValue(slot.Value, out var source)
                         || source.Category != category || !source.Provides(slot.Key)))
-                        throw Error("本包需要提供此槽位的音效组：" + slot.Value, path);
+                        throw Error(L.T("本包需要提供此槽位的音效组：{0}", slot.Value), path);
                 }
                 if (value.BuiltinSet.HasValue && (!MaterialCategories.HasBuiltinSets(category)
                     || value.BuiltinSet is < 1 or > MaterialCategories.BUILTIN_SET_COUNT))
-                    throw Error(category + " 的 builtinSet 不适用于此类别");
+                    throw Error(L.T("{0} 的 builtinSet 不适用于此类别", category));
             }
         }
 
@@ -292,7 +293,7 @@ namespace OpenSekai.MaterialPacks
         public static MaterialPackConfiguration Build(InstalledMaterialPack pack, MaterialBuiltinSelection builtin = null,
             IReadOnlyDictionary<string, string> chosen = null)
         {
-            if (pack?.Preset == null) throw new InvalidDataException("此资源包没有随包预设。");
+            if (pack?.Preset == null) throw new InvalidDataException(L.T("此资源包没有随包预设。"));
             Validate(pack);
             var configuration = new MaterialPackConfiguration { Builtin = builtin?.Copy() ?? new MaterialBuiltinSelection() };
             foreach (var item in pack.Preset.Categories)
@@ -360,6 +361,7 @@ namespace OpenSekai.MaterialPacks
         }
 
         private static InvalidDataException Error(string message, string path = "") =>
-            new($"pack.json extensions['{MaterialPackManifest.PRESET_EXTENSION}']{path}：{message}");
+            // L10N: Where in pack.json the error is, then {2}, what is wrong there.
+            new(L.T("pack.json extensions['{0}']{1}：{2}", MaterialPackManifest.PRESET_EXTENSION, path, message));
     }
 }

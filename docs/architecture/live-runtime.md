@@ -77,9 +77,15 @@ public static float ComputeInputMusicTime(double frameMusicTime, double frameGam
 曲库流程下 `ShowPauseDialog` 走 `LivePauseOverlay`（代码构建的 `ScreenSpaceOverlay` 画布），
 提供继续 / 重开 / 退出到曲库。退出即「中途退出」结算。
 
-失焦（下拉通知栏、来电浮层、分屏切到另一侧）时：工程开着 Run In Background，打歌以外的界面照常动画；
-`SoloLiveController` 在世期间（编辑器里除外）把 `Application.runInBackground` 关掉，局内随失焦停下并弹暂停框，
-销毁时再打开。真正切到后台时，所有界面都会照常暂停。
+失焦（下拉通知栏、来电浮层、分屏切到另一侧）时：工程开着 Run In Background，所有界面（局内也一样）照常运行，
+局内由 `SoloLiveController` 自己停（编辑器里除外）：开打后失焦就弹暂停框（不许暂停的段位判失败）；
+加载时失焦，准备好音乐后就停在开场前等焦点回来；歌曲信息页上失焦，开打的第一帧就暂停。
+真正切到后台时，所有界面都会照常暂停。
+
+不要在运行时把 `Application.runInBackground` 改成 false。Android 上，Unity 在这一刻如果窗口没有焦点，
+会走 Activity `onPause` 用的那条完整暂停路径（`UnityPlayer.setupUnityToBePaused`）。真机上收起通知栏、
+焦点回来以后，游戏也没有再跑一帧，就卡在曲库的加载页上（2026-12 的「加载时失焦卡死」）。Java 侧拿焦点状态的
+时机比 C# 的 `Application.isFocused` 早，C# 这边判断不出这个时间差，所以靠先查焦点再改也避不开。
 
 ### 舞台位置与大小
 

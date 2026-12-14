@@ -68,6 +68,12 @@ namespace Sekai
 		/// </summary>
 		public string UiThemeId { get; set; }
 
+		/// <summary>
+		/// The interface language picked in settings, a code from <c>OpenSekai.Shared.Localization.Languages</c>;
+		/// null follows the system's language.
+		/// </summary>
+		public string LanguageId { get; set; }
+
 		/// <summary>False holds a moving stage on one frame.</summary>
 		public bool LiveBackgroundMotion { get; set; } = true;
 
@@ -193,6 +199,12 @@ namespace Sekai
 		public bool UseSubtractiveScore { get; set; }
 
 		public bool UseVibration { get; set; }
+
+		/// <summary>
+		/// The on-screen pause button pauses only on a second tap soon after the first, so a finger that brushes
+		/// it does not stop the song. The back key and the system taking the screen still pause at once.
+		/// </summary>
+		public bool DoubleTapToPause { get; set; }
 
 		public bool UseAllPerfectEffect { get; set; }
 

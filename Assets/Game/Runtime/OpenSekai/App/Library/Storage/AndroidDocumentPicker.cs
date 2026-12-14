@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.Scripting;
 
@@ -86,7 +87,7 @@ namespace OpenSekai.App.Library
             Action<DocumentPickStage> onStage = null, CancellationToken cancel = default)
         {
             cancel.ThrowIfCancellationRequested();
-            if (_active != null) throw new InvalidOperationException("已有文件选择操作正在进行。");
+            if (_active != null) throw new InvalidOperationException(L.T("已有文件选择操作正在进行。"));
             var receiver = new GameObject("OpenSekaiDocumentPicker-" + Guid.NewGuid().ToString("N"));
             DontDestroyOnLoad(receiver);
             AndroidDocumentPicker picker = _active = receiver.AddComponent<AndroidDocumentPicker>();
@@ -146,7 +147,7 @@ namespace OpenSekai.App.Library
             else if (message.StartsWith("success:", StringComparison.Ordinal) && message.Length > 8)
                 _result.TrySetResult(message.Substring(8));
             else if (message == "unavailable")
-                _result.TrySetException(new DocumentPickerUnavailableException("没有可用的系统文件选择器，请在系统设置中启用“文件”应用"));
+                _result.TrySetException(new DocumentPickerUnavailableException(L.T("没有可用的系统文件选择器，请在系统设置中启用「文件」应用。")));
             else _result.TrySetException(new IOException(message.StartsWith("error:", StringComparison.Ordinal)
                 ? message.Substring(6) : message));
         }
@@ -208,7 +209,7 @@ namespace OpenSekai.App.Library
             if (_received)
             {
                 if (now - _receivedAt < COPY_DEADLINE_SECONDS) return;
-                GiveUp("[Documents] The copy ran past its deadline; the pick failed.", new IOException("复制文件超时，请重试。"));
+                GiveUp("[Documents] The copy ran past its deadline; the pick failed.", new IOException(L.T("复制文件超时，请重试。")));
                 return;
             }
 
@@ -216,7 +217,7 @@ namespace OpenSekai.App.Library
             {
                 // The game never lost the screen: the system was asked for the picker and did not bring it.
                 if (now - _launchedAt < LAUNCH_DEADLINE_SECONDS) return;
-                GiveUp("[Documents] The file picker never opened.", new DocumentPickerUnavailableException("系统文件选择器没有打开，请重试"));
+                GiveUp("[Documents] The file picker never opened.", new DocumentPickerUnavailableException(L.T("系统文件选择器没有打开，请重试。")));
                 return;
             }
 

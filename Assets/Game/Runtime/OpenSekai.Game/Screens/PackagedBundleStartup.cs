@@ -1,5 +1,6 @@
 using System;
 using Cysharp.Threading.Tasks;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace Sekai
@@ -44,8 +45,8 @@ namespace Sekai
 			var previous = GUI.matrix;
 			GUI.matrix = Matrix4x4.TRS(new Vector3(Screen.width / 2f, Screen.height / 2f), Quaternion.identity,
 				new Vector3(scale, scale, 1f));
-			GUI.Box(new Rect(-190, -56, 380, 112), "游戏资源加载失败");
-			if (GUI.Button(new Rect(-70, -4, 140, 44), "重新加载")) _retry = true;
+			GUI.Box(new Rect(-190, -56, 380, 112), L.T("游戏资源加载失败"));
+			if (GUI.Button(new Rect(-70, -4, 140, 44), L.T("重新加载"))) _retry = true;
 			GUI.matrix = previous;
 		}
 	}

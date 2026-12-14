@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -24,12 +25,13 @@ namespace OpenSekai.App.UI
         /// <summary>Seconds from dropping in to gone.</summary>
         internal const float LENGTH = 4.6f;
 
-        private const string NEXT = "到成就页点击解锁";
+        private static string Next => L.T("到成就页点击解锁");
         private const float EXIT = 0.4f;
         private const float HEIGHT = 132f;
         private const float MEDAL = 92f;
         private const float MEDAL_STEP = 40f;
         private const int MAX_MEDALS = 3;
+        private const int TITLE_NAMES = 2;
         private const float PAD = 24f;
         private const float MIN_WIDTH = 620f;
         private const float MAX_WIDTH = 980f;
@@ -110,7 +112,7 @@ namespace OpenSekai.App.UI
             }
 
             yield return null;
-            _eyebrow = LibraryWidgets.Label("UnlockEyebrow", _card, "成就可解锁  ·  ACHIEVEMENT READY", 17f, gold, FontStyles.Bold);
+            _eyebrow = LibraryWidgets.Label("UnlockEyebrow", _card, L.T("成就可解锁  ·  ACHIEVEMENT READY"), 17f, gold, FontStyles.Bold);
             LibraryUi.SetLetterSpacing(_eyebrow, 2f);
             _title = PackWidgets.UserLabel("UnlockTitle", _card, string.Empty, 30f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             _line = LibraryWidgets.Label("UnlockLine", _card, string.Empty, 18f, LibraryTheme.Colors.TextSecondary);
@@ -140,29 +142,32 @@ namespace OpenSekai.App.UI
                 if (used) _medals[i].Bind(AchievementCopy.For(ids[i]), AchievementState.Claimable, 1f);
             }
 
+            // The card grows with its text, within a band that keeps it clear of the page's corners.
+            float textLeft = PAD + MEDAL + (shown - 1) * MEDAL_STEP + 22f;
+            RectTransform parent = (RectTransform)_card.parent;
+            float limit = parent.rect.width > 0f ? Mathf.Min(MAX_WIDTH, parent.rect.width - 96f) : MAX_WIDTH;
+            // Beside the page's own heading it keeps to the right part of the screen.
+            if (_x != 0f && parent.rect.width > 0f) limit = Mathf.Max(MIN_WIDTH, Mathf.Min(limit, parent.rect.width * 0.42f));
+
             AchievementLook first = AchievementCopy.For(ids[0]);
             _glow.color = HomeTheme.Colors.WithAlpha(first.Tint, 70);
             if (_count == 1)
             {
                 _title.text = first.Title;
-                _line.text = first.Goal + "  ·  " + (context ?? NEXT);
+                _line.text = first.Goal + "  ·  " + (context ?? Next);
             }
             else
             {
-                var names = new List<string>();
-                for (int i = 0; i < ids.Count; i++) names.Add(AchievementCopy.For(ids[i]).Title);
-                _title.text = string.Join("、", names);
-                _line.text = "同时达成 " + _count + " 项成就  ·  " + (context ?? NEXT);
+                // Each name in its own quotes: titles carry their own dots and numbers (FULL COMBO Ace · 1),
+                // which a plain comma list runs together. Two names when they fit, else one; "+N" for the rest
+                // stays visible, and the line below gives the count.
+                _title.text = TitleOf(ids, TITLE_NAMES);
+                if (textLeft + Mathf.Ceil(_title.GetPreferredValues(_title.text).x) + PAD + 18f > limit) _title.text = TitleOf(ids, 1);
+                _line.text = L.N("同时达成 {0} 项成就", "同时达成 {0} 项成就", _count) + "  ·  " + (context ?? Next);
             }
 
-            // The card grows with its text, within a band that keeps it clear of the page's corners.
-            float textLeft = PAD + MEDAL + (shown - 1) * MEDAL_STEP + 22f;
             float textWidth = Mathf.Max(Mathf.Ceil(_title.GetPreferredValues(_title.text).x), Mathf.Ceil(_line.GetPreferredValues(_line.text).x),
                 Mathf.Ceil(_eyebrow.GetPreferredValues(_eyebrow.text).x));
-            RectTransform parent = (RectTransform)_card.parent;
-            float limit = parent.rect.width > 0f ? Mathf.Min(MAX_WIDTH, parent.rect.width - 96f) : MAX_WIDTH;
-            // Beside the page's own heading it keeps to the right part of the screen.
-            if (_x != 0f && parent.rect.width > 0f) limit = Mathf.Max(MIN_WIDTH, Mathf.Min(limit, parent.rect.width * 0.42f));
             float width = Mathf.Clamp(textLeft + textWidth + PAD + 18f, MIN_WIDTH, limit);
             _card.sizeDelta = new Vector2(width, HEIGHT);
             LibraryWidgets.TopStrip(_eyebrow.rectTransform, textLeft, PAD + 8f, 22f, 24f);
@@ -171,6 +176,14 @@ namespace OpenSekai.App.UI
             _title.overflowMode = TextOverflowModes.Ellipsis;
             _line.overflowMode = TextOverflowModes.Ellipsis;
             return true;
+        }
+
+        /// <summary>The first <paramref name="names"/> titles of <paramref name="ids"/> in quotes, then "+N" for the rest.</summary>
+        private static string TitleOf(IReadOnlyList<string> ids, int names)
+        {
+            var titles = new List<string>();
+            for (int i = 0; i < ids.Count && i < names; i++) titles.Add(AchievementCopy.For(ids[i]).Title);
+            return UiText.QuotedList(titles) + (ids.Count > names ? " +" + (ids.Count - names) : string.Empty);
         }
 
         /// <summary>Runs the card from <paramref name="from"/> seconds in to its end; <paramref name="sound"/> plays the achievement cue first.</summary>

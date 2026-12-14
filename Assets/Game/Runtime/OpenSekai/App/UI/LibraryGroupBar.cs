@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -17,7 +18,6 @@ namespace OpenSekai.App.UI
 
         private const float CHIP_SPACING = 8f;
         private const float CHIP_PADDING = 20f;
-        private const string ALL_LABEL = "全部";
 
         private readonly List<Chip> _chips = new List<Chip>();
         private RectTransform _content;
@@ -70,7 +70,7 @@ namespace OpenSekai.App.UI
 
                 chip.Group = i == 0 ? null : groups[i - 1].Name;
                 bool current = string.Equals(chip.Group, selected, StringComparison.Ordinal);
-                string name = i == 0 ? ALL_LABEL : groups[i - 1].Name;
+                string name = i == 0 ? L.T("全部") : LibraryModel.GroupName(groups[i - 1].Name);
                 int size = i == 0 ? allCount : groups[i - 1].Count;
                 chip.Label.text = name;
                 chip.Count.text = size.ToString();

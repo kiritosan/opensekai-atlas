@@ -5,6 +5,7 @@ using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -83,16 +84,16 @@ namespace OpenSekai.App.UI
             _root = LibraryUi.CreateRect("DanPage", parent);
             LibraryUi.Stretch(_root);
 
-            RectTransform bar = ServerWidgets.TopBar(_root, "段位", screen.Back, screen.OpenSettings, out _, out _subtitle, out float rightInset);
-            _subtitle.text = "连续挑战多首曲目，生命值延续到最后一首。首次通过可取得段位牌";
+            RectTransform bar = ServerWidgets.TopBar(_root, L.T("段位"), screen.Back, screen.OpenSettings, out _, out _subtitle, out float rightInset);
+            _subtitle.text = L.T("连续挑战多首曲目，生命值延续到最后一首。首次通过可取得段位牌");
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             const float BUTTON_WIDTH = 212f;
-            Button paste = ServerWidgets.LabelledButton(bar, "Paste", "粘贴段位", LibraryIcon.Download, () => screen.OpenPaste(), BUTTON_WIDTH, height,
+            Button paste = ServerWidgets.LabelledButton(bar, "Paste", L.T("粘贴段位"), LibraryIcon.Download, () => screen.OpenPaste(), BUTTON_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Open);
             LibraryWidgets.Outline((Image)paste.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)paste.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f),
                 new Vector2(BUTTON_WIDTH, height));
-            Button create = ServerWidgets.LabelledButton(bar, "Create", "新建段位", LibraryIcon.Add, screen.OpenCreate, BUTTON_WIDTH, height,
+            Button create = ServerWidgets.LabelledButton(bar, "Create", L.T("新建段位"), LibraryIcon.Add, screen.OpenCreate, BUTTON_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.Open);
             LibraryWidgets.Place((RectTransform)create.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 new Vector2(-(rightInset + BUTTON_WIDTH + 16f), 0f), new Vector2(BUTTON_WIDTH, height));
@@ -113,7 +114,7 @@ namespace OpenSekai.App.UI
             _leftGroup = left.gameObject.AddComponent<CanvasGroup>();
             _leftCard = left;
             RectTransform listCard = Card(left, "ListCard");
-            TextMeshProUGUI listTitle = LibraryWidgets.Label("Title", listCard, "我的段位", 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            TextMeshProUGUI listTitle = LibraryWidgets.Label("Title", listCard, L.T("我的段位"), 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(listTitle.rectTransform, PAD, PAD, 26f, 40f);
             _listCount = LibraryWidgets.Label("Count", listCard, string.Empty, 18f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Right);
@@ -121,7 +122,7 @@ namespace OpenSekai.App.UI
             RectTransform listArea = LibraryUi.CreateRect("ListArea", listCard);
             LibraryWidgets.Inset(listArea, 16f, 16f, 16f, 84f);
             _listContent = PackWidgets.Scroll(listArea, out _);
-            _listEmpty = PackWidgets.Paragraph(listArea, "Empty", "还没有段位。\n新建一套，或粘贴好友分享的段位文本。", 20f, LibraryTheme.Colors.TextMuted);
+            _listEmpty = PackWidgets.Paragraph(listArea, "Empty", L.T("还没有段位。\n新建一套，或粘贴好友分享的段位文本。"), 20f, LibraryTheme.Colors.TextMuted);
             _listEmpty.alignment = TextAlignmentOptions.Center;
             LibraryWidgets.Inset(_listEmpty.rectTransform, 24f, 0f, 24f, 120f);
 
@@ -138,11 +139,11 @@ namespace OpenSekai.App.UI
             _plate = new MedalPlate(_detail, "Plate", new Vector2(520f, 112f), glow: true);
             LibraryWidgets.Place(_plate.Root, topLeft, topLeft, new Vector2(PAD, -PAD), _plate.Root.sizeDelta);
             float statsLeft = PAD + 520f + 40f;
-            _statusTag = PackWidgets.Tag(_detail, "尚未挑战", LibraryTheme.Colors.TextMuted, out _, 34f);
+            _statusTag = PackWidgets.Tag(_detail, L.T("尚未挑战"), LibraryTheme.Colors.TextMuted, out _, 34f);
             LibraryWidgets.Place(_statusTag, topLeft, topLeft, new Vector2(statsLeft, -PAD), _statusTag.sizeDelta);
-            _wornTag = PackWidgets.Tag(_detail, "佩戴中", HomeTheme.Colors.Violet, out _, 34f, true);
+            _wornTag = PackWidgets.Tag(_detail, L.T("佩戴中"), HomeTheme.Colors.Violet, out _, 34f, true);
             LibraryWidgets.Place(_wornTag, topLeft, topLeft, new Vector2(statsLeft, -PAD), _wornTag.sizeDelta);
-            string[] captions = { "曲目数", "初始生命值", "挑战次数" };
+            string[] captions = { L.T("曲目数"), L.T("初始生命值"), L.T("挑战次数") };
             for (int i = 0; i < 3; i++)
             {
                 RectTransform stat = LibraryUi.CreateRect("Stat" + i, _detail);
@@ -164,27 +165,27 @@ namespace OpenSekai.App.UI
             RectTransform scrollArea = LibraryUi.CreateRect("Scroll", _detail);
             LibraryWidgets.Inset(scrollArea, PAD - 8f, FOOTER, PAD - 8f, PAD + 178f);
             _scrollContent = PackWidgets.Scroll(scrollArea, out _scroll);
-            _songsCaption = DanWidgets.Caption(_scrollContent, "曲目顺序", 8f, 0f);
-            _damageCaption = DanWidgets.Caption(_scrollContent, "每个判定扣除的生命值", 8f, 0f);
+            _songsCaption = DanWidgets.Caption(_scrollContent, L.T("曲目顺序"), 8f, 0f);
+            _damageCaption = DanWidgets.Caption(_scrollContent, L.T("每个判定扣除的生命值"), 8f, 0f);
             _damage = new DanJudgeTable(_scrollContent, "Damage", 28f);
-            _attemptsCaption = DanWidgets.Caption(_scrollContent, "最近挑战", 8f, 0f);
-            _attemptsEmpty = LibraryWidgets.Label("AttemptsEmpty", _scrollContent, "还没有挑战记录", 18f, LibraryTheme.Colors.TextMuted);
+            _attemptsCaption = DanWidgets.Caption(_scrollContent, L.T("最近挑战"), 8f, 0f);
+            _attemptsEmpty = LibraryWidgets.Label("AttemptsEmpty", _scrollContent, L.T("还没有挑战记录"), 18f, LibraryTheme.Colors.TextMuted);
 
             yield return null;
             Image footerLine = LibraryUi.CreateImage("FooterLine", _detail, LibraryTheme.Colors.Hairline);
             footerLine.raycastTarget = false;
             LibraryWidgets.BottomStrip(footerLine.rectTransform, PAD, PAD, FOOTER - 8f, 1f);
             float buttonHeight = LibraryTheme.Layout.PRIMARY_BUTTON_HEIGHT - 4f;
-            _start = ServerWidgets.LabelledButton(_detail, "Start", "开始挑战", LibraryIcon.Play, screen.StartSelected, 300f, buttonHeight,
+            _start = ServerWidgets.LabelledButton(_detail, "Start", L.T("开始挑战"), LibraryIcon.Play, screen.StartSelected, 300f, buttonHeight,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None, 24f);
             LibraryWidgets.Place((RectTransform)_start.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-PAD, 18f),
                 new Vector2(300f, buttonHeight));
             float small = 64f;
-            FooterButton("Copy", "复制分享", LibraryIcon.Export, screen.CopyShare, 0, small);
-            FooterButton("Edit", "编辑", LibraryIcon.Settings, screen.OpenEdit, 1, small);
-            _equip = FooterButton("Equip", "佩戴", LibraryIcon.Tag, screen.ToggleEquip, 2, small);
-            Button delete = FooterButton("Delete", "删除", LibraryIcon.Trash, screen.RequestDelete, 3, small);
-            ServerWidgets.SetLabelledButton(delete, "删除", LibraryIcon.Trash, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
+            FooterButton("Copy", L.T("复制分享"), LibraryIcon.Export, screen.CopyShare, 0, small);
+            FooterButton("Edit", L.T("编辑"), LibraryIcon.Settings, screen.OpenEdit, 1, small);
+            _equip = FooterButton("Equip", L.T("佩戴"), LibraryIcon.Tag, screen.ToggleEquip, 2, small);
+            Button delete = FooterButton("Delete", L.T("删除"), LibraryIcon.Trash, screen.RequestDelete, 3, small);
+            ServerWidgets.SetLabelledButton(delete, L.T("删除"), LibraryIcon.Trash, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
 
             yield return null;
             // ---------------------------------------------------------------- no course yet
@@ -192,18 +193,18 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_welcome);
             _welcomePlate = new MedalPlate(_welcome, "Plate", new Vector2(560f, 116f), glow: true);
             LibraryWidgets.Place(_welcomePlate.Root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), _welcomePlate.Root.sizeDelta);
-            _welcomePlate.SetLook(new MedalLook("你的第一块段位牌", "star", null, DanStyles.ParseColor("#B692FF"), 0, null, true));
+            _welcomePlate.SetLook(new MedalLook(L.T("你的第一块段位牌"), "star", null, DanStyles.ParseColor("#B692FF"), 0, null, true));
             _welcomeText = PackWidgets.Paragraph(_welcome, "Text",
-                "一套段位由多首曲目组成。按顺序演奏，生命值在曲目之间延续，完成最后一首时生命值大于 0 即为通过。\n"
-                + "选择各首曲目的谱面，设定初始生命值与扣减规则，再设计通过后取得的段位牌。",
+                L.T("一套段位由多首曲目组成。按顺序演奏，生命值在曲目之间延续，完成最后一首时生命值大于 0 即为通过。") + "\n"
+                + L.T("选择各首曲目的谱面，设定初始生命值与扣减规则，再设计通过后取得的段位牌。"),
                 21f, LibraryTheme.Colors.TextSecondary);
             _welcomeText.alignment = TextAlignmentOptions.Top;
             LibraryWidgets.Place(_welcomeText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(0f, 50f), new Vector2(820f, 160f));
-            Button welcomeCreate = ServerWidgets.LabelledButton(_welcome, "Create", "新建段位", LibraryIcon.Add, screen.OpenCreate, 260f, 84f,
+            Button welcomeCreate = ServerWidgets.LabelledButton(_welcome, "Create", L.T("新建段位"), LibraryIcon.Add, screen.OpenCreate, 260f, 84f,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.Open, 22f);
             LibraryWidgets.Place((RectTransform)welcomeCreate.transform, new Vector2(0.5f, 0.5f), new Vector2(1f, 1f), new Vector2(-10f, -140f),
                 new Vector2(260f, 84f));
-            Button welcomePaste = ServerWidgets.LabelledButton(_welcome, "Paste", "粘贴段位", LibraryIcon.Download, () => screen.OpenPaste(), 260f, 84f,
+            Button welcomePaste = ServerWidgets.LabelledButton(_welcome, "Paste", L.T("粘贴段位"), LibraryIcon.Download, () => screen.OpenPaste(), 260f, 84f,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Open, 22f);
             LibraryWidgets.Outline((Image)welcomePaste.targetGraphic, 42f);
             LibraryWidgets.Place((RectTransform)welcomePaste.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(10f, -140f),
@@ -293,7 +294,8 @@ namespace OpenSekai.App.UI
                 if (record.Earned) earned++;
             }
 
-            _listCount.text = records.Count == 0 ? string.Empty : records.Count + " 套  ·  已通过 " + earned + " 套";
+            _listCount.text = records.Count == 0 ? string.Empty
+                : L.N("{0} 套", "{0} 套", records.Count) + "  ·  " + L.N("已通过 {0} 套", "已通过 {0} 套", earned);
             while (_rows.Count < records.Count) AddRow();
 
             for (int i = 0; i < _rows.Count; i++)
@@ -312,7 +314,7 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                _listEmpty.text = "还没有段位。\n新建一套，或粘贴好友分享的段位文本。";
+                _listEmpty.text = L.T("还没有段位。\n新建一套，或粘贴好友分享的段位文本。");
             }
         }
 
@@ -376,7 +378,7 @@ namespace OpenSekai.App.UI
 
             yield return null;
             float statsLeft = PAD + 520f + 40f;
-            string status = record.Earned ? "已通过" : record.Attempts.Count > 0 ? "未通过" : "尚未挑战";
+            string status = record.Earned ? L.T("已通过") : record.Attempts.Count > 0 ? L.T("未通过") : L.T("尚未挑战");
             PackWidgets.SetTag(_statusTag, status, record.Earned ? DanCopy.Pass : record.Attempts.Count > 0 ? LibraryTheme.Colors.TextSecondary
                 : LibraryTheme.Colors.TextMuted);
             _wornTag.gameObject.SetActive(record.Equipped);
@@ -385,12 +387,15 @@ namespace OpenSekai.App.UI
             _statValues[1].text = DanCopy.Number(definition.InitialLife);
             _statValues[2].text = record.Attempts.Count.ToString(CultureInfo.InvariantCulture);
             _best.text = record.Earned
-                ? "通过 " + record.Passes + " 次  ·  " + DanCopy.BEST_REMAINING_LIFE + " " + DanCopy.Number(record.BestLife) + " / " + DanCopy.Number(definition.InitialLife)
-                : record.Attempts.Count > 0 ? "最远完成 " + record.FurthestCleared + " / " + definition.Songs.Count + " 首" : "开打前检查所有曲目是否就绪";
+                ? L.N("通过 {0} 次", "通过 {0} 次", record.Passes) + "  ·  " + DanCopy.BestRemainingLife + " " + DanCopy.Number(record.BestLife)
+                    + " / " + DanCopy.Number(definition.InitialLife)
+                : record.Attempts.Count > 0
+                    ? L.N("最远完成 {1} / {0} 首", "最远完成 {1} / {0} 首", definition.Songs.Count, record.FurthestCleared)
+                    : L.T("开打前检查所有曲目是否就绪");
             yield return null;
 
             float top = 0f;
-            _songsCaption.text = "曲目顺序  ·  " + DanCopy.Rules(definition);
+            _songsCaption.text = L.T("曲目顺序") + "  ·  " + DanCopy.Rules(definition);
             _songsCaption.rectTransform.anchoredPosition = new Vector2(_songsCaption.rectTransform.anchoredPosition.x, -top);
             top += 34f;
             IReadOnlyList<DanSongInfo> songs;
@@ -408,7 +413,7 @@ namespace OpenSekai.App.UI
                 string best = BestScore(record, i);
                 _songLines[i].Bind(i + 1, info.Title, meta, info.Availability,
                     info.Installed ? DanCopy.Life : LibraryTheme.Colors.TextMuted, HomeTheme.Colors.WithAlpha(tint, 46),
-                    best != null ? "<size=60%><color=#9AA6B5>最高 </color></size>" + best : null, info.ManualDownloadPage);
+                    best != null ? "<size=60%><color=#9AA6B5>" + L.T("最高") + " </color></size>" + best : null, info.ManualDownloadPage);
                 _songLines[i].Root.anchoredPosition = new Vector2(0f, -top);
                 top += LINE_HEIGHT + GAP;
                 yield return null;
@@ -434,7 +439,7 @@ namespace OpenSekai.App.UI
                 Color32 color = DanCopy.OutcomeColor(attempt.Outcome);
                 _attemptLines[i].Bind(record.Attempts.Count - i, DanCopy.Attempt(attempt, definition), DanCopy.When(attempt.StartedUtc),
                     DanCopy.Outcome(attempt.Outcome), color, HomeTheme.Colors.Chip,
-                    DanCopy.Number(attempt.RemainingLife(definition)) + "<size=60%><color=#9AA6B5> 生命值</color></size>");
+                    DanCopy.Number(attempt.RemainingLife(definition)) + "<size=60%><color=#9AA6B5> " + L.T("生命值") + "</color></size>");
                 _attemptLines[i].Root.anchoredPosition = new Vector2(0f, -top);
                 top += ATTEMPT_HEIGHT + GAP;
                 yield return null;
@@ -445,9 +450,9 @@ namespace OpenSekai.App.UI
             if (shown == 0) top += 34f;
             _scrollContent.sizeDelta = new Vector2(0f, top + 12f);
 
-            ServerWidgets.SetLabelledButton(_start, record.Attempts.Count > 0 ? "再次挑战" : "开始挑战", LibraryIcon.Play,
+            ServerWidgets.SetLabelledButton(_start, record.Attempts.Count > 0 ? L.T("再次挑战") : L.T("开始挑战"), LibraryIcon.Play,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent);
-            ServerWidgets.SetLabelledButton(_equip, record.Equipped ? "卸下" : "佩戴", record.Equipped ? LibraryIcon.Close : LibraryIcon.Tag,
+            ServerWidgets.SetLabelledButton(_equip, record.Equipped ? L.T("卸下") : L.T("佩戴"), record.Equipped ? LibraryIcon.Close : LibraryIcon.Tag,
                 LibraryTheme.Colors.Control, record.Earned ? LibraryTheme.Colors.TextPrimary : LibraryTheme.Colors.TextMuted);
         }
 
@@ -533,7 +538,7 @@ namespace OpenSekai.App.UI
                 _status = LibraryWidgets.Label("Status", Root, string.Empty, 16f, LibraryTheme.Colors.TextMuted);
                 LibraryWidgets.Inset(_status.rectTransform, 312f, 16f, 20f, ROW_HEIGHT * 0.5f + 6f);
                 _status.alignment = TextAlignmentOptions.TopLeft;
-                _worn = PackWidgets.Tag(Root, "佩戴中", HomeTheme.Colors.Violet, out float width, 28f, true);
+                _worn = PackWidgets.Tag(Root, L.T("佩戴中"), HomeTheme.Colors.Violet, out float width, 28f, true);
                 LibraryWidgets.Place(_worn, Vector2.one, Vector2.one, new Vector2(-16f, -14f), new Vector2(width, 28f));
             }
 
