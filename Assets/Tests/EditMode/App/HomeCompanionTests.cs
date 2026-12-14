@@ -18,6 +18,17 @@ namespace OpenSekai.Tests.EditMode
     public sealed class HomeCompanionTests
     {
         [Test]
+        public void CompanionVisibilityDefaultsToOnAndRoundTripsSeparatelyFromVoice()
+        {
+            var settings = JsonConvert.DeserializeObject<LiveSettingData>("{}");
+            Assert.IsTrue(settings.CompanionLiveVisible);
+            settings.CompanionLiveVisible = false;
+            var copy = JsonConvert.DeserializeObject<LiveSettingData>(JsonConvert.SerializeObject(settings));
+            Assert.IsFalse(copy.CompanionLiveVisible);
+            Assert.IsTrue(copy.CompanionVoiceEnabled);
+        }
+
+        [Test]
         public void DetailVoicePreviewPreservesBindingsUntilApplied()
         {
             var prefs = new CompanionVoices { Bank = "first" };

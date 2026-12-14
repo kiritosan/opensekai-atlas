@@ -205,11 +205,11 @@ namespace OpenSekai.MaterialPacks
                 if (companion != null)
                 {
                     if (companion is not JObject poses || poses[MaterialHudSlots.COMPANION_IDLE] == null)
-                        throw Error(companion, "陪玩角色需要待机图");
+                        throw Error(companion, "伙伴需要待机图");
                     foreach (var pose in poses.Properties())
                     {
                         if (!MaterialHudSlots.IsCompanion(pose.Name) || result.Sprites.ContainsKey(pose.Name))
-                            throw Error(pose, "未知或重复的陪玩角色槽位");
+                            throw Error(pose, "未知或重复的伙伴槽位");
                         result.Sprites.Add(pose.Name, ParseSprite("hud", pose, images));
                     }
                 }
@@ -236,7 +236,7 @@ namespace OpenSekai.MaterialPacks
                 if (result.Category == "hud" && group["extensions"]?["opensekai.companionModel"] is JToken model)
                 {
                     if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))
-                        throw Error(model, "陪玩模型需要待机图和模型对象");
+                        throw Error(model, "伙伴模型需要待机图和模型对象");
                     Fields(spec, "id", "file", "files", "motions", "voiceGroup", "idleStages");
                     if (spec["file"] != null)
                         idle.CompanionAsset = ParseCompanionAsset(spec, cubismFiles, images);
@@ -263,7 +263,7 @@ namespace OpenSekai.MaterialPacks
                 if (!group.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle) || idle.CompanionVoiceGroup == null) continue;
                 if (!pack.Groups.Any(g => g.Id == idle.CompanionVoiceGroup && g.Category == MaterialCategories.AUDIO
                     && MaterialPackAudio.CompanionSlots.Any(g.Provides)))
-                    throw new InvalidDataException("陪伴角色语音组无效：" + idle.CompanionVoiceGroup);
+                    throw new InvalidDataException("陪伴伙伴语音组无效：" + idle.CompanionVoiceGroup);
             }
         }
 

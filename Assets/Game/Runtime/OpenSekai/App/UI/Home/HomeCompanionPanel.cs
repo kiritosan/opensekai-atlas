@@ -415,7 +415,7 @@ namespace OpenSekai.App.UI
                 _preferences = snapshot.Preferences;
                 Save();
                 bool saved = LiveSettingsStore.Shared.Save(live);
-                Reload(saved ? $"已应用预设 {_number}" : "混搭已应用，陪伴设置未能写入磁盘");
+                Reload(saved ? $"已应用预设 {_number}" : "混搭已应用，伙伴设置未能写入磁盘");
             }
             catch (Exception error) { _status.text = "应用失败 · " + error.Message; }
         }
@@ -473,7 +473,7 @@ namespace OpenSekai.App.UI
                         _performance = new CompanionPerformance();
                         _light = light;
                         pending = null;
-                        _status.text = message + (light ? "  轻量 · 姿态图" : "  高清 · 跟随陪伴设置");
+                        _status.text = message + (light ? "  轻量 · 姿态图" : "  高清 · 跟随伙伴设置");
                         Play(0);
                         return;
                     }

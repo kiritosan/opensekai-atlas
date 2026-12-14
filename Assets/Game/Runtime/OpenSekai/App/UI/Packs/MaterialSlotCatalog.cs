@@ -102,12 +102,12 @@ namespace OpenSekai.App.UI
             ["audio.clear"] = new SlotInfo("通关", "倒数与结算"),
             ["audio.fullCombo"] = new SlotInfo("FULL COMBO", "倒数与结算"),
             ["audio.allPerfect"] = new SlotInfo("ALL PERFECT", "倒数与结算"),
-            [MaterialPackAudio.COMPANION_COMBO] = new SlotInfo("连击语音", "陪玩角色"),
-            [MaterialPackAudio.COMPANION_COMBO_ALT] = new SlotInfo("备用连击语音", "陪玩角色"),
-            [MaterialPackAudio.COMPANION_HELLO] = new SlotInfo("见面语音", "陪玩角色"),
-            [MaterialPackAudio.COMPANION_COACH] = new SlotInfo("训练语音", "陪玩角色"),
-            [MaterialPackAudio.COMPANION_MEMORY] = new SlotInfo("纪念语音", "陪玩角色"),
-            [MaterialPackAudio.COMPANION_BREAK] = new SlotInfo("断连语音", "陪玩角色"),
+            [MaterialPackAudio.COMPANION_COMBO] = new SlotInfo("连击语音", "伙伴"),
+            [MaterialPackAudio.COMPANION_COMBO_ALT] = new SlotInfo("备用连击语音", "伙伴"),
+            [MaterialPackAudio.COMPANION_HELLO] = new SlotInfo("见面语音", "伙伴"),
+            [MaterialPackAudio.COMPANION_COACH] = new SlotInfo("训练语音", "伙伴"),
+            [MaterialPackAudio.COMPANION_MEMORY] = new SlotInfo("纪念语音", "伙伴"),
+            [MaterialPackAudio.COMPANION_BREAK] = new SlotInfo("断连语音", "伙伴"),
         };
 
         private static readonly Dictionary<string, string> _noteHeads = new Dictionary<string, string>(StringComparer.Ordinal)

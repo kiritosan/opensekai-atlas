@@ -32,7 +32,6 @@ namespace OpenSekai.App.UI
             Timing,
             Display,
             Sound,
-            Companion,
             Developer
         }
 
@@ -43,7 +42,7 @@ namespace OpenSekai.App.UI
         private const float COLUMN_GAP = 40f;
         private const float FOOTER_HEIGHT = 44f;
 
-        private static readonly string[] _tabLabels = { "游玩", "判定", "画面", "声音", "陪玩", "开发" };
+        private static readonly string[] _tabLabels = { "游玩", "判定", "画面", "声音", "开发" };
         // The card reopens on the tab the player last used, whichever page it is opened from.
         private static SettingsTab _lastTab;
 
@@ -130,6 +129,7 @@ namespace OpenSekai.App.UI
 
         public void Hide()
         {
+            _companionOptions?.Close();
             if (_tracePanel != null) _tracePanel.SetActive(false);
             _timingHelp?.Close();
             _timingPreviewWanted = false;
@@ -141,8 +141,7 @@ namespace OpenSekai.App.UI
 
         internal SettingsTab CurrentTab => _tab;
 
-        private RectTransform _companionPreviewMarker;
-        private RectTransform _companionPreviewLane;
+        private CompanionOptions _companionOptions;
         private int _refreshLogsFrame = -1;
 
         private void Update()
@@ -187,7 +186,6 @@ namespace OpenSekai.App.UI
                 else _logs.Refresh();
             }
             using (FrameSpans.Measure("settings.rows")) if (_settings != null) _rows.Refresh();
-            if (tab == SettingsTab.Companion) RefreshCompanionPreview();
             float x = 4f + TAB_WIDTH * index;
             _tabMotion.TryCancel();
             if (animate)
@@ -205,6 +203,7 @@ namespace OpenSekai.App.UI
         /// <summary>The Android back key: leaves the trace page first, then closes the panel.</summary>
         internal void Back()
         {
+            if (_companionOptions?.IsOpen == true) { _companionOptions.Close(); return; }
             if (_timingPreview?.IsOpen == true)
             {
                 _timingPreview.Back();
@@ -244,6 +243,7 @@ namespace OpenSekai.App.UI
             _debugToast?.Dispose();
             _timingPreview?.Dispose();
             if (_timingPreviewRoot != null) Destroy(_timingPreviewRoot.gameObject);
+            _companionOptions?.Dispose();
             _timingHelp?.Dispose();
             _modal?.Dispose();
             foreach (var rows in _tabRows) rows?.Dispose();
@@ -269,7 +269,6 @@ namespace OpenSekai.App.UI
                 case SettingsTab.Timing: BuildTimingPage(content); break;
                 case SettingsTab.Display: BuildDisplayPage(content, _overlay); break;
                 case SettingsTab.Sound: BuildSoundPage(content); break;
-                case SettingsTab.Companion: BuildCompanionPage(content); break;
                 case SettingsTab.Developer: BuildDeveloperPage(content, (RectTransform)transform); break;
             }
         }
@@ -538,7 +537,18 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(system, "服务器支持提示",
                 () => _localSettings.ShowServerSupportHints,
                 value => { _localSettings.ShowServerSupportHints = value; SaveLocal(); });
-            SetContentRows(content, 4, 6);
+            float top = LibrarySettingRows.SectionHeight(4) + LibraryTheme.Layout.SECTION_GAP;
+            var companion = _rows.AddSection(content, "伙伴", 1, 0f, RightColumn, top);
+            _rows.AddSwitch(companion, "打歌时显示伙伴", () => _settings.CompanionLiveVisible,
+                value => { _settings.CompanionLiveVisible = value; SaveSettings(); });
+            var button = LibraryWidgets.PillButton("CompanionSettings", content, "伙伴详细设置", () =>
+            {
+                _companionOptions ??= new CompanionOptions(transform, () => { _rows.Refresh(); _onChanged?.Invoke(); });
+                _companionOptions.Open();
+            }, 260f, 52f, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 21f);
+            top += LibrarySettingRows.SectionHeight(1) + 12f;
+            LibraryWidgets.TopStrip((RectTransform)button.transform, 0, RightColumn, top, 52);
+            content.sizeDelta = new Vector2(0, Mathf.Max(top + 60, LibrarySettingRows.SectionHeight(6)));
         }
 
         private void BuildSoundPage(RectTransform content)
@@ -568,107 +578,14 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(music, "响度平均",
                 () => _localSettings.LoudnessNormalization,
                 value => { _localSettings.LoudnessNormalization = value; SaveLocal(); });
-            SetContentRows(content, 4, 1);
-        }
-
-        private static readonly Rect _companionPreviewFrame = new Rect(0f, 0f, 450f, 300f);
-        private static readonly Vector2 _companionPreviewJudge = new Vector2(343f, 81f);
-        private static readonly Vector2 _companionPreviewLaneTop = new Vector2(225f, 260f);
-
-        private void BuildCompanionPage(RectTransform content)
-        {
-            var voice = _rows.AddSection(content, "角色语音", 2, 0f, RightColumn, 0f);
-            _rows.AddSwitch(voice, "播放语音", () => _settings.CompanionVoiceEnabled,
+            var voice = _rows.AddSection(content, "伙伴语音", 2, RightColumn, 0f, LibrarySettingRows.SectionHeight(1) + LibraryTheme.Layout.SECTION_GAP);
+            _rows.AddSwitch(voice, "播放伙伴语音", () => _settings.CompanionVoiceEnabled,
                 value => { _settings.CompanionVoiceEnabled = value; SaveSettings(); });
             _rows.AddStepper(voice, "语音音量", () => _settings.CompanionVoiceVolume,
                 value => { _settings.CompanionVoiceVolume = value; SaveSettings(); },
                 0f, 1f, .1f, "0.0", Percent);
 
-            float layoutTop = LibrarySettingRows.SectionHeight(2) + LibraryTheme.Layout.SECTION_GAP;
-            var layout = _rows.AddSection(content, "角色布局", 4, 0f, RightColumn, layoutTop);
-            _rows.AddStepper(layout, "大小", () => _settings.CompanionScale,
-                value => { _settings.CompanionScale = value; SaveSettings(); RefreshCompanionPreview(); },
-                LiveSettingData.MIN_COMPANION_SCALE, LiveSettingData.MAX_COMPANION_SCALE, .1f, "0.0", Percent);
-            _rows.AddStepper(layout, "左右位置", () => _settings.CompanionPositionX,
-                value => { _settings.CompanionPositionX = value; SaveSettings(); RefreshCompanionPreview(); },
-                0f, 1f, .05f, "0.00", Percent);
-            _rows.AddStepper(layout, "上下位置", () => _settings.CompanionPositionY,
-                value => { _settings.CompanionPositionY = value; SaveSettings(); RefreshCompanionPreview(); },
-                0f, 1f, .05f, "0.00", Percent);
-            _rows.AddSegmented(layout, "显示层级", new[] { "谱面后", "谱面前" }, () => (int)_settings.CompanionLayer,
-                index => { _settings.CompanionLayer = (LiveSettingData.CompanionLayerType)index; SaveSettings(); RefreshCompanionPreview(); },
-                segmentWidth: 112f);
-
-            var preview = _rows.AddSection(content, "布局示意 · 3:2 横屏", 0, RightColumn, 0f, 0f);
-            RectTransform block = preview.AddBlock("CompanionPreview", 350f);
-            Image screen = LibraryWidgets.Panel("Screen", block, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Ground);
-            LibraryWidgets.Place(screen.rectTransform, new Vector2(.5f, .5f), new Vector2(.5f, .5f),
-                Vector2.zero, _companionPreviewFrame.size);
-            LibraryWidgets.Outline(screen, LibraryTheme.Radius.ROW);
-
-            _companionPreviewLane = LibraryUi.CreateRect("PreviewLane", screen.transform);
-            LibraryUi.Stretch(_companionPreviewLane);
-            Vector2 judgeLeft = new Vector2(_companionPreviewFrame.width - _companionPreviewJudge.x, _companionPreviewJudge.y);
-            DrawCompanionPreviewLine(_companionPreviewLane, judgeLeft, _companionPreviewLaneTop);
-            DrawCompanionPreviewLine(_companionPreviewLane, _companionPreviewJudge, _companionPreviewLaneTop);
-            DrawCompanionPreviewLine(_companionPreviewLane, judgeLeft, _companionPreviewJudge);
-            var note = LibraryWidgets.Panel("PreviewNote", _companionPreviewLane, 5f, LibraryTheme.Colors.TextMuted);
-            note.raycastTarget = false;
-            LibraryWidgets.Place(note.rectTransform, Vector2.zero, new Vector2(.5f, .5f),
-                new Vector2(_companionPreviewFrame.center.x, 150f), new Vector2(64f, 12f));
-            Image marker = LibraryWidgets.Panel("CompanionMarker", screen.transform, LibraryTheme.Radius.ROW, LibraryTheme.Colors.ControlActive);
-            _companionPreviewMarker = marker.rectTransform;
-            var label = LibraryWidgets.Label("Label", marker.transform, "角色", 19f, LibraryTheme.Colors.TextPrimary,
-                FontStyles.Bold, TextAlignmentOptions.Center);
-            LibraryUi.Stretch(label.rectTransform);
-            label.raycastTarget = false;
-            label.enableAutoSizing = true;
-            label.fontSizeMin = 9f;
-            label.fontSizeMax = 19f;
-            screen.raycastTarget = true;
-            screen.gameObject.AddComponent<CompanionPreviewDrag>()
-                .Bind(screen.rectTransform, MoveCompanionPreview, SaveSettings);
-            var hint = LibraryWidgets.Label("DragHint", content, "拖动预览框内的角色调整位置", 19f,
-                LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.Center);
-            LibraryWidgets.TopStrip(hint.rectTransform, RightColumn, 0f, 397f, 32f);
-            var display = _rows.AddSection(content, "角色显示 · 下次开局生效", 1, RightColumn, 0f, 431f);
-            _rows.AddSegmented(display, "显示方式", new[] { "随包", "Live2D", "姿态图" },
-                () => (int)_settings.CompanionDisplay,
-                index => { _settings.CompanionDisplay = (LiveSettingData.CompanionDisplayType)index; SaveSettings(); },
-                segmentWidth: 91f);
-            var displayHint = LibraryWidgets.Label("DisplayHint", content, "缺少所选素材时隐藏角色", 18f,
-                LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.Center);
-            float hintTop = 431f + LibrarySettingRows.SectionHeight(1);
-            LibraryWidgets.TopStrip(displayHint.rectTransform, RightColumn, 0f, hintTop, 30f);
-            content.sizeDelta = new Vector2(0f, Mathf.Max(hintTop + 30f, layoutTop + LibrarySettingRows.SectionHeight(4)) + 8f);
-        }
-
-        private void MoveCompanionPreview(Vector2 center)
-        {
-            Vector2 position = LiveCompanionLayout.PositionAt(_companionPreviewFrame, _companionPreviewMarker.sizeDelta, center);
-            _settings.CompanionPositionX = position.x;
-            _settings.CompanionPositionY = position.y;
-            RefreshCompanionPreview();
-            _rows.Refresh();
-        }
-
-        private static void DrawCompanionPreviewLine(RectTransform screen, Vector2 from, Vector2 to)
-        {
-            Image line = LibraryUi.CreateImage("Lane", screen, LibraryTheme.Colors.ControlActive);
-            line.raycastTarget = false;
-            Vector2 delta = to - from;
-            LibraryWidgets.Place(line.rectTransform, Vector2.zero, new Vector2(0f, .5f), from, new Vector2(delta.magnitude, 2f));
-            line.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
-        }
-
-        private void RefreshCompanionPreview()
-        {
-            Rect frame = LiveCompanionLayout.Frame(_companionPreviewFrame, new Vector2(.9f, 1f), _settings);
-            LibraryWidgets.Place(_companionPreviewMarker, Vector2.zero, Vector2.zero, frame.position, frame.size);
-            if (_settings.CompanionLayer == LiveSettingData.CompanionLayerType.InFrontOfLane)
-                _companionPreviewMarker.SetAsLastSibling();
-            else
-                _companionPreviewLane.SetAsLastSibling();
+            SetContentRows(content, 4, 4);
         }
 
         private void BuildDeveloperPage(RectTransform content, RectTransform root)

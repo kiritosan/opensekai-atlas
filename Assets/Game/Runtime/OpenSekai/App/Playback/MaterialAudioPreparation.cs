@@ -147,7 +147,8 @@ namespace OpenSekai.App.Playback
             {
                 foreach (var binding in _hudSprites.Where(b => b.Source != null && MaterialHudSlots.IsLayout(b.Slot)))
                     Hud.BindLayout(binding.Slot, binding.Media);
-                var hudArt = _hudSprites.Where(b => !MaterialHudSlots.IsLayout(b.Slot)).ToArray();
+                var hudArt = _hudSprites.Where(b => !MaterialHudSlots.IsLayout(b.Slot) &&
+                    (settings?.CompanionLiveVisible != false || !MaterialHudSlots.IsCompanion(b.Slot))).ToArray();
                 var companion = hudArt.FirstOrDefault(b => b.Source != null && b.Slot == MaterialHudSlots.COMPANION_IDLE);
                 if (companion != null)
                 {
@@ -162,7 +163,7 @@ namespace OpenSekai.App.Playback
                     if (useModel && model != null)
                     {
                         if (LiveCompanionModel.PackLoader == null)
-                            diagnostics.Add("当前安装包无法加载外置 Live2D 模型。可在陪伴设置手动切换到姿态图。");
+                            diagnostics.Add("当前安装包无法加载外置 Live2D 模型。可在伙伴设置手动切换到姿态图。");
                         else
                         {
                             try
@@ -209,7 +210,9 @@ namespace OpenSekai.App.Playback
                 await PrepareEffectsAsync(_resultSprites, ResultFx, diagnostics, token);
             }
             var cache = new Dictionary<(string hash, int start, int end), AudioClip>();
-            foreach (var file in _bindings.Where(x => x.Source != null).GroupBy(x => x.Path))
+            foreach (var file in _bindings.Where(x => x.Source != null &&
+                (settings?.CompanionLiveVisible != false && settings?.CompanionVoiceEnabled != false ||
+                 !MaterialPackAudio.CompanionSlots.Contains(x.Slot))).GroupBy(x => x.Path))
             {
                 token.ThrowIfCancellationRequested();
                 byte[] bytes;

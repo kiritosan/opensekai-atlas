@@ -94,7 +94,9 @@ namespace Sekai
 			set => _companionLayer = value == CompanionLayerType.InFrontOfLane ? value : CompanionLayerType.BehindLane;
 		}
 
-		public bool CompanionVoiceEnabled { get; set; } = true;
+		public bool CompanionLiveVisible { get; set; } = true;
+
+        public bool CompanionVoiceEnabled { get; set; } = true;
 
 		private CompanionDisplayType _companionDisplay;
 

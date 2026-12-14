@@ -154,7 +154,7 @@ namespace Sekai.Live
             else
             {
                 State = new LiveCompanionState();
-                if (useModel) Debug.LogWarning("[Companion] Live2D 不可用。可在陪伴设置手动切换到姿态图。");
+                if (useModel) Debug.LogWarning("[Companion] Live2D 不可用。可在伙伴设置手动切换到姿态图。");
             }
             Draw(0f);
         }
