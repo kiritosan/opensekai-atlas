@@ -13,6 +13,8 @@ import tempfile
 import wave
 import zipfile
 
+from companion_models import BUDGET, SIDES, describe, inspect_model, png_size, scan, texture_copy, valid_path
+
 POSES = dict(zip("idle celebrate break lowLife clear fullCombo allPerfect failure hello coach memory".split(),
                  "待机 庆祝 断连 担心 通关 全连 完美 失败 问候 指导 纪念".split()))
 VOICES = dict(zip("Combo ComboAlt Break Hello Coach Memory".split(), "鼓励一 鼓励二 安慰 问候 指导 纪念".split()))
@@ -22,12 +24,6 @@ MB = 1024 * 1024
 def require(ok, reason):
     if not ok:
         raise ValueError(reason)
-
-
-def valid_path(name):
-    return (0 < len(name) <= 512 and not re.search(r'[\x00-\x1f\\:"*?<>|]', name)
-            and all(p and not p.endswith((".", " ")) and not re.match(
-                r"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)", p) for p in name.split("/")))
 
 
 EVENTS = "见面 点击 训练 纪念 上部 中部 下部 待机一 待机二 休息提醒 AP FC 积分新高 近全连 通关 失败 连续失败 凌晨 早晨 中午 下午 晚上 深夜".split()
@@ -78,19 +74,21 @@ def build(project, out):
     paths = set()
     total = 0
 
-    def add(name, path, suffix):
+    def add(name, path, suffix, dimensions=None):
         nonlocal total
         source = Path(path).resolve(strict=True)
         require(source != out.resolve() and source.is_file() and source.name.lower().endswith(suffix),
                 f"源文件无效：{source}")
         require(valid_path(name) and name.casefold() not in paths, f"资源路径冲突或无效：{name}")
-        size = source.stat().st_size
+        data = texture_copy(source, dimensions) if dimensions else None
+        size = len(data) if data else source.stat().st_size
         total += size
         require(0 < size <= (24 if suffix == ".moc3" else 8) * MB and total <= 64 * MB,
                 f"文件为空或超过资源包大小限制：{source.name}")
-        data = source.read_bytes()
+        data = data or source.read_bytes()
         if suffix == ".png":
             require(data.startswith(b"\x89PNG\r\n\x1a\n") and data[12:16] == b"IHDR", "需要 PNG 图片")
+            require(max(png_size(data)) <= 2048, f"图片最长边超过 2048：{source.name}")
         elif suffix == ".wav":
             with wave.open(io.BytesIO(data), "rb") as audio:
                 require(audio.getsampwidth() == 2 and audio.getnchannels() in (1, 2)
@@ -109,6 +107,8 @@ def build(project, out):
     for key in POSES:
         if path := project.get(key + ".png"):
             sprites["hud.companion." + key] = {"file": add(f"poses/{key}.png", path, ".png")}
+    require(sum(math.prod(png_size(data)) * 4 for data in set(files.values())) <= BUDGET,
+            "姿态图解码合计超过 32 MiB")
     for key in VOICES:
         if path := project.get(key + ".wav"):
             voices["audio.companion" + key] = {"file": add(f"voices/{key}.wav", path, ".wav")}
@@ -136,20 +136,11 @@ def build(project, out):
         model["voiceGroup"] = "voices"
     motion_keys = [(p, phase) for p in POSES for phase in ("entry", "loop", "expression") if project.get(p + "." + phase)]
     if path := project.get("model"):
-        root = Path(path).resolve().parent
+        report = inspect_model(path, int(project.get("textureSide", 2048)))
         main = add("model/role.model3.json", path, ".model3.json")
-        refs = json.loads(files[main].decode("utf-8-sig"))["FileReferences"]
-        require(isinstance(refs["Textures"], list) and refs["Textures"], "模型缺少贴图")
-        dependencies = [(refs["Moc"], ".moc3")] + [(t, ".png") for t in refs["Textures"]]
-        for field, suffix in (("Physics", ".physics3.json"), ("Pose", ".pose3.json"),
-                              ("DisplayInfo", ".cdi3.json"), ("UserData", ".userdata3.json")):
-            if refs.get(field):
-                dependencies.append((refs[field], suffix))
-        for name, suffix in dict.fromkeys(dependencies):
-            require(valid_path(name) and name.lower().endswith(suffix), "无效的模型依赖路径")
-            src = (root / name).resolve()
-            require(root in src.parents, "模型依赖超出了模型目录")
-            add("model/" + name, src, suffix)
+        for name, src in report["files"].items():
+            suffix = ".png" if name in report["sizes"] else ".moc3" if name.lower().endswith(".moc3") else ".json"
+            add("model/" + name, src, suffix, report["planned"].get(name))
         motions = {}
         for pose, phase in motion_keys:
             suffix = ".exp3.json" if phase == "expression" else ".motion3.json"
@@ -569,6 +560,93 @@ def interactions(app, project):
     return window
 
 
+def model_browser(app, project, directory, refresh):
+    import tkinter as tk
+    from tkinter import ttk, messagebox
+    from concurrent.futures import ThreadPoolExecutor
+
+    window = tk.Toplevel(app)
+    window.title("模型检查与动作匹配")
+    window.transient(app)
+    window.grab_set()
+    body = ttk.Frame(window, padding=14)
+    body.pack(fill="both", expand=True)
+    bar = ttk.Frame(body)
+    bar.pack(fill="x", pady=6)
+    ttk.Label(bar, text="导出贴图最长边").pack(side="left")
+    side = ttk.Combobox(bar, values=SIDES, width=8, state="readonly")
+    side.set(project.get("textureSide", "2048"))
+    side.pack(side="left", padx=6)
+    status = tk.StringVar(value="正在扫描…")
+    ttk.Label(bar, textvariable=status).pack(side="left")
+    listing = tk.Listbox(body, width=90, height=8, exportselection=False)
+    listing.pack(fill="both", expand=True)
+    details = tk.Text(body, height=14, width=90, wrap="word", state="disabled")
+    details.pack(fill="both", expand=True, pady=6)
+    rows = []
+
+    def selected(*_):
+        if not listing.curselection():
+            return
+        report = rows[listing.curselection()[0]]
+        apply_button.configure(state="disabled" if "error" in report else "normal")
+        details.configure(state="normal")
+        details.delete("1.0", "end")
+        details.insert("end", describe(report))
+        details.configure(state="disabled")
+
+    def apply():
+        report = rows[listing.curselection()[0]]
+        previous = project.get("model")
+        if previous and Path(previous).resolve() != Path(report["model"]):
+            if not messagebox.askyesno("更换模型", "清除上一模型的动作及表情映射？其他姿态图和语音保留。", parent=window):
+                return
+            for key in list(project):
+                if key.endswith((".entry", ".loop", ".expression")):
+                    del project[key]
+        project.update(model=report["model"], textureSide=side.get())
+        for key, source in report["mapping"].items():
+            project.setdefault(key, source)
+        refresh()
+        window.destroy()
+
+    def start(*_):
+        side.configure(state="disabled")
+        apply_button.configure(state="disabled")
+        status.set("正在扫描…")
+        listing.delete(0, "end")
+        pool = ThreadPoolExecutor(max_workers=1)
+        limit = int(side.get())
+        job = pool.submit(lambda: list(scan(directory, limit)))
+        pool.shutdown(wait=False)
+
+        def poll():
+            if not job.done():
+                window.after(80, poll)
+                return
+            side.configure(state="readonly")
+            try:
+                rows[:] = job.result()
+                for row in rows:
+                    label = "错误" if "error" in row else "提示" if row["issues"] else "可选"
+                    listing.insert("end", f'[{label}]  {Path(row["model"]).relative_to(Path(directory).resolve())}')
+                status.set(f"共 {len(rows)} 个模型 · 仅导出副本会缩小，原图不变")
+                if rows:
+                    listing.selection_set(0)
+                    selected()
+            except Exception as err:
+                status.set(str(err))
+        poll()
+
+    apply_button = ttk.Button(body, text="应用所选模型并补全空缺动作", command=apply)
+    apply_button.pack(side="right")
+    ttk.Label(body, text="待机 PNG 需另选。未匹配的动作请手动绑定。").pack(side="left")
+    listing.bind("<<ListboxSelect>>", selected)
+    side.bind("<<ComboboxSelected>>", start)
+    start()
+    return window
+
+
 def studio():
     import tkinter as tk
     from tkinter import filedialog as dialog, messagebox, ttk
@@ -620,6 +698,12 @@ def studio():
         if path:
             project[key(ext)] = path
             refresh()
+
+    def browse():
+        if directory := dialog.askdirectory(title="查找 Cubism 模型"):
+            model_browser(app, project, directory, refresh)
+
+    ttk.Button(body, text="扫描模型目录 · 检查贴图与自动匹配动作", command=browse).grid(row=9, column=1, sticky="ew")
 
     def remove(ext):
         project.pop(key(ext), None)
@@ -690,9 +774,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", nargs="?", type=Path)
     parser.add_argument("output", nargs="?", type=Path)
+    parser.add_argument("--scan", type=Path, help="只读扫描模型目录")
+    parser.add_argument("--side", type=int, choices=SIDES, help="导出贴图最长边")
     args = parser.parse_args()
+    if args.scan:
+        reports = list(scan(args.scan, args.side or 2048))
+        for report in reports:
+            print(report["model"], describe(report), sep="\n")
+        raise SystemExit(int(not reports or any("error" in r for r in reports)))
     if args.project and args.output:
-        build(json.loads(args.project.read_text(encoding="utf-8")), args.output)
+        project = json.loads(args.project.read_text(encoding="utf-8"))
+        if args.side:
+            project["textureSide"] = str(args.side)
+        build(project, args.output)
     elif args.project:
         parser.error("需要同时指定工程和输出 ZIP")
     else:

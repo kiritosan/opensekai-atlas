@@ -8,7 +8,8 @@ import wave
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from companion_studio import build, check_script, interactions, import_pack
+from companion_models import BUDGET, inspect_model, png_size, scan
+from companion_studio import model_browser, build, check_script, interactions, import_pack
 
 
 def fixture(root):
@@ -30,6 +31,80 @@ class StudioTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.out = self.root / "buddy.zip"
         self.project = fixture(self.root)
+
+    def model_fixture(self):
+        model = self.root / "actor.model3.json"
+        (self.root / "actor.moc3").write_bytes(b"MOC3" + bytes([5]))
+        (self.root / "idle.motion3.json").write_text("{}")
+        (self.root / "hello.exp3.json").write_text('{"Parameters":[]}')
+        refs = dict(Moc="actor.moc3", Textures=["idle.png"])
+        model.write_text(json.dumps(dict(Version=3, FileReferences=refs)))
+        self.project["model"] = str(model)
+        return model, refs
+
+    def test_scan_isolates_bad_models_and_finds_animations(self):
+        model, refs = self.model_fixture()
+        bad = self.root / "broken"
+        bad.mkdir()
+        (bad / "other.model3.json").write_text("{}")
+        report, invalid = list(scan(self.root))
+        self.assertIn("error", invalid)
+        self.assertEqual(report["moc_version"], 5)
+        self.assertEqual(set(report["mapping"]), {"idle.loop", "hello.expression"})
+        refs["Physics"] = "../outside.physics3.json"
+        model.write_text(json.dumps(dict(FileReferences=refs)))
+        with self.assertRaises(ValueError):
+            inspect_model(model)
+
+    def test_scan_resolves_explicit_groups_and_missing_motion(self):
+        model, refs = self.model_fixture()
+        (self.root / "another.model3.json").write_text("{}")
+        (self.root / "01.motion3.json").write_text("{}")
+        refs["Motions"] = {"Idle": [{"File": "01.motion3.json"}, {"File": "missing.motion3.json"}]}
+        model.write_text(json.dumps(dict(FileReferences=refs)))
+        report = inspect_model(model)
+        self.assertEqual(set(report["mapping"]), {"idle.loop"})
+        self.assertIn("missing.motion3.json", report["issues"][0])
+
+    def test_texture_plan_and_non_destructive_export(self):
+        from PIL import Image
+        model, refs = self.model_fixture()
+        refs["Textures"] = ["a.png", "b.png", "c.png"]
+        for file in refs["Textures"]:
+            Image.new("RGBA", (2304, 2304), (10, 20, 30, 128)).save(self.root / file)
+        model.write_text(json.dumps(dict(FileReferences=refs)))
+        report = inspect_model(model)
+        self.assertGreater(report["before"], BUDGET)
+        self.assertLessEqual(report["after"], BUDGET)
+        before = (self.root / "a.png").read_bytes()
+        build(self.project, self.out)
+        self.assertEqual((self.root / "a.png").read_bytes(), before)
+        with ZipFile(self.out) as z:
+            self.assertEqual(png_size(z.read("model/a.png")), report["planned"]["a.png"])
+            self.assertLess(report["planned"]["a.png"][0], 2048)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows desktop editor")
+    def test_model_browser_applies_missing_mappings(self):
+        import tkinter as tk
+        from tkinter import ttk
+        import time
+        model, _ = self.model_fixture()
+        root = tk.Tk()
+        root.attributes("-alpha", 0)
+        root.update()
+        self.addCleanup(root.destroy)
+        project = {"hello.expression": "manual"}
+        window = model_browser(root, project, str(self.root), lambda: None)
+        window.attributes("-alpha", 0)
+        button = next(b for b in window.winfo_children()[0].winfo_children() if isinstance(b, ttk.Button))
+        deadline = time.monotonic() + 5
+        while button.instate(["disabled"]) and time.monotonic() < deadline:
+            root.update()
+            time.sleep(.02)
+        button.invoke()
+        self.assertEqual(Path(project["model"]), model)
+        self.assertEqual(project["hello.expression"], "manual")
+        self.assertIn("idle.loop", project)
 
     def test_poses_and_voice(self):
         build(self.project, self.out)

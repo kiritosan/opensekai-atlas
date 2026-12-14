@@ -268,6 +268,14 @@ Ranked 曲包带金色的「RANKED」标签，AP / FC 的曲包带彩色徽章�
 7. 点「应用到工程」保留本次编辑，取消则放弃。游戏会读取 HUD 组的 `opensekai.companionScript` 扩展。触摸热区和待机互动需要玩家分别打开对应开关。
 8. 「保存工程」写入含本机素材路径的 `.buddy.json`，供下次继续编辑。分享时只发送「导出 ZIP」生成的资源包。游戏内从「资源包」导入并启用，再到「伙伴」查看。也可运行 `python Tools/companion_studio.py my.buddy.json buddy.zip` 重建 ZIP，同名输出会被替换。
 
+#### 扫描模型与控制贴图大小
+
+保留 `Tools/companion_studio.py` 和 `Tools/companion_models.py` 在同一目录。点「扫描模型目录」选择有权使用的 Cubism 资源目录。工坊会递归查找 `.model3.json`，按模型列出核心依赖、MOC3 版本字节、贴图尺寸、预计解码内存和动作候选。错误项不能应用。缺少可选动作时可手动补齐。文件头检查不能代替在目标 Cubism SDK 上实际加载。
+
+- 选中模型后可选择导出最长边 1024、1536 或 2048 像素。工坊按整套贴图的 RGBA32 解码预算 32 MiB 计算缩放比例。单张仍超过 8 MiB 时继续缩小，只改变 ZIP 内的贴图副本，不修改源文件。需要缩放时先运行 `python -m pip install Pillow`。姿态图另行校验，需自行准备最长边不超过 2048 的待机 PNG。
+- 点「应用所选模型并补全空缺动作」。工坊优先读取清单引用，同目录只有一个模型时也扫描散放的动作和表情。按 idle、hello、clear、failure 等常用名称建议映射，重名只取首个。使用同一模型时保留手动设置，换模型时先确认清除旧映射。请复查每个动作的实际表现。
+- 命令行只读检查可用 `python Tools/companion_studio.py --scan 模型目录 --side 1536`。已有工程可用 `python Tools/companion_studio.py my.buddy.json buddy.zip --side 1024` 指定本次导出尺寸。未指定时使用工程选项，默认 2048。
+
 #### 从 ZIP 还原伙伴工程
 
 点「导入 ZIP」，选择有权编辑的伙伴资源包，再选工程存放目录。工坊新建独立的 `AtlasBuddy-…` 子目录，生成 `partner.buddy.json` 和 `media/`。请一起保留。可编辑后另存为新 ZIP，源 ZIP 不会自动改写。
