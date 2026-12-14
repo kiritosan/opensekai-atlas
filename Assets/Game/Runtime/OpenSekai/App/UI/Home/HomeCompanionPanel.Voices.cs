@@ -9,6 +9,8 @@ using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
+    internal enum CompanionVoiceMode { Bundled, Smart, Outfit, Fixed }
+
     internal sealed class CompanionVoices
     {
         internal sealed class Tune
@@ -19,32 +21,117 @@ namespace OpenSekai.App.UI
             public string Caption { get; set; }
         }
 
+        // Absent in legacy profiles. Their single selected bank was effectively fixed.
+        public CompanionVoiceMode? Mode { get; set; }
+        public Dictionary<string, string> OutfitBanks { get; set; } = new();
+        public Dictionary<string, Dictionary<int, string>> SavedBindings { get; set; } = new();
         public string Bank { get; set; }
+        internal CompanionVoiceMode ActiveMode => Mode ?? (Bank == null ? CompanionVoiceMode.Bundled : CompanionVoiceMode.Fixed);
+        internal string ModeName => ActiveMode switch
+        {
+            CompanionVoiceMode.Smart => "智能匹配",
+            CompanionVoiceMode.Outfit => "按服装记忆",
+            CompanionVoiceMode.Fixed => "固定语音库",
+            _ => "随包默认"
+        };
+
+        internal static string OutfitKey(string source, CompanionScript script)
+        {
+            if (!InstalledMaterialPack.TryParseReference(source, out var pack, out _, out var group)) return null;
+            return pack + "/" + (script?.CharacterId ?? group) + "/" + (script?.CostumeId ?? group);
+        }
+
+        internal static (string Key, int Count) Match(CompanionScript script, string series,
+            (string Key, string Root, CompanionVoice[] Clips, string Series)[] banks)
+        {
+            if (script?.Events == null) return (null, 0);
+            var clips = new HashSet<string>(script.Events.Values.SelectMany(list => list)
+                .Select(o => o.Clip).Where(c => c != null), StringComparer.Ordinal);
+            if (clips.Count < 2) return (null, 0);
+            string best = null;
+            int high = 1;
+            foreach (var bank in banks)
+            {
+                if (bank.Series != null && bank.Series != series) continue;
+                int count = bank.Clips.Select(c => c.Clip).Distinct().Count(clips.Contains);
+                if (count > high) { best = bank.Key; high = count; }
+                else if (count == high) best = null;
+            }
+            return (best, best == null ? 0 : high);
+        }
+
+        internal string Resolve(string outfit, string match) => ActiveMode switch
+        {
+            CompanionVoiceMode.Smart => match,
+            CompanionVoiceMode.Outfit => outfit != null && OutfitBanks.TryGetValue(outfit, out var key) ? key : null,
+            CompanionVoiceMode.Fixed => Bank,
+            _ => null
+        };
+
+        internal CompanionVoices Draft() => new()
+        {
+            Mode = Mode, Bank = Bank, Settings = Settings, OutfitBanks = new(OutfitBanks),
+            Overrides = new(Overrides), SavedBindings = SavedBindings.ToDictionary(p => p.Key, p => new Dictionary<int, string>(p.Value))
+        };
+
+        internal void Select(string outfit, string key)
+        {
+            if (ActiveMode == CompanionVoiceMode.Outfit && outfit != null)
+            {
+                if (key == null) OutfitBanks.Remove(outfit);
+                else OutfitBanks[outfit] = key;
+                return;
+            }
+            if (key == null) Mode = CompanionVoiceMode.Bundled;
+            else ApplyBank(key);
+        }
+
+        internal Dictionary<int, string> Bindings(string key, bool create = false)
+        {
+            if (key == Bank) return Overrides;
+            if (key == null) return null;
+            if (!SavedBindings.TryGetValue(key, out var result) && create)
+                SavedBindings[key] = result = new();
+            return result;
+        }
+
         public Dictionary<string, Tune> Settings { get; set; } = new();
         public Dictionary<int, string> Overrides { get; set; } = new();
 
-        internal bool Valid => (Bank == null || InstalledMaterialPack.TryParseReference(Bank, out _, out _, out _)) &&
+        private static bool ValidBank(string key) => key?.Length <= 322 &&
+            InstalledMaterialPack.TryParseReference(key, out _, out _, out _);
+
+        private static bool ValidBindings(Dictionary<int, string> map) => map != null &&
+            map.All(p => (uint)p.Key < CompanionScript.LIMIT && CompanionScript.IsClip(p.Value));
+
+        internal bool Valid => (Mode == null || (uint)Mode.Value <= (uint)CompanionVoiceMode.Fixed) &&
+            (Bank == null || ValidBank(Bank)) && ValidBindings(Overrides) &&
+            OutfitBanks != null && OutfitBanks.All(p => p.Key.Length <= 386 &&
+                InstalledMaterialPack.TryParseReference(p.Key, out _, out _, out _) && ValidBank(p.Value)) &&
+            SavedBindings != null && SavedBindings.All(p => p.Key != Bank && ValidBank(p.Key) && ValidBindings(p.Value)) &&
             Settings != null && Settings.Count <= 512 && Settings.All(p => CompanionScript.IsClip(p.Key) &&
                 p.Value != null && (uint)p.Value.Volume <= 100 && (uint)p.Value.Chance <= 100 &&
-                !(p.Value.Caption?.Length > 80)) && Overrides != null &&
-            Overrides.All(p => (uint)p.Key < CompanionScript.LIMIT && CompanionScript.IsClip(p.Value));
-
-        internal CompanionVoices PreviewBank(string key) => key == Bank ? this :
-            new CompanionVoices { Bank = key, Settings = Settings };
+                !(p.Value.Caption?.Length > 80));
 
         internal void ApplyBank(string key)
         {
+            Mode = key == null ? CompanionVoiceMode.Bundled : CompanionVoiceMode.Fixed;
             if (Bank == key) return;
+            if (Bank != null && Overrides.Count > 0) SavedBindings[Bank] = Overrides;
+            Overrides = Bindings(key) ?? new();
+            if (key != null) SavedBindings.Remove(key);
             Bank = key;
-            Overrides.Clear();
         }
 
         internal Tune Get(string id) => Settings.TryGetValue(id, out var tune) ? tune : new Tune();
 
-        internal CompanionVoice Pick(CompanionVoice[] clips, int index, System.Random random)
+        internal CompanionVoice Pick(CompanionVoice[] clips, int index, System.Random random) =>
+            PickFor(Bank, clips, index, random);
+
+        internal CompanionVoice PickFor(string bank, CompanionVoice[] clips, int index, System.Random random)
         {
             if (clips == null) return null;
-            if (Overrides.TryGetValue(index, out var key))
+            if (Bindings(bank)?.TryGetValue(index, out var key) == true)
             {
                 var chosen = clips.FirstOrDefault(c => c.Clip == key);
                 if (chosen != null) return random.Next(100) < Get(key).Chance ? chosen : null;
@@ -102,6 +189,11 @@ namespace OpenSekai.App.UI
             var scores = VoiceMatches(state, _identity);
             var banks = _store.VoiceBanks().OrderByDescending(b => scores.TryGetValue(b.Key, out int score) ? score : 0).ToArray();
             var prefs = _preferences.Voices;
+            string source = _store.Bind(state.ActiveConfiguration()).Hud
+                .FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE)?.Source;
+            string outfit = CompanionVoices.OutfitKey(source, _script);
+            string match = CompanionVoices.Match(_script, _store.VoiceSeries(source), banks).Key;
+            string Effective() => prefs.Resolve(outfit, match);
             var root = LibraryUi.CreateRect("VoiceLibrary", _parent);
             LibraryUi.Stretch(root);
             LibraryModal modal = null;
@@ -121,8 +213,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(summary.rectTransform, 0, 0, 285, 50);
             void Reset()
             {
-                prefs.Bank = null;
-                prefs.Overrides.Clear();
+                prefs.Mode = CompanionVoiceMode.Bundled;
                 Save();
                 Close();
             }
@@ -133,7 +224,7 @@ namespace OpenSekai.App.UI
                 modal.Open();
                 return;
             }
-            int bank = Math.Max(0, Array.FindIndex(banks, b => b.Key == prefs.Bank));
+            int bank = Math.Max(0, Array.FindIndex(banks, b => b.Key == Effective()));
             int page = 0;
             bool favorites = false;
             CompanionVoice current = null;
@@ -150,7 +241,7 @@ namespace OpenSekai.App.UI
                 page = Math.Clamp(page, 0, pages - 1);
                 state.TryFindGroup(active.Key, out var pack, out _);
                 string recommendation = scores.ContainsKey(active.Key) ? "推荐 · " : "";
-                modal.Subtitle.text = $"{bank + 1}/{banks.Length}  {recommendation}{pack?.PackId} v{pack?.Version}  {(active.Key == prefs.Bank ? "使用中" : "")}  ·  {page + 1}/{pages} 页";
+                modal.Subtitle.text = $"{bank + 1}/{banks.Length}  {recommendation}{pack?.PackId} v{pack?.Version}  {prefs.ModeName} {(active.Key == Effective() ? "使用中" : "")}  ·  {page + 1}/{pages} 页";
                 for (int i = 0; i < rows.Length; i++)
                 {
                     int n = 8 * page + i;
@@ -164,7 +255,7 @@ namespace OpenSekai.App.UI
                 caption.SetTextWithoutNotify(tune?.Caption ?? current?.Caption ?? "");
                 summary.text = current == null ? "点选语音试听" :
                     $"{current.Name}   音量 {tune.Volume}%   概率 {tune.Chance}%  " +
-                    (prefs.Bank == active.Key && prefs.Overrides.TryGetValue(_index, out var id) && id == current.Clip ? "已绑定" : "");
+                    (prefs.Bindings(active.Key)?.TryGetValue(_index, out var id) == true && id == current.Clip ? "已绑定" : "");
             }
             void Filter()
             {
@@ -192,9 +283,9 @@ namespace OpenSekai.App.UI
             void Activate(bool bind)
             {
                 if (bind && current == null) return;
-                prefs.ApplyBank(banks[bank].Key);
-                if (bind) prefs.Overrides[_index] = current.Clip;
-                else prefs.Overrides.Remove(_index);
+                string key = banks[bank].Key;
+                if (key != Effective()) prefs.Select(outfit, key);
+                if (bind) prefs.Bindings(key, true)[_index] = current.Clip;
                 Save();
                 Refresh();
             }
@@ -218,8 +309,14 @@ namespace OpenSekai.App.UI
             PanelButton(modal, "收藏 / 取消", 0, 396, 170, () => Edit(x => x.Favorite = !x.Favorite));
             PanelButton(modal, "音量 +25%", 180, 396, 170, () => Edit(x => x.Volume = (x.Volume + 25) % 125));
             PanelButton(modal, "概率 +25%", 360, 396, 170, () => Edit(x => x.Chance = (x.Chance + 25) % 125));
-            PanelButton(modal, "启用包 · 自动", 540, 396, 204, () => Activate(false));
-            PanelButton(modal, "绑定当前事件", 754, 396, 240, () => Activate(true));
+            PanelButton(modal, "启用库", 540, 396, 116, () => Activate(false));
+            PanelButton(modal, "绑定当前事件", 666, 396, 164, () => Activate(true));
+            PanelButton(modal, "解除绑定", 840, 396, 154, () =>
+            {
+                prefs.Bindings(banks[bank].Key)?.Remove(_index);
+                Save();
+                Refresh();
+            });
             Filter();
             modal.Open();
         }

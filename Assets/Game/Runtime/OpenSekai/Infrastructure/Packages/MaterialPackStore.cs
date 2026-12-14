@@ -1263,12 +1263,18 @@ namespace OpenSekai.Infrastructure.Packages
 
         internal void Release() { lock (_gate) _sessions--; }
 
-        internal (string Key, string Root, CompanionVoice[] Clips)[] VoiceBanks()
+        internal string VoiceSeries(string source)
+        {
+            lock (_gate)
+                return _state.TryFindGroup(source, out _, out var group) ? group.CompanionSeries : null;
+        }
+
+        internal (string Key, string Root, CompanionVoice[] Clips, string Series)[] VoiceBanks()
         {
             lock (_gate)
                 return _state.Installed.SelectMany(pack => pack.Groups
                     .Where(g => g.VoiceLibrary?.Length > 0)
-                    .Select(g => (pack.GroupReference(g.Id), VersionPath(pack), g.VoiceLibrary))).ToArray();
+                    .Select(g => (pack.GroupReference(g.Id), VersionPath(pack), g.VoiceLibrary, g.CompanionSeries))).ToArray();
         }
 
         private string InstalledRoot => Path.Combine(_root, "installed");

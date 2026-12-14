@@ -86,7 +86,9 @@ namespace OpenSekai.App.UI
             var banks = _store.VoiceBanks();
             var choices = Array.Empty<int>();
             int bank = -1, clip = 0;
-            bool bankChanged = false;
+            CompanionVoices draft = null;
+            string outfitKey = null;
+            (string Key, int Count) match = default;
             int pose = 0;
             Release();
 
@@ -178,10 +180,22 @@ namespace OpenSekai.App.UI
                 return line;
             }
             var heading = Line("Outfit", 0, 46, 28);
+            LibraryWidgets.TopStrip(heading.rectTransform, 8, 234, 0, 46);
             var stats = Line("Record", 50, 76, 21);
             var assets = Line("Resources", 132, 72, 19);
             var voices = Line("VoiceSelection", 210, 62, 20);
             var hint = Line("SelectionHint", 330, 54, 18);
+            Button mode = null;
+            mode = Add("语音模式", 442, 0, 222, () =>
+            {
+                draft.Mode = (CompanionVoiceMode)(((int)draft.ActiveMode + 1) % 4);
+                if (draft.ActiveMode == CompanionVoiceMode.Fixed && draft.Bank == null && choices.Length > 0)
+                    draft.ApplyBank(match.Key ?? banks[choices[0]].Key);
+                _galleryPreview?.Silence();
+                SelectBank(false);
+                DescribeDetail();
+            });
+            mode.transform.SetParent(detailRoot, false);
             string BankKey() => bank < 0 ? null : banks[choices[bank]].Key;
             void DescribeDetail()
             {
@@ -202,22 +216,27 @@ namespace OpenSekai.App.UI
                     state.TryFindGroup(b.Key, out var pack, out _);
                     voices.text = $"语音 {bank + 1}/{choices.Length}  ·  {pack?.PackId}  v{pack?.Version}  ·  {b.Clips.Length} 条";
                 }
-                if (!bankChanged && bank < 0 && prefs.Voices.Bank != null)
-                {
-                    hint.text = "原语音库暂未安装 · 当前使用随包语音，保留原绑定";
-                    return;
-                }
-                hint.text = prefs.Voices.Bank == BankKey() ? "当前语音配置 · 切换形象后可试听动作和语音" :
-                    "应用形象时同时更换语音库，并清除该档案原有的事件绑定";
+                Title(mode, "语音 · " + draft.ModeName + " ›");
+                string wanted = draft.Resolve(outfitKey, match.Key);
+                if (wanted != null && bank < 0)
+                    hint.text = "所选库未安装 · 使用随包语音，保留绑定";
+                else if (draft.ActiveMode == CompanionVoiceMode.Smart && match.Key == null)
+                    hint.text = "没有唯一匹配的语音库 · 保留随包语音";
+                else
+                    hint.text = (match.Key == null ? "暂无明确匹配" : $"匹配 {match.Count} 条 · {match.Key.Split('/')[0]}") +
+                        "  ·  应用后保存";
             }
-            void SelectBank()
+            void SelectBank(bool reset = true)
             {
-                bankChanged = false;
-                string current = _book.SettingsFor(selected.Role).Voices.Bank;
+                if (reset) draft = _book.SettingsFor(selected.Role).Voices.Draft();
+                outfitKey = CompanionVoices.OutfitKey(selected.Source, selected.Art.Script);
+                match = CompanionVoices.Match(selected.Art.Script, selected.Group.CompanionSeries, banks);
+                string current = draft.Resolve(outfitKey, match.Key);
                 var scores = VoiceMatches(state, selected.Role);
                 choices = Enumerable.Range(0, banks.Length)
-                    .Where(i => scores.ContainsKey(banks[i].Key) || banks[i].Key == current)
-                    .OrderByDescending(i => scores.TryGetValue(banks[i].Key, out int score) ? score : 0).ToArray();
+                    .Where(i => scores.ContainsKey(banks[i].Key) || banks[i].Key == current || banks[i].Key == match.Key)
+                    .OrderByDescending(i => banks[i].Key == match.Key)
+                    .ThenByDescending(i => scores.TryGetValue(banks[i].Key, out int score) ? score : 0).ToArray();
                 bank = Array.FindIndex(choices, i => banks[i].Key == current);
                 clip = 0;
             }
@@ -225,8 +244,8 @@ namespace OpenSekai.App.UI
             {
                 if (choices.Length == 0) { hint.text = "没有匹配的语音库，可在伙伴面板手动选择"; return; }
                 _galleryPreview?.Silence();
-                bankChanged = true;
                 bank = (bank + 1 + delta + choices.Length + 1) % (choices.Length + 1) - 1;
+                draft.Select(outfitKey, BankKey());
                 clip = 0;
                 DescribeDetail();
             }
@@ -263,7 +282,7 @@ namespace OpenSekai.App.UI
                 var item = series[(Array.IndexOf(series, selected) + direction + series.Length) % series.Length];
                 bool keepVoice = _book.Profile(item.Role) == _book.Profile(selected.Role);
                 Choose(item);
-                if (!keepVoice) SelectBank();
+                SelectBank(!keepVoice);
                 DescribeDetail();
             }
             void ToggleDetail()
@@ -481,7 +500,7 @@ namespace OpenSekai.App.UI
                 int index = new[] { 0, 1, 15, 6, 14, 11, 10, 16, 0, 2, 3 }[pose];
                 var prefs = _book.SettingsFor(selected.Role);
                 var option = prefs.Options(index, selected.Art.Script)[0];
-                var previewVoices = details && bankChanged ? prefs.Voices.PreviewBank(BankKey()) : prefs.Voices;
+                var previewVoices = details ? draft : prefs.Voices;
                 if (!_galleryPreview.PlayBank(previewVoices, index, (LiveCompanionPose)pose, out _))
                     _galleryPreview.React((LiveCompanionPose)pose, option.Voice, option.Clip);
                 info.text = selected.Name + " · " + _poses[pose];
@@ -495,7 +514,7 @@ namespace OpenSekai.App.UI
                     config.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = selected.Source;
                     _store.SaveConfiguration(config, state.Revision);
                     var prefs = _book.SettingsFor(selected.Role);
-                    if (details && bankChanged) prefs.Voices.ApplyBank(BankKey());
+                    if (details) prefs.Voices = draft;
                     if (pin) prefs.Pinned = true;
                     _book.SetSettings(selected.Role, prefs);
                     _book.Remember(selected.Id);

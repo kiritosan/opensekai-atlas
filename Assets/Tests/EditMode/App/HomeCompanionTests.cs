@@ -22,7 +22,8 @@ namespace OpenSekai.Tests.EditMode
         {
             var prefs = new CompanionVoices { Bank = "first" };
             prefs.Overrides[0] = "greeting";
-            var staged = prefs.PreviewBank("second");
+            var staged = prefs.Draft();
+            staged.ApplyBank("second");
             Assert.AreEqual("second", staged.Bank);
             Assert.IsEmpty(staged.Overrides);
             Assert.AreEqual("first", prefs.Bank);
@@ -33,6 +34,58 @@ namespace OpenSekai.Tests.EditMode
             Assert.IsEmpty(prefs.Overrides);
             prefs.ApplyBank(null);
             Assert.IsNull(prefs.Bank);
+        }
+
+        [Test]
+        public void LegacyVoiceChoicesAndBankBindingsRoundTrip()
+        {
+            string a = "a/digest/voice", b = "b/digest/voice";
+            var prefs = JsonConvert.DeserializeObject<CompanionVoices>("{\"Bank\":\"a/digest/voice\"}");
+            Assert.AreEqual(CompanionVoiceMode.Fixed, prefs.ActiveMode);
+            Assert.AreEqual(CompanionVoiceMode.Bundled, new CompanionVoices().ActiveMode);
+            prefs.Overrides[1] = new string('a', 64);
+            prefs.ApplyBank(b);
+            prefs.Overrides[1] = new string('b', 64);
+            prefs.Mode = CompanionVoiceMode.Outfit;
+            prefs.Select("demo/hero/red", a);
+            prefs.Select("demo/hero/blue", b);
+            var book = new CompanionBook();
+            book.SetSettings("demo/hero", new CompanionPreferences { Voices = prefs });
+            var restored = CompanionBook.Decode(book.Encode()).SettingsFor("demo/hero").Voices;
+            Assert.AreEqual(a, restored.Resolve("demo/hero/red", b));
+            Assert.AreEqual(b, restored.Resolve("demo/hero/blue", a));
+            Assert.IsNull(restored.Resolve("demo/hero/green", a));
+            restored.ApplyBank(a);
+            Assert.AreEqual(new string('a', 64), restored.Overrides[1]);
+            Assert.AreEqual(new string('b', 64), restored.Bindings(b)[1]);
+            Assert.AreEqual(a, restored.Resolve("demo/hero/blue", b));
+            restored.Mode = CompanionVoiceMode.Bundled;
+            Assert.IsNull(restored.Resolve("demo/hero/red", a));
+            restored.Mode = CompanionVoiceMode.Smart;
+            Assert.AreEqual(b, restored.Resolve("demo/hero/red", b));
+            Assert.IsNull(restored.Resolve("demo/hero/red", null));
+            restored.SavedBindings[b][0] = "bad";
+            Assert.IsFalse(restored.Valid);
+        }
+
+        [Test]
+        public void OutfitMatchingUsesOnlyDistinctCurrentClipsAndRejectsTies()
+        {
+            var script = new CompanionScript { CharacterId = "hero", CostumeId = "red" };
+            script.Events[0] = new CompanionScript.Option[] { new() { Clip = "a" }, new() { Clip = "b" } };
+            var pair = new[] { new CompanionVoice { Clip = "a" }, new CompanionVoice { Clip = "b" } };
+            var single = new[] { pair[0], pair[0] };
+            var banks = new[] { ("a", "", pair, "hero"), ("b", "", single, "hero"), ("c", "", pair, "other") };
+            Assert.AreEqual(("a", 2), CompanionVoices.Match(script, "hero", banks));
+            banks[1] = ("b", "", pair, "hero");
+            Assert.IsNull(CompanionVoices.Match(script, "hero", banks).Key);
+            Assert.IsNull(CompanionVoices.Match(null, "hero", banks).Key);
+            Assert.AreEqual(CompanionVoices.OutfitKey("demo/old/normal", script),
+                CompanionVoices.OutfitKey("demo/new/fixed", script));
+            var settings = new CompanionVoices { Bank = "a" };
+            settings.Bindings("b", true)[1] = "b";
+            Assert.AreEqual(pair[1], settings.PickFor("b", pair, 1, new System.Random(0)));
+            Assert.AreEqual("a", settings.Bank);
         }
 
         [Test]

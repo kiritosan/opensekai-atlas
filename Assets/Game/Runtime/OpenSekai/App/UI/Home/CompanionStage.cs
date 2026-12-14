@@ -149,17 +149,26 @@ namespace OpenSekai.App.UI
             _ = PlayClipAsync(clip, _request);
         }
 
-        private (string Key, string Root, CompanionVoice[] Clips)[] _banks;
+        private (string Key, string Root, CompanionVoice[] Clips, string Series)[] _banks;
+        private string _matchedBank;
+        private string _outfitKey;
         private readonly System.Random _random = new();
 
-        internal void BindBanks(MaterialPackStore store) => _banks = store.VoiceBanks();
+        internal void BindBanks(MaterialPackStore store)
+        {
+            _banks = store.VoiceBanks();
+            var script = _idle?.Media?.Script;
+            _outfitKey = CompanionVoices.OutfitKey(_idle?.Source, script);
+            _matchedBank = CompanionVoices.Match(script, store.VoiceSeries(_idle?.Source), _banks).Key;
+        }
 
         internal bool PlayBank(CompanionVoices settings, int index, LiveCompanionPose pose, out string subtitle)
         {
             subtitle = null;
-            if (_banks == null || settings.Bank == null) return false;
-            var bank = Array.Find(_banks, b => b.Key == settings.Bank);
-            var clip = settings.Pick(bank.Clips, index, _random);
+            string key = settings.Resolve(_outfitKey, _matchedBank);
+            if (_banks == null || key == null) return false;
+            var bank = Array.Find(_banks, b => b.Key == key);
+            var clip = settings.PickFor(key, bank.Clips, index, _random);
             if (clip == null) return false;
             var tune = settings.Get(clip.Clip);
             subtitle = tune.Caption ?? clip.Caption;
