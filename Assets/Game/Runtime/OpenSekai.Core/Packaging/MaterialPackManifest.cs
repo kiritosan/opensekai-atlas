@@ -36,6 +36,7 @@ namespace OpenSekai.MaterialPacks
     public sealed class MaterialPackGroup
     {
         public string Id { get; set; }
+        public string CompanionSeries { get; set; }
         public CompanionVoice[] VoiceLibrary { get; set; }
         public string DisplayName { get; set; }
         public string Category { get; set; } = "audio";
@@ -126,6 +127,8 @@ namespace OpenSekai.MaterialPacks
             {
                 if (element is not JObject group) throw Error(element, "需要资源组对象");
                 var result = new MaterialPackGroup { Id = Id(group, "id") };
+                if (group["extensions"] is JObject extensions && extensions.ContainsKey("opensekai.companionSeries"))
+                    result.CompanionSeries = Id(extensions, "opensekai.companionSeries");
                 if (!ids.Add(result.Id)) throw Error(group, "重复组 ID " + result.Id);
                 if (group["displayName"] != null) result.DisplayName = Name(group, "displayName");
                 result.Category = Required(group, "category");

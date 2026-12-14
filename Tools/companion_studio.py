@@ -106,6 +106,7 @@ def wardrobe(catalog, out):
             hud.update(id="role." + key, displayName=item.get("name", role + "." + suit) + (" · " + scheme if scheme else ""))
             require(0 < len(hud["displayName"]) <= 64, "显示名长度无效")
             ext = hud["extensions"]
+            set_series(hud, item.get("seriesId", catalog.get("seriesId")))
             ext.setdefault("opensekai.companionScript", {}).update(characterId=role, costumeId=suit)
             paths = {}
             with zipfile.ZipFile(part) as archive:
@@ -182,6 +183,7 @@ def voice_library(project, out):
     group = dict(id="voice-library", category="audio",
                  slots={"audio.companionHello": {"file": next(iter(files))}},
                  extensions={"opensekai.voiceLibrary": entries})
+    set_series(group, project.get("seriesId"))
     return write_pack(pack_id, version, [group], files, total, Path(out))
 
 
@@ -306,7 +308,17 @@ def build(project, out):
         require(not motion_keys and not project.get("idleStages"), "绑定动作前请先选择 model3.json")
     if model:
         ext["opensekai.companionModel"] = model
+    for group in groups:
+        if group["category"] == "hud":
+            set_series(group, project.get("seriesId"))
     return write_pack(pack_id, version, groups, files, total, out)
+
+
+def set_series(group, series):
+    if series is None:
+        return
+    require(isinstance(series, str) and re.fullmatch("[a-z][a-z0-9.-]{0,127}", series), "角色系列 ID 无效")
+    group.setdefault("extensions", {})["opensekai.companionSeries"] = series
 
 
 def write_pack(pack_id, version, groups, files, total, out):

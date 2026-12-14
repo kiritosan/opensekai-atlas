@@ -87,8 +87,9 @@ class StudioTests(unittest.TestCase):
 
     def test_standalone_voice_library(self):
         item = dict(file=self.project["Coach.wav"], events=[1, 7], caption="测试")
-        data = dict(packId="test.voices", version="1", voiceLibrary=[item, item])
+        data = dict(packId="test.voices", version="1", seriesId="author.singer", voiceLibrary=[item, item])
         group = build(data, self.out)["groups"][0]
+        self.assertEqual(group["extensions"]["opensekai.companionSeries"], "author.singer")
         self.assertEqual(group["extensions"]["opensekai.voiceLibrary"][0]["events"], [1, 7])
         with ZipFile(self.out) as z:
             self.assertEqual(len(z.namelist()), 2)

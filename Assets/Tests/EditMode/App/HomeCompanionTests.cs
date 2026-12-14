@@ -18,6 +18,31 @@ namespace OpenSekai.Tests.EditMode
     public sealed class HomeCompanionTests
     {
         [Test]
+        public void SeriesMatchesNumberedPartsAndRanksExplicitOrSharedVoiceClips()
+        {
+            var state = new MaterialPackState();
+            var main = new InstalledMaterialPack { PackId = "demo.singer", Digest = new string('a', 64) };
+            var outfit = new MaterialPackGroup { Category = "hud", Id = "red" };
+            var script = new CompanionScript { CharacterId = "singer" };
+            script.Events[0] = new CompanionScript.Option[] { new() { Clip = "a" }, new() { Clip = "b" } };
+            outfit.Sprites[MaterialHudSlots.COMPANION_IDLE] = new MaterialSpriteSlot { Script = script };
+            main.Groups.Add(outfit);
+            state.Installed.Add(main);
+            string key = HomeCompanionPanel.SeriesOf(main.PackId, outfit);
+            Assert.AreEqual(key, HomeCompanionPanel.SeriesOf("demo.singer-part2", outfit));
+            Assert.AreNotEqual(key, HomeCompanionPanel.SeriesOf("other.singer-part2", outfit));
+            var bank = new MaterialPackGroup { Id = "voice", VoiceLibrary = new[] {
+                new CompanionVoice { Clip = "a" }, new CompanionVoice { Clip = "b" } } };
+            main.Groups.Add(bank);
+            string identity = "demo.singer/singer";
+            Assert.AreEqual(2, HomeCompanionPanel.VoiceMatches(state, identity).Values.Single());
+            bank.CompanionSeries = "author.singer";
+            Assert.IsEmpty(HomeCompanionPanel.VoiceMatches(state, identity));
+            outfit.CompanionSeries = bank.CompanionSeries;
+            Assert.AreEqual(1000, HomeCompanionPanel.VoiceMatches(state, identity).Values.Single());
+        }
+
+        [Test]
         public void SwitchRevisionRetainsOrderAndRejectsMissingOutfit()
         {
             var source = new InstalledMaterialPack { PackId = "my.pack", Digest = new string('a', 64) };

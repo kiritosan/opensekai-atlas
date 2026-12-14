@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Infrastructure.Packages;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -60,10 +61,36 @@ namespace OpenSekai.App.UI
             return button;
         }
 
+        internal static Dictionary<string, int> VoiceMatches(MaterialPackState state, string identity)
+        {
+            var outfits = state.Installed.SelectMany(p => p.Groups.Where(g => g.Provides(MaterialHudSlots.COMPANION_IDLE))
+                .Select(g => new Outfit(p, g))).ToArray();
+            var series = new HashSet<string>(outfits.Where(e => e.Role == identity).Select(e => e.Series));
+            var hashes = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var outfit in outfits.Where(e => series.Contains(e.Series)))
+            {
+                var events = outfit.Art.Script?.Events;
+                if (events == null) continue;
+                foreach (var option in events.Values.SelectMany(options => options))
+                    if (option.Clip != null) hashes.Add(option.Clip);
+            }
+            var scores = new Dictionary<string, int>();
+            foreach (var pack in state.Installed)
+            foreach (var group in pack.Groups.Where(g => g.VoiceLibrary?.Length > 0))
+            {
+                int score = group.CompanionSeries != null ? (series.Contains(group.CompanionSeries) ? 1000 : 0)
+                    : group.VoiceLibrary.Select(x => x.Clip).Distinct().Count(hashes.Contains);
+                if (score >= 2) scores[pack.GroupReference(group.Id)] = score;
+            }
+            return scores;
+        }
+
         private void OpenVoices()
         {
             if (_store == null || _closeVoices != null) return;
-            var banks = _store.VoiceBanks();
+            var state = _store.List();
+            var scores = VoiceMatches(state, _identity);
+            var banks = _store.VoiceBanks().OrderByDescending(b => scores.TryGetValue(b.Key, out int score) ? score : 0).ToArray();
             var prefs = _preferences.Voices;
             var root = LibraryUi.CreateRect("VoiceLibrary", _parent);
             LibraryUi.Stretch(root);
@@ -111,7 +138,9 @@ namespace OpenSekai.App.UI
                 var active = banks[bank];
                 int pages = Math.Max(1, (filtered.Length + 7) / 8);
                 page = Math.Clamp(page, 0, pages - 1);
-                modal.Subtitle.text = $"{bank + 1}/{banks.Length}  {active.Key.Split('/')[0]}  {(active.Key == prefs.Bank ? "使用中" : "")}  ·  {page + 1}/{pages} 页";
+                state.TryFindGroup(active.Key, out var pack, out _);
+                string recommendation = scores.ContainsKey(active.Key) ? "推荐 · " : "";
+                modal.Subtitle.text = $"{bank + 1}/{banks.Length}  {recommendation}{pack?.PackId} v{pack?.Version}  {(active.Key == prefs.Bank ? "使用中" : "")}  ·  {page + 1}/{pages} 页";
                 for (int i = 0; i < rows.Length; i++)
                 {
                     int n = 8 * page + i;
