@@ -309,9 +309,12 @@ Ranked 曲包带金色的「RANKED」标签，AP / FC 的曲包带彩色徽章�
 ```powershell
 python Tools/merge_companions.py singer.zip singer-part2.zip --out singer-full.zip --version 3
 python Tools/rebuild_companions.py RecommendedPacks RecommendedPacks-v3 --version 3
+python Tools/audit_companions.py RecommendedPacks RecommendedPacks-v3
 ```
 
 第二条命令按推荐目录的校验清单批量重建。每个角色目录应只包含同一角色的主包与分包。新目录包含每个角色一个主包、独立语音、合集和离线导航。用 `capacity.json` 查看每个角色合并前后的解压字节数、文件数和形象数。已确认归属且缺少共用音频时，可追加 `--tag-series SINGER`，按文件夹名指定需要为角色与语音库写入相同系列 ID 的角色。
+
+第三条命令比对两份目录中的文件校验值、形象、模型依赖、贴图顺序、动作绑定和合集分包。重建时指定了系列的角色，校验时同样追加对应的 `--tag-series`。成功时输出各角色的统计 JSON。模型数按包内不同的模型描述文件统计，动作数按每个包内不同的动作文件内容统计。此命令不会启动 Unity 或实际播放角色动画。
 
 合并后的服装归主包档案管理。已安装旧分包时，先在图鉴应用新主包的服装，确认记录和配置后再处理旧分包。独立分包的旧档案不会自动合计到主档。
 

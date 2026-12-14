@@ -4,6 +4,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from audit_companions import audit
 from companion_collections import export
 from recommend_companions import build
 from rebuild_companions import rebuild
@@ -50,6 +51,10 @@ class CollectionTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             rebuild(folder, release, "2")
         self.assertTrue((folder / "A/Characters/a-part2.zip").exists())
+        self.assertEqual(audit(folder, release)["A"]["outfits"], 2)
+        (release / "A/Characters/a.zip").write_bytes(b"wrong")
+        with self.assertRaises(ValueError):
+            audit(folder, release)
 
     def test_collection_roundtrip(self):
         build(self.root, [])
