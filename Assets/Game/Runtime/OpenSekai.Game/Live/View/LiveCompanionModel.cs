@@ -77,6 +77,7 @@ namespace Sekai.Live
             PackLoader { get; set; }
 
         public virtual void ConfigureSong(float[] cues) { }
+        public virtual string MotionInfo => "";
         public virtual int CurrentStage => 0;
         public virtual void ConfigureStages(CompanionPerformanceMode mode, int start) { }
         public virtual void FinishPerformance() { }

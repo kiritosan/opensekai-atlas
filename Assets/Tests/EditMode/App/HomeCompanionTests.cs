@@ -115,6 +115,21 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void RehearsalPreservesClockAndRespectsCrewRestrictions()
+        {
+            var state = new LiveCompanionState();
+            state.Advance(15);
+            Assert.AreEqual(LiveCompanionPose.Celebrate, state.Rehearse(LiveCompanionPose.Celebrate));
+            Assert.AreEqual(LiveCompanionPose.Break, state.Rehearse(LiveCompanionPose.Break));
+            state.Rehearse(LiveCompanionPose.LowLife);
+            Assert.AreEqual(LiveCompanionPose.LowLife, state.Pose);
+            state.ResultsOnly = true;
+            Assert.IsNull(state.Rehearse(LiveCompanionPose.Celebrate));
+            Assert.AreEqual(LiveCompanionPose.Idle, state.Pose);
+            Assert.AreEqual(15f, state.Time);
+        }
+
+        [Test]
         public void CrewPerformanceIsNotRestartedByGameplayEvents()
         {
             var state = new LiveCompanionState { ResultsOnly = true };

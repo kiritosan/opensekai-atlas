@@ -7,6 +7,7 @@ using OpenSekai.App.Playback;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Settings;
+using OpenSekai.Shared.Diagnostics;
 using OpenSekai.MaterialPacks;
 using Sekai;
 using Sekai.Live;
@@ -41,7 +42,12 @@ namespace OpenSekai.App.UI
         private readonly Vector2 _original;
         private static readonly int[] _sizes = { 116, 180, 252, 328 };
         private readonly TMP_InputField _line;
-        private readonly RectTransform[] _pages = new RectTransform[4];
+        private readonly RectTransform[] _pages = new RectTransform[5];
+        private readonly TextMeshProUGUI _debugEntry, _debugInfo;
+        private bool _rehearsing;
+        private float _debugAt;
+        private int _debugStage;
+        private string _previousEvent, _lastEvent, _lastCue;
         private readonly TextMeshProUGUI[] _tabs = new TextMeshProUGUI[4];
         private readonly TextMeshProUGUI _limit, _schedule, _scope, _interval;
         private static readonly string[] _scheduleNames = { "关闭", "每日", "按时段", "按局数" };
@@ -51,9 +57,13 @@ namespace OpenSekai.App.UI
         private void SelectPage(int selected)
         {
             _confirm = false;
+            bool leaving = _rehearsing && selected != 4;
+            _rehearsing = selected == 4;
+            if (leaving) Reload();
             for (int i = 0; i < _pages.Length; ++i)
             {
                 _pages[i].gameObject.SetActive(selected == i);
+                if (i >= _tabs.Length) continue;
                 _tabs[i].fontStyle = selected == i ? FontStyles.Bold | FontStyles.Underline : FontStyles.Normal;
             }
         }
@@ -154,6 +164,8 @@ namespace OpenSekai.App.UI
                 LibraryUi.Stretch(_pages[i]);
                 _tabs[i] = Button("Tab" + i, names[i], 390 + i * 165, 0, 155, () => SelectPage(page));
             }
+            _pages[4] = LibraryUi.CreateRect("Rehearsal", _modal.Body);
+            LibraryUi.Stretch(_pages[4]);
             SelectPage(0);
             var portrait = Button("Talk", "点击互动", 0, 0, 360, () => Play(1), 360);
             _screen = LibraryUi.CreateRect("Portrait", portrait.transform.parent).gameObject.AddComponent<RawImage>();
@@ -232,6 +244,7 @@ namespace OpenSekai.App.UI
             Button("Save", "保存预设", 610, 222, 204, SavePreset, page: 0);
             Button("Apply", "应用为混搭", 830, 222, 204, ApplyPreset, page: 0);
             _status = Label("Status", 390, 371, 650, 78, 20);
+            _status.richText = false;
             _pin = Button("Pin", "", 390, 150, 204, () =>
             {
                 _preferences.Pinned = !_preferences.Pinned;
@@ -244,7 +257,19 @@ namespace OpenSekai.App.UI
                 Save();
                 _status.text = "空闲 45、90 秒随机互动，3 分钟提醒休息。常驻语音可在场景设置中开启。";
             }, page: 1);
-            _fps = Label("Performance", 390, 300, 630, 40, 17);
+            _debugEntry = Button("Debug", "演出调试", 830, 294, 204, BeginRehearsal, page: 3);
+            _debugInfo = Label("DebugInfo", 390, 307, 650, 58, 18);
+            _debugInfo.richText = false;
+            _debugInfo.transform.SetParent(_pages[4], false);
+            string[] actions = { "上一阶段", "下一阶段", "重播本段", "从头推进", "50 连击", "断连", "低生命", "恢复",
+                "普通通关", "全连", "全完美", "失败" };
+            for (int i = 0; i < actions.Length; ++i)
+            {
+                int action = i;
+                Button("Simulate" + i, actions[i], 390 + i % 4 * 165, 148 + i / 4 * 53, 154,
+                    () => Rehearse(action, actions[action]), 45, 4);
+            }
+            _fps = Label("Performance", 390, 300, 410, 40, 17);
             _fps.transform.SetParent(_pages[3], false);
             _limit = Button("Limit", "", 610, 150, 204, () =>
             {
@@ -425,8 +450,83 @@ namespace OpenSekai.App.UI
             else if (!string.IsNullOrWhiteSpace(subtitle)) _dialogue.text = subtitle;
         }
 
+        private void BeginRehearsal()
+        {
+            if (!LiveTrace.Enabled || _stage == null) return;
+            _queue = new CompanionQueue();
+            _previousEvent = _lastEvent = _lastCue = null;
+            _debugStage = -1;
+            _debugAt = 0;
+            _dialogue.text = "模拟事件仅影响预览。点上方任意分页退出并恢复配置。";
+            SelectPage(4);
+        }
+
+        private void RecordEvent(string message)
+        {
+            _previousEvent = _lastEvent;
+            _lastEvent = $"{Time.unscaledTime:F1}s  {message}";
+            _status.text = _previousEvent + "\n" + _lastEvent;
+            Debug.Log($"[Companion] {_identity} {_lastEvent} {_stage.MotionInfo}");
+        }
+
+        private void Rehearse(int action, string title)
+        {
+            if (!_rehearsing || _stage == null) return;
+            _queue = new CompanionQueue();
+            _lastCue = null;
+            _stage.Silence();
+            if (action == 1)
+            {
+                if (!_stage.PreviewNextStage()) title += " · 当前无法切换";
+            }
+            else if (action < 4)
+            {
+                _stage.Rehearse(LiveCompanionPose.Idle);
+                _dialogue.text = title;
+                _stage.Configure(new CompanionPreferences.Performance
+                {
+                    Mode = action == 3 ? CompanionPerformanceMode.Automatic : CompanionPerformanceMode.Fixed,
+                    Start = action == 3 ? 0 : Math.Max(0, _stage.CurrentStage - (action == 0 ? 1 : 0))
+                });
+            }
+            else if (action < 8)
+            {
+                _dialogue.text = title;
+                _stage.Rehearse(action switch
+                {
+                    4 => LiveCompanionPose.Celebrate, 5 => LiveCompanionPose.Break,
+                    6 => LiveCompanionPose.LowLife, _ => LiveCompanionPose.Idle
+                });
+            }
+            else
+            {
+                _stage.PreviewFinish();
+                Play(action switch { 8 => 12, 9 => 11, 10 => 10, _ => 15 });
+            }
+            RecordEvent(title);
+            _debugAt = 0;
+        }
+
+        private void UpdateRehearsal()
+        {
+            if (Time.unscaledTime < _debugAt) return;
+            _debugAt = Time.unscaledTime + .25f;
+            if (_debugStage != _stage.CurrentStage)
+            {
+                _debugStage = _stage.CurrentStage;
+                RecordEvent($"阶段 {_debugStage + 1}");
+            }
+            if (_lastCue != _stage.LastVoice)
+            {
+                _lastCue = _stage.LastVoice;
+                if (_lastCue != null) RecordEvent("语音 " + _lastCue.Substring(0, Math.Min(32, _lastCue.Length)));
+            }
+            _debugInfo.text = $"{_stage.RenderMode} · 阶段 {_debugStage + 1} · 语音 {_lastCue ?? "无"}\n{_stage.MotionInfo}";
+        }
+
         private void Refresh()
         {
+            _debugEntry.transform.parent.gameObject.SetActive(LiveTrace.Enabled);
             _confirm = false;
             _variant = Math.Min(_variant, _preferences.Options(_index, _script).Count - 1);
             ApplyLayout();
@@ -572,7 +672,7 @@ namespace OpenSekai.App.UI
         internal void Tick()
         {
             if (_wardrobe != null) { _galleryPreview?.Tick(); return; }
-            if (_preferences?.IdleEnabled == true && (IsOpen || _stage != null))
+            if (!_rehearsing && _preferences?.IdleEnabled == true && (IsOpen || _stage != null))
             {
                 int index = _idle.Advance(Time.unscaledDeltaTime, !Application.isFocused || _options?.IsOpen == true || _closeVoices != null || _editor?.IsOpen == true || _album?.IsOpen == true ||
                     _line.isFocused || Bootstrap.MenuIdleFramerate.HasUserActivity(), _random);
@@ -580,6 +680,7 @@ namespace OpenSekai.App.UI
             }
             if (_stage == null) return;
             _stage.Tick();
+            if (_rehearsing) { UpdateRehearsal(); return; }
             int next = _queue.Next(Time.unscaledTimeAsDouble);
             if (next >= 0) Play(next);
             if (!_performance.Observe(Time.unscaledDeltaTime, Application.targetFrameRate)) return;
@@ -607,6 +708,7 @@ namespace OpenSekai.App.UI
             if (_options?.IsOpen == true) { _options.Close(); return; }
             if (_editor?.IsOpen == true) { _editor.Close(); return; }
             if (_album?.IsOpen == true) { _album.Close(); return; }
+            if (_rehearsing) SelectPage(3);
             if (_preferences?.Pinned != true) { Hide(); return; }
             _modal.Close();
             _queue = new CompanionQueue();
@@ -616,6 +718,8 @@ namespace OpenSekai.App.UI
 
         internal void Hide()
         {
+            _rehearsing = false;
+            if (_pages[4].gameObject.activeSelf) SelectPage(3);
             _closeVoices?.Invoke();
             _closeWardrobe?.Invoke(false);
             _options?.Close();

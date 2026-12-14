@@ -127,10 +127,21 @@ namespace OpenSekai.LocalLive2D
         private int _initial;
         private bool _manual, _skipExit;
         private CompanionPerformanceMode _mode;
+        public override string MotionInfo
+        {
+            get
+            {
+                string next = CurrentStage >= _stages.Count ? "末段" :
+                    _mode == CompanionPerformanceMode.Fixed ? "固定" : $"下一段 {_clock.Next:F1}s";
+                return $"{_sampled?.name} {_time:F2}s · {next}";
+            }
+        }
+
         public override int CurrentStage => _clock.Index + 1;
 
         public override void ConfigureStages(CompanionPerformanceMode mode, int start)
         {
+            _finish = false;
             _mode = mode;
             _initial = Mathf.Clamp(start, 0, _stages.Count);
         }

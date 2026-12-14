@@ -73,6 +73,20 @@ namespace Sekai.Live
             return null;
         }
 
+        // Establish a reproducible score without rewinding the model clock.
+        internal LiveCompanionPose? Rehearse(LiveCompanionPose trigger)
+        {
+            _reaction = null;
+            _combo = 49;
+            Life(trigger == LiveCompanionPose.LowLife ? 20 : 100, 100);
+            return trigger switch
+            {
+                LiveCompanionPose.Break => Combo(0),
+                LiveCompanionPose.Celebrate => Combo(50),
+                _ => null
+            };
+        }
+
         internal void Life(int value, int full)
         {
             // Hysteresis keeps the portrait steady when life hovers near the threshold.
@@ -202,6 +216,17 @@ namespace Sekai.Live
             Speak(State.Combo(value));
         }
 
+        public string LastVoice { get; private set; }
+        public string MotionInfo => $"{State.Pose} {State.Time - _poseAt:F1}s · {_model?.MotionInfo}";
+        public void Rehearse(LiveCompanionPose trigger)
+        {
+            StopPreviewVoice();
+            Speak(State.Rehearse(trigger));
+            Draw(0f);
+        }
+
+        public void PreviewFinish() => _model?.FinishPerformance();
+
         public int CurrentStage => _model?.CurrentStage ?? 0;
         public void ConfigureStages(CompanionPerformanceMode mode, int start)
         {
@@ -257,6 +282,7 @@ namespace Sekai.Live
 
             _voicePlayback = SoundManager.Instance.PlayCompanionVoice(_voiceAudio, cue, _settings.CompanionVoiceVolume);
             if (_voicePlayback.id == 0) return;
+            LastVoice = cue;
             _voiceReadyAt = State.Time + VOICE_INTERVAL;
             if (reaction == LiveCompanionPose.Celebrate) _preferAlternateVoice = !_preferAlternateVoice;
         }
@@ -276,10 +302,12 @@ namespace Sekai.Live
             if (!_settings.CompanionVoiceEnabled || _settings.CompanionVoiceVolume <= 0 || !Visible) return;
             StopVoice();
             _voicePlayback = SoundManager.Instance.PlayCompanionVoice(audio, cue, _settings.CompanionVoiceVolume);
+            if (_voicePlayback.id != 0) LastVoice = cue;
         }
 
         public void StopPreviewVoice()
         {
+            LastVoice = null;
             StopVoice();
             _voiceReadyAt = 0;
         }

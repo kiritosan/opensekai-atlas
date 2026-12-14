@@ -20,6 +20,15 @@ namespace OpenSekai.App.UI
     {
         private MaterialAudioPreparation _assets;
         private LiveCompanionView _view;
+        internal string MotionInfo => _view?.MotionInfo;
+        private string _voiceName;
+        internal string LastVoice => _view?.LastVoice == null ? null : _voiceName ?? _view.LastVoice;
+        internal void Rehearse(LiveCompanionPose trigger)
+        {
+            Silence();
+            _view?.Rehearse(trigger);
+        }
+        internal void PreviewFinish() => _view?.PreviewFinish();
         internal int CurrentStage => _view?.CurrentStage ?? 0;
         internal void Configure(CompanionPreferences.Performance plan) =>
             _view?.ConfigureStages(plan.Mode, plan.Start);
@@ -149,6 +158,7 @@ namespace OpenSekai.App.UI
         internal void Silence()
         {
             _request++;
+            _voiceName = null;
             _view?.StopPreviewVoice();
             _custom?.Dispose();
             _custom = null;
@@ -169,7 +179,7 @@ namespace OpenSekai.App.UI
             // Preserve explicit local edits and the dedicated manual audition path.
             if (MaterialAudioPreparation.IsCrew(_idle?.Source) && !prefs.Variants.ContainsKey(index))
             {
-                voice = index == 0 ? 4 : 0;
+                voice = index == 0 && prefs.Voices.Resolve(_outfitKey, _matchedBank) == null ? 4 : 0;
                 clip = null;
                 pose = ResultPose(index, pose);
             }
@@ -222,6 +232,7 @@ namespace OpenSekai.App.UI
             if (!_voiceEnabled || !CompanionScript.IsClip(clip?.Clip)) return false;
             Silence();
             _view.Preview(pose, 0);
+            _voiceName = clip.Name;
             if (tune.Volume > 0) _ = PlayClipAsync(clip.Clip, _request, root, tune.Volume);
             return true;
         }
