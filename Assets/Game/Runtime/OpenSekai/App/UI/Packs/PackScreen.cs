@@ -501,6 +501,22 @@ namespace OpenSekai.App.UI
             }
         }
 
+        internal void SwitchRevision(InstalledMaterialPack from, InstalledMaterialPack to, long revision)
+        {
+            if (!CanWrite()) return;
+            try
+            {
+                Store.SwitchRevision(from.PackId, from.Digest, to.Digest, revision);
+                Reload();
+                ShowToast("已切换到 " + to.Version + "，原版本仍保留");
+            }
+            catch (Exception e) when (IsWriteFailure(e))
+            {
+                Reload();
+                ShowToast(PackImport.DescribeWrite(e));
+            }
+        }
+
         private bool CanWrite()
         {
             if (Store == null || State == null)
@@ -645,7 +661,7 @@ namespace OpenSekai.App.UI
                 string name = PackWidgets.PackName(installed ?? pack);
                 bool sibling = !duplicate && State != null && State.Installed.Count(p => p.PackId == pack.PackId) > 1;
                 ShowToast(duplicate ? "已安装相同的资源包「" + name + "」"
-                    : sibling ? "已安装资源包「" + name + "」的新修订，当前选择仍使用原修订"
+                    : sibling ? "已安装资源包「" + name + "」的新修订，详情页可切换版本"
                     : "已安装资源包「" + name + "」，可在下方选用");
                 if (installed != null && Top is PackOverviewPage) OpenPack(installed);
             }

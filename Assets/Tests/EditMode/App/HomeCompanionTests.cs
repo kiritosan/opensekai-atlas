@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.IO;
 using OpenSekai.App.Library;
+using OpenSekai.Infrastructure.Packages;
 using Newtonsoft.Json;
 using NUnit.Framework;
 using OpenSekai.App.UI;
@@ -16,6 +17,27 @@ namespace OpenSekai.Tests.EditMode
 {
     public sealed class HomeCompanionTests
     {
+        [Test]
+        public void SwitchRevisionRetainsOrderAndRejectsMissingOutfit()
+        {
+            var source = new InstalledMaterialPack { PackId = "my.pack", Digest = new string('a', 64) };
+            var target = new InstalledMaterialPack { PackId = source.PackId, Digest = new string('b', 64) };
+            var state = new MaterialPackState();
+            string slot = MaterialHudSlots.COMPANION_IDLE;
+            state.Hud.Overrides[slot] = source.GroupReference("buddy");
+            state.Hud.Overrides["other"] = null;
+            Assert.Throws<InvalidDataException>(() => MaterialPackStore.ReplaceRevision(state, source, target));
+            var group = new MaterialPackGroup { Category = MaterialCategories.HUD, Id = "buddy" };
+            group.Sprites[slot] = new MaterialSpriteSlot();
+            target.Groups.Add(group);
+            state.Hud.Groups.Add("other");
+            state.Hud.Groups.Add(source.GroupReference("buddy"));
+            MaterialPackStore.ReplaceRevision(state, source, target);
+            Assert.AreEqual(target.GroupReference("buddy"), state.Hud.Overrides[slot]);
+            Assert.IsNull(state.Hud.Overrides["other"]);
+            CollectionAssert.AreEqual(new[] { "other", target.GroupReference("buddy") }, state.Hud.Groups);
+        }
+
         [Test]
         public void LinkedProfilesRedirectActivityAndRestoreOriginalState()
         {

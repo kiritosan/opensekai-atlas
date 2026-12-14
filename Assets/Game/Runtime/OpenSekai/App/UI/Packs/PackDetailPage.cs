@@ -257,6 +257,7 @@ namespace OpenSekai.App.UI
                 return;
             }
 
+            AddRevisionChoices(state);
             if (_pack.Preset != null)
             {
                 RebuildBundleChoices(state);
@@ -307,6 +308,22 @@ namespace OpenSekai.App.UI
             _rows.Add(empty.gameObject);
         }
 
+        private void AddRevisionChoices(MaterialPackState state)
+        {
+            var target = _pack;
+            foreach (var old in state.Installed.Where(x => x.PackId == target.PackId && x.Digest != target.Digest))
+            {
+                bool used = MaterialPackStore.References(state, old);
+                int added = target.Groups.Count(g => !old.Groups.Any(o => o.Id == g.Id && o.Category == g.Category));
+                int removed = old.Groups.Count + added - target.Groups.Count;
+                int stages = target.Groups.Count(g => g.Sprites?.Values.Any(s => s.CompanionAsset?.IdleStages?.Length > 0) == true);
+                string title = $"版本 {old.Version} ({old.ShortDigest}) → {target.Version}";
+                string summary = $"资源组 +{added} / −{removed} · 多阶段待机 {stages} · 保留两版";
+                AddGroupRow(old.Digest, MaterialCategories.HUD, title, summary, used ? "已配置" : null, used,
+                    null, used ? () => Screen.SwitchRevision(old, target, state.Revision) : null, true);
+            }
+        }
+
         private static string Coverage(MaterialPackGroup group)
         {
             int total = MaterialCategories.Slots(group.Category).Count();
@@ -351,7 +368,7 @@ namespace OpenSekai.App.UI
         }
 
         private void AddGroupRow(string id, string category, string title, string description, string usage, bool primary,
-            UnityAction previewGroup, UnityAction useGroup)
+            UnityAction previewGroup, UnityAction useGroup, bool revision = false)
         {
             RectTransform row = ServerWidgets.ListItem(_groups, "Group-" + id, GROUP_ROW);
             Image surface = LibraryWidgets.Panel("Surface", row, 22f, HomeTheme.Colors.Card);
@@ -369,14 +386,33 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(tag, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-300f, 0f), tag.sizeDelta);
             }
 
-            string previewLabel = category == MaterialCategories.AUDIO ? "试听" : "预览";
-            Button preview = ServerWidgets.LabelledButton(row, "Preview", previewLabel, LibraryIcon.Search, () =>
+            bool confirming = false;
+            Button use = null;
+            Button preview = null;
+            void Confirm(bool pending)
+            {
+                confirming = pending;
+                preview.GetComponentInChildren<TextMeshProUGUI>().text = pending ? "取消" : "保留配置";
+                use.GetComponentInChildren<TextMeshProUGUI>().text = pending ? "确认切换" : "切换";
+                meta.text = pending ? "迁移此版本的混搭和预设引用，保留原包" : description;
+            }
+            string previewLabel = revision ? "保留配置" : category == MaterialCategories.AUDIO ? "试听" : "预览";
+            preview = ServerWidgets.LabelledButton(row, "Preview", previewLabel, LibraryIcon.Search, () =>
             {
                 UiSound.Play(UiCue.Open);
-                previewGroup();
+                if (revision)
+                {
+                    Confirm(false);
+                    Screen.ShowToast("已保留两个版本，配置未变");
+                }
+                else previewGroup();
             }, 124f, 56f, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None);
             LibraryWidgets.Place((RectTransform)preview.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-156f, 0f), new Vector2(124f, 56f));
-            Button use = ServerWidgets.LabelledButton(row, "Use", "选用", LibraryIcon.Forward, useGroup,
+            use = ServerWidgets.LabelledButton(row, "Use", revision ? "切换" : "选用", LibraryIcon.Forward, () =>
+            {
+                if (revision && !confirming) Confirm(true);
+                else useGroup?.Invoke();
+            },
                 124f, 56f, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)use.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(124f, 56f));
             if (useGroup == null) PackWidgets.SetEnabled(use, false);

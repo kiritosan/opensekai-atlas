@@ -679,6 +679,71 @@ namespace OpenSekai.Infrastructure.Packages
             }
         }
 
+        internal long SwitchRevision(string id, string from, string to, long expectedRevision)
+        {
+            lock (_gate)
+            {
+                CheckWritable(expectedRevision);
+                var next = Copy(_state);
+                var source = next.FindPack(id, from);
+                var target = next.FindPack(id, to);
+                if (source == null || target == null || source == target)
+                    throw new InvalidDataException("请重新选择资源包版本。");
+                ReplaceRevision(next, source, target);
+                MaterialPackResolver.Validate(next.Installed, next.MixConfiguration(), InstalledRoot);
+                MaterialPackResolver.Validate(next.Installed, next.ActiveConfiguration(), InstalledRoot);
+                return Commit(next);
+            }
+        }
+
+        internal static bool References(MaterialPackState state, InstalledMaterialPack pack)
+        {
+            string prefix = pack.GroupReference("");
+            return state.PresetPack?.Digest == pack.Digest && state.PresetPack.PackId == pack.PackId ||
+                MaterialCategories.All.Select(state.Selection).Any(s => s.Groups.Concat(s.Overrides.Values)
+                    .Any(r => r?.StartsWith(prefix, StringComparison.Ordinal) == true));
+        }
+
+        // Operates on the unpublished copy only. Keep the old revision available for rollback.
+        internal static void ReplaceRevision(MaterialPackState next, InstalledMaterialPack source, InstalledMaterialPack target)
+        {
+            if (source.PackId != target.PackId || !References(next, source))
+                throw new InvalidDataException("原版本没有可切换的配置。");
+            string prefix = source.GroupReference("");
+            foreach (string category in MaterialCategories.All)
+            {
+                string Replace(string reference, string slot)
+                {
+                    if (reference?.StartsWith(prefix, StringComparison.Ordinal) != true) return reference;
+                    string id = reference.Substring(prefix.Length);
+                    var group = target.Groups.Find(g => g.Category == category && g.Id == id);
+                    if (group == null || slot != null && !group.Provides(slot))
+                        throw new InvalidDataException("目标版本缺少当前使用的资源 " + (slot ?? id));
+                    return target.GroupReference(id);
+                }
+
+                var selection = next.Selection(category);
+                selection.Groups = selection.Groups.Select(r => Replace(r, null)).Distinct().ToList();
+                foreach (string slot in selection.Overrides.Keys.ToArray())
+                    selection.Overrides[slot] = Replace(selection.Overrides[slot], slot);
+            }
+            if (next.PresetPack != source) return;
+            if (target.Preset == null) throw new InvalidDataException("目标版本没有整合包预设。");
+            var choices = new Dictionary<string, string>();
+            foreach (string category in source.Preset.Categories.Keys)
+            {
+                string id = MaterialPresets.MainGroup(source, category, next.BundleGroupsOf(source.PackId, source.Digest));
+                if (!MaterialPresets.Options(target, category).Any(g => g.Id == id))
+                    throw new InvalidDataException("目标预设缺少资源组 " + id);
+                if (target.Preset.Categories[category].Groups[0] != id) choices[category] = id;
+            }
+            next.BundleGroups ??= new Dictionary<string, Dictionary<string, string>>();
+            string key = MaterialPackState.BundleKey(target.PackId, target.Digest);
+            if (choices.Count == 0) next.BundleGroups.Remove(key);
+            else next.BundleGroups[key] = choices;
+            next.Preset.Digest = target.Digest;
+        }
+
         /// <summary>The complete configuration a preset choice gives, checked against the budgets; nothing is saved.</summary>
         public MaterialPackConfiguration ResolvePreset(MaterialPresetChoice choice)
         {
