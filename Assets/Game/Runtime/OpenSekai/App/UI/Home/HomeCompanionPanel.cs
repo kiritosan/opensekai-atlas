@@ -261,7 +261,7 @@ namespace OpenSekai.App.UI
             _debugInfo = Label("DebugInfo", 390, 307, 650, 58, 18);
             _debugInfo.richText = false;
             _debugInfo.transform.SetParent(_pages[4], false);
-            string[] actions = { "上一阶段", "下一阶段", "重播本段", "从头推进", "50 连击", "断连", "低生命", "恢复",
+            string[] actions = { "上一阶段", "下一阶段", "重播本段", "从头推进", "50 连击", "断连", "低生命", "恢复 · 开曲",
                 "普通通关", "全连", "全完美", "失败" };
             for (int i = 0; i < actions.Length; ++i)
             {
@@ -497,6 +497,11 @@ namespace OpenSekai.App.UI
                     4 => LiveCompanionPose.Celebrate, 5 => LiveCompanionPose.Break,
                     6 => LiveCompanionPose.LowLife, _ => LiveCompanionPose.Idle
                 });
+                string subtitle = _stage.RehearseVoice(_preferences.Voices, action switch
+                {
+                    4 => CrewSpeech.COMBO, 5 => CrewSpeech.BREAK, 6 => CrewSpeech.LOW, _ => CrewSpeech.START
+                });
+                if (subtitle != null) _dialogue.text = title + " · " + subtitle;
             }
             else
             {

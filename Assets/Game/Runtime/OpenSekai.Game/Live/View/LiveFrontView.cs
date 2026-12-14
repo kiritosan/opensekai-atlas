@@ -536,7 +536,7 @@ namespace Sekai.Live
 		public override void UpdateLife(LiveScore score)
 		{
 			lifeView?.Excute(score.life);
-			_companion?.State.Life(score.life, LiveConfig.Life);
+			_companion?.Life(score.life, LiveConfig.Life);
 			_life = score.life;
 		}
 

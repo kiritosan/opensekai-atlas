@@ -212,6 +212,19 @@ namespace OpenSekai.App.UI
             _matchedBank = CompanionVoices.Match(script, store.VoiceSeries(_idle?.Source), _banks).Key;
         }
 
+        internal string RehearseVoice(CompanionVoices settings, string cue)
+        {
+            if (!MaterialAudioPreparation.IsCrew(_idle?.Source)) return null;
+            string key = settings.Resolve(_outfitKey, _matchedBank);
+            if (_banks == null || key == null) return "未选择独立语音库";
+            var bank = Array.Find(_banks, b => b.Key == key);
+            var clip = settings.PickLive(bank.Clips, cue, _random);
+            if (clip == null) return "无匹配语音或本次未触发";
+            var tune = settings.Get(clip.Clip);
+            if (!TryVoice(bank.Root, clip, tune, LiveCompanionPose.Idle)) return "语音未启用";
+            return tune.Caption ?? CompanionVoices.Subtitle(clip);
+        }
+
         internal bool PlayBank(CompanionVoices settings, int index, LiveCompanionPose pose, out string subtitle)
         {
             subtitle = null;

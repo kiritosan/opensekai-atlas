@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using OpenSekai.App.UI;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
 using Sekai;
@@ -125,6 +126,7 @@ namespace OpenSekai.App.Playback
             };
         }
 
+        private readonly MaterialPackStore _voiceStore;
         private readonly bool _homePreview;
         internal string PerformanceKey { get; private set; }
         internal int StageCount { get; private set; }
@@ -151,6 +153,7 @@ namespace OpenSekai.App.Playback
         /// <summary>A live's preparation: holds the store until the live's audio is released.</summary>
         internal MaterialAudioPreparation(MaterialPackStore store) : this(store.Capture(), store.Release)
         {
+            _voiceStore = store;
         }
 
         /// <summary>
@@ -226,6 +229,8 @@ namespace OpenSekai.App.Playback
                         }
                     }
                     bool crew = IsCrew(companion.Source);
+                    if (crew && _voiceStore != null && settings?.CompanionVoiceEnabled == true && settings.CompanionVoiceVolume > 0)
+                        await PrepareCrewAsync(companion.Source, idle.Script, diagnostics, token);
                     bool performance = model?.IdleStages.Length > 0 || crew && companion.Source.EndsWith(".fixed", StringComparison.Ordinal);
                     if (model?.IdleStages.Length > 0 &&
                         InstalledMaterialPack.TryParseReference(companion.Source, out var packId, out _, out var group))
@@ -319,6 +324,53 @@ namespace OpenSekai.App.Playback
                     cache.Add(key, clip);
                     return clip;
                 }
+            }
+        }
+
+        private async Task PrepareCrewAsync(string source, CompanionScript script, List<string> diagnostics, CancellationToken token)
+        {
+            try
+            {
+                var prefs = Library.PlayerProfileStore.Local.ReadCompanions().SettingsFor(CompanionKey).Voices;
+                if (prefs.ActiveMode == CompanionVoiceMode.Bundled) return;
+                var banks = _voiceStore.VoiceBanks();
+                string match = CompanionVoices.Match(script, _voiceStore.VoiceSeries(source), banks).Key;
+                string key = prefs.Resolve(CompanionVoices.OutfitKey(source, script), match);
+                var bank = Array.Find(banks, b => b.Key == key);
+                if (bank.Clips == null) return;
+                await CompanionVoices.LoadIndex();
+                var random = new System.Random();
+                foreach (string cue in new[] { CrewSpeech.START, CrewSpeech.COMBO, CrewSpeech.BREAK, CrewSpeech.LOW })
+                {
+                    token.ThrowIfCancellationRequested();
+                    var clip = prefs.PickLive(bank.Clips, cue, random);
+                    if (clip == null) continue;
+                    int volume = prefs.Get(clip.Clip).Volume;
+                    string path = Path.Combine(bank.Root, CompanionScript.ClipFile(clip.Clip));
+                    try
+                    {
+                        var (wave, samples) = await Task.Run(() =>
+                        {
+                            byte[] data = MaterialPackArchive.ReadVerified(path, clip.Clip);
+                            var info = MaterialPackWave.Read(data);
+                            if (info.Frames > 6L * info.Rate) throw new InvalidDataException("局内语音过长");
+                            var pcm = info.Decode(data, 0, info.Frames);
+                            if (volume < 100)
+                                for (int i = 0; i < pcm.Length; ++i) pcm[i] *= volume * .01f;
+                            return (info, pcm);
+                        }, token);
+                        token.ThrowIfCancellationRequested();
+                        Audio.Bind(cue, false, Audio.CreateClip(clip.Name, wave.Frames, wave.Channels, wave.Rate, samples));
+                    }
+                    catch (Exception error) when (error is not OperationCanceledException)
+                    {
+                        diagnostics.Add($"伙伴语音 {cue} · {error.Message}");
+                    }
+                }
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                diagnostics.Add("伙伴语音库不可用 · " + error.Message);
             }
         }
 

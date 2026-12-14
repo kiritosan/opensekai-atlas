@@ -145,6 +145,29 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void LiveCrewCuesRequireSceneEvidenceAndDoNotRepeatAnnouncements()
+        {
+            Assert.IsNull(CompanionVoices.Scene("comp / comp03", "+@combo|UC"));
+            Assert.IsNull(CompanionVoices.Scene("result / result18", "+不错"));
+            Assert.IsNull(CompanionVoices.Scene("result / result18", "-待复核"));
+            Assert.AreEqual(CrewSpeech.COMBO, CompanionVoices.Scene("result / result18", "+@combo|不错"));
+            var speech = new CrewSpeech();
+            Assert.IsNull(speech.Start(-1));
+            Assert.AreEqual(CrewSpeech.START, speech.Start(.01f));
+            Assert.IsNull(speech.Start(.02f));
+            Assert.AreEqual(CrewSpeech.COMBO, speech.Combo(50));
+            speech.Played(CrewSpeech.COMBO);
+            Assert.IsNull(speech.Combo(100));
+            Assert.AreEqual(CrewSpeech.BREAK, speech.Combo(0));
+            Assert.AreEqual(CrewSpeech.LOW, speech.Life(20, 100));
+            Assert.IsNull(speech.Life(18, 100));
+            Assert.IsNull(speech.Combo(50));
+            speech.Reset(0);
+            Assert.IsNull(speech.Start(30));
+            Assert.IsNull(speech.Life(0, 100));
+        }
+
+        [Test]
         public void CrewAnnouncementsAreReservedForMatchingResults()
         {
             const string SOURCE = "local.sdvx.example/digest/group";

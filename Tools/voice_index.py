@@ -16,6 +16,19 @@ CAPTIONS = {
 }
 
 
+# Only opt in when BOTH the source slot and the transcript support the scene.
+# The same slot can be a taunt, a grade report or a prompt in another bank.
+LIVE = {
+    "mode05": ("start", ("ゲームスタート", "始める", "行きましょう", "参りましょう"), "开始吧！"),
+    "tt04": ("break", ("落ち着",), "别急，稳住！"),
+    "arena06": ("low", ("最後まで諦めない", "最後まであきらめない", "諦めない。最後まで"), "坚持到最后！"),
+    "mm02": ("start", ("この曲で", "この楽曲で"), "就选这首！"),
+    "result18": ("combo", ("いい感じ", "その調子", "この調子", "順調", "やるじゃ", "ナイスプレイ", "やるわね", "素敵です"), "状态不错！"),
+    "result22": ("break", ("切り替え", "気を落と", "元気出", "落ち込ま"), "别灰心，调整一下！"),
+    "arena04": ("low", ("最後まで", "油断", "慎重", "集中して", "気合い"), "稳住，坚持到底！"),
+}
+
+
 def classify(row):
     label = row["label"]
     jp = row["japanese"].strip()
@@ -23,9 +36,17 @@ def classify(row):
         return "-静音"
     if row["uncertain"] != "False" or row["asr_ok"] != "True":
         return "-待复核"
-    if label not in CAPTIONS or any(word in jp for word in ("クレジット", "アリーナ", "コナミ", "ボルテックス")):
+    if any(word in jp for word in ("クレジット", "アリーナ", "コナミ", "ボルテックス")):
         return "-仅试听"
-    if label in ("comp03", "comp05") and "UC" not in jp.upper().replace(".", ""):
+    if label in LIVE:
+        event, phrases, caption = LIVE[label]
+        if (0 < float(row.get("duration_seconds") or 0) <= 6 and any(w in jp for w in phrases)
+                and not any(w in jp for w in ("次", "また", "練習", "リベンジ", "勝負", "クリア", "失敗", "合格", "再挑戦", "負け", "勝利", "終了", "UC", "チェーン"))):
+            return f"+@{event}|" + (row.get("chinese") or caption).strip()[:60]
+    if label not in CAPTIONS:
+        return "-仅试听"
+    token = jp.upper().replace(".", "").replace(" ", "")
+    if (label == "comp03" and ("UC" not in token or "PUC" in token)) or (label == "comp05" and "PUC" not in token):
         return "-待复核"
     return "+" + (row.get("chinese") or CAPTIONS[label]).strip()[:60]
 

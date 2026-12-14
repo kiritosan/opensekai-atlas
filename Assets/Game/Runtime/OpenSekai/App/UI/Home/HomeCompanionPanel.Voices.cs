@@ -43,19 +43,51 @@ namespace OpenSekai.App.UI
         internal static string Subtitle(CompanionVoice clip)
         {
             string tag = Tag(clip);
+            if (tag?.StartsWith("+@", StringComparison.Ordinal) == true) return tag.Substring(tag.IndexOf('|') + 1);
             return tag?.StartsWith("+", StringComparison.Ordinal) == true ? tag.Substring(1) : clip?.Caption;
+        }
+
+        internal static string Scene(string name, string tag)
+        {
+            if (tag == null) return null;
+            return name switch
+            {
+                "megamix / mm02" or "modeselect / mode05" when tag.StartsWith("+@start|", StringComparison.Ordinal) => Sekai.Live.CrewSpeech.START,
+                "result / result18" when tag.StartsWith("+@combo|", StringComparison.Ordinal) => Sekai.Live.CrewSpeech.COMBO,
+                "result / result22" or "tutorial / tt04" when tag.StartsWith("+@break|", StringComparison.Ordinal) => Sekai.Live.CrewSpeech.BREAK,
+                "arena / arena04" or "arena / arena06" when tag.StartsWith("+@low|", StringComparison.Ordinal) => Sekai.Live.CrewSpeech.LOW,
+                _ => null
+            };
+        }
+
+        internal CompanionVoice PickLive(CompanionVoice[] clips, string cue, System.Random random)
+        {
+            if (clips == null || cue == null) return null;
+            var candidates = clips.Where(c => Scene(c.Name, Tag(c)) == cue && Get(c.Clip).Volume > 0).ToArray();
+            if (candidates.Length == 0) return null;
+            var clip = candidates[random.Next(candidates.Length)];
+            var tune = Get(clip.Clip);
+            return tune.Volume > 0 && random.Next(100) < tune.Chance ? clip : null;
         }
 
         internal static string Status(CompanionVoice clip)
         {
             string tag = Tag(clip);
+            string scene = Scene(clip.Name, tag);
+            if (scene != null) return scene switch
+            {
+                Sekai.Live.CrewSpeech.START => "开曲",
+                Sekai.Live.CrewSpeech.COMBO => "连击",
+                Sekai.Live.CrewSpeech.BREAK => "断连",
+                _ => "低生命"
+            };
             return tag == null ? "" : tag[0] == '+' ? "自动" : tag.Substring(1);
         }
 
         internal static bool Eligible(int index, string name, string tag)
         {
             if (tag == null) return MatchesCrewEvent(index, name);
-            if (tag[0] != '+') return false;
+            if (tag[0] != '+' || tag.StartsWith("+@", StringComparison.Ordinal)) return false;
             return MatchesCrewEvent(index, name) || (index, name) is
                 (12, "result / result17") or (13 or 14, "result / result18") or
                 (15, "result / result19") or (16, "result / result20");
