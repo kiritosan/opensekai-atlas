@@ -5,12 +5,41 @@ using UnityEngine;
 
 namespace Sekai.Live
 {
+    /// <summary>Follow authored sections in order. Only a new session rewinds to the initial loop.</summary>
+    public sealed class CompanionStageClock
+    {
+        public int Index { get; private set; } = -1;
+        public float Start { get; private set; }
+        public float Next { get; private set; }
+
+        public void Reset(float entry, float loop)
+        {
+            Index = -1;
+            Start = 0;
+            Next = Duration(entry, loop);
+        }
+
+        public void Advance(float entry, float loop)
+        {
+            Index++;
+            Start = Next;
+            Next += Duration(entry, loop);
+        }
+
+        public void PreviewNext(float elapsed) => Next = elapsed;
+
+        // Switch at a complete loop boundary, even for clips shorter than the minimum hold.
+        private static float Duration(float entry, float loop) =>
+            entry + (loop > 0 ? loop * System.Math.Max(2, MathF.Ceiling(12f / loop)) : 12f);
+    }
+
     /// <summary>Common playback and placement for bundled or pack-provided companion models.</summary>
     public abstract class LiveCompanionModel : MonoBehaviour
     {
         public static Func<Transform, MaterialCompanionAsset, IReadOnlyDictionary<string, byte[]>, LiveCompanionModel>
             PackLoader { get; set; }
 
+        public virtual bool PreviewNextStage(float elapsed) => false;
         public virtual void Mouth(float level) { }
         public abstract bool Supported { get; }
         public virtual Vector2 FramingSize => Vector2.zero;
@@ -38,7 +67,12 @@ namespace Sekai.Live
             {
                 if (string.IsNullOrEmpty(skin.CompanionModel)) return null;
                 var prefab = Resources.Load<GameObject>("live/companions/" + skin.CompanionModel)?.GetComponent<LiveCompanionModel>();
-                if (prefab == null || !prefab.Supported) return null;
+                if (prefab == null || !prefab.Supported)
+                {
+                    Debug.LogWarning("[Companion] " + skin.CompanionModel +
+                        (prefab == null ? " · 安装包缺少内置模型" : " · 内置模型或 Cubism 运行库不可用"));
+                    return null;
+                }
                 model = Instantiate(prefab, parent, false);
             }
 

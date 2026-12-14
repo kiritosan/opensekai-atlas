@@ -128,6 +128,19 @@ namespace OpenSekai.App.UI
         internal CompanionVoice Pick(CompanionVoice[] clips, int index, System.Random random) =>
             PickFor(Bank, clips, index, random);
 
+        // Imported system banks also contain grade, mode and menu announcements.
+        // Use the named track outcome only after the result is known.
+        internal static bool MatchesCrewEvent(int index, string name) => index switch
+        {
+            0 => name is "entry / entry01" or "entry / entry02",
+            1 => name is "customize / cus03" or "customize / cus05",
+            10 => name is "comp / comp04" or "comp / comp05",
+            11 => name is "comp / comp02" or "comp / comp03",
+            12 or 13 or 14 => name == "comp / comp01",
+            15 or 16 => name == "comp / comp07",
+            _ => false
+        };
+
         internal CompanionVoice PickFor(string bank, CompanionVoice[] clips, int index, System.Random random)
         {
             if (clips == null) return null;
@@ -136,7 +149,9 @@ namespace OpenSekai.App.UI
                 var chosen = clips.FirstOrDefault(c => c.Clip == key);
                 if (chosen != null) return random.Next(100) < Get(key).Chance ? chosen : null;
             }
-            var matches = clips.Where(c => c.Events.Contains(index)).ToArray();
+            bool crew = bank?.StartsWith("local.voice.vo", StringComparison.Ordinal) == true &&
+                clips.Any(c => c.Name == "comp / comp01");
+            var matches = clips.Where(c => crew ? MatchesCrewEvent(index, c.Name) : c.Events.Contains(index)).ToArray();
             if (matches.Length == 0) return null;
             var clip = matches[random.Next(matches.Length)];
             return random.Next(100) < Get(clip.Clip).Chance ? clip : null;

@@ -421,7 +421,7 @@ namespace OpenSekai.App.UI
             if (_stage == null) return;
             if (!IsOpen && !LiveSettingsStore.Shared.Load().CompanionHomeVoice) _stage.React(action.Pose, 0);
             else if (!_stage.PlayBank(_preferences.Voices, index, action.Pose, out var subtitle))
-                _stage.React(action.Pose, action.Voice, action.Clip);
+                _stage.ReactEvent(_preferences, index, action.Pose, action.Voice, action.Clip);
             else if (!string.IsNullOrWhiteSpace(subtitle)) _dialogue.text = subtitle;
         }
 

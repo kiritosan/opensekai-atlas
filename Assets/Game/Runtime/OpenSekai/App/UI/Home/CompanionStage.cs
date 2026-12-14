@@ -20,6 +20,10 @@ namespace OpenSekai.App.UI
     {
         private MaterialAudioPreparation _assets;
         private LiveCompanionView _view;
+        internal bool ShowingModel => _view?.ShowingModel == true;
+        internal string RenderMode { get; private set; }
+        internal bool Continuous => _view?.ContinuousIdle == true;
+        internal bool PreviewNextStage() => _view?.PreviewNextStage() == true;
         private Camera _camera;
         private RenderTexture _texture;
         private GameObject _host;
@@ -81,6 +85,9 @@ namespace OpenSekai.App.UI
             if (_view == null) return false;
             _view.Place(_camera, new Rect(0, 0, size, size));
             if (!_view.Visible) return false;
+            RenderMode = _view.ShowingModel ? "Live2D" :
+                _idle?.Media?.CompanionAsset == null && _idle?.Media?.CompanionModel == null ? "仅有立绘" :
+                light ? "轻量立绘" : _idle.Media.CompanionModel != null ? "内置模型不可用 · 立绘" : "外置模型不可用 · 立绘";
             var style = _idle?.Media?.Script;
             if (style?.Backdrop != null && UnityEngine.ColorUtility.TryParseHtmlString(style.Backdrop, out var tint))
                 _camera.backgroundColor = tint;
@@ -136,6 +143,28 @@ namespace OpenSekai.App.UI
             _custom = null;
         }
 
+        internal static LiveCompanionPose ResultPose(int index, LiveCompanionPose original) => index switch
+        {
+            10 => LiveCompanionPose.AllPerfect,
+            11 => LiveCompanionPose.FullCombo,
+            12 or 13 or 14 => LiveCompanionPose.Clear,
+            15 or 16 => LiveCompanionPose.Failure,
+            _ => original
+        };
+
+        internal void ReactEvent(CompanionPreferences prefs, int index, LiveCompanionPose pose, int voice, string clip)
+        {
+            // Generated defaults include track numbers, grades and menu prompts.
+            // Preserve explicit local edits and the dedicated manual audition path.
+            if (MaterialAudioPreparation.IsCrew(_idle?.Source) && !prefs.Variants.ContainsKey(index))
+            {
+                voice = index == 0 ? 4 : 0;
+                clip = null;
+                pose = ResultPose(index, pose);
+            }
+            React(pose, voice, clip);
+        }
+
         internal void React(LiveCompanionPose pose, int voice, string clip = null)
         {
             Silence();
@@ -172,6 +201,8 @@ namespace OpenSekai.App.UI
             if (clip == null) return false;
             var tune = settings.Get(clip.Clip);
             subtitle = tune.Caption ?? clip.Caption;
+            if (MaterialAudioPreparation.IsCrew(_idle?.Source))
+                pose = ResultPose(index, pose);
             return TryVoice(bank.Root, clip, tune, pose);
         }
 

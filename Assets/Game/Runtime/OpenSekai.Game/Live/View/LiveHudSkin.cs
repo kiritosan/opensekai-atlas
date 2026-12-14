@@ -14,13 +14,21 @@ namespace Sekai
         private MaterialSpriteSlot Companion => _companion ??
             (TryGetBinding(MaterialHudSlots.COMPANION_IDLE, out var binding) ? binding.slot : null);
         internal string CompanionModel => Companion?.CompanionModel;
-        internal MaterialCompanionAsset CompanionAsset => Companion?.CompanionAsset;
+        private MaterialCompanionAsset _performance;
+        internal MaterialCompanionAsset CompanionAsset => _performance ?? Companion?.CompanionAsset;
         internal IReadOnlyDictionary<string, byte[]> CompanionFiles { get; private set; }
         internal bool HasCompanion => Companion != null;
         internal bool HasCompanionModel => CompanionAsset != null || CompanionModel != null;
 
-        public void BindCompanionModel(MaterialSpriteSlot idle, IReadOnlyDictionary<string, byte[]> files)
+        internal bool ResultsOnly { get; private set; }
+        internal bool ContinuousIdle { get; private set; }
+
+        public void BindCompanionModel(MaterialSpriteSlot idle, IReadOnlyDictionary<string, byte[]> files,
+            bool resultsOnly = false, bool continuousIdle = false, MaterialCompanionAsset performance = null)
         {
+            _performance = performance;
+            ResultsOnly = resultsOnly;
+            ContinuousIdle = continuousIdle;
             _companion = idle;
             CompanionFiles = files;
         }

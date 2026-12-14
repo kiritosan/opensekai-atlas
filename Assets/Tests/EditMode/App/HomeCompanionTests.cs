@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.IO;
 using OpenSekai.App.Library;
+using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
 using Newtonsoft.Json;
 using NUnit.Framework;
@@ -17,6 +18,96 @@ namespace OpenSekai.Tests.EditMode
 {
     public sealed class HomeCompanionTests
     {
+        [Test]
+        public void NumberedStageRepairKeepsTheOriginalManifestAndDoesNotMixPerformers()
+        {
+            var model = new MaterialCompanionAsset();
+            model.Motions["fullCombo"] = new MaterialCompanionMotion { Entry = "09" };
+            model.IdleStages = new MaterialCompanionMotion[]
+            {
+                new() { Entry = "11", Loop = "10" }, new() { Entry = "13", Loop = "12" }, new() { Loop = "14" }
+            };
+            var fixedStages = MaterialAudioPreparation.RepairStagePairs("rasis-hexathlon-game", model).IdleStages;
+            CollectionAssert.AreEqual(new[] { "09", "11", "13" }, fixedStages.Select(x => x.Entry));
+            Assert.AreEqual("11", model.IdleStages[0].Entry);
+            Assert.IsNull(MaterialAudioPreparation.RepairStagePairs("other", model));
+            model.Motions["fullCombo"].Loop = "R04";
+            model.Motions["celebrate"] = new MaterialCompanionMotion { Entry = "R03" };
+            model.IdleStages = new MaterialCompanionMotion[]
+            {
+                new() { Loop = "R04" }, new() { Entry = "R07", Loop = "R06" }, new() { Entry = "L07", Loop = "L06" },
+                new() { Entry = "L09", Loop = "L08" }, new() { Entry = "R13", Loop = "R12" },
+                new() { Entry = "L13", Loop = "L12" }, new() { Loop = "R14" }, new() { Loop = "L14" }
+            };
+            var duo = MaterialAudioPreparation.RepairStagePairs("left-right-hexathlon-game", model).IdleStages;
+            CollectionAssert.AreEqual(new[] { "R03", null, null, "L07", null, null, "R13", "L13" }, duo.Select(x => x.Entry));
+        }
+
+        [Test]
+        public void GalleryPrefersModelsThenKeepsTheSelectedModelRevision()
+        {
+            var sprite = new MaterialSpriteSlot();
+            var builtin = new MaterialSpriteSlot { CompanionModel = "hero" };
+            var external = new MaterialSpriteSlot { CompanionAsset = new MaterialCompanionAsset() };
+            Assert.Greater(HomeCompanionPanel.RevisionRank(builtin, false), HomeCompanionPanel.RevisionRank(sprite, true));
+            Assert.Greater(HomeCompanionPanel.RevisionRank(external, true), HomeCompanionPanel.RevisionRank(builtin, false));
+        }
+
+        [Test]
+        public void StageClockWaitsForWholeLoopsAndRetainsTheNewSection()
+        {
+            var clock = new CompanionStageClock();
+            clock.Reset(0f, 5.475f);
+            Assert.AreEqual(16.425f, clock.Next, .001f);
+            clock.Advance(9.75f, 5.025f);
+            Assert.AreEqual(0, clock.Index);
+            Assert.AreEqual(16.425f, clock.Start, .001f);
+            Assert.AreEqual(41.25f, clock.Next, .001f);
+            clock.PreviewNext(31);
+            clock.Advance(2, 4);
+            Assert.AreEqual(31f, clock.Start);
+            Assert.AreEqual(1, clock.Index);
+            clock.Reset(1, 0);
+            Assert.AreEqual(-1, clock.Index);
+            Assert.AreEqual(13f, clock.Next);
+        }
+
+        [Test]
+        public void CrewPerformanceIsNotRestartedByGameplayEvents()
+        {
+            var state = new LiveCompanionState { ResultsOnly = true };
+            Assert.IsNull(state.Combo(50));
+            Assert.IsNull(state.Combo(0));
+            state.Life(1, 100);
+            Assert.AreEqual(LiveCompanionPose.Idle, state.Pose);
+            state.Result(Sekai.Core.Live.LiveResultAnimationType.FullCombo);
+            Assert.AreEqual(LiveCompanionPose.FullCombo, state.Pose);
+            state.ContinuousIdle = true;
+            Assert.AreEqual(LiveCompanionPose.Idle, state.Pose);
+            Assert.AreEqual(LiveCompanionPose.Celebrate, new LiveCompanionState().Combo(50));
+        }
+
+        [Test]
+        public void CrewAnnouncementsAreReservedForMatchingResults()
+        {
+            const string SOURCE = "local.sdvx.example/digest/group";
+            Assert.IsFalse(MaterialAudioPreparation.IncludeVoice(SOURCE, MaterialPackAudio.COMPANION_COMBO, false));
+            Assert.IsFalse(MaterialAudioPreparation.IncludeVoice(SOURCE, MaterialPackAudio.COMPANION_COMBO_ALT, true));
+            Assert.IsTrue(MaterialAudioPreparation.IncludeVoice("other", MaterialPackAudio.COMPANION_COMBO, false));
+            var prefs = new CompanionVoices { Bank = "local.voice.vo000-demo/digest/voice" };
+            CompanionVoice Clip(string name, char id) => new() { Name = name, Clip = new string(id, 64), Events = new[] { 14 } };
+            var clips = new[] { Clip("comp / comp01", 'a'), Clip("comp / comp03", 'b'),
+                Clip("comp / comp05", 'c'), Clip("comp / comp07", 'd'), Clip("result / result02", 'e') };
+            var random = new System.Random(2);
+            foreach (int index in new[] { 12, 13, 14 }) Assert.AreSame(clips[0], prefs.Pick(clips, index, random));
+            Assert.AreSame(clips[1], prefs.Pick(clips, 11, random));
+            Assert.AreSame(clips[2], prefs.Pick(clips, 10, random));
+            Assert.AreSame(clips[3], prefs.Pick(clips, 16, random));
+            Assert.IsNull(prefs.Pick(clips, 1, random));
+            prefs.Overrides[14] = clips[4].Clip;
+            Assert.AreSame(clips[4], prefs.Pick(clips, 14, random));
+        }
+
         [Test]
         public void CompanionVisibilityDefaultsToOnAndRoundTripsSeparatelyFromVoice()
         {

@@ -159,7 +159,7 @@ namespace OpenSekai.App.UI
                         pending = null;
                         _stage.BindBanks(store);
                         if (!_stage.PlayBank(prefs.Voices, _eventIndex, action.Pose, out var subtitle))
-                            _stage.React(action.Pose, action.Voice, action.Clip);
+                            _stage.ReactEvent(prefs, _eventIndex, action.Pose, action.Voice, action.Clip);
                         else if (!string.IsNullOrWhiteSpace(subtitle)) _line.text = subtitle;
                         return;
                     }

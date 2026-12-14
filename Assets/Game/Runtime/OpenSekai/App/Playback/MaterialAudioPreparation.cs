@@ -83,6 +83,48 @@ namespace OpenSekai.App.Playback
         private readonly IReadOnlyList<MaterialAudioBinding> _bindings;
         private readonly IReadOnlyList<MaterialSpriteBinding> _sprites;
         internal LiveMaterialAudio Audio { get; }
+        // Legacy imports assigned track-complete announcements to combo/break cues.
+        internal static bool IsCrew(string source) => source?.StartsWith("local.sdvx.", StringComparison.Ordinal) == true;
+
+        internal static bool IncludeVoice(string source, string slot, bool preview)
+        {
+            if (slot is MaterialPackAudio.COMPANION_COMBO or MaterialPackAudio.COMPANION_COMBO_ALT or MaterialPackAudio.COMPANION_BREAK)
+                return !IsCrew(source);
+            return preview || slot is not (MaterialPackAudio.COMPANION_HELLO or MaterialPackAudio.COMPANION_COACH or MaterialPackAudio.COMPANION_MEMORY);
+        }
+
+        // In the early numbered imports a change was bound to the preceding loop.
+        // Correct only the two known layouts. Never edit cached or installed manifests.
+        internal static MaterialCompanionAsset RepairStagePairs(string costume, MaterialCompanionAsset model)
+        {
+            if (model == null || !model.Motions.TryGetValue("fullCombo", out var finish)) return null;
+            var sequence = model.IdleStages;
+            MaterialCompanionMotion Pair(string entry, int target) => new() { Entry = entry, Loop = sequence[target].Loop };
+            MaterialCompanionMotion[] paired;
+            if (costume is "rasis-hexathlon-game" or "rasis-hexathlon-bpl" &&
+                sequence.Length == 3 && sequence[2].Entry == null && finish.Entry != null)
+            {
+                // 09 → 10, 11 → 12, 13 → 14.
+                paired = new[] { Pair(finish.Entry, 0), Pair(sequence[0].Entry, 1), Pair(sequence[1].Entry, 2) };
+            }
+            else if (costume is "left-right-hexathlon-game" or "left-right-hexathlon-bpl" &&
+                sequence.Length == 8 && sequence[0].Entry == null && sequence[0].Loop == finish.Loop &&
+                sequence[6].Entry == null && sequence[7].Entry == null &&
+                model.Motions.TryGetValue("celebrate", out var first))
+            {
+                // Interleaved right/left tracks. Never join a change to the other performer's loop.
+                // The missing 05 and 11 transitions use the player's blend instead.
+                paired = new[] { Pair(first.Entry, 0), Pair(null, 1), Pair(null, 2), Pair(sequence[2].Entry, 3),
+                    Pair(null, 4), Pair(null, 5), Pair(sequence[4].Entry, 6), Pair(sequence[5].Entry, 7) };
+            }
+            else return null;
+            return new MaterialCompanionAsset
+            {
+                File = model.File, Files = model.Files, Motions = model.Motions,
+                TextureBytes = model.TextureBytes, IdleStages = paired
+            };
+        }
+
         internal string CompanionKey { get; }
         private readonly IReadOnlyList<MaterialSpriteBinding> _judgmentSprites;
         private readonly IReadOnlyList<MaterialSpriteBinding> _hitSprites;
@@ -116,8 +158,7 @@ namespace OpenSekai.App.Playback
         {
             CompanionKey = OpenSekai.App.Library.CompanionBook.Identity(bindings);
             _cachePreview = homePreview && SystemInfo.systemMemorySize > 4096;
-            _bindings = homePreview ? bindings.Audio : bindings.Audio.Where(x => x.Slot is not
-                (MaterialPackAudio.COMPANION_HELLO or MaterialPackAudio.COMPANION_COACH or MaterialPackAudio.COMPANION_MEMORY)).ToArray();
+            _bindings = bindings.Audio.Where(x => IncludeVoice(x.Source, x.Slot, homePreview)).ToArray();
             _sprites = bindings.Combo;
             var layout = bindings.ComboLayout;
             _judgmentSprites = bindings.Judgment;
@@ -180,7 +221,11 @@ namespace OpenSekai.App.Playback
                             }
                         }
                     }
-                    Hud.BindCompanionModel(idle, files);
+                    bool crew = IsCrew(companion.Source);
+                    bool performance = crew && (companion.Source.EndsWith(".fixed", StringComparison.Ordinal) ||
+                        model?.IdleStages.Length > 0);
+                    Hud.BindCompanionModel(idle, files, crew, performance,
+                        performance ? RepairStagePairs(idle.Script?.CostumeId, model) : null);
                     if (useModel) hudArt = hudArt.Where(b => b.Slot == MaterialHudSlots.COMPANION_IDLE || !MaterialHudSlots.IsCompanion(b.Slot)).ToArray();
                 }
                 await PrepareSpritesAsync(hudArt, Hud, diagnostics, token);

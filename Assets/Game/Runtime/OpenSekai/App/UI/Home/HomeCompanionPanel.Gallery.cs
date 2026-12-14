@@ -35,6 +35,9 @@ namespace OpenSekai.App.UI
             return packId + "/" + role;
         }
 
+        internal static int RevisionRank(MaterialSpriteSlot art, bool current) =>
+            (art.CompanionModel != null || art.CompanionAsset != null ? 2 : 0) + (current ? 1 : 0);
+
         private sealed class Outfit
         {
             internal InstalledMaterialPack Pack { get; }
@@ -88,8 +91,9 @@ namespace OpenSekai.App.UI
                 .Select(g => new Outfit(p, g))).ToArray();
 
         private static Outfit[] LatestOutfits(Outfit[] outfits, InstalledMaterialPack currentPack) =>
-            outfits.GroupBy(e => e.Id).Select(group => group.FirstOrDefault(e => e.Pack == currentPack)
-                ?? group.Last()).OrderBy(e => e.Series).ThenBy(e => e.Role).ThenBy(e => e.Name).ToArray();
+            outfits.GroupBy(e => e.Id).Select(group =>
+                group.OrderBy(e => RevisionRank(e.Art, e.Pack == currentPack)).Last())
+                .OrderBy(e => e.Series).ThenBy(e => e.Role).ThenBy(e => e.Name).ToArray();
 
         private void OpenWardrobe()
         {
@@ -99,8 +103,8 @@ namespace OpenSekai.App.UI
             if (outfits.Length == 0) { _status.text = "请先安装伙伴资源包"; return; }
             string active = _store.Bind(state.ActiveConfiguration()).Hud
                 .FirstOrDefault(x => x.Slot == MaterialHudSlots.COMPANION_IDLE)?.Source;
-            var currentPack = outfits.FirstOrDefault(e => e.Source == active)?.Pack;
-            var all = LatestOutfits(outfits, currentPack);
+            var activeOutfit = outfits.FirstOrDefault(e => e.Source == active);
+            var all = LatestOutfits(outfits, activeOutfit?.Pack);
             var root = LibraryUi.CreateRect("Wardrobe", _parent);
             LibraryUi.Stretch(root);
             var cards = new Button[6];
@@ -108,7 +112,7 @@ namespace OpenSekai.App.UI
             var textures = new RenderTexture[6];
             CancellationTokenSource art = null, loading = null;
             Outfit[] visible = all;
-            Outfit selected = all.FirstOrDefault(x => x.Source == active) ?? all[0];
+            Outfit selected = all.FirstOrDefault(x => x.Id == activeOutfit?.Id) ?? all[0];
             int page = Array.IndexOf(all, selected) / cards.Length;
             bool favorite = false, voiced = false, recent = false, pinned = false;
             bool details = false;
@@ -244,7 +248,7 @@ namespace OpenSekai.App.UI
                 heading.text = (Star(selected) ? "★ " : "") + selected.Name;
                 stats.text = $"{bond?.Title ?? "初次相遇"}  ·  同行 {bond?.Sessions ?? 0} 局  ·  精通 {bond?.Masteries ?? 0} 次\n初遇 {first}  ·  经验 {bond?.Experience ?? 0}  ·  已收藏 {series.Count(Star)} 个形象";
                 assets.text = $"{selected.Pack.PackId}  v{selected.Pack.Version}  ·  {selected.Pack.ShortDigest}\n" +
-                    $"{(asset == null ? "立绘" : "Live2D")}  ·  {asset?.Motions?.Count ?? 0} 个动作  ·  {asset?.IdleStages?.Length ?? 0} 个额外待机阶段";
+                    $"{(asset != null ? "外置 Live2D" : selected.Art.CompanionModel != null ? "内置 Live2D" : "立绘")}  ·  {asset?.Motions?.Count ?? 0} 个动作  ·  {asset?.IdleStages?.Length ?? 0} 个额外待机阶段";
                 _wardrobe.Subtitle.text = $"{selected.Series}  ·  形象 {Array.IndexOf(series, selected) + 1}/{series.Length}  ·  {series.Select(e => e.Pack.PackId).Distinct().Count()} 个角色包";
                 voices.text = $"随包语音  ·  {choices.Length} 个可选独立语音库";
                 if (bank >= 0)
@@ -312,6 +316,15 @@ namespace OpenSekai.App.UI
             DetailButton("上个语音库", 0, () => MoveBank(-1));
             DetailButton("下个语音库", 170, () => MoveBank(1));
             DetailButton("试听下一条", 340, Audition);
+            DetailButton("下一阶段", 510, () =>
+            {
+                if (_galleryPreview == null) { hint.text = "请等待预览加载"; return; }
+                if (selected.Art.CompanionAsset?.IdleStages.Length is not > 0)
+                    hint.text = "当前形象没有额外待机阶段";
+                else if (!_galleryPreview.Continuous || !_galleryPreview.ShowingModel)
+                    hint.text = "需要支持分段预览的 Live2D 模型";
+                else hint.text = _galleryPreview.PreviewNextStage() ? "正在进入下一阶段" : "过渡尚未结束或已到最后阶段";
+            });
 
             void Navigate(int direction)
             {
@@ -399,13 +412,21 @@ namespace OpenSekai.App.UI
                     config.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = outfit.Source;
                     var bindings = _store.Bind(config);
                     var prefs = _book.SettingsFor(outfit.Role);
-                    bool light = LiveSettingsStore.Shared.Load().LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
+                    var settings = LiveSettingsStore.Shared.Load();
+                    // Bundled prefabs are available independently of external model support.
+                    bool light = outfit.Art.CompanionModel != null
+                        ? settings.CompanionDisplay == Sekai.LiveSettingData.CompanionDisplayType.Sprites
+                        : settings.LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                     for (;;)
                     {
                         pending = new CompanionStage { FrameLimit = prefs.PreviewFps };
                         bool ready;
                         try { ready = await pending.Load(bindings, preview, light, token); }
-                        catch (Exception) when (!light && !token.IsCancellationRequested) { ready = false; }
+                        catch (Exception error) when (!light && !token.IsCancellationRequested)
+                        {
+                            Debug.LogWarning("[Companion] " + outfit.Id + " · " + error.Message);
+                            ready = false;
+                        }
                         token.ThrowIfCancellationRequested();
                         if (ready) break;
                         if (light) { info.text = "当前形象不可用，请检查伙伴设置"; return; }
@@ -431,7 +452,7 @@ namespace OpenSekai.App.UI
                 bool same = all.Any(e => e.Source == active && e.Series == selected.Series && selected.Role != e.Role);
                 string linked = linkedRole ? " · 共享档案" : same ? " · 同系列" : "";
                 Title(share, linkedRole ? "解除档案共享" : same ? "关联同系列档案" : "共享档案");
-                info.text = $"{selected.Name} · {selected.Pack.Version}{linked}\n{selected.Role} · 同行 {bond?.Sessions ?? 0} 局";
+                info.text = $"{selected.Name} · v{selected.Pack.Version} · {_galleryPreview?.RenderMode ?? "加载中"}{linked}\n{selected.Role} · 同行 {bond?.Sessions ?? 0} 局";
             }
             void Choose(Outfit item)
             {
@@ -458,7 +479,8 @@ namespace OpenSekai.App.UI
                     cards[i].gameObject.SetActive(i < items.Length);
                     if (i >= items.Length) continue;
                     var item = items[i];
-                    Title(cards[i], (Star(item) ? "★ " : "") + (item.Source == active ? "● " : "") + item.Name);
+                    Title(cards[i], (Star(item) ? "★ " : "") + (item.Source == active ? "● " : "") + item.Name +
+                        (item.Art.CompanionAsset == null && item.Art.CompanionModel == null ? " · 立绘" : ""));
                 }
                 Thumbnails(items, art.Token).Forget();
                 Choose(items.Contains(selected) ? selected : items.FirstOrDefault());
@@ -540,8 +562,10 @@ namespace OpenSekai.App.UI
                 var option = prefs.Options(index, selected.Art.Script)[0];
                 var previewVoices = details ? draft : prefs.Voices;
                 if (!_galleryPreview.PlayBank(previewVoices, index, (LiveCompanionPose)pose, out _))
-                    _galleryPreview.React((LiveCompanionPose)pose, option.Voice, option.Clip);
-                info.text = selected.Name + " · " + _poses[pose];
+                    _galleryPreview.ReactEvent(prefs, index, (LiveCompanionPose)pose, option.Voice, option.Clip);
+                info.text = _galleryPreview.Continuous
+                    ? selected.Name + " · 保持当前舞台阶段，仅试听语音"
+                    : selected.Name + " · " + _poses[pose];
             });
             void Apply(bool pin)
             {

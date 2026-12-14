@@ -18,6 +18,8 @@ namespace Sekai.Live
         private const int MIN_SPOKEN_BREAK_COMBO = 10;
         private readonly float _breakDuration;
         private readonly float _celebrateDuration;
+        internal bool ResultsOnly { get; set; }
+        internal bool ContinuousIdle { get; set; }
         private int _combo;
         private bool _lowLife;
         private float _until;
@@ -26,7 +28,7 @@ namespace Sekai.Live
 
         internal bool Paused { get; set; }
         internal float Time { get; private set; }
-        internal LiveCompanionPose Pose => _result ?? _reaction ?? (_lowLife ? LiveCompanionPose.LowLife : LiveCompanionPose.Idle);
+        internal LiveCompanionPose Pose => ContinuousIdle ? LiveCompanionPose.Idle : _result ?? _reaction ?? (_lowLife ? LiveCompanionPose.LowLife : LiveCompanionPose.Idle);
 
         internal LiveCompanionState(float breakDuration = .75f, float celebrateDuration = .85f)
         {
@@ -53,7 +55,7 @@ namespace Sekai.Live
 
         internal LiveCompanionPose? Combo(int value)
         {
-            if (_result.HasValue || Paused) return null;
+            if (ResultsOnly || _result.HasValue || Paused) return null;
             int previous = _combo;
             _combo = value;
             if (value < previous)
@@ -73,7 +75,7 @@ namespace Sekai.Live
         internal void Life(int value, int full)
         {
             // Hysteresis keeps the portrait steady when life hovers near the threshold.
-            _lowLife = full > 0 && (long)value * 100 <= (long)full * (_lowLife ? 32 : 25);
+            _lowLife = !ResultsOnly && full > 0 && (long)value * 100 <= (long)full * (_lowLife ? 32 : 25);
         }
 
         internal void Result(LiveResultAnimationType type)
@@ -155,6 +157,8 @@ namespace Sekai.Live
                 State = new LiveCompanionState();
                 if (useModel) Debug.LogWarning("[Companion] Live2D 不可用。将尝试使用待机图。");
             }
+            State.ResultsOnly = skin.ResultsOnly;
+            State.ContinuousIdle = skin.ContinuousIdle;
             Draw(0f);
         }
 
@@ -187,6 +191,10 @@ namespace Sekai.Live
             Speak(State.Combo(value));
         }
 
+        public bool ContinuousIdle => State.ContinuousIdle;
+        public bool PreviewNextStage() => _showModel && State.ContinuousIdle &&
+            _model.PreviewNextStage(State.Time - _poseAt);
+        public bool ShowingModel => _showModel;
         public bool Visible => _showModel || _renderer.enabled;
 
         public void Preview(LiveCompanionPose pose, int voice)
@@ -195,9 +203,12 @@ namespace Sekai.Live
             // Bundled prefabs predate home events and have eight animation entries.
             if (_showModel && !_packModel && pose > LiveCompanionPose.Failure)
                 pose = pose == LiveCompanionPose.Hello ? LiveCompanionPose.Idle : LiveCompanionPose.Celebrate;
-            _shown = null;
-            State.React(pose, Mathf.Max(2f, _model != null ? _model.ReactionDuration(pose) : 0f));
-            Draw(0f);
+            if (!State.ContinuousIdle)
+            {
+                _shown = null;
+                State.React(pose, Mathf.Max(2f, _model != null ? _model.ReactionDuration(pose) : 0f));
+                Draw(0f);
+            }
             if (voice == 0) return;
             _preferAlternateVoice = voice == 2;
             Speak(voice == 3 ? LiveCompanionPose.Break : LiveCompanionPose.Celebrate, voice);
@@ -237,6 +248,7 @@ namespace Sekai.Live
             StopVoice();
             _voiceReadyAt = 0f;
             _preferAlternateVoice = false;
+            _shown = null;
             State.Reset(combo);
         }
 
@@ -366,7 +378,7 @@ namespace Sekai.Live
             bool upbeat = pose is LiveCompanionPose.Celebrate or LiveCompanionPose.Clear or LiveCompanionPose.FullCombo or LiveCompanionPose.AllPerfect;
             float pulse = Mathf.Sin(Mathf.Clamp01(elapsed / .42f) * Mathf.PI);
             float bob = Mathf.Sin(State.Time * 3f) * .035f + (upbeat ? .20f * pulse : 0f);
-            float lean = pose is LiveCompanionPose.Break or LiveCompanionPose.Failure ? -8f * pulse : 2f * Mathf.Sin(State.Time * 2f);
+            float lean = pose is LiveCompanionPose.Break or LiveCompanionPose.Failure ? -8f * pulse : 0f;
             _renderer.transform.position = _anchor + Vector3.up * (bob * _scale);
             _renderer.transform.localRotation = Quaternion.Euler(0f, 0f, lean);
             _renderer.transform.localScale = Direction * (_scale * (1f + (upbeat ? .15f * pulse : 0f)));

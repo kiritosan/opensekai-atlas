@@ -325,14 +325,15 @@ namespace OpenSekai.Tests.PlayMode
                         companion.Draw(0f);
                         companion.Draw(Mathf.Min(.65f, model.ReactionDuration(LiveCompanionPose.Celebrate) * .5f));
                         await UniTask.DelayFrame(2);
-                        Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Celebrate));
+                        bool crew = MaterialAudioPreparation.IsCrew(pack.GroupReference(group.Id));
+                        Assert.That(companion.State.Pose, Is.EqualTo(crew ? LiveCompanionPose.Idle : LiveCompanionPose.Celebrate));
                         Assert.That(ChangedPixels(idle, CaptureCompanion(camera, target)), Is.GreaterThan(8), group.Id);
                         string voice = group.Sprites[MaterialHudSlots.COMPANION_IDLE].CompanionVoiceGroup;
                         if (voice != null)
                         {
                             Assert.That(bindings.Audio.Where(b => b.Source != null).Select(b => b.Source),
                                 Has.All.EqualTo(pack.GroupReference(voice)));
-                            Assert.That(prep.Audio.Contains(MaterialPackAudio.Cue(MaterialPackAudio.COMPANION_COMBO)), Is.True);
+                            Assert.That(prep.Audio.Contains(MaterialPackAudio.Cue(MaterialPackAudio.COMPANION_COMBO)), Is.EqualTo(!crew));
                         }
                         Debug.Log("ATLAS_EXTERNAL_COMPANION_VERIFIED " + group.Id);
                     }

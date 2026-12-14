@@ -109,43 +109,63 @@ namespace OpenSekai.LocalLive2D
         }
 
         private readonly List<(AnimationClip Entry, AnimationClip Loop)> _stages = new();
-        private readonly System.Random _random = new();
-        private int _stage = -1;
-        private int _lastIdle = -1;
-        private float _stageStart;
-        private float _nextStage;
+        private readonly CompanionStageClock _clock = new();
+        private float[] _fromParameters, _fromParts;
+        private float _blendStart = -1f;
+        private float _fromOpacity;
 
-        internal void AddIdleStage(AnimationClip entry, AnimationClip loop) => _stages.Add((entry, loop));
+        internal void AddIdleStage(AnimationClip entry, AnimationClip loop)
+        {
+            _stages.Add((entry, loop));
+        }
 
         private void SampleIdle(ref float elapsed, ref AnimationClip intro, ref AnimationClip hold, bool entered)
         {
-            if (entered || _pose != LiveCompanionPose.Idle || elapsed < _stageStart)
+            if (entered || _pose != LiveCompanionPose.Idle || elapsed < _clock.Start)
+                _clock.Reset(intro != null ? intro.length : 0f, hold != null ? hold.length : 0f);
+            while (_clock.Index + 1 < _stages.Count && elapsed >= _clock.Next)
             {
-                _stage = -1;
-                _stageStart = 0;
-                _nextStage = (intro != null ? intro.length : 0) + Mathf.Max(12, hold != null ? hold.length * 2 : 0);
+                var pair = _stages[_clock.Index + 1];
+                _clock.Advance(pair.Entry != null ? pair.Entry.length : 0f, pair.Loop.length);
             }
-            if (elapsed >= _nextStage)
+            if (_clock.Index >= 0) (intro, hold) = _stages[_clock.Index];
+            elapsed -= _clock.Start;
+        }
+
+        public override bool PreviewNextStage(float elapsed)
+        {
+            if (_clock.Index + 1 >= _stages.Count) return false;
+            if (_clock.Index >= 0)
             {
-                _stageStart = elapsed;
-                if (_stage >= 0)
-                {
-                    _stage = -1;
-                    _nextStage = elapsed + Mathf.Max(12, hold != null ? hold.length * 2 : 0);
-                }
-                else
-                {
-                    int count = _stages.Count;
-                    int next = _random.Next(count > 1 && _lastIdle >= 0 ? count - 1 : count);
-                    if (count > 1 && _lastIdle >= 0 && next >= _lastIdle) next++;
-                    _lastIdle = _stage = next;
-                    var pair = _stages[next];
-                    _nextStage = elapsed + (pair.Entry != null ? pair.Entry.length : 0) + pair.Loop.length * 2;
-                }
+                var entry = _stages[_clock.Index].Entry;
+                if (entry != null && elapsed - _clock.Start < entry.length) return false;
             }
-            if (_stage >= 0) (intro, hold) = _stages[_stage];
-            else if (_stageStart > 0) intro = null;
-            elapsed -= _stageStart;
+            _clock.PreviewNext(elapsed);
+            return true;
+        }
+
+        private void CapturePose(float time)
+        {
+            var parameters = Model.Parameters;
+            var parts = Model.Parts;
+            for (int i = 0; i < parameters.Length; i++) _fromParameters[i] = parameters[i].Value;
+            for (int i = 0; i < parts.Length; i++) _fromParts[i] = parts[i].Opacity;
+            _fromOpacity = _modelAlpha;
+            _blendStart = time;
+        }
+
+        private void BlendPose(float time)
+        {
+            if (_blendStart < 0) return;
+            float t = Mathf.SmoothStep(0f, 1f, (time - _blendStart) / .24f);
+            if (t >= 1f) { _blendStart = -1f; return; }
+            var parameters = Model.Parameters;
+            var parts = Model.Parts;
+            for (int i = 0; i < parameters.Length; i++)
+                parameters[i].Value = Mathf.Lerp(_fromParameters[i], parameters[i].Value, t);
+            for (int i = 0; i < parts.Length; i++)
+                parts[i].Opacity = Mathf.Lerp(_fromParts[i], parts[i].Opacity, t);
+            _modelAlpha = Mathf.Lerp(_fromOpacity, _modelAlpha, t);
         }
 
         public override void Sample(LiveCompanionPose pose, float elapsed, float alpha, bool entered)
@@ -157,6 +177,10 @@ namespace OpenSekai.LocalLive2D
                 foreach (var binding in _applied) binding.Target.Value = binding.Basis;
                 _applied = null;
             }
+            // Allocate during initialization, never on a section change.
+            _fromParameters ??= new float[Model.Parameters.Length];
+            _fromParts ??= new float[Model.Parts.Length];
+            float poseTime = elapsed;
             var intro = Entry[(int)pose];
             var hold = Loop[(int)pose];
             if (pose == LiveCompanionPose.Idle && _stages.Count != 0)
@@ -172,12 +196,19 @@ namespace OpenSekai.LocalLive2D
             }
             if (clip != null) time = Mathf.Min(time, clip.length);
             bool changed = _pose != pose || entered || _sampled != clip;
-            if (changed) Rest.SampleAnimation(Model.gameObject, 0f);
-            if (changed || _time != time)
+            if (changed)
+            {
+                if (_pose.HasValue && !(entered && pose == LiveCompanionPose.Idle && _pose == pose))
+                    CapturePose(poseTime);
+                else _blendStart = -1f;
+            }
+            if (changed || _blendStart >= 0f) Rest.SampleAnimation(Model.gameObject, 0f);
+            if (changed || _time != time || _blendStart >= 0f)
             {
                 Controller.Opacity = 1f;
                 if (clip != null) clip.SampleAnimation(Model.gameObject, time);
                 _modelAlpha = Controller.Opacity;
+                BlendPose(poseTime);
                 _sampled = clip;
                 _time = time;
                 _pose = pose;
