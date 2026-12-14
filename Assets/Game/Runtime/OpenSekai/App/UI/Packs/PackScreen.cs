@@ -41,7 +41,7 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _pickCancel;
         private CancellationTokenSource _importCancel;
         private CancellationTokenSource _backfill;
-        private const string IMPORT_TITLE = "导入资源包";
+        private const string IMPORT_TITLE = "导入资源包或角色合集";
         private const string IMPORT_SUBTITLE = "校验资源包的清单、文件与大小后安装";
         private bool _presented;
         private Task<(MaterialPackStore Store, MaterialPackState State)> _entryRead;
@@ -650,7 +650,8 @@ namespace OpenSekai.App.UI
             _importPanel.Show(IMPORT_TITLE, PackImport.DisplayName(path) ?? IMPORT_SUBTITLE, "正在校验并安装…", () => cancellation.Cancel());
             try
             {
-                InstalledMaterialPack pack = await Store.ImportAsync(path, cancellation.Token);
+                var packs = await Store.ImportSelectionAsync(path, cancellation.Token);
+                InstalledMaterialPack pack = packs[0];
                 if (this == null) return;
                 bool duplicate = before.Contains(pack.PackId + "/" + pack.Digest);
                 _importPanel.Hide();
@@ -660,7 +661,9 @@ namespace OpenSekai.App.UI
                 InstalledMaterialPack installed = State?.FindPack(pack.PackId, pack.Digest);
                 string name = PackWidgets.PackName(installed ?? pack);
                 bool sibling = !duplicate && State != null && State.Installed.Count(p => p.PackId == pack.PackId) > 1;
-                ShowToast(duplicate ? "已安装相同的资源包「" + name + "」"
+                int added = packs.Count(x => !before.Contains(x.PackId + "/" + x.Digest));
+                ShowToast(packs.Length > 1 ? $"角色合集 · 新装 {added} 个，已安装 {packs.Length - added} 个，当前配置保留"
+                    : duplicate ? "已安装相同的资源包「" + name + "」"
                     : sibling ? "已安装资源包「" + name + "」的新修订，详情页可切换版本"
                     : "已安装资源包「" + name + "」，可在下方选用");
                 if (installed != null && Top is PackOverviewPage) OpenPack(installed);

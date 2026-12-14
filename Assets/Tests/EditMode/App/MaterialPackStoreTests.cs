@@ -31,6 +31,45 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public async Task CollectionChecksAllMembersBeforePublishing()
+        {
+            Directory.CreateDirectory(_root);
+            var path = Path.Combine(_root, "collection.zip");
+            byte[] data = File.ReadAllBytes(SAMPLE);
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            string hash = MaterialPackArchive.Hex(sha.ComputeHash(data));
+            void Write(string second)
+            {
+                using var file = File.Create(path);
+                using var zip = new ZipArchive(file, ZipArchiveMode.Create);
+                void Part(string key)
+                {
+                    using var stream = zip.CreateEntry("atlas-v1/" + key + ".zip").Open();
+                    stream.Write(data, 0, data.Length);
+                }
+                Part("00-" + hash);
+                if (second != null) Part("01-" + second);
+            }
+            foreach (string invalid in new[] { new string('0', 64), hash })
+            {
+                Write(invalid);
+                try
+                {
+                    await _store.ImportSelectionAsync(path, default);
+                    Assert.Fail("Damaged members and duplicate IDs must be rejected.");
+                }
+                catch (InvalidDataException) { }
+                Assert.IsEmpty(_store.List().Installed);
+                Assert.AreEqual(0, _store.List().Revision);
+            }
+            Write(null);
+            await _store.ImportSelectionAsync(path, default);
+            await _store.ImportSelectionAsync(path, default);
+            Assert.AreEqual(1, _store.List().Revision);
+            Assert.AreEqual(1, _store.List().Installed.Count);
+        }
+
+        [Test]
         public void StereoLoopUsesFramesPerChannel()
         {
             Directory.CreateDirectory(_root);

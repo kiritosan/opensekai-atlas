@@ -66,7 +66,7 @@ namespace OpenSekai.App.Library
             PickAsync("OpenBackground", receiver => new object[] { receiver, nameof(OnDocument), limit }, null, cancel);
 
         internal static Task<string> OpenResourcePackAsync(Action<DocumentPickStage> onStage = null, CancellationToken cancel = default) =>
-            PickAsync("OpenResourcePack", receiver => new object[] { receiver, nameof(OnDocument), MaterialPackArchive.MAX_ZIP_BYTES },
+            PickAsync("OpenResourcePack", receiver => new object[] { receiver, nameof(OnDocument), MaterialPackStore.MAX_COLLECTION_BYTES },
                 onStage, cancel);
 
         /// <summary>Whether a pick is still waiting for its answer.</summary>

@@ -4,6 +4,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from companion_collections import export
 from recommend_companions import build
 
 
@@ -34,6 +35,15 @@ class CollectionTests(unittest.TestCase):
         (folder / "Characters/a.zip").write_bytes(b"local")
         with self.assertRaises(ValueError):
             build(self.root, [])
+
+    def test_collection_roundtrip(self):
+        build(self.root, [])
+        folder = self.root / "RecommendedPacks"
+        export(folder)
+        with zipfile.ZipFile(folder / "Collections/A.zip") as z:
+            self.assertEqual(len(z.namelist()), 3)
+            self.assertTrue(z.namelist()[0].startswith("atlas-v1/00-"))
+            self.assertEqual(z.read(z.namelist()[0]), (self.root / "Packs/a.zip").read_bytes())
 
     def test_missing_group(self):
         self.pack("MotionPacks/a.zip", ["two"])

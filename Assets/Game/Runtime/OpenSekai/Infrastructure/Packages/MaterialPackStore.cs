@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -525,6 +527,103 @@ namespace OpenSekai.Infrastructure.Packages
             get { lock (_gate) return _sessions != 0; }
         }
 
+        internal const long MAX_COLLECTION_BYTES = 256L * 1024 * 1024;
+
+        internal async Task<InstalledMaterialPack[]> ImportSelectionAsync(string path, CancellationToken token)
+        {
+            lock (_gate) CheckWritable();
+            long? free = SafeZipExtractor.GetAvailableBytes(_root);
+            var result = await Task.Run(() => ImportCollection(path, free, token), token);
+            return result ?? new[] { await ImportAsync(path, token) };
+        }
+
+        private InstalledMaterialPack[] ImportCollection(string path, long? free, CancellationToken token)
+        {
+            using var file = File.OpenRead(path);
+            if (file.Length > MAX_COLLECTION_BYTES) throw new InvalidDataException("角色合集超过 256 MiB。");
+            MaterialPackArchive.CheckDirectory(file);
+            file.Position = 0;
+            using var zip = new ZipArchive(file, ZipArchiveMode.Read);
+            if (zip.GetEntry("pack.json") != null) return null;
+            if (zip.Entries.Count is < 1 or > 8 || zip.Entries.Any(e => e.Length > MaterialPackArchive.MAX_ZIP_BYTES)
+                || zip.Entries.Sum(e => e.Length) > MAX_COLLECTION_BYTES)
+                throw new InvalidDataException("角色合集最多包含 8 个资源包，总计不超过 256 MiB。");
+
+            string root = Path.Combine(_root, "staging", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var parts = new List<(InstalledMaterialPack Pack, string Stage)>();
+                byte[] buffer = new byte[81920];
+                foreach (var entry in zip.Entries)
+                {
+                    token.ThrowIfCancellationRequested();
+                    string index = parts.Count.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
+                    string prefix = "atlas-v1/" + index + "-";
+                    if (!entry.FullName.StartsWith(prefix, StringComparison.Ordinal))
+                        throw new InvalidDataException("请选择资源包或角色合集 ZIP。");
+                    if (free < entry.Length + SafeZipExtractor.FREE_SPACE_RESERVE_BYTES)
+                        throw new IOException("角色合集安装空间不足。");
+                    string nested = Path.Combine(root, "part.zip");
+                    using (var input = entry.Open())
+                    using (var output = File.Create(nested))
+                    using (var sha = SHA256.Create())
+                    {
+                        int read;
+                        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            if (output.Length + read > entry.Length) throw new InvalidDataException("分包长度异常。");
+                            sha.TransformBlock(buffer, 0, read, buffer, 0);
+                            output.Write(buffer, 0, read);
+                        }
+                        sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+                        if (output.Length != entry.Length || entry.FullName != prefix + MaterialPackArchive.Hex(sha.Hash) + ".zip")
+                            throw new InvalidDataException("角色合集中第 " + (parts.Count + 1) + " 个分包校验失败。");
+                    }
+                    string stage = Path.Combine(root, index);
+                    var pack = MaterialPackArchive.Unpack(nested, stage, free - entry.Length, token);
+                    File.Delete(nested);
+                    if (parts.Any(p => p.Pack.PackId == pack.PackId)) throw new InvalidDataException("合集内资源包 ID 重复。");
+                    VerifyImages(stage, token);
+                    free -= Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+                    parts.Add((pack, stage));
+                }
+
+                lock (_gate)
+                {
+                    CheckWritable();
+                    token.ThrowIfCancellationRequested();
+                    var next = Copy(_state);
+                    foreach (var part in parts)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        var pack = part.Pack;
+                        if (next.FindPack(pack.PackId, pack.Digest) != null) continue;
+                        string destination = VersionPath(pack);
+                        Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                        if (Directory.Exists(destination)) Directory.Delete(destination, true);
+                        Directory.Move(part.Stage, destination);
+                        next.Installed.Add(Copy(pack));
+                    }
+                    token.ThrowIfCancellationRequested();
+                    if (next.Installed.Count != _state.Installed.Count) Commit(next);
+                }
+                return parts.Select(p => p.Pack).ToArray();
+            }
+            finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        }
+
+        private static void VerifyImages(string stage, CancellationToken token)
+        {
+            foreach (string path in Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories))
+            {
+                if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) continue;
+                token.ThrowIfCancellationRequested();
+                MaterialPackTexture.Verify(File.ReadAllBytes(path), Path.GetFileName(path));
+            }
+        }
+
         // Call on Unity's thread so the Android free-space query runs before dispatching ZIP I/O.
         public Task<InstalledMaterialPack> ImportAsync(string zipPath, CancellationToken token = default) =>
             InspectAsync(zipPath, true, token);
@@ -541,15 +640,7 @@ namespace OpenSekai.Infrastructure.Packages
             {
                 var pack = await Task.Run(() => MaterialPackArchive.Unpack(zipPath, stage, available, token), token);
                 // Every image is checked through on the worker, not decoded on Unity's thread (R-C-g1).
-                await Task.Run(() =>
-                {
-                    foreach (string path in Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories))
-                    {
-                        if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) continue;
-                        token.ThrowIfCancellationRequested();
-                        MaterialPackTexture.Verify(File.ReadAllBytes(path), Path.GetFileName(path));
-                    }
-                }, token);
+                await Task.Run(() => VerifyImages(stage, token), token);
                 return await Task.Run(() =>
                 {
                     token.ThrowIfCancellationRequested();
