@@ -108,6 +108,46 @@ namespace OpenSekai.LocalLive2D
             return clip != null ? clip.length : 1f;
         }
 
+        private readonly List<(AnimationClip Entry, AnimationClip Loop)> _stages = new();
+        private readonly System.Random _random = new();
+        private int _stage = -1;
+        private int _lastIdle = -1;
+        private float _stageStart;
+        private float _nextStage;
+
+        internal void AddIdleStage(AnimationClip entry, AnimationClip loop) => _stages.Add((entry, loop));
+
+        private void SampleIdle(ref float elapsed, ref AnimationClip intro, ref AnimationClip hold, bool entered)
+        {
+            if (entered || _pose != LiveCompanionPose.Idle || elapsed < _stageStart)
+            {
+                _stage = -1;
+                _stageStart = 0;
+                _nextStage = (intro != null ? intro.length : 0) + Mathf.Max(12, hold != null ? hold.length * 2 : 0);
+            }
+            if (elapsed >= _nextStage)
+            {
+                _stageStart = elapsed;
+                if (_stage >= 0)
+                {
+                    _stage = -1;
+                    _nextStage = elapsed + Mathf.Max(12, hold != null ? hold.length * 2 : 0);
+                }
+                else
+                {
+                    int count = _stages.Count;
+                    int next = _random.Next(count > 1 && _lastIdle >= 0 ? count - 1 : count);
+                    if (count > 1 && _lastIdle >= 0 && next >= _lastIdle) next++;
+                    _lastIdle = _stage = next;
+                    var pair = _stages[next];
+                    _nextStage = elapsed + (pair.Entry != null ? pair.Entry.length : 0) + pair.Loop.length * 2;
+                }
+            }
+            if (_stage >= 0) (intro, hold) = _stages[_stage];
+            else if (_stageStart > 0) intro = null;
+            elapsed -= _stageStart;
+        }
+
         public override void Sample(LiveCompanionPose pose, float elapsed, float alpha, bool entered)
         {
             if (_speaking) { _mouth.Value = _basis; _speaking = false; }
@@ -119,6 +159,8 @@ namespace OpenSekai.LocalLive2D
             }
             var intro = Entry[(int)pose];
             var hold = Loop[(int)pose];
+            if (pose == LiveCompanionPose.Idle && _stages.Count != 0)
+                SampleIdle(ref elapsed, ref intro, ref hold, entered);
             var clip = intro;
             float time = elapsed;
             float introLength = intro != null ? intro.length : 0f;

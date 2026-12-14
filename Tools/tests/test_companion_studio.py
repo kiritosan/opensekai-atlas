@@ -85,6 +85,21 @@ class StudioTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build(data, self.out)
 
+    def test_idle_sequence_roundtrip(self):
+        model, refs = self.model_fixture()
+        for name in ("next", "shift"):
+            (self.root / (name + ".motion3.json")).write_text("{}")
+        refs["Motions"] = {"Idle2": [{"File": "next.motion3.json"}], "Change2": [{"File": "shift.motion3.json"}]}
+        model.write_text(json.dumps(dict(FileReferences=refs)))
+        _, project = next(model_projects(self.root, self.project))
+        self.assertEqual(set(project["idleStages"][0]), {"loop", "entry"})
+        build(project, self.out)
+        restored = json.loads(import_pack(self.out, self.root).read_text(encoding="utf-8"))
+        self.assertTrue(Path(restored["idleStages"][0]["entry"]).exists())
+        project["idleStages"] *= 9
+        with self.assertRaises(ValueError):
+            build(project, self.out)
+
     def test_batch_template(self):
         self.model_fixture()
         report, project = next(model_projects(self.root, self.project, {"clear.entry": "idle.motion3.json"}))

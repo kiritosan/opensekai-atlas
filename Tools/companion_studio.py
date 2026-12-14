@@ -100,7 +100,7 @@ def wardrobe(catalog, out):
             base, extra = shared.get("script", {}), local.get("script", {})
             project["script"] = {**base, **extra, "events": {**base.get("events", {}), **extra.get("events", {})}}
             require("costumes" not in project and all(Path(v).resolve() != out.resolve() for k, v in project.items()
-                    if k not in ("script", "version", "packId", "textureSide")), "无效嵌套或输出覆盖素材")
+                    if k not in ("script", "version", "packId", "textureSide", "idleStages")), "无效嵌套或输出覆盖素材")
             part = Path(tmp) / "part.zip"
             hud, *audio = build(project, part)["groups"]
             hud.update(id="role." + key, displayName=item.get("name", role + "." + suit) + (" · " + scheme if scheme else ""))
@@ -141,7 +141,7 @@ def wardrobe(catalog, out):
             if "file" in model:
                 model["file"] = paths[model["file"]]
                 model["files"] = list(dict.fromkeys(paths[x] for x in model["files"]))
-                for phases in model["motions"].values():
+                for phases in [*model["motions"].values(), *model.get("idleStages", [])]:
                     phases.update({k: paths[v] for k, v in phases.items()})
             if audio:
                 audio[0]["id"] = model["voiceGroup"] = "voice." + key
@@ -258,11 +258,17 @@ def build(project, out):
                             and type(value) in (float, int) and math.isfinite(value), "表情参数无效")
                     seen.add(name)
             motions.setdefault(pose, {})[phase] = clip
+        stages = project.get("idleStages", [])
+        require(isinstance(stages, list) and len(stages) <= 8, "待机阶段最多 8 组")
+        for i, stage in enumerate(stages):
+            require(isinstance(stage, dict) and "loop" in stage and set(stage) <= {"loop", "entry"}, "待机阶段必须包含循环")
+            model.setdefault("idleStages", []).append({
+                key: add(f"motion/stage-{i}-{key}.motion3.json", value, ".motion3.json") for key, value in stage.items()})
         deps = [name for name in files if name.startswith(("model/", "motion/"))]
         require(len(deps) <= 64, "模型及动作合计最多 64 个文件")
         model.update(file=main, files=deps, motions=motions)
     else:
-        require(not motion_keys, "绑定动作前请先选择 model3.json")
+        require(not motion_keys and not project.get("idleStages"), "绑定动作前请先选择 model3.json")
     if model:
         ext["opensekai.companionModel"] = model
     return write_pack(pack_id, version, groups, files, total, out)
@@ -331,6 +337,8 @@ def import_pack(path, destination):
         require("id" not in model, "内置模型没有可还原的模型源文件")
         if "file" in model:
             project["model"] = media(model["file"])
+            if model.get("idleStages"):
+                project["idleStages"] = [{k: media(v) for k, v in step.items()} for step in model["idleStages"]]
             for pose, phases in model.get("motions", {}).items():
                 for phase, name in phases.items():
                     require(pose in POSES and phase in ("entry", "loop", "expression"), "动作映射不支持")
@@ -717,6 +725,10 @@ def model_browser(app, project, directory, refresh):
             for key in list(project):
                 if key.endswith((".entry", ".loop", ".expression")):
                     del project[key]
+        if not previous or Path(previous).resolve() != Path(report["model"]):
+            project.pop("idleStages", None)
+        if stages := idle_stages(report):
+            project.setdefault("idleStages", stages)
         project.update(model=report["model"], textureSide=side.get())
         for key, source in report["mapping"].items():
             project.setdefault(key, source)
@@ -760,6 +772,21 @@ def model_browser(app, project, directory, refresh):
     return window
 
 
+def idle_stages(report):
+    model = Path(report["model"])
+    groups = json.loads(model.read_text(encoding="utf-8-sig"))["FileReferences"].get("Motions", {})
+    paths = {key.lower(): str((model.parent / values[0]["File"]).resolve()) for key, values in groups.items()
+             if values and isinstance(values[0], dict) and isinstance(values[0].get("File"), str)}
+    available = report["candidates"]
+    stages = []
+    for key, path in sorted(paths.items()):
+        if not re.fullmatch("idle[2-9][a-z]?", key) or path not in available:
+            continue
+        entry = paths.get("change" + key[4:]) or paths.get("in" + key[4:])
+        stages.append({"loop": path, **({"entry": entry} if entry in available else {})})
+    return stages[:8]
+
+
 def model_projects(directory, defaults, template=None):
     for report in scan(directory, int(defaults.get("textureSide", 2048))):
         if "error" in report:
@@ -767,6 +794,9 @@ def model_projects(directory, defaults, template=None):
             continue
         project = {k: v for k, v in defaults.items()
                    if not k.endswith((".entry", ".loop", ".expression")) and k != "model"}
+        project.pop("idleStages", None)
+        if stages := idle_stages(report):
+            project["idleStages"] = stages
         project.update(report["mapping"], model=report["model"])
         for key, name in (template or {}).items():
             require(key in {p + "." + phase for p in POSES for phase in ("entry", "loop", "expression")},
@@ -1049,7 +1079,7 @@ def studio():
                     path = dialog.askopenfilename(filetypes=[("伙伴工程", "*.buddy.json")])
                 if path:
                     values = json.loads(Path(path).read_text(encoding="utf-8"))
-                    require(isinstance(values, dict) and all(isinstance(v, str) for k, v in values.items() if k != "script"), "工程格式错误")
+                    require(isinstance(values, dict) and all(isinstance(v, str) for k, v in values.items() if k not in ("script", "idleStages")), "工程格式错误")
                     check_script(values.get("script", {}))
                     pack_id.set(values["packId"])
                     version.set(values["version"])

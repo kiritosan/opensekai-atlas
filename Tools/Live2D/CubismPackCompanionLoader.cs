@@ -47,6 +47,9 @@ namespace OpenSekai.LocalLive2D
                     player.Loop[pose] = Clip(item.Value.Loop);
                 }
 
+                foreach (var stage in spec.IdleStages)
+                    player.AddIdleStage(Clip(stage.Entry), Clip(stage.Loop));
+
                 var model = source.ToModel();
                 if (model == null) throw new InvalidDataException("无法实例化 Cubism 模型：" + spec.File);
                 model.transform.SetParent(root.transform, false);

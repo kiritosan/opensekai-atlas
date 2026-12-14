@@ -15,6 +15,8 @@ namespace OpenSekai.MaterialPacks
         public long TextureBytes { get; set; }
         public Dictionary<string, MaterialCompanionMotion> Motions { get; set; } = new(StringComparer.Ordinal);
 
+        public MaterialCompanionMotion[] IdleStages { get; set; } = Array.Empty<MaterialCompanionMotion>();
+
         internal bool IsValid()
         {
             if (File == null || !File.EndsWith(".model3.json", StringComparison.OrdinalIgnoreCase)
@@ -27,6 +29,8 @@ namespace OpenSekai.MaterialPacks
                     || item.Value?.Length != 64 || !item.Value.All(Uri.IsHexDigit))
                     return false;
             }
+            if (IdleStages == null || IdleStages.Length > 8 || IdleStages.Any(stage => stage?.Loop == null ||
+                !IsMotion(stage.Entry) || !IsMotion(stage.Loop) || stage.Expression != null)) return false;
             return Motions.All(item => MaterialHudSlots.IsCompanion("hud.companion." + item.Key)
                 && item.Value != null && IsMotion(item.Value.Entry) && IsMotion(item.Value.Loop)
                 && (item.Value.Expression == null || item.Value.Expression.EndsWith(".exp3.json", StringComparison.OrdinalIgnoreCase)

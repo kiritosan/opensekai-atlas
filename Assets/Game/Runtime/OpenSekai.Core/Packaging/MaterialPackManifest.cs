@@ -212,12 +212,12 @@ namespace OpenSekai.MaterialPacks
                 {
                     if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))
                         throw Error(model, "陪玩模型需要待机图和模型对象");
-                    Fields(spec, "id", "file", "files", "motions", "voiceGroup");
+                    Fields(spec, "id", "file", "files", "motions", "voiceGroup", "idleStages");
                     if (spec["file"] != null)
                         idle.CompanionAsset = ParseCompanionAsset(spec, cubismFiles, images);
                     else if (spec["id"] != null)
                         idle.CompanionModel = Id(spec, "id");
-                    if (spec["file"] == null && (spec["files"] != null || spec["motions"] != null)
+                    if (spec["file"] == null && (spec["files"] != null || spec["motions"] != null || spec["idleStages"] != null)
                         || spec["file"] != null && spec["id"] != null
                         || spec["file"] == null && spec["id"] == null && spec["voiceGroup"] == null)
                         throw Error(spec, "陪伴模型需要指定内置 ID 或包内 Cubism 文件");
@@ -266,6 +266,22 @@ namespace OpenSekai.MaterialPacks
             }
             if (textureBytes > MaterialPackResolver.MAX_TOTAL_TEXTURE_BYTES)
                 throw Error(spec, "模型贴图超出解码预算");
+            if (spec["idleStages"] != null)
+            {
+                if (spec["idleStages"] is not JArray stages || stages.Count > 8)
+                    throw Error(spec, "待机阶段最多 8 组");
+                asset.IdleStages = new MaterialCompanionMotion[stages.Count];
+                for (int i = 0; i < stages.Count; i++)
+                {
+                    if (stages[i] is not JObject stage) throw Error(stages[i], "需要待机阶段对象");
+                    Fields(stage, "entry", "loop");
+                    asset.IdleStages[i] = new MaterialCompanionMotion
+                    {
+                        Entry = stage["entry"] == null ? null : Required(stage, "entry"),
+                        Loop = Required(stage, "loop")
+                    };
+                }
+            }
             if (spec["motions"] != null)
             {
                 if (spec["motions"] is not JObject motions) throw Error(spec["motions"], "需要陪伴动作对象");
