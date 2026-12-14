@@ -67,6 +67,24 @@ class StudioTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build(project, self.out)
 
+    def test_motion_sets_share_model_and_media(self):
+        self.model_fixture()
+        motion = str(self.root / "idle.motion3.json")
+        row = dict(characterId="one", costumeId="day", project=dict(self.project, **{"idle.loop": motion}),
+                   motionSets={"alternate": {"hello.entry": motion}})
+        data = dict(packId="album", version="1", costumes=[row])
+        groups = build(data, self.out)["groups"]
+        hud = [g["extensions"] for g in groups if g["category"] == "hud"]
+        a, b = [x["opensekai.companionModel"] for x in hud]
+        self.assertEqual(a["file"], b["file"])
+        self.assertNotIn("hello", a["motions"])
+        self.assertEqual(a["motions"]["idle"]["loop"], b["motions"]["hello"]["entry"])
+        with ZipFile(self.out) as z:
+            self.assertEqual(sum(f.endswith(".moc3") for f in z.namelist()), 1)
+        row["motionSets"]["unsafe"] = {"model": "other.model3.json"}
+        with self.assertRaises(ValueError):
+            build(data, self.out)
+
     def test_batch_template(self):
         self.model_fixture()
         report, project = next(model_projects(self.root, self.project, {"clear.entry": "idle.motion3.json"}))

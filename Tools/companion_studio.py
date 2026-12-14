@@ -70,15 +70,28 @@ def check_script(script):
     return script
 
 
+def motion_variants(rows):
+    for row in rows:
+        yield row, ""
+        schemes = row.get("motionSets", {})
+        require(isinstance(schemes, dict) and len(schemes) <= 12, "每套服装最多 12 个附加动作方案")
+        for name, changes in schemes.items():
+            require(re.fullmatch("[a-z][a-z0-9-]{0,29}", name) and isinstance(changes, dict) and changes,
+                    "动作方案 ID 无效或未指定动作")
+            require(all(k in {p + "." + phase for p in POSES for phase in ("entry", "loop", "expression")}
+                        and isinstance(v, str) for k, v in changes.items()), "方案只能覆盖动作与表情")
+            yield dict(row, project={**row["project"], **changes}), name
+
+
 def wardrobe(catalog, out):
     """Compile shared role defaults into regular HUD groups for the existing installer."""
     files, groups, seen = {}, [], set()
     total = 0
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
-        for item in catalog["costumes"]:
+        for item, scheme in motion_variants(catalog["costumes"]):
             role, suit = item["characterId"], item["costumeId"]
             require(all(re.fullmatch("[a-z][a-z0-9-]{0,39}", x) for x in (role, suit)), "角色、服装 ID 无效")
-            key = role + "." + suit
+            key = role + "." + suit + ("." + scheme if scheme else "")
             require(key not in seen, "重复的服装 " + key)
             seen.add(key)
             shared = catalog.get("shared", {}).get(role, {})
@@ -90,23 +103,34 @@ def wardrobe(catalog, out):
                     if k not in ("script", "version", "packId", "textureSide")), "无效嵌套或输出覆盖素材")
             part = Path(tmp) / "part.zip"
             hud, *audio = build(project, part)["groups"]
-            hud.update(id="role." + key, displayName=item.get("name", key))
+            hud.update(id="role." + key, displayName=item.get("name", role + "." + suit) + (" · " + scheme if scheme else ""))
             require(0 < len(hud["displayName"]) <= 64, "显示名长度无效")
             ext = hud["extensions"]
             ext.setdefault("opensekai.companionScript", {}).update(characterId=role, costumeId=suit)
             paths = {}
             with zipfile.ZipFile(part) as archive:
+                # The model loader resolves textures relative to the descriptor.
+                # Hash the complete dependency tree together to preserve those paths.
+                base = hashlib.sha256()
+                for dep in sorted(p for p in archive.namelist() if p.startswith("model/") and p != "model/role.model3.json"):
+                    base.update(dep.encode() + b"\0" + hashlib.sha256(archive.read(dep)).digest())
+                prefix = "models/" + base.hexdigest()[:20] + "/"
                 for path in archive.namelist():
                     if path == "pack.json":
                         continue
                     data = archive.read(path)
-                    if path.startswith(("model/", "motion/")):
-                        name = key + "/" + path
+                    if path == "model/role.model3.json":
+                        name = prefix + hashlib.sha256(data).hexdigest()[:20] + ".model3.json"
+                    elif path.startswith("model/"):
+                        name = prefix + path[6:]
+                    elif path.startswith("motion/"):
+                        name = "motion/" + hashlib.sha256(data).hexdigest() + (".exp3.json" if path.endswith(".exp3.json") else ".motion3.json")
                     elif path.startswith(("voices/custom/", "decor/")):
                         name = path
                     else:
                         name = "shared/" + hashlib.sha256(data).hexdigest() + Path(path).suffix
                     paths[path] = name
+                    require(name not in files or files[name] == data, "共享素材名称冲突")
                     if name not in files:
                         total += len(data)
                         require(total <= 64 * MB and len(files) < 255, "衣柜超过单包限制")
@@ -116,7 +140,7 @@ def wardrobe(catalog, out):
             model = ext.get("opensekai.companionModel", {})
             if "file" in model:
                 model["file"] = paths[model["file"]]
-                model["files"] = [paths[x] for x in model["files"]]
+                model["files"] = list(dict.fromkeys(paths[x] for x in model["files"]))
                 for phases in model["motions"].values():
                     phases.update({k: paths[v] for k, v in phases.items()})
             if audio:
@@ -798,7 +822,7 @@ def wardrobe_editor(app, defaults):
             return
         try:
             item = inspect_model(project["model"], int(project.get("textureSide", 2048)))
-            info(describe(item), item["after"])
+            info("附加方案 · " + ", ".join(row.get("motionSets", {})) + "\n" + describe(item), item["after"])
         except Exception as error:
             info(str(error))
 
@@ -853,6 +877,21 @@ def wardrobe_editor(app, defaults):
                     template.clear()
                     template.update(values)
                     info(str(template))
+            elif action == "动作方案":
+                require(tree.focus().isdigit(), "请选择服装")
+                row = data["costumes"][int(tree.focus())]
+                name = ask("方案 ID，输入已有 ID 可更新该方案", "alternate")
+                if not name:
+                    return
+                changes = {k: v for k, v in defaults.items() if k.endswith((".entry", ".loop", ".expression"))}
+                schemes = row.setdefault("motionSets", {})
+                if name in schemes and messagebox.askyesno(action, "删除该方案？选否使用主窗口动作更新。", parent=window):
+                    del schemes[name]
+                else:
+                    require(defaults.get("model") == row["project"].get("model") and changes, "请先在主窗口选择相同模型并绑定动作")
+                    list(motion_variants([dict(row, motionSets={name: changes})]))
+                    schemes[name] = changes
+                info("附加方案 · " + ", ".join(schemes))
             elif action == "编辑":
                 require(tree.focus().isdigit(), "请选择服装")
                 row = data["costumes"][int(tree.focus())]
@@ -895,7 +934,7 @@ def wardrobe_editor(app, defaults):
         except Exception as error:
             messagebox.showerror(action, str(error), parent=window)
 
-    for action in ("打开", "加入当前", "公共设置", "模板", "批量扫描", "编辑", "移除", "保存", "整包导出", "分包导出"):
+    for action in ("打开", "加入当前", "公共设置", "模板", "批量扫描", "动作方案", "编辑", "移除", "保存", "整包导出", "分包导出"):
         ttk.Button(tools, text=action, command=lambda a=action: run(a)).pack(side="left")
 
 
