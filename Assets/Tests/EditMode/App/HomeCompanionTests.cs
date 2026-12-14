@@ -18,6 +18,24 @@ namespace OpenSekai.Tests.EditMode
     public sealed class HomeCompanionTests
     {
         [Test]
+        public void DetailVoicePreviewPreservesBindingsUntilApplied()
+        {
+            var prefs = new CompanionVoices { Bank = "first" };
+            prefs.Overrides[0] = "greeting";
+            var staged = prefs.PreviewBank("second");
+            Assert.AreEqual("second", staged.Bank);
+            Assert.IsEmpty(staged.Overrides);
+            Assert.AreEqual("first", prefs.Bank);
+            prefs.ApplyBank("first");
+            Assert.AreEqual("greeting", prefs.Overrides[0]);
+            prefs.ApplyBank(staged.Bank);
+            Assert.AreEqual("second", prefs.Bank);
+            Assert.IsEmpty(prefs.Overrides);
+            prefs.ApplyBank(null);
+            Assert.IsNull(prefs.Bank);
+        }
+
+        [Test]
         public void SeriesMatchesNumberedPartsAndRanksExplicitOrSharedVoiceClips()
         {
             var state = new MaterialPackState();

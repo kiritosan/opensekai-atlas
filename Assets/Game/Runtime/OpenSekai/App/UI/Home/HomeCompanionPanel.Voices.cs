@@ -29,6 +29,16 @@ namespace OpenSekai.App.UI
                 !(p.Value.Caption?.Length > 80)) && Overrides != null &&
             Overrides.All(p => (uint)p.Key < CompanionScript.LIMIT && CompanionScript.IsClip(p.Value));
 
+        internal CompanionVoices PreviewBank(string key) => key == Bank ? this :
+            new CompanionVoices { Bank = key, Settings = Settings };
+
+        internal void ApplyBank(string key)
+        {
+            if (Bank == key) return;
+            Bank = key;
+            Overrides.Clear();
+        }
+
         internal Tune Get(string id) => Settings.TryGetValue(id, out var tune) ? tune : new Tune();
 
         internal CompanionVoice Pick(CompanionVoice[] clips, int index, System.Random random)
@@ -182,8 +192,7 @@ namespace OpenSekai.App.UI
             void Activate(bool bind)
             {
                 if (bind && current == null) return;
-                if (prefs.Bank != banks[bank].Key) prefs.Overrides.Clear();
-                prefs.Bank = banks[bank].Key;
+                prefs.ApplyBank(banks[bank].Key);
                 if (bind) prefs.Overrides[_index] = current.Clip;
                 else prefs.Overrides.Remove(_index);
                 Save();
