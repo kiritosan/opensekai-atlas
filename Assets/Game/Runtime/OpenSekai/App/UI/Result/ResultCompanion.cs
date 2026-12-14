@@ -154,6 +154,7 @@ namespace OpenSekai.App.UI
                     {
                         token.ThrowIfCancellationRequested();
                         _stage = pending;
+                        _stage.FrameLimit = prefs.PreviewFps;
                         pending = null;
                         _stage.React(action.Pose, action.Voice, action.Clip);
                         return;

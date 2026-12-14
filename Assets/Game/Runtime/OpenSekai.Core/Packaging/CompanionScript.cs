@@ -8,6 +8,9 @@ namespace OpenSekai.MaterialPacks
     public sealed class CompanionScript
     {
         public string CharacterId { get; set; }
+        public string Backdrop { get; set; }
+        public string Ornament { get; set; }
+        public static string OrnamentFile(string hash) => "decor/" + hash + ".png";
         public string CostumeId { get; set; }
 
         private static bool ValidId(string id) => id != null &&
@@ -73,6 +76,8 @@ namespace OpenSekai.MaterialPacks
         public Region[] Regions { get; set; } = Array.Empty<Region>();
 
         internal bool Valid() =>
+            (Backdrop == null || System.Text.RegularExpressions.Regex.IsMatch(Backdrop, @"\A#[a-fA-F0-9]{6}\z")) &&
+            (Ornament == null || IsClip(Ornament)) &&
             ((CharacterId == null && CostumeId == null) || (ValidId(CharacterId) && ValidId(CostumeId))) &&
             Names != null && Names.Length <= LIMIT - CUSTOM_START &&
             Names.All(n => !string.IsNullOrWhiteSpace(n) && n.Length <= 8 && n.All(c => !char.IsControl(c) && c != '<' && c != '>')) &&

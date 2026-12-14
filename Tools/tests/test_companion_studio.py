@@ -57,6 +57,16 @@ class StudioTests(unittest.TestCase):
         self.project["model"] = str(model)
         return model, refs
 
+    def test_style_round_trip(self):
+        project = dict(self.project, backdrop="#11aa44", ornament=self.project["idle.png"])
+        build(project, self.out)
+        restored = json.loads(import_pack(self.out, self.root).read_text(encoding="utf-8"))
+        self.assertEqual(restored["backdrop"], project["backdrop"])
+        self.assertEqual(Path(restored["ornament"]).read_bytes(), Path(project["ornament"]).read_bytes())
+        project["backdrop"] = "invalid"
+        with self.assertRaises(ValueError):
+            build(project, self.out)
+
     def test_batch_template(self):
         self.model_fixture()
         report, project = next(model_projects(self.root, self.project, {"clear.entry": "idle.motion3.json"}))

@@ -102,7 +102,7 @@ def wardrobe(catalog, out):
                     data = archive.read(path)
                     if path.startswith(("model/", "motion/")):
                         name = key + "/" + path
-                    elif path.startswith("voices/custom/"):
+                    elif path.startswith(("voices/custom/", "decor/")):
                         name = path
                     else:
                         name = "shared/" + hashlib.sha256(data).hexdigest() + Path(path).suffix
@@ -196,6 +196,17 @@ def build(project, out):
                 option["clip"] = digest
         if script.get("events") or script.get("regions") or script.get("names"):
             ext["opensekai.companionScript"] = script
+    if project.get("backdrop"):
+        require(re.fullmatch("#[0-9a-fA-F]{6}", project["backdrop"]), "背景颜色需为 #RRGGBB")
+        ext.setdefault("opensekai.companionScript", {})["backdrop"] = project["backdrop"]
+    if project.get("ornament"):
+        src = Path(project["ornament"])
+        require(src.stat().st_size <= 8 * MB, "装饰过大")
+        digest = hashlib.sha256(src.read_bytes()).hexdigest()
+        name = add("decor/" + digest + ".png", src, ".png")
+        require(max(png_size(files[name])) <= 512 and hashlib.sha256(files[name]).hexdigest() == digest,
+                "装饰应为最长边不超过 512 的 PNG")
+        ext.setdefault("opensekai.companionScript", {})["ornament"] = digest
     groups = [{"id": "buddy", "category": "hud", "extensions": ext}]
     if voices:
         groups.append({"id": "voices", "category": "audio", "slots": voices})
@@ -309,7 +320,14 @@ def import_pack(path, destination):
                 if slot:
                     project[key + ".wav"] = media(slot["file"])
         if "opensekai.companionScript" in ext:
-            script = project["script"] = check_script(ext["opensekai.companionScript"])
+            script = ext["opensekai.companionScript"]
+            if "ornament" in script:
+                digest = script.pop("ornament")
+                project["ornament"] = media(f"decor/{digest}.png")
+                require(hashlib.sha256(Path(project["ornament"]).read_bytes()).hexdigest() == digest, "装饰校验失败")
+            if "backdrop" in script:
+                project["backdrop"] = script.pop("backdrop")
+            project["script"] = check_script(script)
             for choices in script.get("events", {}).values():
                 for choice in choices:
                     if "clip" in choice:
@@ -956,6 +974,21 @@ def studio():
     def run(action):
         try:
             project.update(packId=pack_id.get(), version=version.get())
+            if action == "外观":
+                from tkinter import colorchooser
+                if messagebox.askyesno("背景", "选择背景色？选否恢复透明。"):
+                    color = colorchooser.askcolor()[1]
+                    if color:
+                        project["backdrop"] = color
+                else:
+                    project.pop("backdrop", None)
+                if messagebox.askyesno("装饰", "选择透明边饰 PNG（最长边 512）？选否移除。"):
+                    path = dialog.askopenfilename(filetypes=[("PNG", "*.png")])
+                    if path:
+                        project["ornament"] = path
+                else:
+                    project.pop("ornament", None)
+                return
             if action == "衣柜":
                 wardrobe_editor(app, copy.deepcopy(project))
                 return
@@ -1000,7 +1033,7 @@ def studio():
     footer = ttk.Frame(body)
     footer.grid(row=10, column=0, columnspan=2, pady=12)
     ttk.Button(footer, text="互动与热区", command=lambda: interactions(app, project)).pack(side="left", padx=6)
-    for action in ("衣柜", "试听", "打开工程", "导入 ZIP", "保存工程", "导出 ZIP"):
+    for action in ("外观", "衣柜", "试听", "打开工程", "导入 ZIP", "保存工程", "导出 ZIP"):
         ttk.Button(footer, text=action, command=lambda a=action: run(a)).pack(side="left", padx=6)
     ttk.Label(body, text="姿态图即时预览  ·  仅待机 PNG 必填  ·  Live2D 动作请在游戏内检查").grid(row=11, columnspan=2)
     refresh()

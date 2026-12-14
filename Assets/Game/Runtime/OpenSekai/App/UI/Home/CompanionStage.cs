@@ -27,6 +27,11 @@ namespace OpenSekai.App.UI
         private MaterialSpriteBinding _idle;
         private LiveMaterialAudio _custom;
         private int _request;
+        private double _elapsed, _credit;
+        private bool _cacheVoice;
+        private RawImage _ornament;
+        private Texture2D _decoration;
+        internal int FrameLimit { get; set; }
         private bool _voiceEnabled;
         private readonly System.Threading.SemaphoreSlim _decoder = new(1, 1);
 
@@ -41,6 +46,7 @@ namespace OpenSekai.App.UI
                 CompanionDisplay = light ? LiveSettingData.CompanionDisplayType.Sprites : live.CompanionDisplay
             };
             _idle = source.Hud.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
+            _cacheVoice = SystemInfo.systemMemorySize > 4096;
             _voiceEnabled = settings.CompanionVoiceEnabled && settings.CompanionVoiceVolume > 0f;
             var bindings = new MaterialPackBindings
             {
@@ -75,6 +81,19 @@ namespace OpenSekai.App.UI
             if (_view == null) return false;
             _view.Place(_camera, new Rect(0, 0, size, size));
             if (!_view.Visible) return false;
+            var style = _idle?.Media?.Script;
+            if (style?.Backdrop != null && UnityEngine.ColorUtility.TryParseHtmlString(style.Backdrop, out var tint))
+                _camera.backgroundColor = tint;
+            if (!light && CompanionScript.IsClip(style?.Ornament))
+            {
+                string path = Path.Combine(_idle.PackRoot, CompanionScript.OrnamentFile(style.Ornament));
+                var bytes = await Task.Run(() => MaterialPackArchive.ReadVerified(path, style.Ornament), token);
+                token.ThrowIfCancellationRequested();
+                _decoration = MaterialPackTexture.Decode(bytes, path);
+                _ornament = LibraryUi.CreateRect("Decoration", screen.transform).gameObject.AddComponent<RawImage>();
+                _ornament.raycastTarget = false;
+                _ornament.texture = _decoration;
+            }
             Present(screen);
             return true;
         }
@@ -82,6 +101,11 @@ namespace OpenSekai.App.UI
         internal void Present(RawImage screen)
         {
             if (_screen != null) { _screen.enabled = false; _screen.texture = null; }
+            if (_ornament != null)
+            {
+                _ornament.transform.SetParent(screen.transform, false);
+                LibraryUi.Stretch(_ornament.rectTransform);
+            }
             _screen = screen;
             screen.texture = _texture;
             screen.enabled = true;
@@ -92,7 +116,18 @@ namespace OpenSekai.App.UI
 
         internal Vector2 Point(Vector2 uv) => _view.PreviewPoint(_camera, uv);
 
-        internal void Tick() => _view?.Draw(Time.unscaledDeltaTime);
+        internal void Tick()
+        {
+            _elapsed += Time.unscaledDeltaTime;
+            int limit = FrameLimit;
+            _credit += Time.unscaledDeltaTime;
+            bool render = limit <= 0 || _credit >= 1d / limit;
+            if (_camera.enabled != render) _camera.enabled = render;
+            if (!_camera.enabled) return;
+            _credit = limit > 0 ? _credit % (1d / limit) : 0;
+            _view.Draw((float)_elapsed);
+            _elapsed = 0;
+        }
         internal void Silence()
         {
             _request++;
@@ -123,7 +158,7 @@ namespace OpenSekai.App.UI
                 string path = Path.Combine(_idle.PackRoot, CompanionScript.ClipFile(id));
                 var (wave, samples) = await Task.Run(() =>
                 {
-                    var bytes = MaterialPackArchive.ReadVerified(path, id);
+                    var bytes = _cacheVoice ? CompanionMediaCache.Voice.Read(path, id) : MaterialPackArchive.ReadVerified(path, id);
                     var info = MaterialPackWave.Read(bytes);
                     return (info, info.Decode(bytes, 0, info.Frames));
                 });
@@ -140,6 +175,12 @@ namespace OpenSekai.App.UI
         {
             if (_screen != null && _screen.texture == _texture) { _screen.enabled = false; _screen.texture = null; }
             Silence();
+            if (_ornament != null)
+            {
+                _ornament.enabled = false;
+                Object.Destroy(_ornament.gameObject);
+            }
+            if (_decoration != null) Object.Destroy(_decoration);
             _view?.Dispose();
             if (_camera != null) { _camera.enabled = false; _camera.targetTexture = null; }
             if (_host != null) Object.Destroy(_host);

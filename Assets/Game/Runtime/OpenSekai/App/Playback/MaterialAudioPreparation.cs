@@ -12,8 +12,74 @@ using UnityEngine;
 
 namespace OpenSekai.App.Playback
 {
+    // Only validated bytes are shared. Each stage owns its decoded Unity objects.
+    internal sealed class CompanionByteCache
+    {
+        private readonly Dictionary<string, byte[]> _items = new();
+        private readonly Queue<string> _order = new();
+        private readonly int _limit;
+        private int _size;
+
+        internal CompanionByteCache(int bytes) => _limit = bytes;
+
+        internal byte[] Read(string path, string hash)
+        {
+            lock (_items)
+                if (_items.TryGetValue(hash, out var hit)) return hit;
+            var data = MaterialPackArchive.ReadVerified(path, hash);
+            if (data.Length > _limit) return data;
+            lock (_items)
+            {
+                if (_items.ContainsKey(hash)) return data;
+                while (_size + data.Length > _limit || _items.Count >= 64)
+                {
+                    string key = _order.Dequeue();
+                    _size -= _items[key].Length;
+                    _items.Remove(key);
+                }
+                _items.Add(hash, data);
+                _order.Enqueue(hash);
+                _size += data.Length;
+            }
+            return data;
+        }
+
+        internal void Clear()
+        {
+            lock (_items)
+            {
+                _items.Clear();
+                _order.Clear();
+                _size = 0;
+            }
+        }
+    }
+
+    internal static class CompanionMediaCache
+    {
+        internal static CompanionByteCache Voice { get; } = new(2 << 20);
+        internal static CompanionByteCache Model { get; } = new(6 << 20);
+        internal static CompanionByteCache Texture { get; } = new(4 << 20);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset()
+        {
+            Clear();
+            Application.lowMemory -= Clear;
+            Application.lowMemory += Clear;
+        }
+
+        internal static void Clear()
+        {
+            Voice.Clear();
+            Model.Clear();
+            Texture.Clear();
+        }
+    }
+
     internal sealed class MaterialAudioPreparation
     {
+        private readonly bool _cachePreview;
         private readonly IReadOnlyList<MaterialAudioBinding> _bindings;
         private readonly IReadOnlyList<MaterialSpriteBinding> _sprites;
         internal LiveMaterialAudio Audio { get; }
@@ -49,6 +115,7 @@ namespace OpenSekai.App.Playback
         internal MaterialAudioPreparation(MaterialPackBindings bindings, Action release, bool homePreview = false)
         {
             CompanionKey = OpenSekai.App.Library.CompanionBook.Identity(bindings);
+            _cachePreview = homePreview && SystemInfo.systemMemorySize > 4096;
             _bindings = homePreview ? bindings.Audio : bindings.Audio.Where(x => x.Slot is not
                 (MaterialPackAudio.COMPANION_HELLO or MaterialPackAudio.COMPANION_COACH or MaterialPackAudio.COMPANION_MEMORY)).ToArray();
             _sprites = bindings.Combo;
@@ -85,7 +152,9 @@ namespace OpenSekai.App.Playback
                 if (companion != null)
                 {
                     byte[] ReadFile(string path, string hash) =>
-                        MaterialPackArchive.ReadVerified(Path.Combine(companion.PackRoot, path), hash);
+                        _cachePreview ? (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+                            ? CompanionMediaCache.Texture : CompanionMediaCache.Model).Read(Path.Combine(companion.PackRoot, path), hash)
+                            : MaterialPackArchive.ReadVerified(Path.Combine(companion.PackRoot, path), hash);
                     var idle = companion.Media;
                     var model = idle.CompanionAsset;
                     bool useModel = (settings ?? new LiveSettingData()).UseCompanionModel(model != null || idle.CompanionModel != null);
@@ -185,7 +254,7 @@ namespace OpenSekai.App.Playback
             }
         }
 
-        private static async Task PrepareEffectsAsync(IReadOnlyList<MaterialSpriteBinding> bindings, LiveEffectSkin skin,
+        private async Task PrepareEffectsAsync(IReadOnlyList<MaterialSpriteBinding> bindings, LiveEffectSkin skin,
             List<string> diagnostics, CancellationToken token)
         {
             var selected = bindings.Where(b => b.Source != null).ToArray();
@@ -194,7 +263,7 @@ namespace OpenSekai.App.Playback
                 if (binding.Media.Layers != null) skin.BindSequence(binding.Slot, binding.Media);
         }
 
-        private static async Task PrepareSpritesAsync(IReadOnlyList<MaterialSpriteBinding> bindings, LiveSpriteSkin skin,
+        private async Task PrepareSpritesAsync(IReadOnlyList<MaterialSpriteBinding> bindings, LiveSpriteSkin skin,
             List<string> diagnostics, CancellationToken token)
         {
             var textures = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
@@ -220,6 +289,8 @@ namespace OpenSekai.App.Playback
             }
         }
 
-        private static byte[] Read(string path, MaterialMediaSlot expected) => MaterialPackArchive.ReadVerified(path, expected.Hash);
+        private byte[] Read(string path, MaterialMediaSlot expected) => _cachePreview
+            ? (expected is MaterialAudioSlot ? CompanionMediaCache.Voice : CompanionMediaCache.Texture).Read(path, expected.Hash)
+            : MaterialPackArchive.ReadVerified(path, expected.Hash);
     }
 }

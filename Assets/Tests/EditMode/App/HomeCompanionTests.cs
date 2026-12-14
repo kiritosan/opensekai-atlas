@@ -17,6 +17,50 @@ namespace OpenSekai.Tests.EditMode
     public sealed class HomeCompanionTests
     {
         [Test]
+        public void PreviewCacheChecksHashesAndEvictsWithinBudget()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                var cache = new OpenSekai.App.Playback.CompanionByteCache(3);
+                string path = Path.Combine(dir, "sample.wav");
+                string Hash(string data)
+                {
+                    File.WriteAllText(path, data);
+                    using var sha = System.Security.Cryptography.SHA256.Create();
+                    return BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
+                }
+                string a = Hash("abc");
+                var bytes = cache.Read(path, a);
+                string b = Hash("xyz");
+                Assert.AreSame(bytes, cache.Read(path, a));
+                cache.Read(path, b);
+                Assert.Throws<InvalidDataException>(() => cache.Read(path, a));
+                cache.Clear();
+                Hash("abc");
+                Assert.Throws<InvalidDataException>(() => cache.Read(path, b));
+            }
+            finally { Directory.Delete(dir, true); }
+        }
+
+        [Test]
+        public void OutfitFavoritesAndFrameLimitStayWithTheirRole()
+        {
+            var book = new CompanionBook();
+            var prefs = book.SettingsFor("pack/role");
+            prefs.PreviewFps = 30;
+            prefs.FavoriteOutfits.Add("summer");
+            book.SetSettings("pack/role", prefs);
+            var restored = CompanionBook.Decode(book.Encode());
+            Assert.AreEqual(30, restored.SettingsFor("pack/role").PreviewFps);
+            Assert.IsTrue(restored.SettingsFor("pack/role").FavoriteOutfits.Contains("summer"));
+            Assert.IsEmpty(restored.SettingsFor("pack/other").FavoriteOutfits);
+            prefs.PreviewFps = 240;
+            Assert.IsFalse(prefs.Valid);
+        }
+
+        [Test]
         public void ConditionalResponsesRespectCooldownAndQueue()
         {
             var script = new CompanionScript();
