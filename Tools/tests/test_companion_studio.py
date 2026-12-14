@@ -57,6 +57,52 @@ class StudioTests(unittest.TestCase):
         self.project["model"] = str(model)
         return model, refs
 
+    def test_merge_checks_motion_references_and_preserves_bytes(self):
+        from merge_companions import merge
+        from companion_assets import share_model
+        self.model_fixture()
+        motion = str(self.root / "idle.motion3.json")
+        parts = []
+        for suit in ("day", "night"):
+            row = dict(characterId="one", costumeId=suit, project=dict(self.project, **{"idle.loop": motion}))
+            parts.append(self.root / (suit + ".zip"))
+            build(dict(packId=suit, version="1", costumes=[row]), parts[-1])
+        report = merge(parts, self.out, "2")
+        self.assertEqual(report["outfits"], 2)
+        self.assertLess(report["after"], report["before"])
+        with ZipFile(self.out) as z:
+            data = {k: z.read(k) for k in z.namelist()}
+        spec = json.loads(data["pack.json"])["groups"][0]["extensions"]["opensekai.companionModel"]
+        self.assertEqual(data[spec["motions"]["idle"]["loop"]], Path(motion).read_bytes())
+        spec["motions"]["idle"]["loop"] = "missing.motion3.json"
+        with self.assertRaises(ValueError):
+            share_model(spec, data, {})
+
+    def test_different_models_share_dependencies_by_content(self):
+        model, refs = self.model_fixture()
+        rows = []
+        for role in ("one", "two"):
+            base = self.root / role
+            base.mkdir()
+            for key, raw in {"Moc": b"MOC3x", "Physics": b"{}"}.items():
+                name = role + (".moc3" if key == "Moc" else ".physics3.json")
+                (base / name).write_bytes(raw)
+                refs[key] = name
+            refs["Textures"] = [role + ".png"]
+            (base / refs["Textures"][0]).write_bytes((self.root / "idle.png").read_bytes())
+            main = base / model.name
+            main.write_text(json.dumps(dict(FileReferences=refs, Name=role)))
+            rows.append(dict(characterId=role, costumeId="day", project=dict(self.project, model=str(main))))
+        build(dict(packId="duo", version="1", costumes=rows), self.out)
+        with ZipFile(self.out) as z:
+            models = [n for n in z.namelist() if n.endswith(".model3.json")]
+            self.assertEqual(len(models), 2)
+            a, b = [json.loads(z.read(n))["FileReferences"] for n in models]
+            self.assertEqual(a, b)
+            for name in [a["Moc"], a["Physics"], *a["Textures"]]:
+                self.assertIn("models/" + name, z.namelist())
+            self.assertEqual(sum(n.startswith("models/") for n in z.namelist()), 5)
+
     def test_style_round_trip(self):
         project = dict(self.project, backdrop="#11aa44", ornament=self.project["idle.png"])
         build(project, self.out)

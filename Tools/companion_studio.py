@@ -13,6 +13,7 @@ import tempfile
 import wave
 import zipfile
 
+from companion_assets import share_model
 from companion_models import BUDGET, SIDES, describe, inspect_model, png_size, scan, texture_copy, valid_path
 
 POSES = dict(zip("idle celebrate break lowLife clear fullCombo allPerfect failure hello coach memory".split(),
@@ -110,40 +111,20 @@ def wardrobe(catalog, out):
             ext.setdefault("opensekai.companionScript", {}).update(characterId=role, costumeId=suit)
             paths = {}
             with zipfile.ZipFile(part) as archive:
-                # The model loader resolves textures relative to the descriptor.
-                # Hash the complete dependency tree together to preserve those paths.
-                base = hashlib.sha256()
-                for dep in sorted(p for p in archive.namelist() if p.startswith("model/") and p != "model/role.model3.json"):
-                    base.update(dep.encode() + b"\0" + hashlib.sha256(archive.read(dep)).digest())
-                prefix = "models/" + base.hexdigest()[:20] + "/"
-                for path in archive.namelist():
-                    if path == "pack.json":
-                        continue
-                    data = archive.read(path)
-                    if path == "model/role.model3.json":
-                        name = prefix + hashlib.sha256(data).hexdigest()[:20] + ".model3.json"
-                    elif path.startswith("model/"):
-                        name = prefix + path[6:]
-                    elif path.startswith("motion/"):
-                        name = "motion/" + hashlib.sha256(data).hexdigest() + (".exp3.json" if path.endswith(".exp3.json") else ".motion3.json")
-                    elif path.startswith(("voices/custom/", "decor/")):
-                        name = path
-                    else:
-                        name = "shared/" + hashlib.sha256(data).hexdigest() + Path(path).suffix
-                    paths[path] = name
-                    require(name not in files or files[name] == data, "共享素材名称冲突")
-                    if name not in files:
-                        total += len(data)
-                        require(total <= 64 * MB and len(files) < 255, "衣柜超过单包限制")
-                        files[name] = data
+                source = {p: archive.read(p) for p in archive.namelist() if p != "pack.json"}
+            model = ext.get("opensekai.companionModel", {})
+            deps = share_model(model, source, files, studio=True) if "file" in model else set()
+            for path, data in source.items():
+                if path in deps:
+                    continue
+                name = path if path.startswith(("voices/custom/", "decor/")) else (
+                    "shared/" + hashlib.sha256(data).hexdigest() + Path(path).suffix)
+                paths[path] = name
+                require(files.setdefault(name, data) == data, "共享素材名称冲突")
+            total = sum(map(len, files.values()))
+            require(total <= 64 * MB and len(files) < 256, "衣柜超过单包限制")
             for sprite in ext["opensekai.companion"].values():
                 sprite["file"] = paths[sprite["file"]]
-            model = ext.get("opensekai.companionModel", {})
-            if "file" in model:
-                model["file"] = paths[model["file"]]
-                model["files"] = list(dict.fromkeys(paths[x] for x in model["files"]))
-                for phases in [*model["motions"].values(), *model.get("idleStages", [])]:
-                    phases.update({k: paths[v] for k, v in phases.items()})
             if audio:
                 audio[0]["id"] = model["voiceGroup"] = "voice." + key
                 for slot in audio[0]["slots"].values():
