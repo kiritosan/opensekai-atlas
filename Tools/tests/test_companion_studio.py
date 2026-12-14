@@ -32,6 +32,21 @@ class StudioTests(unittest.TestCase):
         self.out = self.root / "buddy.zip"
         self.project = fixture(self.root)
 
+    def test_wardrobe_shares_media_and_overrides_events(self):
+        base = dict(self.project, script={"events": {"1": [{"line": "base", "pose": 0, "voice": 0}]}})
+        alt = {"script": {"events": {"1": [{"line": "alt", "pose": 1, "voice": 0}]}}}
+        catalog = dict(packId="demo", version="1", shared={"a": base}, costumes=[
+            dict(characterId="a", costumeId="day", project={}),
+            dict(characterId="a", costumeId="night", project=alt)])
+        groups = build(catalog, self.out)["groups"]
+        scripts = [g["extensions"]["opensekai.companionScript"] for g in groups[::2]]
+        self.assertEqual([s["events"]["1"][0]["line"] for s in scripts], ["base", "alt"])
+        with ZipFile(self.out) as archive:
+            self.assertEqual(len(archive.namelist()), 3)
+        catalog["costumes"].append(catalog["costumes"][0])
+        with self.assertRaises(ValueError):
+            build(catalog, self.out)
+
     def model_fixture(self):
         model = self.root / "actor.model3.json"
         (self.root / "actor.moc3").write_bytes(b"MOC3" + bytes([5]))

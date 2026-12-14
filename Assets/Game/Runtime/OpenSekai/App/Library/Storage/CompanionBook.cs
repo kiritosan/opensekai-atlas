@@ -101,7 +101,7 @@ namespace OpenSekai.App.Library
         {
             var idle = bindings?.Hud.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
             return idle?.Source != null && InstalledMaterialPack.TryParseReference(idle.Source, out var pack, out _, out var group)
-                ? pack + "/" + group : DEFAULT;
+                ? pack + "/" + (idle.Media?.Script?.CharacterId ?? group) : DEFAULT;
         }
 
         internal CompanionBond For(string key)

@@ -276,6 +276,23 @@ Ranked 曲包带金色的「RANKED」标签，AP / FC 的曲包带彩色徽章�
 - 点「应用所选模型并补全空缺动作」。工坊优先读取清单引用，同目录只有一个模型时也扫描散放的动作和表情。按 idle、hello、clear、failure 等常用名称建议映射，重名只取首个。使用同一模型时保留手动设置，换模型时先确认清除旧映射。请复查每个动作的实际表现。
 - 命令行只读检查可用 `python Tools/companion_studio.py --scan 模型目录 --side 1536`。已有工程可用 `python Tools/companion_studio.py my.buddy.json buddy.zip --side 1024` 指定本次导出尺寸。未指定时使用工程选项，默认 2048。
 
+#### 角色衣柜
+
+把工坊保存的工程内容作为下方 project 对象，按角色把公共字段提到 shared，下层按事件编号覆盖整组反应。运行 `python Tools/companion_studio.py wardrobe.json wardrobe.zip`。各服装独立保留模型相对路径，姿态图与语音按内容复用。单包上限 64 MiB、256 个文件。保留原始工程，单伙伴 ZIP 还原仅支持单组。
+
+```json
+{
+  "packId": "local.album", "version": "1",
+  "shared": {"buddy": {"idle.png": "idle.png", "Hello.wav": "hello.wav"}},
+  "costumes": [
+    {"characterId": "buddy", "costumeId": "day", "name": "日常", "project": {}},
+    {"characterId": "buddy", "costumeId": "night", "name": "夜晚", "project": {"idle.png": "night.png"}}
+  ]
+}
+```
+
+在伙伴面板点「图鉴 · 换装」，选择后应用为混搭。包 ID 和角色 ID 共同决定同行记录和偏好。旧包迁移时保持包 ID，并用旧 HUD 组 ID（工坊默认为 buddy）作为角色 ID。ID 使用小写字母开头，后续可含数字和短横线，最多 40 个字符。
+
 #### 从 ZIP 还原伙伴工程
 
 点「导入 ZIP」，选择有权编辑的伙伴资源包，再选工程存放目录。工坊新建独立的 `AtlasBuddy-…` 子目录，生成 `partner.buddy.json` 和 `media/`。请一起保留。可编辑后另存为新 ZIP，源 ZIP 不会自动改写。

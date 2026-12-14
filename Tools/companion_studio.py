@@ -64,7 +64,67 @@ def check_script(script):
     return script
 
 
+def wardrobe(catalog, out):
+    """Compile shared role defaults into regular HUD groups for the existing installer."""
+    files, groups, seen = {}, [], set()
+    total = 0
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        for item in catalog["costumes"]:
+            role, suit = item["characterId"], item["costumeId"]
+            require(all(re.fullmatch("[a-z][a-z0-9-]{0,39}", x) for x in (role, suit)), "角色、服装 ID 无效")
+            key = role + "." + suit
+            require(key not in seen, "重复的服装 " + key)
+            seen.add(key)
+            shared = catalog.get("shared", {}).get(role, {})
+            local = item["project"]
+            project = {**shared, **local, "packId": catalog["packId"], "version": catalog["version"]}
+            base, extra = shared.get("script", {}), local.get("script", {})
+            project["script"] = {**base, **extra, "events": {**base.get("events", {}), **extra.get("events", {})}}
+            require("costumes" not in project and all(Path(v).resolve() != out.resolve() for k, v in project.items()
+                    if k not in ("script", "version", "packId", "textureSide")), "无效嵌套或输出覆盖素材")
+            part = Path(tmp) / "part.zip"
+            hud, *audio = build(project, part)["groups"]
+            hud.update(id="role." + key, displayName=item.get("name", key))
+            require(0 < len(hud["displayName"]) <= 64, "显示名长度无效")
+            ext = hud["extensions"]
+            ext.setdefault("opensekai.companionScript", {}).update(characterId=role, costumeId=suit)
+            paths = {}
+            with zipfile.ZipFile(part) as archive:
+                for path in archive.namelist():
+                    if path == "pack.json":
+                        continue
+                    data = archive.read(path)
+                    if path.startswith(("model/", "motion/")):
+                        name = key + "/" + path
+                    elif path.startswith("voices/custom/"):
+                        name = path
+                    else:
+                        name = "shared/" + hashlib.sha256(data).hexdigest() + Path(path).suffix
+                    paths[path] = name
+                    if name not in files:
+                        total += len(data)
+                        require(total <= 64 * MB and len(files) < 255, "衣柜超过单包限制")
+                        files[name] = data
+            for sprite in ext["opensekai.companion"].values():
+                sprite["file"] = paths[sprite["file"]]
+            model = ext.get("opensekai.companionModel", {})
+            if "file" in model:
+                model["file"] = paths[model["file"]]
+                model["files"] = [paths[x] for x in model["files"]]
+                for phases in model["motions"].values():
+                    phases.update({k: paths[v] for k, v in phases.items()})
+            if audio:
+                audio[0]["id"] = model["voiceGroup"] = "voice." + key
+                for slot in audio[0]["slots"].values():
+                    slot["file"] = paths[slot["file"]]
+            groups.extend([hud, *audio])
+    require(groups, "衣柜为空")
+    return write_pack(catalog["packId"].strip(), catalog["version"].strip(), groups, files, total, out)
+
+
 def build(project, out):
+    if "costumes" in project:
+        return wardrobe(project, Path(out))
     out = Path(out)
     pack_id = project["packId"].strip()
     require(re.fullmatch("[a-z][a-z0-9.-]{0,127}", pack_id) and valid_path(pack_id), "无效的资源包 ID")
@@ -164,6 +224,10 @@ def build(project, out):
         require(not motion_keys, "绑定动作前请先选择 model3.json")
     if model:
         ext["opensekai.companionModel"] = model
+    return write_pack(pack_id, version, groups, files, total, out)
+
+
+def write_pack(pack_id, version, groups, files, total, out):
     manifest = dict(schemaVersion=1, packId=pack_id, version=version, groups=groups)
     files["pack.json"] = json.dumps(manifest, ensure_ascii=False).encode("utf-8")
     require(len(files["pack.json"]) <= 256 * 1024 and len(files) <= 256, "清单或文件数量超过资源包限制")

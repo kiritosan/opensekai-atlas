@@ -7,6 +7,12 @@ namespace OpenSekai.MaterialPacks
     // Numeric event IDs match the original home preferences, including the seven result events.
     public sealed class CompanionScript
     {
+        public string CharacterId { get; set; }
+        public string CostumeId { get; set; }
+
+        private static bool ValidId(string id) => id != null &&
+            System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[a-z][a-z0-9-]{0,39}\z");
+
         public const int TIME_START = 17;
         public const int CUSTOM_START = 23;
         public const int LIMIT = 31;
@@ -59,7 +65,9 @@ namespace OpenSekai.MaterialPacks
         public Dictionary<int, Option[]> Events { get; set; } = new();
         public Region[] Regions { get; set; } = Array.Empty<Region>();
 
-        internal bool Valid() => Names != null && Names.Length <= LIMIT - CUSTOM_START &&
+        internal bool Valid() =>
+            ((CharacterId == null && CostumeId == null) || (ValidId(CharacterId) && ValidId(CostumeId))) &&
+            Names != null && Names.Length <= LIMIT - CUSTOM_START &&
             Names.All(n => !string.IsNullOrWhiteSpace(n) && n.Length <= 8 && n.All(c => !char.IsControl(c) && c != '<' && c != '>')) &&
             Names.Distinct().Count() == Names.Length && Events != null && Regions != null && Regions.Length <= 16 &&
             Regions.All(r => r != null && r.Valid() && r.Event < CUSTOM_START + Names.Length) && Events.All(pair => (uint)pair.Key < CUSTOM_START + Names.Length &&

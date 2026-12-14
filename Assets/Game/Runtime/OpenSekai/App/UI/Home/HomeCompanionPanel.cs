@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
@@ -213,7 +214,8 @@ namespace OpenSekai.App.UI
                 Save();
                 _status.text = "空闲 45、90 秒随机互动，3 分钟提醒休息。常驻时静音。";
             }, 48);
-            _fps = Label("Performance", 830, 405, 210, 48, 17);
+            _fps = Label("Performance", 830, 453, 210, 24, 17);
+            Button("Wardrobe", "图鉴 · 换装", 830, 405, 210, OpenWardrobe, 48);
             _modal.Close();
         }
 
@@ -302,6 +304,72 @@ namespace OpenSekai.App.UI
                 return;
             }
             Reload();
+        }
+
+        private LibraryModal _wardrobe;
+        private Action _closeWardrobe;
+
+        private void OpenWardrobe()
+        {
+            if (_store == null) return;
+            var state = _store.List();
+            var entries = (from pack in state.Installed
+                           from outfit in pack.Groups
+                           where outfit.Provides(MaterialHudSlots.COMPANION_IDLE)
+                           select (pack, outfit)).ToArray();
+            if (entries.Length == 0) { _status.text = "请先安装伙伴资源包"; return; }
+            var config = state.ActiveConfiguration();
+            string active = _store.Bind(config).Hud.First(x => x.Slot == MaterialHudSlots.COMPANION_IDLE).Source;
+            int index = Math.Max(0, Array.FindIndex(entries, x => x.pack.GroupReference(x.outfit.Id) == active));
+            var root = LibraryUi.CreateRect("Wardrobe", _parent);
+            LibraryUi.Stretch(root);
+            void Close()
+            {
+                _closeWardrobe = null;
+                _wardrobe.Dispose();
+                UnityEngine.Object.Destroy(root.gameObject);
+                _wardrobe = null;
+            }
+            _wardrobe = new LibraryModal(root, new Vector2(880, 440), "伙伴图鉴 · 服装", Close);
+            var info = LibraryWidgets.Label("Outfit", _wardrobe.Body, "", 24, LibraryTheme.Colors.TextPrimary);
+            LibraryWidgets.TopStrip(info.rectTransform, 0, 0, 0, 164);
+            info.richText = false;
+            void Move(int step)
+            {
+                index = (index + step + entries.Length) % entries.Length;
+                var (pack, group) = entries[index];
+                var script = group.Sprites[MaterialHudSlots.COMPANION_IDLE].Script;
+                string key = pack.PackId + "/" + (script?.CharacterId ?? group.Id);
+                _book.Bonds.TryGetValue(key, out var bond);
+                string current = active == pack.GroupReference(group.Id) ? " · 使用中" : "";
+                info.text = $"{index + 1} / {entries.Length}{current}   {group.DisplayName ?? group.Id}\n{key}   {script?.CostumeId}\n同行 {bond?.Sessions ?? 0} 局 · 应用后保存为混搭";
+            }
+            void Apply()
+            {
+                try
+                {
+                    var (pack, group) = entries[index];
+                    config.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = pack.GroupReference(group.Id);
+                    _store.SaveConfiguration(config, state.Revision);
+                    _index = _variant = 0;
+                    Close();
+                    Reload("已换装");
+                }
+                catch (Exception error) { info.text = error.Message; }
+            }
+            void Add(string title, int x, UnityEngine.Events.UnityAction click)
+            {
+                var button = LibraryWidgets.PillButton(title, _wardrobe.Body, title, click, 230, 58,
+                    LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 22);
+                LibraryWidgets.Place((RectTransform)button.transform, Vector2.up, Vector2.up,
+                    new Vector2(x, -180), new Vector2(230, 58));
+            }
+            Add("上一套", 0, () => Move(-1));
+            Add("下一套", 264, () => Move(1));
+            Add("应用为混搭", 528, Apply);
+            Move(0);
+            _closeWardrobe = Close;
+            _wardrobe.Open();
         }
 
         private void ShowBond(string key)
@@ -508,6 +576,7 @@ namespace OpenSekai.App.UI
 
         internal void Close()
         {
+            if (_closeWardrobe != null) { _closeWardrobe(); return; }
             if (_editor?.IsOpen == true) { _editor.Close(); return; }
             if (_album?.IsOpen == true) { _album.Close(); return; }
             if (_preferences?.Pinned != true) { Hide(); return; }
@@ -518,6 +587,7 @@ namespace OpenSekai.App.UI
 
         internal void Hide()
         {
+            _closeWardrobe?.Invoke();
             _editor?.Close();
             _album?.Close();
             Release();
@@ -526,6 +596,7 @@ namespace OpenSekai.App.UI
 
         public void Dispose()
         {
+            _closeWardrobe?.Invoke();
             Release();
             _editor?.Dispose();
             _album?.Dispose();

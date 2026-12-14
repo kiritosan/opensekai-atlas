@@ -133,7 +133,7 @@ namespace OpenSekai.MaterialPacks
                 var pack = packs.FirstOrDefault(p => p.PackId == packId && p.Digest == digest);
                 string voiceGroup = companion.Media?.CompanionVoiceGroup;
                 var voices = pack?.Groups.Where(g => g.Category == MaterialCategories.AUDIO
-                    && (voiceGroup == null || g.Id == voiceGroup)).ToArray();
+                    && (voiceGroup == null ? companion.Media?.Script?.CharacterId == null : g.Id == voiceGroup)).ToArray();
                 selection = MaterialGroupSelection.CopyAs<MaterialAudioSelection>(selection);
                 foreach (string slot in MaterialPackAudio.CompanionSlots)
                 {
