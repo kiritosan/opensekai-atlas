@@ -149,6 +149,7 @@ namespace Sekai.Live
             _model = useModel ? LiveCompanionModel.Create(host.transform, skin) : null;
             if (_model != null)
             {
+                _model.ConfigureStages(skin.PerformanceMode, skin.InitialStage);
                 State = new LiveCompanionState(_model.ReactionDuration(LiveCompanionPose.Break),
                     _model.ReactionDuration(LiveCompanionPose.Celebrate));
                 _model.gameObject.SetActive(false);
@@ -192,6 +193,13 @@ namespace Sekai.Live
             Speak(State.Combo(value));
         }
 
+        public int CurrentStage => _model?.CurrentStage ?? 0;
+        public void ConfigureStages(CompanionPerformanceMode mode, int start)
+        {
+            _model?.ConfigureStages(mode, start);
+            _shown = null;
+            Draw(0f);
+        }
         public bool ContinuousIdle => State.ContinuousIdle;
         public bool PreviewNextStage() => _showModel && State.ContinuousIdle &&
             _model.PreviewNextStage(State.Time - _poseAt);

@@ -5,6 +5,8 @@ using UnityEngine;
 
 namespace Sekai.Live
 {
+    public enum CompanionPerformanceMode { Automatic, Fixed, Song }
+
     /// <summary>Follow authored sections in order. Only a new session rewinds to the initial loop.</summary>
     public sealed class CompanionStageClock
     {
@@ -12,11 +14,11 @@ namespace Sekai.Live
         public float Start { get; private set; }
         public float Next { get; private set; }
 
-        public void Reset(float entry, float loop)
+        public void Reset(float entry, float loop, int index = -1, float start = 0)
         {
-            Index = -1;
-            Start = 0;
-            Next = Duration(entry, loop);
+            Index = index;
+            Start = start;
+            Next = start + Duration(entry, loop);
         }
 
         public void Advance(float entry, float loop)
@@ -39,6 +41,8 @@ namespace Sekai.Live
         public static Func<Transform, MaterialCompanionAsset, IReadOnlyDictionary<string, byte[]>, LiveCompanionModel>
             PackLoader { get; set; }
 
+        public virtual int CurrentStage => 0;
+        public virtual void ConfigureStages(CompanionPerformanceMode mode, int start) { }
         public virtual void FinishPerformance() { }
         public virtual bool PreviewNextStage(float elapsed) => false;
         public virtual void Mouth(float level) { }

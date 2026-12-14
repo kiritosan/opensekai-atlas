@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using OpenSekai.MaterialPacks;
 using UnityEngine;
+using Sekai.Live;
 
 namespace Sekai
 {
@@ -20,6 +21,8 @@ namespace Sekai
         internal bool HasCompanion => Companion != null;
         internal bool HasCompanionModel => CompanionAsset != null || CompanionModel != null;
 
+        public CompanionPerformanceMode PerformanceMode { get; set; }
+        public int InitialStage { get; set; }
         internal bool ResultsOnly { get; private set; }
         internal bool ContinuousIdle { get; private set; }
 

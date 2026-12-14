@@ -532,7 +532,7 @@ namespace OpenSekai.App.UI
                 {
                     pending = new CompanionStage();
                     bool ready;
-                    try { ready = await pending.Load(source, IsOpen ? _screen : _dock, light, token); }
+                    try { ready = await pending.Load(source, IsOpen ? _screen : _dock, light, token, preferences: _preferences); }
                     catch (Exception error) when (!light && !token.IsCancellationRequested)
                     {
                         Debug.LogWarning("[Home] 伙伴预览失败，尝试轻量模式 · " + error.Message);

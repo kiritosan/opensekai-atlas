@@ -20,6 +20,9 @@ namespace OpenSekai.App.UI
     {
         private MaterialAudioPreparation _assets;
         private LiveCompanionView _view;
+        internal int CurrentStage => _view?.CurrentStage ?? 0;
+        internal void Configure(CompanionPreferences.Performance plan) =>
+            _view?.ConfigureStages(plan.Mode, plan.Start);
         internal bool ShowingModel => _view?.ShowingModel == true;
         internal string RenderMode { get; private set; }
         internal bool Continuous => _view?.ContinuousIdle == true;
@@ -39,7 +42,7 @@ namespace OpenSekai.App.UI
         private bool _voiceEnabled;
         private readonly System.Threading.SemaphoreSlim _decoder = new(1, 1);
 
-        internal async Task<bool> Load(MaterialPackBindings source, RawImage screen, bool light, CancellationToken token, bool voice = true)
+        internal async Task<bool> Load(MaterialPackBindings source, RawImage screen, bool light, CancellationToken token, bool voice = true, CompanionPreferences preferences = null)
         {
             var live = LiveSettingsStore.Shared.Load();
             var settings = new LiveSettingData
@@ -81,6 +84,12 @@ namespace OpenSekai.App.UI
             _texture = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32);
             if (!_texture.Create()) return false;
             _camera.targetTexture = _texture;
+            if (preferences != null && _assets.PerformanceKey != null)
+            {
+                var plan = preferences.ForOutfit(_assets.PerformanceKey, _assets.StageCount);
+                _assets.Hud.InitialStage = plan.Start;
+                _assets.Hud.PerformanceMode = plan.Mode;
+            }
             _view = LiveCompanionView.Create(_host.transform, _assets.Hud, _assets.Audio, settings);
             if (_view == null) return false;
             _view.Place(_camera, new Rect(0, 0, size, size));

@@ -151,7 +151,7 @@ namespace OpenSekai.App.UI
                 for (;;)
                 {
                     pending = new CompanionStage();
-                    if (await pending.Load(bindings, _image, light, token, LiveSettingsStore.Shared.Load().CompanionResultVoice))
+                    if (await pending.Load(bindings, _image, light, token, LiveSettingsStore.Shared.Load().CompanionResultVoice, prefs))
                     {
                         token.ThrowIfCancellationRequested();
                         _stage = pending;

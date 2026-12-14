@@ -125,6 +125,9 @@ namespace OpenSekai.App.Playback
             };
         }
 
+        private readonly bool _homePreview;
+        internal string PerformanceKey { get; private set; }
+        internal int StageCount { get; private set; }
         internal string CompanionKey { get; }
         private readonly IReadOnlyList<MaterialSpriteBinding> _judgmentSprites;
         private readonly IReadOnlyList<MaterialSpriteBinding> _hitSprites;
@@ -157,6 +160,7 @@ namespace OpenSekai.App.Playback
         internal MaterialAudioPreparation(MaterialPackBindings bindings, Action release, bool homePreview = false)
         {
             CompanionKey = OpenSekai.App.Library.CompanionBook.Identity(bindings);
+            _homePreview = homePreview;
             _cachePreview = homePreview && SystemInfo.systemMemorySize > 4096;
             _bindings = bindings.Audio.Where(x => IncludeVoice(x.Source, x.Slot, homePreview)).ToArray();
             _sprites = bindings.Combo;
@@ -223,6 +227,23 @@ namespace OpenSekai.App.Playback
                     }
                     bool crew = IsCrew(companion.Source);
                     bool performance = model?.IdleStages.Length > 0 || crew && companion.Source.EndsWith(".fixed", StringComparison.Ordinal);
+                    if (model?.IdleStages.Length > 0 &&
+                        InstalledMaterialPack.TryParseReference(companion.Source, out var packId, out _, out var group))
+                    {
+                        PerformanceKey = packId + "/" + group;
+                        StageCount = model.IdleStages.Length;
+                        if (!_homePreview)
+                        {
+                            try
+                            {
+                                var saved = OpenSekai.App.Library.PlayerProfileStore.Local.ReadCompanions()
+                                    .SettingsFor(CompanionKey).ForOutfit(PerformanceKey, StageCount);
+                                Hud.InitialStage = saved.Start;
+                                Hud.PerformanceMode = saved.Mode;
+                            }
+                            catch (Exception error) { diagnostics.Add("伙伴演出设置读取失败 · " + error.Message); }
+                        }
+                    }
                     Hud.BindCompanionModel(idle, files, crew, performance,
                         performance ? RepairStagePairs(idle.Script?.CostumeId, model) : null);
                     if (useModel) hudArt = hudArt.Where(b => b.Slot == MaterialHudSlots.COMPANION_IDLE || !MaterialHudSlots.IsCompanion(b.Slot)).ToArray();

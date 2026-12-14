@@ -116,6 +116,22 @@ namespace OpenSekai.App.UI
             Y = .4f;
         }
 
+        internal sealed class Performance
+        {
+            public CompanionPerformanceMode Mode { get; set; }
+            public int Start { get; set; }
+            internal Performance Copy() => new() { Mode = Mode, Start = Start };
+        }
+
+        public Dictionary<string, Performance> Performances { get; set; } = new();
+
+        internal Performance ForOutfit(string id, int stages)
+        {
+            var copy = Performances.TryGetValue(id, out var saved) ? saved.Copy() : new Performance();
+            copy.Start = Math.Clamp(copy.Start, 0, stages);
+            return copy;
+        }
+
         public bool Pinned { get; set; }
         public CompanionVoices Voices { get; set; } = new();
         public int PreviewFps { get; set; }
@@ -128,7 +144,9 @@ namespace OpenSekai.App.UI
             new() { Pose = LiveCompanionPose.Memory, Voice = 6 }
         };
 
-        internal bool Valid => Voices?.Valid == true && PreviewFps is 0 or 15 or 30 or 60 &&
+        internal bool Valid => Performances != null && Performances.Count <= 256 &&
+            Performances.All(p => p.Key.Length is > 0 and <= 260 && p.Value != null &&
+                (uint)p.Value.Mode <= 2 && (uint)p.Value.Start <= 8) && Voices?.Valid == true && PreviewFps is 0 or 15 or 30 or 60 &&
             FavoriteOutfits != null && FavoriteOutfits.Count <= 256 && FavoriteOutfits.All(id => !string.IsNullOrEmpty(id) && id.Length <= 128) &&
             Variants != null && Variants.All(v => (uint)v.Key < CompanionScript.LIMIT && v.Value?.Count is >= 1 and <= 8 &&
             v.Value.All(ValidAction)) && Events?.Length == 4 &&

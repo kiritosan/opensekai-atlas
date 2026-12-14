@@ -54,6 +54,21 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void PerformanceChoicesAreStagedPerOutfitAndClampAfterUpdates()
+        {
+            var book = new CompanionBook();
+            var prefs = book.SettingsFor("hero");
+            prefs.Performances["a"] = new CompanionPreferences.Performance { Mode = CompanionPerformanceMode.Fixed, Start = 3 };
+            book.SetSettings("hero", prefs);
+            var saved = CompanionBook.Decode(book.Encode()).SettingsFor("hero");
+            var draft = saved.ForOutfit("a", 2);
+            Assert.AreEqual(2, draft.Start);
+            draft.Start = 1;
+            Assert.AreEqual(3, saved.ForOutfit("a", 4).Start);
+            Assert.AreEqual(CompanionPerformanceMode.Automatic, saved.ForOutfit("b", 1).Mode);
+        }
+
+        [Test]
         public void StageClockWaitsForWholeLoopsAndRetainsTheNewSection()
         {
             var clock = new CompanionStageClock();

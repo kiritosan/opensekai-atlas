@@ -110,6 +110,17 @@ namespace OpenSekai.LocalLive2D
 
         internal AnimationClip BaseExit { get; set; }
         private readonly List<(AnimationClip Entry, AnimationClip Loop, AnimationClip Exit)> _stages = new();
+        private int _initial;
+        private bool _manual, _skipExit;
+        private CompanionPerformanceMode _mode;
+        public override int CurrentStage => _clock.Index + 1;
+
+        public override void ConfigureStages(CompanionPerformanceMode mode, int start)
+        {
+            _mode = mode;
+            _initial = Mathf.Clamp(start, 0, _stages.Count);
+        }
+
         private float _finishAt;
         private bool _finish;
         public override void FinishPerformance() => _finish = true;
@@ -126,14 +137,26 @@ namespace OpenSekai.LocalLive2D
         private void SampleIdle(ref float elapsed, ref AnimationClip intro, ref AnimationClip hold, bool entered)
         {
             if (entered || _pose != LiveCompanionPose.Idle || elapsed < _clock.Start)
-                _clock.Reset(intro != null ? intro.length : 0f, hold != null ? hold.length : 0f);
-            while (_clock.Index + 1 < _stages.Count && elapsed >= _clock.Next)
             {
+                _skipExit = true;
+                _manual = false;
+                if (_initial == 0) _clock.Reset(Length(intro), Length(hold));
+                else _clock.Reset(0, Length(_stages[_initial - 1].Loop), _initial - 1);
+            }
+            while ((_manual || _mode != CompanionPerformanceMode.Fixed) && _clock.Index + 1 < _stages.Count && elapsed >= _clock.Next)
+            {
+                _manual = _skipExit = false;
                 var pair = _stages[_clock.Index + 1];
                 _clock.Advance(Length(ExitAt(_clock.Index)) + Length(pair.Entry), pair.Loop.length);
             }
             elapsed -= _clock.Start;
             if (_clock.Index < 0) return;
+            if (_skipExit)
+            {
+                intro = null;
+                hold = _stages[_clock.Index].Loop;
+                return;
+            }
             var exit = ExitAt(_clock.Index - 1);
             if (elapsed < Length(exit))
             {
@@ -151,11 +174,12 @@ namespace OpenSekai.LocalLive2D
         public override bool PreviewNextStage(float elapsed)
         {
             if (_clock.Index + 1 >= _stages.Count) return false;
-            if (_clock.Index >= 0)
+            if (!_skipExit && _clock.Index >= 0)
             {
                 var entry = _stages[_clock.Index].Entry;
                 if (elapsed - _clock.Start < Length(ExitAt(_clock.Index - 1)) + Length(entry)) return false;
             }
+            _manual = true;
             _clock.PreviewNext(elapsed);
             return true;
         }
