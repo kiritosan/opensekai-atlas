@@ -116,6 +116,7 @@ namespace Sekai.Live
         private bool _showModel;
         private LiveCompanionPose? _shown;
         private CriAtomExPlayback _voicePlayback;
+        private readonly float[] _levels = new float[256];
         private float _voiceReadyAt;
         private bool _preferAlternateVoice;
 
@@ -349,7 +350,11 @@ namespace Sekai.Live
             {
                 _renderer.transform.position = _anchor;
                 _renderer.transform.localScale = Vector3.one * _scale;
-                if (_model.gameObject.activeInHierarchy) _model.Sample(pose, elapsed, _alpha, entered);
+                if (_model.gameObject.activeInHierarchy)
+                {
+                    _model.Sample(pose, elapsed, _alpha, entered);
+                    _model.Mouth(CriAtomAudioRuntime.VoiceLevel(_voicePlayback.id, _levels));
+                }
                 return;
             }
             if (_useModel) return;

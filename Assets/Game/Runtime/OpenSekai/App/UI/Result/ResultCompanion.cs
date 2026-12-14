@@ -21,6 +21,9 @@ namespace OpenSekai.App.UI
         private CancellationTokenSource _loading;
         private CompanionStage _stage;
         private int _eventIndex;
+        private static int _attempts, _priorFailures;
+        private int _score;
+        private bool _firstClear;
         private static readonly CompanionPicker _picker = new();
         private (string Caption, string Line, LiveCompanionPose Pose, int Voice) _reaction;
         private static string _lastChart;
@@ -52,7 +55,7 @@ namespace OpenSekai.App.UI
         {
             _last = null;
             _lastChart = null;
-            _failures = 0;
+            _attempts = _priorFailures = _failures = 0;
         }
 
         internal static int EventIndex(ClearAward award, bool record, int failures, int breaks)
@@ -97,11 +100,16 @@ namespace OpenSekai.App.UI
             string chart = ranking?.ScoreKey ?? result.MistakeChartHash ?? result.PackageDirectory;
             if (_last == null || !_last.TryGetTarget(out var previous) || previous != result)
             {
+                bool same = !string.IsNullOrEmpty(chart) && chart == _lastChart;
+                _priorFailures = same ? _failures : 0;
+                _attempts = same ? _attempts + 1 : 1;
                 _last = new WeakReference<PlayResult>(result);
                 _failures = result.Kind == PlayResultKind.Failed ?
                     (!string.IsNullOrEmpty(chart) && chart == _lastChart ? _failures + 1 : 1) : 0;
                 _lastChart = chart;
             }
+            _score = result.Score;
+            _firstClear = result.Kind == PlayResultKind.Completed && ranking != null && !ranking.Before.ChartBest.HasValue;
             bool record = ranking?.Before.ChartBest.HasValue == true && ranking.ChartImproved;
             int breaks = result.Good + result.Bad + result.Miss;
             _eventIndex = EventIndex(result.Award, record, _failures, breaks);
@@ -135,7 +143,8 @@ namespace OpenSekai.App.UI
                 token.ThrowIfCancellationRequested();
                 var bindings = store.Bind(store.List().ActiveConfiguration());
                 var prefs = ReadPreferences(CompanionBook.Identity(bindings)) ?? new CompanionPreferences();
-                var action = _picker.Pick(prefs, CompanionStage.Script(bindings), _eventIndex);
+                var action = _picker.Pick(prefs, CompanionStage.Script(bindings), _eventIndex,
+                    _score, _attempts, _priorFailures, _firstClear, CompanionBook.Identity(bindings), Time.unscaledTimeAsDouble);
                 _line.text = string.IsNullOrWhiteSpace(action.Line) ? _reaction.Line : action.Line;
                 bool light = prefs.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 for (;;)

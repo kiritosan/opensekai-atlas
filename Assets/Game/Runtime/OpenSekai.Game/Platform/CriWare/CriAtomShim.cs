@@ -943,7 +943,17 @@ namespace CriWare
 			foreach (uint id in ids) Stop(id);
 		}
 
-		public static CriAtomExPlayback.Status GetStatus(uint id)
+		internal static float VoiceLevel(uint id, float[] buffer)
+        {
+            if (id == 0 || !_playbacks.TryGetValue(id, out var state) || state.Stopped ||
+                state.PrimarySource == null || !state.PrimarySource.isPlaying) return 0f;
+            state.PrimarySource.GetOutputData(buffer, 0);
+            float sum = 0;
+            foreach (float sample in buffer) sum += sample * sample;
+            return Mathf.Clamp01(Mathf.Sqrt(sum / buffer.Length) * 9f);
+        }
+
+        public static CriAtomExPlayback.Status GetStatus(uint id)
 		{
 			if (NoteBus != null && NoteBus.TryGetClip(id, out _)) return CriAtomExPlayback.Status.Playing;
 			if (id == 0 || !_playbacks.TryGetValue(id, out PlaybackState state))

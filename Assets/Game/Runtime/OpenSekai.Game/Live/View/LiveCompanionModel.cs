@@ -11,6 +11,7 @@ namespace Sekai.Live
         public static Func<Transform, MaterialCompanionAsset, IReadOnlyDictionary<string, byte[]>, LiveCompanionModel>
             PackLoader { get; set; }
 
+        public virtual void Mouth(float level) { }
         public abstract bool Supported { get; }
         public virtual Vector2 FramingSize => Vector2.zero;
         public abstract bool AttachCamera(Camera camera);

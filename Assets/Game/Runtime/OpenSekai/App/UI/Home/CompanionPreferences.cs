@@ -12,6 +12,13 @@ namespace OpenSekai.App.UI
     {
         internal sealed class Interaction
         {
+            public int Weight { get; set; } = 1;
+            public int Priority { get; set; }
+            public int Cooldown { get; set; }
+            public int MinScore { get; set; }
+            public int MinAttempts { get; set; }
+            public int PriorFailures { get; set; }
+            public bool FirstClear { get; set; }
             public LiveCompanionPose Pose { get; set; }
             public int Voice { get; set; }
             public string Clip { get; set; }
@@ -75,7 +82,9 @@ namespace OpenSekai.App.UI
             var original = _defaults.ActionAt(index);
             if (string.IsNullOrEmpty(old.Line) && old.Pose == original.Pose && old.Voice == original.Voice &&
                 script != null && script.Events.TryGetValue(index, out var options))
-                return options.Select(o => new Interaction { Pose = (LiveCompanionPose)o.Pose, Voice = o.Voice, Clip = o.Clip, Line = o.Line }).ToList();
+                return options.Select(o => new Interaction { Pose = (LiveCompanionPose)o.Pose, Voice = o.Voice, Clip = o.Clip, Line = o.Line,
+                    Weight = o.Weight, Priority = o.Priority, Cooldown = o.Cooldown, MinScore = o.MinScore,
+                    MinAttempts = o.MinAttempts, PriorFailures = o.PriorFailures, FirstClear = o.FirstClear }).ToList();
             return new List<Interaction> { old };
         }
 
@@ -83,7 +92,9 @@ namespace OpenSekai.App.UI
         {
             if (!Variants.TryGetValue(index, out var local))
                 Variants[index] = local = Options(index, script).Select(o =>
-                    new Interaction { Pose = o.Pose, Voice = o.Voice, Clip = o.Clip, Line = o.Line }).ToList();
+                    new Interaction { Pose = o.Pose, Voice = o.Voice, Clip = o.Clip, Line = o.Line,
+                    Weight = o.Weight, Priority = o.Priority, Cooldown = o.Cooldown, MinScore = o.MinScore,
+                    MinAttempts = o.MinAttempts, PriorFailures = o.PriorFailures, FirstClear = o.FirstClear }).ToList();
             return local;
         }
 
@@ -121,7 +132,9 @@ namespace OpenSekai.App.UI
             X >= 0 && X <= 1 && Y >= 0 && Y <= 1 && Events.Concat(Zones).Concat(Extras).All(ValidAction);
 
         private static bool ValidAction(Interaction e) => e != null && (uint)e.Pose <= (uint)LiveCompanionPose.Memory &&
-            (uint)e.Voice <= 6 && !(e.Line?.Length > 30) && (e.Clip == null || CompanionScript.IsClip(e.Clip));
+            e.Weight is >= 1 and <= 100 && e.Priority is >= 0 and <= 100 &&
+                    (uint)e.Cooldown <= 86400 && (uint)e.MinScore <= 1000000 &&
+                    (uint)e.MinAttempts <= 10000 && (uint)e.PriorFailures <= 10000 && (uint)e.Voice <= 6 && !(e.Line?.Length > 30) && (e.Clip == null || CompanionScript.IsClip(e.Clip));
 
         internal bool Light(int memory, int processors) => Quality == 2 ||
             (Quality == 0 && ((memory > 0 && memory <= 4096) || (processors > 0 && processors <= 4)));
@@ -145,15 +158,56 @@ namespace OpenSekai.App.UI
         private readonly Random _random = new();
         private readonly int[] _last = new int[CompanionScript.LIMIT];
 
-        internal CompanionPreferences.Interaction Pick(CompanionPreferences prefs, CompanionScript script, int index)
+        private readonly Dictionary<(int, int), double> _ready = new();
+        private string _identity;
+
+        internal CompanionPreferences.Interaction Pick(CompanionPreferences prefs, CompanionScript script, int index,
+            int score = 0, int attempts = 0, int failures = 0, bool first = false, string identity = "", double now = 0)
         {
+            if (_identity != identity)
+            {
+                _identity = identity;
+                _ready.Clear();
+                Array.Clear(_last, 0, _last.Length);
+            }
             var options = prefs.Options(index, script);
-            int prior = _last[index] - 1;
-            int next = _random.Next(options.Count - ((uint)prior < options.Count && options.Count > 1 ? 1 : 0));
-            if (options.Count > 1 && prior >= 0 && next >= prior) next++;
+            var pool = Enumerable.Range(0, options.Count).Where(i =>
+            {
+                var o = options[i];
+                return score >= o.MinScore && attempts >= o.MinAttempts && failures >= o.PriorFailures &&
+                    (!o.FirstClear || first) && (!_ready.TryGetValue((index, i), out double until) || now >= until);
+            }).ToList();
+            if (pool.Count == 0) return prefs.ActionAt(index);
+            int best = pool.Max(i => options[i].Priority);
+            pool.RemoveAll(i => options[i].Priority < best);
+            if (pool.Count > 1) pool.Remove(_last[index] - 1);
+            int roll = _random.Next(pool.Sum(i => options[i].Weight));
+            int next = pool.First(i => (roll -= options[i].Weight) < 0);
             _last[index] = next + 1;
+            if (options[next].Cooldown > 0) _ready[(index, next)] = now + options[next].Cooldown;
             return options[next];
         }
+    }
+
+    internal sealed class CompanionQueue
+    {
+        private readonly Queue<int> _waiting = new();
+        private double _until;
+        private int _priority;
+
+        internal bool Request(int index, int priority, double now)
+        {
+            if (now < _until && priority <= _priority)
+            {
+                if (priority > 10 && _waiting.Count < 3 && !_waiting.Contains(index)) _waiting.Enqueue(index);
+                return false;
+            }
+            _priority = priority;
+            _until = now + 2;
+            return true;
+        }
+
+        internal int Next(double now) => now >= _until && _waiting.Count > 0 ? _waiting.Dequeue() : -1;
     }
 
     internal sealed class CompanionIdle

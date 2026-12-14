@@ -17,6 +17,31 @@ namespace OpenSekai.Tests.EditMode
     public sealed class HomeCompanionTests
     {
         [Test]
+        public void ConditionalResponsesRespectCooldownAndQueue()
+        {
+            var script = new CompanionScript();
+            script.Events[14] = new[]
+            {
+                new CompanionScript.Option { Line = "normal" },
+                new CompanionScript.Option { Line = "retry", Priority = 4, MinAttempts = 3,
+                    PriorFailures = 2, Cooldown = 5, FirstClear = true }
+            };
+            var picker = new CompanionPicker();
+            string Pick(double now, int attempts) => picker.Pick(new CompanionPreferences(), script,
+                14, 900000, attempts, 2, true, "a", now).Line;
+            Assert.AreEqual("normal", Pick(0, 1));
+            Assert.AreEqual("retry", Pick(1, 3));
+            Assert.AreEqual("normal", Pick(2, 4));
+            Assert.AreEqual("retry", Pick(6, 5));
+            var queue = new CompanionQueue();
+            Assert.IsTrue(queue.Request(7, 10, 0));
+            Assert.IsTrue(queue.Request(2, 50, 1));
+            Assert.IsFalse(queue.Request(1, 30, 2));
+            Assert.AreEqual(-1, queue.Next(2));
+            Assert.AreEqual(1, queue.Next(3));
+        }
+
+        [Test]
         public void AlbumUsesSevenGameDaysAndHonorsBirthdayAndGrowth()
         {
             var day = new DateTime(2026, 12, 13);

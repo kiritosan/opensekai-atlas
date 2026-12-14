@@ -381,12 +381,18 @@ namespace OpenSekai.App.UI
             _modal.Subtitle.text = $"{_bond.Title}  ·  {key}  ·  Lv.{1 + xp / 10}  ·  {xp % 10} / 10    演奏 {_bond.Sessions} 局  ·  掌握 {_bond.Masteries} 次";
         }
 
+        private CompanionQueue _queue = new();
+
         private void Play(int index, bool idle = false, bool preview = false)
         {
             if (!preview && index == 0)
                 index = _preferences.GreetingEvent(DateTime.Now.Hour, _script,
                     _book.SpecialGreeting(_bond, AtlasFootprintView.GameToday) != null);
-            var action = preview ? Current : _picker.Pick(_preferences, _script, index);
+            int priority = idle ? 10 : index == 2 ? 50 : index == 0 || index is >= 17 and <= 22 ? 40 : 30;
+            if (preview) _queue = new CompanionQueue();
+            else if (!_queue.Request(index, priority, Time.unscaledTimeAsDouble)) return;
+            var action = preview ? Current : _picker.Pick(_preferences, _script, index,
+                identity: _identity, now: Time.unscaledTimeAsDouble);
             if (!idle) _idle.Advance(0, true, _random);
             string feedback = index == 2 ? CompanionPreferences.Feedback(TrainingJournal.Progress, AtlasFootprintView.GameToday) : "";
             string line = index switch
@@ -557,6 +563,8 @@ namespace OpenSekai.App.UI
             }
             if (_stage == null) return;
             _stage.Tick();
+            int next = _queue.Next(Time.unscaledTimeAsDouble);
+            if (next >= 0) Play(next);
             if (!_performance.Observe(Time.unscaledDeltaTime, Application.targetFrameRate)) return;
             if (IsOpen) _fps.text = $"{_performance.Fps:F0} FPS · {1000 / _performance.Fps:F1} ms";
             if (!_performance.Reduced || _light || _preferences.Quality != 0) return;
@@ -567,6 +575,7 @@ namespace OpenSekai.App.UI
 
         private void Release()
         {
+            _queue = new CompanionQueue();
             _load?.Cancel();
             _load?.Dispose();
             _load = null;
@@ -581,6 +590,7 @@ namespace OpenSekai.App.UI
             if (_album?.IsOpen == true) { _album.Close(); return; }
             if (_preferences?.Pinned != true) { Hide(); return; }
             _modal.Close();
+            _queue = new CompanionQueue();
             _stage?.Silence();
             _stage?.Present(_dock);
         }

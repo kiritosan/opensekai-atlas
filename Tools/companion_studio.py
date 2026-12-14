@@ -44,7 +44,13 @@ def check_script(script):
         require(key in {str(i) for i in range(len(EVENTS) + len(names))} and isinstance(options, list)
                 and 1 <= len(options) <= 8, "事件编号无效或组合超过 8 组")
         for item in options:
-            require(isinstance(item, dict) and set(item) in ({"pose", "voice", "line"}, {"pose", "voice", "line", "clip"})
+            require(isinstance(item, dict) and {"pose", "voice", "line"} <= set(item)
+                    and set(item) <= {"pose", "voice", "line", "clip", "weight", "priority", "cooldown",
+                                      "minScore", "minAttempts", "priorFailures", "firstClear"}
+                    and type(item.get("firstClear", False)) is bool
+                    and all(type(item.get(k, low)) is int and low <= item.get(k, low) <= high for k, low, high in
+                            (("weight", 1, 100), ("priority", 0, 100), ("cooldown", 0, 86400),
+                             ("minScore", 0, 1000000), ("minAttempts", 0, 10000), ("priorFailures", 0, 10000)))
                     and ("clip" not in item or (isinstance(item["clip"], str) and item["clip"]))
                     and type(item["pose"]) is int and 0 <= item["pose"] < len(POSES)
                     and type(item["voice"]) is int and 0 <= item["voice"] <= len(VOICES)
@@ -458,7 +464,8 @@ def interactions(app, project):
             choices.append({})
             option.configure(values=["第 1 组"])
             option.current(0)
-        choices[number] = dict(pose=pose.current(), voice=voice.current(), line=line.get())
+        choices[number].update(pose=pose.current(), voice=voice.current(), line=line.get())
+        choices[number].pop("clip", None)
         if clip.get():
             choices[number]["clip"] = clip.get()
         preview()

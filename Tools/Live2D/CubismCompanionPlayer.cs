@@ -110,6 +110,7 @@ namespace OpenSekai.LocalLive2D
 
         public override void Sample(LiveCompanionPose pose, float elapsed, float alpha, bool entered)
         {
+            if (_speaking) { _mouth.Value = _basis; _speaking = false; }
             // Restore the sampled base even when the clip is paused or has no curve for this parameter.
             if (_applied != null)
             {
@@ -156,6 +157,24 @@ namespace OpenSekai.LocalLive2D
                 }
             }
             _lastAlpha = alpha;
+        }
+
+        private CubismParameter _mouth;
+        private float _basis;
+        private bool _searched, _speaking;
+
+        public override void Mouth(float level)
+        {
+            if (!_searched)
+            {
+                _searched = true;
+                foreach (var parameter in Model.Parameters)
+                    if (parameter.Id == "ParamMouthOpenY") { _mouth = parameter; break; }
+            }
+            if (_mouth == null || level <= .01f) return;
+            _basis = _mouth.Value;
+            _speaking = true;
+            _mouth.Value = Mathf.Max(_basis, Mathf.Lerp(_mouth.MinimumValue, _mouth.MaximumValue, level));
         }
 
         private void OnEnable()

@@ -22,6 +22,13 @@ namespace OpenSekai.MaterialPacks
 
         public sealed class Option
         {
+            public int Weight { get; set; } = 1;
+            public int Priority { get; set; }
+            public int Cooldown { get; set; }
+            public int MinScore { get; set; }
+            public int MinAttempts { get; set; }
+            public int PriorFailures { get; set; }
+            public bool FirstClear { get; set; }
             public int Pose { get; set; }
             public int Voice { get; set; }
             public string Clip { get; set; }
@@ -72,7 +79,9 @@ namespace OpenSekai.MaterialPacks
             Names.Distinct().Count() == Names.Length && Events != null && Regions != null && Regions.Length <= 16 &&
             Regions.All(r => r != null && r.Valid() && r.Event < CUSTOM_START + Names.Length) && Events.All(pair => (uint)pair.Key < CUSTOM_START + Names.Length &&
                 pair.Value?.Length is >= 1 and <= 8 && pair.Value.All(o => o != null &&
-                    (o.Clip == null || IsClip(o.Clip)) && (uint)o.Pose <= 10 && (uint)o.Voice <= 6 && !(o.Line?.Length > 30)));
+                    o.Weight is >= 1 and <= 100 && o.Priority is >= 0 and <= 100 &&
+                    (uint)o.Cooldown <= 86400 && (uint)o.MinScore <= 1000000 &&
+                    (uint)o.MinAttempts <= 10000 && (uint)o.PriorFailures <= 10000 && (o.Clip == null || IsClip(o.Clip)) && (uint)o.Pose <= 10 && (uint)o.Voice <= 6 && !(o.Line?.Length > 30)));
 
         public int Hit(double x, double y)
         {
