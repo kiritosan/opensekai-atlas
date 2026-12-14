@@ -6,6 +6,7 @@ from pathlib import Path
 
 from companion_collections import export
 from recommend_companions import build
+from rebuild_companions import rebuild
 
 
 class CollectionTests(unittest.TestCase):
@@ -22,7 +23,7 @@ class CollectionTests(unittest.TestCase):
         dest = self.root / path
         dest.parent.mkdir(exist_ok=True)
         with zipfile.ZipFile(dest, "w") as z:
-            z.writestr("pack.json", json.dumps(dict(packId=dest.stem, version="1",
+            z.writestr("pack.json", json.dumps(dict(schemaVersion=1, packId=dest.stem, version="1",
                       groups=[dict(category="hud", id=g) for g in groups])))
 
     def test_upgrade_and_supplement(self):
@@ -35,6 +36,20 @@ class CollectionTests(unittest.TestCase):
         (folder / "Characters/a.zip").write_bytes(b"local")
         with self.assertRaises(ValueError):
             build(self.root, [])
+
+    def test_rebuild_merges_supplement_and_does_not_overwrite(self):
+        self.pack("Packs/a-part2.zip", ["blue"])
+        build(self.root, [])
+        folder = self.root / "RecommendedPacks"
+        release = self.root / "release"
+        report = rebuild(folder, release, "2")
+        self.assertEqual(report["A"]["outfits"], 2)
+        self.assertEqual(report["A"]["packId"], "a")
+        with zipfile.ZipFile(release / "Collections/A.zip") as archive:
+            self.assertEqual(len(archive.namelist()), 2)
+        with self.assertRaises(FileExistsError):
+            rebuild(folder, release, "2")
+        self.assertTrue((folder / "A/Characters/a-part2.zip").exists())
 
     def test_collection_roundtrip(self):
         build(self.root, [])
