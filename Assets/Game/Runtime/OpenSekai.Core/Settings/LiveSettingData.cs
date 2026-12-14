@@ -96,7 +96,26 @@ namespace Sekai
 
 		public bool CompanionLiveVisible { get; set; } = true;
 
-        public bool CompanionVoiceEnabled { get; set; } = true;
+		public bool CompanionHomeVoice { get; set; }
+		public bool CompanionLiveVoice { get; set; } = true;
+		public bool CompanionPracticeVoice { get; set; } = true;
+		public bool CompanionPracticeVisible { get; set; } = true;
+		public bool CompanionResultVoice { get; set; } = true;
+		public bool CompanionResultVisible { get; set; } = true;
+
+		public bool LightCompanion(int memory, int processors) =>
+			CompanionDisplay == CompanionDisplayType.Sprites ||
+			(CompanionDisplay == CompanionDisplayType.Pack &&
+				(memory is > 0 and <= 4096 || processors is > 0 and <= 4));
+
+		public void ApplyCompanionScene(bool practice, int memory, int processors)
+		{
+			if (practice) CompanionLiveVisible = CompanionPracticeVisible;
+			CompanionVoiceEnabled &= CompanionLiveVisible && (practice ? CompanionPracticeVoice : CompanionLiveVoice);
+			if (LightCompanion(memory, processors)) CompanionDisplay = CompanionDisplayType.Sprites;
+		}
+
+		public bool CompanionVoiceEnabled { get; set; } = true;
 
 		private CompanionDisplayType _companionDisplay;
 
@@ -107,8 +126,7 @@ namespace Sekai
 				? value : CompanionDisplayType.Pack;
 		}
 
-		public bool UseCompanionModel(bool packHasModel) => CompanionDisplay == CompanionDisplayType.Model
-			|| CompanionDisplay == CompanionDisplayType.Pack && packHasModel;
+		public bool UseCompanionModel(bool packHasModel) => packHasModel && CompanionDisplay != CompanionDisplayType.Sprites;
 
 		public float CompanionVoiceVolume
 		{

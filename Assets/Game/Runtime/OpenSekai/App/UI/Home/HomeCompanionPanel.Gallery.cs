@@ -8,6 +8,7 @@ using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Settings;
 using Sekai.Live;
 using TMPro;
 using UnityEngine;
@@ -362,7 +363,7 @@ namespace OpenSekai.App.UI
                     config.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = outfit.Source;
                     var bindings = _store.Bind(config);
                     var prefs = _book.SettingsFor(outfit.Role);
-                    bool light = prefs.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
+                    bool light = LiveSettingsStore.Shared.Load().LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                     for (;;)
                     {
                         pending = new CompanionStage { FrameLimit = prefs.PreviewFps };

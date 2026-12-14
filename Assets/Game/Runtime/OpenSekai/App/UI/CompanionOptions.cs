@@ -117,15 +117,25 @@ namespace OpenSekai.App.UI
                 LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.Center);
             LibraryWidgets.TopStrip(hint.rectTransform, RightColumn, 0f, 397f, 32f);
             var display = _rows.AddSection(content, "角色显示 · 下次开局生效", 1, RightColumn, 0f, 431f);
-            _rows.AddSegmented(display, "显示方式", new[] { "随包", "Live2D", "姿态图" },
+            _rows.AddSegmented(display, "画质", new[] { "自动", "高质量", "轻量" },
                 () => (int)_settings.CompanionDisplay,
                 index => { _settings.CompanionDisplay = (LiveSettingData.CompanionDisplayType)index; SaveSettings(); },
                 segmentWidth: 91f);
-            var displayHint = LibraryWidgets.Label("DisplayHint", content, "缺少所选素材时隐藏角色", 18f,
+            var displayHint = LibraryWidgets.Label("DisplayHint", content, "高质量优先使用模型，轻量使用静态图", 18f,
                 LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.Center);
             float hintTop = 431f + LibrarySettingRows.SectionHeight(1);
             LibraryWidgets.TopStrip(displayHint.rectTransform, RightColumn, 0f, hintTop, 30f);
-            content.sizeDelta = new Vector2(0f, Mathf.Max(hintTop + 30f, layoutTop + LibrarySettingRows.SectionHeight(4)) + 8f);
+            float top = Mathf.Max(hintTop + 40f, layoutTop + LibrarySettingRows.SectionHeight(4));
+            var scenes = _rows.AddSection(content, "场景显示 · 首页由伙伴中心设置常驻", 3, 0f, RightColumn, top);
+            var sound = _rows.AddSection(content, "场景语音 · 受总开关控制", 4, RightColumn, 0f, top);
+            _rows.AddSwitch(scenes, "局内", () => _settings.CompanionLiveVisible, value => { _settings.CompanionLiveVisible = value; SaveSettings(); });
+            _rows.AddSwitch(scenes, "练习", () => _settings.CompanionPracticeVisible, value => { _settings.CompanionPracticeVisible = value; SaveSettings(); });
+            _rows.AddSwitch(scenes, "结算", () => _settings.CompanionResultVisible, value => { _settings.CompanionResultVisible = value; SaveSettings(); });
+            _rows.AddSwitch(sound, "首页", () => _settings.CompanionHomeVoice, value => { _settings.CompanionHomeVoice = value; SaveSettings(); });
+            _rows.AddSwitch(sound, "局内", () => _settings.CompanionLiveVoice, value => { _settings.CompanionLiveVoice = value; SaveSettings(); });
+            _rows.AddSwitch(sound, "练习", () => _settings.CompanionPracticeVoice, value => { _settings.CompanionPracticeVoice = value; SaveSettings(); });
+            _rows.AddSwitch(sound, "结算", () => _settings.CompanionResultVoice, value => { _settings.CompanionResultVoice = value; SaveSettings(); });
+            content.sizeDelta = new Vector2(0f, top + LibrarySettingRows.SectionHeight(4) + 8f);
         }
 
         private void MoveCompanionPreview(Vector2 center)

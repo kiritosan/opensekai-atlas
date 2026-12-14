@@ -117,7 +117,6 @@ namespace OpenSekai.App.UI
         }
 
         public bool Pinned { get; set; }
-        public int Quality { get; set; }
         public CompanionVoices Voices { get; set; } = new();
         public int PreviewFps { get; set; }
         public List<string> FavoriteOutfits { get; set; } = new();
@@ -132,7 +131,7 @@ namespace OpenSekai.App.UI
         internal bool Valid => Voices?.Valid == true && PreviewFps is 0 or 15 or 30 or 60 &&
             FavoriteOutfits != null && FavoriteOutfits.Count <= 256 && FavoriteOutfits.All(id => !string.IsNullOrEmpty(id) && id.Length <= 128) &&
             Variants != null && Variants.All(v => (uint)v.Key < CompanionScript.LIMIT && v.Value?.Count is >= 1 and <= 8 &&
-            v.Value.All(ValidAction)) && (uint)Quality < 3 && Events?.Length == 4 &&
+            v.Value.All(ValidAction)) && Events?.Length == 4 &&
             Zones?.Length == 3 && Extras?.Length == 10 && (uint)Size < 4 && (uint)Transparency < 4 &&
             X >= 0 && X <= 1 && Y >= 0 && Y <= 1 && Events.Concat(Zones).Concat(Extras).All(ValidAction);
 
@@ -141,8 +140,7 @@ namespace OpenSekai.App.UI
                     (uint)e.Cooldown <= 86400 && (uint)e.MinScore <= 1000000 &&
                     (uint)e.MinAttempts <= 10000 && (uint)e.PriorFailures <= 10000 && (uint)e.Voice <= 6 && !(e.Line?.Length > 30) && (e.Clip == null || CompanionScript.IsClip(e.Clip));
 
-        internal bool Light(int memory, int processors) => Quality == 2 ||
-            (Quality == 0 && ((memory > 0 && memory <= 4096) || (processors > 0 && processors <= 4)));
+
 
         internal static string Feedback(TrainingProgress log, DateTime day)
         {

@@ -8,6 +8,7 @@ using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Settings;
 using OpenSekai.MaterialPacks;
+using Sekai;
 using Sekai.Live;
 using TMPro;
 using UnityEngine;
@@ -26,7 +27,7 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI _idleToggle;
         private static readonly string[] _poses = { "待机", "庆祝", "断连", "担心", "通关", "全连", "完美", "失败", "问候", "指导", "纪念" };
         private static readonly string[] _voices = { "静音", "鼓励一", "鼓励二", "安慰", "问候", "指导", "纪念" };
-        private static readonly string[] _quality = { "自动", "高清", "轻量" };
+        private static readonly string[] _quality = { "自动", "高质量", "轻量" };
         private readonly LibraryModal _modal;
         private readonly Transform _parent;
         private CompanionAlbum _album;
@@ -166,8 +167,10 @@ namespace OpenSekai.App.UI
             });
             _tier = Button("Tier", "", 830, 72, 210, () =>
             {
-                _preferences.Quality = (_preferences.Quality + 1) % 3;
-                Save();
+                var live = LiveSettingsStore.Shared.Load();
+                live.CompanionDisplay = (LiveSettingData.CompanionDisplayType)(((int)live.CompanionDisplay + 1) % 3);
+                LiveSettingsStore.Shared.Save(live);
+                Refresh();
                 Reload();
             });
             _event = Button("Event", "", 390, 140, 204, () =>
@@ -352,7 +355,7 @@ namespace OpenSekai.App.UI
             };
             _dialogue.text = string.IsNullOrWhiteSpace(action.Line) ? line : action.Line + (index == 2 ? "  " + feedback : "");
             if (_stage == null) return;
-            if (!IsOpen) _stage.React(action.Pose, 0);
+            if (!IsOpen && !LiveSettingsStore.Shared.Load().CompanionHomeVoice) _stage.React(action.Pose, 0);
             else if (!_stage.PlayBank(_preferences.Voices, index, action.Pose, out var subtitle))
                 _stage.React(action.Pose, action.Voice, action.Clip);
             else if (!string.IsNullOrWhiteSpace(subtitle)) _dialogue.text = subtitle;
@@ -372,7 +375,7 @@ namespace OpenSekai.App.UI
             _event.text = "事件 · " + EventName(_index) + (_variant == 0 ? "" : $" {_variant + 1}");
             _pose.text = "动作 · " + _poses[(int)Current.Pose];
             _voice.text = Current.Clip != null ? "语音 · 独立 WAV" : "语音 · " + _voices[Current.Voice];
-            _tier.text = "画质 · " + _quality[_preferences.Quality];
+            _tier.text = "画质 · " + _quality[(int)LiveSettingsStore.Shared.Load().CompanionDisplay];
             _slot.text = "预设 " + _number + (Slot != null ? " · 已存" : " · 空");
             _line.SetTextWithoutNotify(Current.Line ?? "");
         }
@@ -452,7 +455,8 @@ namespace OpenSekai.App.UI
                 }
                 if (IsOpen) Refresh();
                 else ApplyLayout();
-                bool light = (_preferences.Quality == 0 && _reduced) || _preferences.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
+                var live = LiveSettingsStore.Shared.Load();
+                bool light = (live.CompanionDisplay == 0 && _reduced) || live.LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 for (;;)
                 {
                     pending = new CompanionStage();
@@ -509,7 +513,7 @@ namespace OpenSekai.App.UI
             if (next >= 0) Play(next);
             if (!_performance.Observe(Time.unscaledDeltaTime, Application.targetFrameRate)) return;
             if (IsOpen) _fps.text = $"{_performance.Fps:F0} FPS · {1000 / _performance.Fps:F1} ms";
-            if (!_performance.Reduced || _light || _preferences.Quality != 0) return;
+            if (!_performance.Reduced || _light || LiveSettingsStore.Shared.Load().CompanionDisplay != 0) return;
             _reduced = true;
             Debug.Log("[Companion] 自动降级 · " + _performance.Fps.ToString("F1") + " FPS");
             Reload("帧率持续偏低，已切换轻量");

@@ -105,7 +105,6 @@ namespace Sekai.Live
         private readonly LiveMaterialAudio _voiceAudio;
         private readonly LiveSettingData _settings;
         private readonly MaterialGlyph[] _poses;
-        private readonly bool _useModel;
         private readonly float _maxWidth;
         private readonly float _maxHeight;
         private Vector3 _anchor;
@@ -128,7 +127,6 @@ namespace Sekai.Live
             _settings = settings ?? new LiveSettingData();
             _voiceAudio = audio;
             _poses = poses;
-            _useModel = useModel;
             _packModel = skin.CompanionAsset != null;
             if (poses != null)
             {
@@ -154,7 +152,7 @@ namespace Sekai.Live
             else
             {
                 State = new LiveCompanionState();
-                if (useModel) Debug.LogWarning("[Companion] Live2D 不可用。可在伙伴设置手动切换到姿态图。");
+                if (useModel) Debug.LogWarning("[Companion] Live2D 不可用。将尝试使用待机图。");
             }
             Draw(0f);
         }
@@ -166,12 +164,7 @@ namespace Sekai.Live
             settings ??= new LiveSettingData();
             bool useModel = settings.UseCompanionModel(skin.HasCompanionModel);
             var idle = skin.Resolve(MaterialHudSlots.COMPANION_IDLE, null);
-            if (useModel)
-            {
-                if (!skin.HasCompanion) return null;
-                return new LiveCompanionView(root, null, skin, true, audio, settings);
-            }
-            if (idle == null) return null;
+            if (!useModel && idle == null) return null;
             return new LiveCompanionView(root, new[]
             {
                 idle,
@@ -185,7 +178,7 @@ namespace Sekai.Live
                 skin.Resolve(MaterialHudSlots.COMPANION_HELLO, null),
                 skin.Resolve(MaterialHudSlots.COMPANION_COACH, null),
                 skin.Resolve(MaterialHudSlots.COMPANION_MEMORY, null)
-            }, skin, false, audio, settings);
+            }, skin, useModel, audio, settings);
         }
 
         internal void Combo(int value)
@@ -283,7 +276,7 @@ namespace Sekai.Live
             if (hadModel && !_showModel) _renderer.sprite = null;
             if (_showModel && !hadModel) _renderer.transform.localRotation = Quaternion.identity;
             if (_model != null) _model.gameObject.SetActive(_showModel);
-            _renderer.enabled = !_useModel && PlaceSprite(camera, safeArea, z);
+            _renderer.enabled = !_showModel && _poses[0] != null && PlaceSprite(camera, safeArea, z);
             Draw(0f);
         }
 
@@ -357,7 +350,7 @@ namespace Sekai.Live
                 }
                 return;
             }
-            if (_useModel) return;
+            if (!_renderer.enabled) return;
             if (entered || _renderer.sprite == null)
             {
                 var art = _poses[(int)pose];

@@ -128,7 +128,9 @@ namespace OpenSekai.App.Playback
                 }
 
                 SongPackage cached = temporary?.Metadata ?? _packages.FindCachedItem(request.PackageDirectory)?.Entry;
-                PlaybackSettingsSnapshot settings = previewSettings ?? _settings.CaptureSnapshot();
+                var sceneSettings = (previewSettings ?? _settings.CaptureSnapshot()).ToLegacyData();
+                sceneSettings.ApplyCompanionScene(request.Practice != null, SystemInfo.systemMemorySize, SystemInfo.processorCount);
+                var settings = new PlaybackSettingsSnapshot(sceneSettings);
                 if (previewStore != null || _materialStore != null)
                 {
                     try

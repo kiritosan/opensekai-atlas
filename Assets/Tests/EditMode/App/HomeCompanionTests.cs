@@ -301,11 +301,11 @@ namespace OpenSekai.Tests.EditMode
                     new AchievementClaims(), new CoinSpending(), new System.Collections.Generic.Dictionary<string, string>());
                 var incoming = ProfileBackupArchive.Unpack(zip, Path.Combine(root, "stage")).Item6;
                 Assert.That(to.HasCompanions, Is.False);
-                var local = new CompanionBook { Preferences = new CompanionPreferences { Quality = 2 } };
+                var local = new CompanionBook { Preferences = new CompanionPreferences { IdleEnabled = true } };
                 Assert.That(local.Merge(incoming), Is.True);
                 to.SaveCompanions(local);
                 var restored = to.ReadCompanions();
-                Assert.That(restored.Preferences.Quality, Is.EqualTo(2));
+                Assert.That(restored.Preferences.IdleEnabled, Is.True);
                 Assert.That(restored.Slots[0], Is.Not.Null);
                 Assert.That(restored.Bonds["pack/a"].Experience, Is.EqualTo(1));
                 Assert.That(restored.Bonds["pack/b"].Experience, Is.EqualTo(3));
@@ -320,7 +320,7 @@ namespace OpenSekai.Tests.EditMode
             var live = new LiveSettingData { CompanionScale = 2f, CompanionVoiceEnabled = false };
             var packs = new MaterialPackConfiguration();
             packs.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = "example";
-            var preferences = new CompanionPreferences { Quality = 2 };
+            var preferences = new CompanionPreferences { IdleEnabled = true };
             preferences.Events[1].Line = "一起加油";
             var json = JsonConvert.SerializeObject(CompanionPreset.Capture(packs, preferences, live));
             var restored = JsonConvert.DeserializeObject<CompanionPreset>(json);
@@ -332,7 +332,7 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(restored.Packs.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE], Is.EqualTo("example"));
             Assert.That(restored.Preferences.Valid, Is.True);
             Assert.That(restored.Preferences.Events[1].Line, Is.EqualTo("一起加油"));
-            Assert.That(restored.Preferences.Quality, Is.EqualTo(2));
+            Assert.That(restored.Preferences.IdleEnabled, Is.True);
         }
 
         [Test]
@@ -362,13 +362,19 @@ namespace OpenSekai.Tests.EditMode
         public void QualityOverrideWinsAndInvalidEventsAreRejected()
         {
             var prefs = new CompanionPreferences();
-            Assert.That(prefs.Light(4096, 8), Is.True);
-            Assert.That(prefs.Light(8192, 4), Is.True);
-            Assert.That(prefs.Light(8192, 8), Is.False);
-            prefs.Quality = 1;
-            Assert.That(prefs.Light(2048, 4), Is.False);
-            prefs.Quality = 2;
-            Assert.That(prefs.Light(8192, 8), Is.True);
+            var live = new LiveSettingData { CompanionLiveVisible = false };
+            live.ApplyCompanionScene(true, 8192, 8);
+            Assert.IsTrue(live.CompanionLiveVisible);
+            live.CompanionLiveVoice = false;
+            live.ApplyCompanionScene(false, 8192, 8);
+            Assert.IsFalse(live.CompanionVoiceEnabled);
+            Assert.That(live.LightCompanion(4096, 8), Is.True);
+            Assert.That(live.LightCompanion(8192, 4), Is.True);
+            Assert.That(live.LightCompanion(8192, 8), Is.False);
+            live.CompanionDisplay = LiveSettingData.CompanionDisplayType.Model;
+            Assert.That(live.LightCompanion(2048, 4), Is.False);
+            live.CompanionDisplay = LiveSettingData.CompanionDisplayType.Sprites;
+            Assert.That(live.LightCompanion(8192, 8), Is.True);
             prefs.Events[2].Pose = (LiveCompanionPose)999;
             Assert.That(prefs.Valid, Is.False);
         }

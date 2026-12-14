@@ -145,7 +145,7 @@ namespace OpenSekai.Tests.PlayMode
                     modelOnly.Draw(.1f);
                     Assert.That(liveRoot.GetComponentsInChildren<SpriteRenderer>()
                         .Where(part => part.gameObject.name == "Live companion" && part != renderer)
-                        .All(part => !part.enabled), Is.True);
+                        .Any(part => part.enabled && part.sprite != null), Is.True);
                 }
                 view.SetupHud(null, null);
                 Assert.That(field.GetValue(view), Is.Null);

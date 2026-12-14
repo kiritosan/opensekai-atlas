@@ -5,6 +5,7 @@ using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
+using OpenSekai.Shared.Settings;
 using Sekai.Live;
 using TMPro;
 using UnityEngine;
@@ -93,7 +94,7 @@ namespace OpenSekai.App.UI
         internal void Bind(PlayResult result, RankingSettlement ranking)
         {
             Close();
-            bool show = !result.IsAuto && result.AutoCount == 0 && !result.IsPractice &&
+            bool show = LiveSettingsStore.Shared.Load().CompanionResultVisible && !result.IsAuto && result.AutoCount == 0 && !result.IsPractice &&
                 result.Kind is PlayResultKind.Completed or PlayResultKind.Failed;
             _button.gameObject.SetActive(show);
             if (!show) return;
@@ -146,11 +147,11 @@ namespace OpenSekai.App.UI
                 var action = _picker.Pick(prefs, CompanionStage.Script(bindings), _eventIndex,
                     _score, _attempts, _priorFailures, _firstClear, CompanionBook.Identity(bindings), Time.unscaledTimeAsDouble);
                 _line.text = string.IsNullOrWhiteSpace(action.Line) ? _reaction.Line : action.Line;
-                bool light = prefs.Light(SystemInfo.systemMemorySize, SystemInfo.processorCount);
+                bool light = LiveSettingsStore.Shared.Load().LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 for (;;)
                 {
                     pending = new CompanionStage();
-                    if (await pending.Load(bindings, _image, light, token))
+                    if (await pending.Load(bindings, _image, light, token, LiveSettingsStore.Shared.Load().CompanionResultVoice))
                     {
                         token.ThrowIfCancellationRequested();
                         _stage = pending;

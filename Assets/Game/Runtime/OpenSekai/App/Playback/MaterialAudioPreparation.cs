@@ -163,7 +163,7 @@ namespace OpenSekai.App.Playback
                     if (useModel && model != null)
                     {
                         if (LiveCompanionModel.PackLoader == null)
-                            diagnostics.Add("当前安装包无法加载外置 Live2D 模型。可在伙伴设置手动切换到姿态图。");
+                            diagnostics.Add("当前安装包无法加载外置 Live2D 模型。将尝试使用待机图。");
                         else
                         {
                             try
@@ -181,7 +181,7 @@ namespace OpenSekai.App.Playback
                         }
                     }
                     Hud.BindCompanionModel(idle, files);
-                    if (useModel) hudArt = hudArt.Where(b => !MaterialHudSlots.IsCompanion(b.Slot)).ToArray();
+                    if (useModel) hudArt = hudArt.Where(b => b.Slot == MaterialHudSlots.COMPANION_IDLE || !MaterialHudSlots.IsCompanion(b.Slot)).ToArray();
                 }
                 await PrepareSpritesAsync(hudArt, Hud, diagnostics, token);
             }

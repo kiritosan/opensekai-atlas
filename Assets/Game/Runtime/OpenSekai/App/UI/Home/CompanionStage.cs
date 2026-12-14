@@ -35,14 +35,14 @@ namespace OpenSekai.App.UI
         private bool _voiceEnabled;
         private readonly System.Threading.SemaphoreSlim _decoder = new(1, 1);
 
-        internal async Task<bool> Load(MaterialPackBindings source, RawImage screen, bool light, CancellationToken token)
+        internal async Task<bool> Load(MaterialPackBindings source, RawImage screen, bool light, CancellationToken token, bool voice = true)
         {
             var live = LiveSettingsStore.Shared.Load();
             var settings = new LiveSettingData
             {
                 CompanionScale = LiveSettingData.MAX_COMPANION_SCALE,
                 CompanionPositionX = .5f, CompanionPositionY = .5f,
-                CompanionVoiceEnabled = live.CompanionVoiceEnabled, CompanionVoiceVolume = live.CompanionVoiceVolume,
+                CompanionVoiceEnabled = voice && live.CompanionVoiceEnabled, CompanionVoiceVolume = live.CompanionVoiceVolume,
                 CompanionDisplay = light ? LiveSettingData.CompanionDisplayType.Sprites : live.CompanionDisplay
             };
             _idle = source.Hud.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
