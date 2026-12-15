@@ -113,6 +113,54 @@ namespace Sekai.Live
         }
     }
 
+    // Independent of the pose state. A voice never interrupts a continuous idle.
+    public sealed class CrewSpeech
+    {
+        public const string START = "crew.start";
+        public const string COMBO = "crew.combo";
+        public const string BREAK = "crew.break";
+        public const string LOW = "crew.low";
+        private bool _started, _low, _praised, _encouraged, _warned;
+        private int _combo;
+
+        internal void Reset(int combo)
+        {
+            _combo = combo;
+            _started = combo != 0;
+            _low = _praised = _encouraged = _warned = false;
+        }
+
+        internal string Start(float time)
+        {
+            if (_started || !float.IsFinite(time) || time < 0) return null;
+            _started = true;
+            return time < .5f ? START : null;
+        }
+
+        internal string Combo(int value)
+        {
+            int old = _combo;
+            _combo = value;
+            if (value < old && old >= 50 && !_low && !_encouraged) return BREAK;
+            if (value / 50 > old / 50 && !_low && !_praised) return COMBO;
+            return null;
+        }
+
+        internal string Life(int value, int full)
+        {
+            bool wasLow = _low;
+            _low = full > 0 && (long)value * 100 <= (long)full * (_low ? 32 : 25);
+            return value > 0 && _low && !wasLow && !_warned ? LOW : null;
+        }
+
+        internal void Played(string cue)
+        {
+            if (cue == COMBO) _praised = true;
+            if (cue == BREAK) _encouraged = true;
+            if (cue == LOW) _warned = true;
+        }
+    }
+
     /// <summary>Draws a pack companion in the space beside the lane and inside the safe area.</summary>
     public sealed class LiveCompanionView : IDisposable
     {
@@ -128,9 +176,11 @@ namespace Sekai.Live
         private float _scale;
         private float _poseAt;
         private bool _songDriven;
+        private readonly CrewSpeech _speech = new();
         private float _chartTime;
         internal void SyncSong(float time)
         {
+            if (State.ResultsOnly && !State.Paused && !State.Finished) SpeakCrew(_speech.Start(time));
             if (_songDriven && !State.Paused && !State.Finished && float.IsFinite(time))
                 _chartTime = Mathf.Max(0f, time);
         }
@@ -213,7 +263,27 @@ namespace Sekai.Live
 
         internal void Combo(int value)
         {
-            Speak(State.Combo(value));
+            if (State.ResultsOnly) SpeakCrew(_speech.Combo(value));
+            else Speak(State.Combo(value));
+        }
+
+        internal void Life(int value, int full)
+        {
+            State.Life(value, full);
+            if (State.ResultsOnly) SpeakCrew(_speech.Life(value, full));
+        }
+
+        private void SpeakCrew(string cue)
+        {
+            if (cue == null || State.Paused || State.Finished || State.Time < _voiceReadyAt ||
+                _voiceAudio == null || !_voiceAudio.Contains(cue) || !Visible ||
+                !_settings.CompanionVoiceEnabled || _settings.CompanionVoiceVolume <= 0 ||
+                _voicePlayback.GetStatus() is CriAtomExPlayback.Status.Prep or CriAtomExPlayback.Status.Playing) return;
+            _voicePlayback = SoundManager.Instance.PlayCompanionVoice(_voiceAudio, cue, _settings.CompanionVoiceVolume);
+            if (_voicePlayback.id == 0) return;
+            _speech.Played(cue);
+            LastVoice = cue;
+            _voiceReadyAt = State.Time + 12f;
         }
 
         public string LastVoice { get; private set; }
@@ -294,6 +364,7 @@ namespace Sekai.Live
             _preferAlternateVoice = false;
             _shown = null;
             _chartTime = 0f;
+            _speech.Reset(combo);
             State.Reset(combo);
         }
 
