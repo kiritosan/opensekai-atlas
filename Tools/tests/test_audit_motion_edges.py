@@ -1,0 +1,36 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from audit_motion_edges import compare, endpoints, transitions
+from voice_index import classify
+
+
+class MotionAuditTests(unittest.TestCase):
+    def test_curve_types_and_absent_parameters(self):
+        def motion(segments):
+            return endpoints({"Meta": {"Duration": 1}, "Curves": [
+                {"Target": "Parameter", "Id": "Eye", "Segments": segments}]})
+        curve = motion([0, 0, 1, .2, .1, .3, .1, .4, 0, 2, .5, .1, 3, .8, .2, 0, 1, 1])
+        self.assertEqual((1, 1, "Eye 1.00"), compare(curve, curve))
+        self.assertEqual((0, 0, ""), compare(curve, {}))
+        with self.assertRaises(ValueError):
+            motion([0, 0, 1, .2, .1])
+
+    def test_edges_include_exit_and_entry(self):
+        pairs = list(transitions([{"loop": "a", "exit": "out"}, {"entry": "in", "loop": "b"}]))
+        self.assertEqual([(e[2], e[3]) for e in pairs],
+                         [("a", "a"), ("a", "out"), ("b", "b"), ("in", "b"), ("out", "in")])
+
+    def test_classification_requires_transcript_and_slot(self):
+        def tag(label, text, uncertain="False"):
+            return classify(dict(label=label, japanese=text, uncertain=uncertain,
+                                 silent="False", asr_ok="True", duration_seconds="4"))
+        self.assertTrue(tag("result18", "その調子").startswith("+@combo|"))
+        self.assertFalse(tag("result18", "クリア、その調子").startswith("+@"))
+        self.assertFalse(tag("result18", "その調子", "True").startswith("+"))
+        self.assertFalse(tag("result22", "気を落とすな、練習").startswith("+@"))
+        self.assertFalse(tag("comp03", "PUC").startswith("+"))
+        self.assertFalse(tag("comp05", "UC").startswith("+"))
+        self.assertTrue(tag("comp03", "U.C.").startswith("+"))
