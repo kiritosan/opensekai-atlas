@@ -541,14 +541,14 @@ namespace OpenSekai.Infrastructure.Packages
         private InstalledMaterialPack[] ImportCollection(string path, long? free, CancellationToken token)
         {
             using var file = File.OpenRead(path);
-            if (file.Length > MAX_COLLECTION_BYTES) throw new InvalidDataException("角色合集超过 256 MiB。");
+            if (file.Length > MAX_COLLECTION_BYTES) throw new InvalidDataException(L.T("角色合集超过 256 MiB。"));
             MaterialPackArchive.CheckDirectory(file);
             file.Position = 0;
             using var zip = new ZipArchive(file, ZipArchiveMode.Read);
             if (zip.GetEntry("pack.json") != null) return null;
             if (zip.Entries.Count is < 1 or > 8 || zip.Entries.Any(e => e.Length > MaterialPackArchive.MAX_ZIP_BYTES)
                 || zip.Entries.Sum(e => e.Length) > MAX_COLLECTION_BYTES)
-                throw new InvalidDataException("角色合集最多包含 8 个资源包，总计不超过 256 MiB。");
+                throw new InvalidDataException(L.T("角色合集最多包含 8 个资源包，总计不超过 256 MiB。"));
 
             string root = Path.Combine(_root, "staging", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
@@ -562,9 +562,9 @@ namespace OpenSekai.Infrastructure.Packages
                     string index = parts.Count.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
                     string prefix = "atlas-v1/" + index + "-";
                     if (!entry.FullName.StartsWith(prefix, StringComparison.Ordinal))
-                        throw new InvalidDataException("请选择资源包或角色合集 ZIP。");
+                        throw new InvalidDataException(L.T("请选择资源包或角色合集 ZIP。"));
                     if (free < entry.Length + SafeZipExtractor.FREE_SPACE_RESERVE_BYTES)
-                        throw new IOException("角色合集安装空间不足。");
+                        throw new IOException(L.T("角色合集安装空间不足。"));
                     string nested = Path.Combine(root, "part.zip");
                     using (var input = entry.Open())
                     using (var output = File.Create(nested))
@@ -574,18 +574,18 @@ namespace OpenSekai.Infrastructure.Packages
                         while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
                         {
                             token.ThrowIfCancellationRequested();
-                            if (output.Length + read > entry.Length) throw new InvalidDataException("分包长度异常。");
+                            if (output.Length + read > entry.Length) throw new InvalidDataException(L.T("分包长度异常。"));
                             sha.TransformBlock(buffer, 0, read, buffer, 0);
                             output.Write(buffer, 0, read);
                         }
                         sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
                         if (output.Length != entry.Length || entry.FullName != prefix + MaterialPackArchive.Hex(sha.Hash) + ".zip")
-                            throw new InvalidDataException("角色合集中第 " + (parts.Count + 1) + " 个分包校验失败。");
+                            throw new InvalidDataException(L.T("角色合集中第 {0} 个分包校验失败。", parts.Count + 1));
                     }
                     string stage = Path.Combine(root, index);
                     var pack = MaterialPackArchive.Unpack(nested, stage, free - entry.Length, token);
                     File.Delete(nested);
-                    if (parts.Any(p => p.Pack.PackId == pack.PackId)) throw new InvalidDataException("合集内资源包 ID 重复。");
+                    if (parts.Any(p => p.Pack.PackId == pack.PackId)) throw new InvalidDataException(L.T("合集内资源包 ID 重复。"));
                     VerifyImages(stage, token);
                     free -= Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
                     parts.Add((pack, stage));
@@ -780,7 +780,7 @@ namespace OpenSekai.Infrastructure.Packages
                 var source = next.FindPack(id, from);
                 var target = next.FindPack(id, to);
                 if (source == null || target == null || source == target)
-                    throw new InvalidDataException("请重新选择资源包版本。");
+                    throw new InvalidDataException(L.T("请重新选择资源包版本。"));
                 ReplaceRevision(next, source, target);
                 MaterialPackResolver.Validate(next.Installed, next.MixConfiguration(), InstalledRoot);
                 MaterialPackResolver.Validate(next.Installed, next.ActiveConfiguration(), InstalledRoot);
@@ -800,7 +800,7 @@ namespace OpenSekai.Infrastructure.Packages
         internal static void ReplaceRevision(MaterialPackState next, InstalledMaterialPack source, InstalledMaterialPack target)
         {
             if (source.PackId != target.PackId || !References(next, source))
-                throw new InvalidDataException("原版本没有可切换的配置。");
+                throw new InvalidDataException(L.T("原版本没有可切换的配置。"));
             string prefix = source.GroupReference("");
             foreach (string category in MaterialCategories.All)
             {
@@ -810,7 +810,7 @@ namespace OpenSekai.Infrastructure.Packages
                     string id = reference.Substring(prefix.Length);
                     var group = target.Groups.Find(g => g.Category == category && g.Id == id);
                     if (group == null || slot != null && !group.Provides(slot))
-                        throw new InvalidDataException("目标版本缺少当前使用的资源 " + (slot ?? id));
+                        throw new InvalidDataException(L.T("目标版本缺少当前使用的资源 {0}", slot ?? id));
                     return target.GroupReference(id);
                 }
 
@@ -820,13 +820,13 @@ namespace OpenSekai.Infrastructure.Packages
                     selection.Overrides[slot] = Replace(selection.Overrides[slot], slot);
             }
             if (next.PresetPack != source) return;
-            if (target.Preset == null) throw new InvalidDataException("目标版本没有整合包预设。");
+            if (target.Preset == null) throw new InvalidDataException(L.T("目标版本没有整合包预设。"));
             var choices = new Dictionary<string, string>();
             foreach (string category in source.Preset.Categories.Keys)
             {
                 string id = MaterialPresets.MainGroup(source, category, next.BundleGroupsOf(source.PackId, source.Digest));
                 if (!MaterialPresets.Options(target, category).Any(g => g.Id == id))
-                    throw new InvalidDataException("目标预设缺少资源组 " + id);
+                    throw new InvalidDataException(L.T("目标预设缺少资源组 {0}", id));
                 if (target.Preset.Categories[category].Groups[0] != id) choices[category] = id;
             }
             next.BundleGroups ??= new Dictionary<string, Dictionary<string, string>>();
@@ -1284,7 +1284,7 @@ namespace OpenSekai.Infrastructure.Packages
             var snapshot = List();
             var idle = Bind(snapshot.ActiveConfiguration()).Hud.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
             if (idle?.Source == null || !InstalledMaterialPack.TryParseReference(idle.Source, out var id, out var digest, out _))
-                throw new InvalidOperationException("请先在资源包页启用自定义伙伴");
+                throw new InvalidOperationException(L.T("请先在资源包页启用自定义伙伴"));
             var pack = snapshot.Installed.Single(p => p.PackId == id && p.Digest == digest);
             return (VersionPath(pack), pack.Digest);
         }

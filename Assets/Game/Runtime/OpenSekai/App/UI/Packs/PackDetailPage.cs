@@ -321,9 +321,9 @@ namespace OpenSekai.App.UI
                 int added = target.Groups.Count(g => !old.Groups.Any(o => o.Id == g.Id && o.Category == g.Category));
                 int removed = old.Groups.Count + added - target.Groups.Count;
                 int stages = target.Groups.Count(g => g.Sprites?.Values.Any(s => s.CompanionAsset?.IdleStages?.Length > 0) == true);
-                string title = $"版本 {old.Version} ({old.ShortDigest}) → {target.Version}";
-                string summary = $"资源组 +{added} / −{removed} · 多阶段待机 {stages} · 保留两版";
-                AddGroupRow(old.Digest, MaterialCategories.HUD, title, summary, used ? "已配置" : null, used,
+                string title = L.T("版本 {0} ({1}) → {2}", old.Version, old.ShortDigest, target.Version);
+                string summary = L.T("资源组 +{0} / −{1} · 多阶段待机 {2} · 保留两版", added, removed, stages);
+                AddGroupRow(old.Digest, MaterialCategories.HUD, title, summary, used ? L.T("已配置") : null, used,
                     null, used ? () => Screen.SwitchRevision(old, target, state.Revision) : null, true);
             }
         }

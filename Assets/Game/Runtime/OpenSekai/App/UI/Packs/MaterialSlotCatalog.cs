@@ -294,10 +294,10 @@ namespace OpenSekai.App.UI
 
         private static SlotInfo HudSlot(string slot)
         {
-            if (slot == MaterialHudSlots.COMPANION_HELLO) return new SlotInfo("问候姿态", "陪伴角色");
-            if (slot == MaterialHudSlots.COMPANION_COACH) return new SlotInfo("指导姿态", "陪伴角色");
-            if (slot == MaterialHudSlots.COMPANION_MEMORY) return new SlotInfo("纪念姿态", "陪伴角色");
-            if (slot == MaterialHudSlots.COMPANION_IDLE) return new SlotInfo("陪伴角色", "陪伴角色");
+            if (slot == MaterialHudSlots.COMPANION_HELLO) return new SlotInfo(L.T("问候姿态"), L.T("陪伴角色"));
+            if (slot == MaterialHudSlots.COMPANION_COACH) return new SlotInfo(L.T("指导姿态"), L.T("陪伴角色"));
+            if (slot == MaterialHudSlots.COMPANION_MEMORY) return new SlotInfo(L.T("纪念姿态"), L.T("陪伴角色"));
+            if (slot == MaterialHudSlots.COMPANION_IDLE) return new SlotInfo(L.T("陪伴角色"), L.T("陪伴角色"));
             string[] parts = Parts(slot, "hud.");
             if (parts.Length == 0) return new SlotInfo(slot, L.T("其他"));
             string group = _hudGroups.TryGetValue(parts[0], out string known) ? L.T(known) : L.T("其他");

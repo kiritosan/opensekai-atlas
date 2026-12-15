@@ -407,8 +407,8 @@ namespace OpenSekai.App.UI
                 ? L.T("恢复备份中的头像与昵称「{0}」", appearance?.Nickname)
                 : L.T("保留本机的头像与昵称「{0}」", appearance?.Nickname);
 
-            if (preview.TrainingChanged) _appearance.text += " · 合并训练数据";
-            if (preview.CompanionsChanged) _appearance.text += " · 合并伙伴档案";
+            if (preview.TrainingChanged) _appearance.text += L.T(" · 合并训练数据");
+            if (preview.CompanionsChanged) _appearance.text += L.T(" · 合并伙伴档案");
             long from = before?.RankingScore ?? 0L;
             long to = preview.Result?.RankingScore ?? from;
             int tierFrom = before?.RankingTier ?? 0;

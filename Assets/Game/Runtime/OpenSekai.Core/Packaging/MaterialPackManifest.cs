@@ -196,48 +196,48 @@ namespace OpenSekai.MaterialPacks
                 if (result.Category == "audio" && group["extensions"]?["opensekai.voiceLibrary"] is JToken library)
                 {
                     if (library is not JArray array || array.Count is < 1 or > 255)
-                        throw Error(library, "语音库需要 1 到 255 条语音");
+                        throw Error(library, L.T("语音库需要 1 到 255 条语音"));
                     try { result.VoiceLibrary = array.ToObject<CompanionVoice[]>(); }
-                    catch (JsonException) { throw Error(library, "语音库配置无效"); }
+                    catch (JsonException) { throw Error(library, L.T("语音库配置无效")); }
                     foreach (var voice in result.VoiceLibrary)
                         if (voice?.Valid() != true || !media.TryGetValue(CompanionScript.ClipFile(voice.Clip), out var file) ||
-                            file.hash != voice.Clip) throw Error(library, "语音索引无效或 WAV 校验失败");
+                            file.hash != voice.Clip) throw Error(library, L.T("语音索引无效或 WAV 校验失败"));
                 }
                 if (companion != null)
                 {
                     if (companion is not JObject poses || poses[MaterialHudSlots.COMPANION_IDLE] == null)
-                        throw Error(companion, "伙伴需要待机图");
+                        throw Error(companion, L.T("伙伴需要待机图"));
                     foreach (var pose in poses.Properties())
                     {
                         if (!MaterialHudSlots.IsCompanion(pose.Name) || result.Sprites.ContainsKey(pose.Name))
-                            throw Error(pose, "未知或重复的伙伴槽位");
+                            throw Error(pose, L.T("未知或重复的伙伴槽位"));
                         result.Sprites.Add(pose.Name, ParseSprite("hud", pose, images));
                     }
                 }
                 if (result.Category == "hud" && group["extensions"]?["opensekai.companionScript"] is JToken script)
                 {
                     if (script is not JObject obj || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var sprite))
-                        throw Error(script, "伙伴互动需要待机图和配置对象");
+                        throw Error(script, L.T("伙伴互动需要待机图和配置对象"));
                     Fields(obj, "events", "regions", "names", "characterId", "costumeId", "backdrop", "ornament");
                     try { sprite.Script = obj.ToObject<CompanionScript>(); }
                     catch (Exception e) when (e is JsonException or FormatException or OverflowException)
                     {
-                        throw Error(script, "伙伴互动格式无效");
+                        throw Error(script, L.T("伙伴互动格式无效"));
                     }
-                    if (!sprite.Script.Valid()) throw Error(script, "伙伴互动或热区超出范围");
+                    if (!sprite.Script.Valid()) throw Error(script, L.T("伙伴互动或热区超出范围"));
                     string ornament = sprite.Script.Ornament;
                     if (ornament != null && (images == null ||
                         !images.TryGetValue(CompanionScript.OrnamentFile(ornament), out var art) ||
                         art.hash != ornament || art.width > 512 || art.height > 512))
-                        throw Error(script, "伙伴装饰需要有效的 512 像素以内 PNG");
+                        throw Error(script, L.T("伙伴装饰需要有效的 512 像素以内 PNG"));
                     foreach (var option in sprite.Script.Events.Values.SelectMany(groupOptions => groupOptions))
                         if (option.Clip != null && (!media.TryGetValue(CompanionScript.ClipFile(option.Clip), out var clip) || clip.hash != option.Clip))
-                            throw Error(script, "找不到互动 WAV " + option.Clip);
+                            throw Error(script, L.T("找不到互动 WAV {0}", option.Clip));
                 }
                 if (result.Category == "hud" && group["extensions"]?["opensekai.companionModel"] is JToken model)
                 {
                     if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))
-                        throw Error(model, "伙伴模型需要待机图和模型对象");
+                        throw Error(model, L.T("伙伴模型需要待机图和模型对象"));
                     Fields(spec, "id", "file", "files", "motions", "voiceGroup", "idleStages");
                     if (spec["file"] != null)
                         idle.CompanionAsset = ParseCompanionAsset(spec, cubismFiles, images);
@@ -246,7 +246,7 @@ namespace OpenSekai.MaterialPacks
                     if (spec["file"] == null && (spec["files"] != null || spec["motions"] != null || spec["idleStages"] != null)
                         || spec["file"] != null && spec["id"] != null
                         || spec["file"] == null && spec["id"] == null && spec["voiceGroup"] == null)
-                        throw Error(spec, "陪伴模型需要指定内置 ID 或包内 Cubism 文件");
+                        throw Error(spec, L.T("陪伴模型需要指定内置 ID 或包内 Cubism 文件"));
                     if (spec["voiceGroup"] != null) idle.CompanionVoiceGroup = Id(spec, "voiceGroup");
                 }
                 pack.Groups.Add(result);
@@ -264,7 +264,7 @@ namespace OpenSekai.MaterialPacks
                 if (!group.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle) || idle.CompanionVoiceGroup == null) continue;
                 if (!pack.Groups.Any(g => g.Id == idle.CompanionVoiceGroup && g.Category == MaterialCategories.AUDIO
                     && MaterialPackAudio.CompanionSlots.Any(g.Provides)))
-                    throw new InvalidDataException("陪伴伙伴语音组无效：" + idle.CompanionVoiceGroup);
+                    throw new InvalidDataException(L.T("陪伴伙伴语音组无效：{0}", idle.CompanionVoiceGroup));
             }
         }
 
@@ -273,11 +273,11 @@ namespace OpenSekai.MaterialPacks
         {
             var asset = new MaterialCompanionAsset { File = Required(spec, "file") };
             if (spec["files"] is not JArray names || names.Count is < 2 or > MaterialCompanionAsset.MAX_FILES)
-                throw Error(spec, "需要列出陪伴模型的文件");
+                throw Error(spec, L.T("需要列出陪伴模型的文件"));
             long textureBytes = 0;
             foreach (var item in names)
             {
-                if (item.Type != JTokenType.String) throw Error(item, "需要模型文件路径");
+                if (item.Type != JTokenType.String) throw Error(item, L.T("需要模型文件路径"));
                 string path = (string)item;
                 CheckPath(path);
                 string hash;
@@ -287,19 +287,19 @@ namespace OpenSekai.MaterialPacks
                     textureBytes += (long)image.width * image.height * 4;
                 }
                 else if (files == null || !files.TryGetValue(path, out hash))
-                    throw Error(item, "找不到模型文件 " + path);
-                if (!asset.Files.TryAdd(path, hash)) throw Error(item, "模型文件重复 " + path);
+                    throw Error(item, L.T("找不到模型文件 {0}", path));
+                if (!asset.Files.TryAdd(path, hash)) throw Error(item, L.T("模型文件重复 {0}", path));
             }
             if (textureBytes > MaterialPackResolver.MAX_TOTAL_TEXTURE_BYTES)
-                throw Error(spec, "模型贴图超出解码预算");
+                throw Error(spec, L.T("模型贴图超出解码预算"));
             if (spec["idleStages"] != null)
             {
                 if (spec["idleStages"] is not JArray stages || stages.Count > 8)
-                    throw Error(spec, "待机阶段最多 8 组");
+                    throw Error(spec, L.T("待机阶段最多 8 组"));
                 asset.IdleStages = new MaterialCompanionMotion[stages.Count];
                 for (int i = 0; i < stages.Count; i++)
                 {
-                    if (stages[i] is not JObject stage) throw Error(stages[i], "需要待机阶段对象");
+                    if (stages[i] is not JObject stage) throw Error(stages[i], L.T("需要待机阶段对象"));
                     Fields(stage, "entry", "loop", "exit");
                     asset.IdleStages[i] = new MaterialCompanionMotion
                     {
@@ -311,10 +311,10 @@ namespace OpenSekai.MaterialPacks
             }
             if (spec["motions"] != null)
             {
-                if (spec["motions"] is not JObject motions) throw Error(spec["motions"], "需要陪伴动作对象");
+                if (spec["motions"] is not JObject motions) throw Error(spec["motions"], L.T("需要陪伴动作对象"));
                 foreach (var pose in motions.Properties())
                 {
-                    if (pose.Value is not JObject motion) throw Error(pose, "需要进入或循环动作");
+                    if (pose.Value is not JObject motion) throw Error(pose, L.T("需要进入或循环动作"));
                     Fields(motion, "entry", "loop", "expression", "exit");
                     asset.Motions.Add(pose.Name, new MaterialCompanionMotion
                     {
@@ -325,7 +325,7 @@ namespace OpenSekai.MaterialPacks
                     });
                 }
             }
-            if (!asset.IsValid()) throw Error(spec, "模型文件或动作映射无效");
+            if (!asset.IsValid()) throw Error(spec, L.T("模型文件或动作映射无效"));
             return asset;
         }
 
@@ -482,7 +482,7 @@ namespace OpenSekai.MaterialPacks
                 FlipX = Flag(obj, "flipX"), FlipY = Flag(obj, "flipY"), Color = Numbers(obj, "color", 4), Cutoff = obj["cutoff"] == null ? .5f : Number(obj["cutoff"]) };
             if (!mask && obj["extensions"]?["opensekai.motion"] is JToken motion)
             {
-                if (motion is not JObject settings) throw Error(motion, "背景动效需要对象");
+                if (motion is not JObject settings) throw Error(motion, L.T("背景动效需要对象"));
                 Fields(settings, "period", "phase", "orbit", "roll");
                 layer.Motion = new MaterialBackgroundMotion
                 {

@@ -169,9 +169,9 @@ namespace OpenSekai.App.UI
             List<Candidate> companions = Candidates(state).Where(c => c.Group.Provides(MaterialHudSlots.COMPANION_IDLE)).ToList();
             bool pinned = selection.Overrides.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out string reference);
             string source = pinned ? reference : selection.Groups.FirstOrDefault(id => companions.Any(c => c.Reference == id));
-            string current = source == null ? "不显示" : Screen.DescribeGroup(source);
+            string current = source == null ? L.T("不显示") : Screen.DescribeGroup(source);
 
-            _leftItems.Add(PackWidgets.Caption(_left, "陪伴角色", 0f, 0f, top).gameObject);
+            _leftItems.Add(PackWidgets.Caption(_left, L.T("陪伴角色"), 0f, 0f, top).gameObject);
             top += LibraryTheme.Layout.SECTION_CAPTION_HEIGHT;
             Image panel = PackWidgets.Group(_left, "CompanionSlot");
             _leftItems.Add(panel.gameObject);
@@ -179,8 +179,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(panel.rectTransform, 0f, 0f, top, rows * GROUP_ROW);
 
             RectTransform summary = Row(panel.rectTransform, "CurrentCompanion", 0);
-            AddCompanionLabels(summary, current, pinned ? "单独指定" : "跟随 HUD", 156f);
-            AddCompanionButton(summary, "ChooseCompanion", _choosingCompanion ? "收起" : "更换", _choosingCompanion ? LibraryIcon.Close : LibraryIcon.Forward, () =>
+            AddCompanionLabels(summary, current, pinned ? L.T("单独指定") : L.T("跟随 HUD"), 156f);
+            AddCompanionButton(summary, "ChooseCompanion", _choosingCompanion ? L.T("收起") : L.T("更换"), _choosingCompanion ? LibraryIcon.Close : LibraryIcon.Forward, () =>
             {
                 _choosingCompanion = !_choosingCompanion;
                 RebuildLeft(state, selection);
@@ -188,8 +188,8 @@ namespace OpenSekai.App.UI
 
             if (_choosingCompanion)
             {
-                AddCompanionOption(panel.rectTransform, 1, "跟随 HUD", "按已启用的 HUD 顺序选择角色", !pinned, null, false);
-                AddCompanionOption(panel.rectTransform, 2, "不显示", "关闭陪伴角色和语音", pinned && reference == null, null, true);
+                AddCompanionOption(panel.rectTransform, 1, L.T("跟随 HUD"), L.T("按已启用的 HUD 顺序选择角色"), !pinned, null, false);
+                AddCompanionOption(panel.rectTransform, 2, L.T("不显示"), L.T("关闭陪伴角色和语音"), pinned && reference == null, null, true);
                 for (int i = 0; i < companions.Count; i++)
                 {
                     Candidate candidate = companions[i];
@@ -207,13 +207,13 @@ namespace OpenSekai.App.UI
             RectTransform row = Row(panel, "CompanionOption" + index, index);
             AddCompanionLabels(row, title, detail, candidate.HasValue ? 214f : 156f);
             if (candidate is Candidate preview) AddPreview(row, preview.Pack, preview.Group, 20f + ENABLE_WIDTH + BUTTON_GAP);
-            Button use = AddCompanionButton(row, "SelectCompanion", selected ? "已选择" : "选用", LibraryIcon.Check, () =>
+            Button use = AddCompanionButton(row, "SelectCompanion", selected ? L.T("已选择") : L.T("选用"), LibraryIcon.Check, () =>
             {
                 var next = Screen.BeginEdit();
                 if (pin) next.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = reference;
                 else next.Hud.Overrides.Remove(MaterialHudSlots.COMPANION_IDLE);
                 _choosingCompanion = false;
-                Screen.Save(next, "已保存陪伴角色，下一次开局生效");
+                Screen.Save(next, L.T("已保存陪伴角色，下一次开局生效"));
             });
             PackWidgets.SetEnabled(use, !selected || Screen.State.IsPresetMode);
         }

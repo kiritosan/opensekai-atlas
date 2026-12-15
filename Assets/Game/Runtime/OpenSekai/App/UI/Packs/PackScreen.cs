@@ -511,7 +511,7 @@ namespace OpenSekai.App.UI
             {
                 Store.SwitchRevision(from.PackId, from.Digest, to.Digest, revision);
                 Reload();
-                ShowToast("已切换到 " + to.Version + "，原版本仍保留");
+                ShowToast(L.T("已切换到 {0}，原版本仍保留", to.Version));
             }
             catch (Exception e) when (IsWriteFailure(e))
             {

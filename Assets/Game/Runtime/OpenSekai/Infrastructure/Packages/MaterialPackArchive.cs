@@ -193,7 +193,7 @@ namespace OpenSekai.Infrastructure.Packages
                 InspectCompanion(stage, idle.CompanionAsset, images);
                 unused.ExceptWith(idle.CompanionAsset.Files.Keys);
             }
-            if (unused.Count > 0) throw new InvalidDataException("存在未声明的 Cubism 文件：" + string.Join(", ", unused));
+            if (unused.Count > 0) throw new InvalidDataException(L.T("存在未声明的 Cubism 文件：{0}", string.Join(", ", unused)));
             return pack;
         }
 
@@ -204,10 +204,10 @@ namespace OpenSekai.Infrastructure.Packages
                 MaterialCompanionExpression.Decode(_utf8.GetString(File.ReadAllBytes(Path.Combine(stage, path))).TrimStart('\uFEFF'));
             JObject model;
             try { model = JObject.Parse(_utf8.GetString(File.ReadAllBytes(Path.Combine(stage, asset.File))).TrimStart('\uFEFF')); }
-            catch (Newtonsoft.Json.JsonException e) { throw new InvalidDataException("无效的 Cubism 模型清单：" + asset.File, e); }
+            catch (Newtonsoft.Json.JsonException e) { throw new InvalidDataException(L.T("无效的 Cubism 模型清单：{0}", asset.File), e); }
             if (model["FileReferences"] is not JObject refs || refs["Textures"] is not JArray textures
                 || textures.Count == 0)
-                throw new InvalidDataException("Cubism 模型缺少文件引用或贴图：" + asset.File);
+                throw new InvalidDataException(L.T("Cubism 模型缺少文件引用或贴图：{0}", asset.File));
             string directory = asset.File.Substring(0, asset.File.LastIndexOf('/') + 1);
             CheckReference(refs["Moc"], ".moc3");
             var texturePaths = new HashSet<string>(StringComparer.Ordinal);
@@ -227,12 +227,12 @@ namespace OpenSekai.Infrastructure.Packages
             string CheckReference(JToken token, string extension)
             {
                 if (token?.Type != JTokenType.String)
-                    throw new InvalidDataException("无效的 Cubism 文件引用：" + asset.File);
+                    throw new InvalidDataException(L.T("无效的 Cubism 文件引用：{0}", asset.File));
                 string path = (string)token;
                 MaterialPackManifest.CheckPath(path);
                 string fullPath = directory + path;
                 if (!path.EndsWith(extension, StringComparison.OrdinalIgnoreCase) || !asset.Files.ContainsKey(fullPath))
-                    throw new InvalidDataException("找不到已声明的 Cubism 文件：" + fullPath);
+                    throw new InvalidDataException(L.T("找不到已声明的 Cubism 文件：{0}", fullPath));
                 return fullPath;
             }
         }

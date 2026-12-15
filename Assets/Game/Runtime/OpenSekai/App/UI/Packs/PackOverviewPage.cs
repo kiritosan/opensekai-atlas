@@ -587,8 +587,8 @@ namespace OpenSekai.App.UI
                 }
                 if (_category == MaterialCategories.HUD && selection.Overrides.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out string companion))
                 {
-                    _detail.text = companion == null ? "陪伴角色 · 不显示" : "陪伴角色 · 已单独指定";
-                    if (companion != null) PackWidgets.SetTag(_tag, "资源包", MaterialSlotCatalog.Category(_category).Tint, filled: true);
+                    _detail.text = companion == null ? L.T("陪伴角色 · 不显示") : L.T("陪伴角色 · 已单独指定");
+                    if (companion != null) PackWidgets.SetTag(_tag, L.T("资源包"), MaterialSlotCatalog.Category(_category).Tint, filled: true);
                 }
             }
         }

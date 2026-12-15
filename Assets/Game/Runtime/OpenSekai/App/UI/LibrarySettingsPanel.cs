@@ -475,7 +475,7 @@ namespace OpenSekai.App.UI
                 value => { _settings.PreferNoteFaceOnSameBeat = value; SaveSettings(); });
             float left = LibrarySettingRows.SectionHeight(2) + TimingPreviewEntry.HEIGHT;
             float top = LibrarySettingRows.SectionHeight(3) + LibraryTheme.Layout.SECTION_GAP;
-            var devices = _rows.AddSection(content, "设备方案", 1, RightColumn, 0f, top);
+            var devices = _rows.AddSection(content, L.T("设备方案"), 1, RightColumn, 0f, top);
             int slot = 0;
             float confirmUntil = -1;
             TextMeshProUGUI message = null;
@@ -483,10 +483,10 @@ namespace OpenSekai.App.UI
             {
                 if (message == null) return;
                 var profile = DeviceProfiles.Read(slot);
-                message.text = profile == null ? "空槽 · 请保存当前设置" :
-                    $"音频 {profile.Audio:0}  画面 {profile.Visual:0}  判定 {profile.Judge:0} ms";
+                message.text = profile == null ? L.T("空槽 · 请保存当前设置") :
+                    L.T("音频 {0}  画面 {1}  判定 {2} ms", profile.Audio.ToString("0"), profile.Visual.ToString("0"), profile.Judge.ToString("0"));
             }
-            _rows.AddSegmented(devices, "方案", DeviceProfiles.Names, () => slot,
+            _rows.AddSegmented(devices, L.T("方案"), Translated(DeviceProfiles.Names), () => slot,
                 index => { slot = index; confirmUntil = -1; UpdateLabel(); }, 83f);
             var block = devices.AddBlock("DeviceActions", 116);
             message = LibraryWidgets.Label("Status", block, "", 19, LibraryTheme.Colors.TextSecondary,
@@ -500,19 +500,19 @@ namespace OpenSekai.App.UI
                 var anchor = new Vector2(.5f, 1);
                 LibraryWidgets.Place((RectTransform)button.transform, anchor, anchor, new Vector2(x, -48), new Vector2(195, 54));
             }
-            Add("保存当前", -105, () =>
+            Add(L.T("保存当前"), -105, () =>
             {
                 if (DeviceProfiles.Read(slot) != null && Time.unscaledTime > confirmUntil)
                 {
                     confirmUntil = Time.unscaledTime + 4;
-                    message.text = $"4 秒内再次点击覆盖「{DeviceProfiles.Names[slot]}」";
+                    message.text = L.T("4 秒内再次点击覆盖「{0}」", L.T(DeviceProfiles.Names[slot]));
                     return;
                 }
                 confirmUntil = -1;
                 DeviceProfiles.Save(slot, _settings);
                 UpdateLabel();
             });
-            Add("应用方案", 105, () =>
+            Add(L.T("应用方案"), 105, () =>
             {
                 confirmUntil = -1;
                 var profile = DeviceProfiles.Read(slot);
@@ -523,7 +523,7 @@ namespace OpenSekai.App.UI
                 bool saved = LiveSettingsStore.Shared.Save(_settings);
                 foreach (var rows in _tabRows) rows?.Refresh();
                 _onChanged?.Invoke();
-                message.text = saved ? $"已应用「{DeviceProfiles.Names[slot]}」" : "已应用，写入磁盘失败";
+                message.text = saved ? L.T("已应用「{0}」", L.T(DeviceProfiles.Names[slot])) : L.T("已应用，写入磁盘失败");
             });
             content.sizeDelta = new Vector2(0f, Mathf.Max(left, top + LibrarySettingRows.SectionHeight(1) + 116) + 8f);
         }
@@ -715,10 +715,10 @@ namespace OpenSekai.App.UI
             _rows.AddSwitch(music, L.T("响度平均"),
                 () => _localSettings.LoudnessNormalization,
                 value => { _localSettings.LoudnessNormalization = value; SaveLocal(); });
-            var voice = _rows.AddSection(content, "伙伴语音", 2, RightColumn, 0f, LibrarySettingRows.SectionHeight(1) + LibraryTheme.Layout.SECTION_GAP);
-            _rows.AddSwitch(voice, "播放伙伴语音", () => _settings.CompanionVoiceEnabled,
+            var voice = _rows.AddSection(content, L.T("伙伴语音"), 2, RightColumn, 0f, LibrarySettingRows.SectionHeight(1) + LibraryTheme.Layout.SECTION_GAP);
+            _rows.AddSwitch(voice, L.T("播放伙伴语音"), () => _settings.CompanionVoiceEnabled,
                 value => { _settings.CompanionVoiceEnabled = value; SaveSettings(); });
-            _rows.AddStepper(voice, "语音音量", () => _settings.CompanionVoiceVolume,
+            _rows.AddStepper(voice, L.T("语音音量"), () => _settings.CompanionVoiceVolume,
                 value => { _settings.CompanionVoiceVolume = value; SaveSettings(); },
                 0f, 1f, .1f, "0.0", Percent);
 
