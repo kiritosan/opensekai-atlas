@@ -93,6 +93,26 @@ msgstr "{0} ({1} imports {2} into slot {3})"
 msgid "谱面数据让引擎陷入循环，无法游玩（引用可能成环）。"
 msgstr "Can't play this chart. Its data caused the engine to loop, possibly due to circular references."
 
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialCompanionExpression.cs
+msgid "无效的 Cubism 表情参数列表"
+msgstr "Invalid Cubism expression parameter list"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialCompanionExpression.cs
+msgid "Cubism 表情参数缺少 ID 或 ID 重复"
+msgstr "Missing or duplicate Cubism expression parameter ID"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialCompanionExpression.cs
+msgid "未知的 Cubism 表情混合类型"
+msgstr "Unknown Cubism expression blend type"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialCompanionExpression.cs
+msgid "无法读取 Cubism 表情"
+msgstr "Couldn't read the Cubism expression"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialCompanionExpression.cs
+msgid "表情参数需要有限数值"
+msgstr "Expression parameters must be finite numbers"
+
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackAudio.cs
 msgid "需要 RIFF WAVE 文件。"
 msgstr "A RIFF WAVE file is required."
@@ -245,7 +265,7 @@ msgstr "Combo layout values are out of range"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要槽位、连击布局或陪伴角色"
-msgstr ""
+msgstr "A slot, combo layout, or companion is required"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "未知槽位或槽位值无效"
@@ -264,6 +284,102 @@ msgstr "This slot requires a valid loop range"
 #, csharp-format
 msgid "{0} 的循环采样帧越界"
 msgstr "Loop sample frames for {0} are out of range"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "语音库需要 1 到 255 条语音"
+msgstr "The voice library must contain 1 to 255 voice lines"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "语音库配置无效"
+msgstr "Invalid voice library configuration"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "语音索引无效或 WAV 校验失败"
+msgstr "The voice index is invalid or WAV verification failed"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "伙伴需要待机图"
+msgstr "The companion needs an idle image"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "未知或重复的伙伴槽位"
+msgstr "Unknown or duplicate companion slot"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "伙伴互动需要待机图和配置对象"
+msgstr "Companion interactions require an idle image and a configuration object"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "伙伴互动格式无效"
+msgstr "Invalid companion interaction format"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "伙伴互动或热区超出范围"
+msgstr "Companion interaction or touch area out of bounds"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "伙伴装饰需要有效的 512 像素以内 PNG"
+msgstr "Companion decorations require a valid PNG up to 512 × 512 px"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "找不到互动 WAV {0}"
+msgstr "Interaction WAV file {0} not found"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "伙伴模型需要待机图和模型对象"
+msgstr "Companion models require an idle image and a model object"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "陪伴模型需要指定内置 ID 或包内 Cubism 文件"
+msgstr "Specify a built-in ID or a Cubism file in the pack for the companion model"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "陪伴伙伴语音组无效：{0}"
+msgstr "Invalid companion voice group: {0}"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要列出陪伴模型的文件"
+msgstr "List the files for the companion model"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要模型文件路径"
+msgstr "A model file path is required"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "找不到模型文件 {0}"
+msgstr "Model file {0} not found"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "模型文件重复 {0}"
+msgstr "Duplicate model file: {0}"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "模型贴图超出解码预算"
+msgstr "Decoded model textures exceed the memory budget"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "待机阶段最多 8 组"
+msgstr "Up to 8 idle stages allowed"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要待机阶段对象"
+msgstr "An idle stage object is required"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要陪伴动作对象"
+msgstr "A companion motion object is required"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "需要进入或循环动作"
+msgstr "An entry or loop motion is required"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "模型文件或动作映射无效"
+msgstr "Invalid model file or motion mapping"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要元数据对象"
@@ -335,6 +451,10 @@ msgstr "A background layer object is required"
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "图层类型需要 image 或 jacket"
 msgstr "Layer type must be \"image\" or \"jacket\""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "背景动效需要对象"
+msgstr "Background motion requires an object"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "一层可使用 1–16 个遮罩"
@@ -441,6 +561,16 @@ msgstr "{0}: The selected sound effects use {1} when decoded. The limit is {2}."
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
 #, csharp-format
+msgid "{0} 纹理需要 {1} 字节，预算 {2} 字节。"
+msgstr "{0} textures need {1} bytes. The limit is {2} bytes."
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
+#, csharp-format
+msgid "陪伴角色 Live2D 纹理需要 {0} 字节，预算 {1} 字节。"
+msgstr "Live2D companion textures need {0} bytes. The limit is {1} bytes."
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
+#, csharp-format
 msgid "{0} 所选图片解码后共 {1}，上限 {2}。"
 msgstr "The selected images for {0} use {1} when decoded. The limit is {2}."
 
@@ -478,6 +608,11 @@ msgstr "{0}: {1}"
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
 msgid "资源包修订路径无效。"
 msgstr "Invalid path for this resource pack revision."
+
+#: Assets/Game/Runtime/OpenSekai.Core/Scoring/PlayCalendar.cs
+#, csharp-format
+msgid "Open Sekai Atlas 打歌足迹 · 近 {0} 周 {1} 局 · 活跃 {2} 天 · 连续 {3} 天 · 最长连续 {4} 天"
+msgstr "Open Sekai Atlas Play History · Plays in the last {0} weeks: {1} · Active days: {2} · Current streak: {3}d · Best streak: {4}d"
 
 #: Assets/Game/Runtime/OpenSekai.Game/Audio/LiveMaterialAudio.cs
 msgid "无法创建音效 clip。"
@@ -545,7 +680,7 @@ msgstr ""
 "You'll end this run and go back.\n"
 "Quit now?"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
 msgid "自动"
 msgstr "Auto"
 
@@ -626,7 +761,7 @@ msgstr "Package path field {0} must contain a single valid filename."
 msgid "曲包路径不支持符号链接或目录联接。"
 msgstr "Package paths don't support symbolic links or directory junctions."
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "通关"
 msgstr "Clear"
 
@@ -642,7 +777,7 @@ msgstr "Quit"
 msgid "加载失败"
 msgstr "Load Failed"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "失败"
 msgstr "Failed"
 
@@ -666,7 +801,7 @@ msgstr "Resume"
 msgid "重试"
 msgstr "Retry"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs
 msgid "返回曲库"
 msgstr "Back to Library"
 
@@ -751,7 +886,7 @@ msgstr "Practice Log"
 msgid "练习室的月亮"
 msgstr "Practice Room Moon"
 
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
 msgid "再试一次"
 msgstr "Try Again"
 
@@ -933,6 +1068,151 @@ msgstr "Copying the file timed out. Try again."
 msgid "系统文件选择器没有打开，请重试。"
 msgstr "The system file picker didn't open. Try again."
 
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "默契搭档"
+msgstr "In Sync"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "节奏同盟"
+msgstr "Rhythm Allies"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "练习拍档"
+msgstr "Practice Pals"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "初次相遇"
+msgstr "First Meeting"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "生日快乐！今天的第一首歌，选你最喜欢的那首吧。"
+msgstr "Happy birthday! Let's start the day with your favorite song."
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+#, csharp-format
+msgid "同行 {0} 周年快乐！还记得第一次一起打歌吗？"
+msgstr "Happy {0}-year anniversary! Remember the first time we played together?"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "新年快乐！一起为今年定个小目标吧。"
+msgstr "Happy New Year! Let's set a small goal together for the year ahead."
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "今年辛苦啦！用喜欢的曲子为这一年收尾吧。"
+msgstr "You worked hard this year! Let's wrap it up with a song you love."
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "欢迎回来！今天想练哪首曲子？"
+msgstr "Welcome back! What song do you want to practice today?"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "夜深啦，放松一下手指，记得早点休息。"
+msgstr "It's late. Give your fingers a break and get some sleep soon."
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "早上好！先来一首熟悉的歌热热手吧。"
+msgstr "Good morning! Let's warm up with a song you know."
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "中午好！午休时间，想听哪首歌？"
+msgstr "It's lunchtime! What song do you want to hear on your break?"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "下午好！今天想攻克哪个难点？"
+msgstr "Good afternoon! What tricky part do you want to tackle today?"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "晚上好！来一首喜欢的歌放松一下吧。"
+msgstr "Good evening! Let's unwind with a song you love."
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "这么晚还在练习呀，别忘了休息。"
+msgstr "Still practicing this late? Remember to take a break."
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "请选择不同的服装档案，已有其他服装引用的主档不能改绑"
+msgstr "Choose a different outfit profile. You can't relink a main profile that other outfits use."
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "伙伴档案超出容量"
+msgstr "Companion profile exceeds the size limit"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
+msgid "伙伴档案格式错误"
+msgstr "Invalid companion profile format"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "需要语音字幕索引"
+msgstr "A voice subtitle index is required"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "语音字幕索引格式错误"
+msgstr "Invalid voice subtitle index format"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "备份条目缺失或超限"
+msgstr "A backup entry is missing or too large"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "备份内容不完整"
+msgstr "The backup is incomplete"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "备份内容超限"
+msgstr "Backup data exceeds the size limit"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "备份文件过大"
+msgstr "The backup file is too large"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "请选择伙伴设置备份"
+msgstr "Choose a companion settings backup"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "图库还没有图片"
+msgstr "No images in your gallery yet"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "图库索引超过 2 MiB"
+msgstr "Gallery index exceeds 2 MiB"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "图库文件数量不符"
+msgstr "Gallery file count doesn't match the index"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "图片编号与本机文件冲突"
+msgstr "Image ID conflicts with a local file"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "可用空间不足，请先清理存储"
+msgstr "Not enough storage. Free up space and try again."
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "备份中缺少图片"
+msgstr "An image is missing from the backup"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "图片损坏或尺寸超限"
+msgstr "Image is damaged or exceeds the size limit"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "本机同编号图片内容不同"
+msgstr "A different image on this device has the same ID"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "合并后超出图库 40 张上限"
+msgstr "Merging would exceed the gallery limit of 40 images"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "资源包包含链接"
+msgstr "The resource pack contains a file system link"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
+msgid "伙伴资源已变化，请重新安装"
+msgstr "Companion assets have changed. Reinstall the resource pack."
+
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/PlayerProfileStore.Achievements.cs
 msgid "没有这项成就。"
 msgstr "This achievement doesn't exist."
@@ -964,6 +1244,42 @@ msgstr "You don't own this avatar yet."
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/PlayerProfileStore.Medals.cs
 msgid "尚未取得该奖牌。"
 msgstr "You haven't earned this medal yet."
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/TrainingArchive.cs
+msgid "训练数据超过 32 MiB"
+msgstr "Training data exceeds 32 MiB"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/TrainingArchive.cs
+msgid "训练档案格式无效"
+msgstr "Invalid training archive format"
+
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/TrainingArchive.cs
+msgid "幽灵记录与谱面不匹配"
+msgstr "Ghost replay doesn't match the chart"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/BackgroundGallery.cs
+msgid "图片编号无效"
+msgstr "Invalid image ID"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/BackgroundGallery.cs
+msgid "图库索引损坏"
+msgstr "The gallery index is corrupted"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/BackgroundGallery.cs
+msgid "图库图片编号重复或关联失效"
+msgstr "Duplicate image ID or broken link in the gallery"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/BackgroundGallery.cs
+msgid "图片超过 12 MiB"
+msgstr "Image exceeds 12 MiB"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/BackgroundGallery.cs
+msgid "请选择 PNG 或 JPEG，最长边 4096，最多 8388608 像素"
+msgstr "Choose a PNG or JPEG with no more than 4,096 px per side and 8,388,608 pixels total"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/BackgroundGallery.cs
+msgid "图片无法解码或尺寸过大"
+msgstr "The image is too large or can't be decoded"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/DanChallengeService.cs
 msgid "已有游玩正在准备或进行。"
@@ -1018,6 +1334,87 @@ msgstr "Couldn't verify the chart version."
 msgid "曲包内容已变化，请导入对应版本后重试。"
 msgstr "The package contents have changed. Import the required version and try again."
 
+#: Assets/Game/Runtime/OpenSekai/App/Playback/ExpeditionRun.cs
+msgid "生成远征路线需要五张不同的可玩谱面。"
+msgstr "A quest route requires five different playable charts."
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/ExpeditionRun.cs
+msgid "剪贴板里没有有效的远征路线。"
+msgstr "No valid quest route on the clipboard."
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/ExpeditionRun.cs
+msgid "路线必须包含起点和两组二选一谱面。"
+msgstr "The route needs a starting chart and two pairs of charts to choose from."
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/ExpeditionRun.cs
+msgid "路线含有重复或无效的谱面。"
+msgstr "The route contains duplicate or invalid charts."
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/ExpeditionRun.cs
+msgid "正在校验曲包和音乐…"
+msgstr "Verifying package and music…"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/ExpeditionRun.cs
+#, csharp-format
+msgid "{0}  ·  {1:N0} 分  ·  剩余生命 {2}"
+msgstr "{0}  ·  {1:N0} pts  ·  Life left: {2}"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/GhostReplayStore.cs
+msgid "剪贴板里没有有效的幽灵记录。"
+msgstr "No valid ghost replay on the clipboard."
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/GhostReplayStore.cs
+msgid "幽灵记录中的采样不完整。"
+msgstr "The ghost replay is missing samples."
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/GhostReplayStore.cs
+#, csharp-format
+msgid "最近一次进入领先 {0}"
+msgstr "Last took the lead at {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/GhostReplayStore.cs
+#, csharp-format
+msgid "最大落后 {0}"
+msgstr "Largest deficit: {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/GhostReplayStore.cs
+#, csharp-format
+msgid "幽灵分差 {0}"
+msgstr "Gap vs. ghost: {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
+msgid "当前安装包无法加载外置 Live2D 模型。将尝试使用待机图。"
+msgstr "This version can't load external Live2D models. It'll try the idle image instead."
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
+#, csharp-format
+msgid "陪伴模型读取失败：{0}"
+msgstr "Couldn't load the companion model: {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
+#, csharp-format
+msgid "伙伴演出设置读取失败 · {0}"
+msgstr "Couldn't load companion performance settings · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
+#, csharp-format
+msgid "图库背景不可用，已恢复默认 · {0}"
+msgstr "Gallery background unavailable. Restored the default · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
+msgid "局内语音过长"
+msgstr "In-game voice line is too long"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
+#, csharp-format
+msgid "伙伴语音 {0} · {1}"
+msgstr "Companion voice line {0} · {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
+#, csharp-format
+msgid "伙伴语音库不可用 · {0}"
+msgstr "Companion voice library unavailable · {0}"
+
 #: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
 msgid "正在准备另一场游玩。"
 msgstr "Another play session is already loading."
@@ -1045,6 +1442,18 @@ msgstr "The gameplay loading screen isn't ready yet."
 #: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
 msgid "当前界面已切换，请返回后重试。"
 msgstr "The screen has changed. Go back and try again."
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
+msgid "自适应练习需要原生引擎和记录时的谱面版本。"
+msgstr "Adaptive practice requires the native engine and the chart version used for the recording."
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
+msgid "谱面已更新，请重新打歌后再练习难段。"
+msgstr "The chart has changed. Play it again before practicing tricky sections."
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
+msgid "幽灵仅适用于同一版本谱面的普通手动演奏。"
+msgstr "Ghosts only work in standard Manual Play on the same chart version."
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusLevelInstaller.cs
 msgid "正在加载音乐…"
@@ -1105,6 +1514,47 @@ msgstr "Audio file not found."
 #: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
 msgid "临时游玩的音乐已释放，请返回服务器再点「临时游玩」。"
 msgstr "The audio for Play Now is no longer available. Return to the server and tap \"Play Now\" again."
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/TrainingJournal.cs
+#, csharp-format
+msgid "已练 {0} 遍"
+msgid_plural "已练 {0} 遍"
+msgstr[0] "{0} practice run"
+msgstr[1] "{0} practice runs"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/TrainingJournal.cs Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "已掌握"
+msgstr "Mastered"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/TrainingJournal.cs
+msgid "可继续复习"
+msgstr "Ready for review"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/TrainingJournal.cs Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+#, csharp-format
+msgid "{0}  ·  {1}"
+msgstr "{0}  ·  {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/TrainingJournal.cs
+#, csharp-format
+msgid "{0}  ·  原局 {1} → 末遍 {2}"
+msgstr "{0}  ·  Original {1} → Last run {2}"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/TrainingRecommendations.cs
+msgid "热身"
+msgstr "Warm-Up"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/TrainingRecommendations.cs
+msgid "专项"
+msgstr "Drills"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/TrainingRecommendations.cs
+msgid "错题复习"
+msgstr "Fix Mistakes"
+
+#: Assets/Game/Runtime/OpenSekai/App/Playback/TrainingRecommendations.cs
+msgid "全曲挑战"
+msgstr "Full Song Run"
 
 #: Assets/Game/Runtime/OpenSekai/App/Server/ServerAddressClassifier.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusServerAddress.cs
 msgid "请输入服务器地址。"
@@ -1809,6 +2259,939 @@ msgstr ""
 "No achievements unlocked yet.\n"
 "Play a song or try a course to start making progress."
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "周一"
+msgstr "Mon"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "周二"
+msgstr "Tue"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "周三"
+msgstr "Wed"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "周四"
+msgstr "Thu"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "周五"
+msgstr "Fri"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "周六"
+msgstr "Sat"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "周日"
+msgstr "Sun"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "多"
+msgstr "Hi"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "少"
+msgstr "Lo"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "当前连续"
+msgstr "Current Streak"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "最长连续"
+msgstr "Best Streak"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "活跃天数"
+msgstr "Active Days"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+#, csharp-format
+msgid "近 {0} 周局数"
+msgstr "Plays (Last {0} Weeks)"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "久违重温"
+msgstr "Play It Again"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "月"
+msgstr "mo"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "天"
+msgstr "d"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "局"
+msgstr "×"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+msgid "M月d日"
+msgstr "MMM d"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+#, csharp-format
+msgid "今天 · {0}"
+msgstr "Today · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+#, csharp-format
+msgid "{0} 局"
+msgid_plural "{0} 局"
+msgstr[0] "{0} play"
+msgstr[1] "{0} plays"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+#, csharp-format
+msgid "{0} · 尚未到来"
+msgstr "{0} · Upcoming"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+#, csharp-format
+msgid "{0} · 没有打歌"
+msgstr "{0} · No plays"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+#, csharp-format
+msgid "{0} · {1}"
+msgstr "{0} · {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
+#, csharp-format
+msgid "{0} · 每日一谱已完成"
+msgstr "{0} · Daily chart complete"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "最密片段"
+msgstr "Densest Segment"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "三键以上同押"
+msgstr "3+ Key Chords"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "长条接划"
+msgstr "Hold Note Flick"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "后段爆发"
+msgstr "Late Burst"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "纵连"
+msgstr "Jacks"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "高速交互"
+msgstr "Fast Trills"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "大跨度"
+msgstr "Wide Jumps"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "持续耐力"
+msgstr "Endurance"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "左侧密集"
+msgstr "Left-Heavy"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "右侧密集"
+msgstr "Right-Heavy"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "多指占用"
+msgstr "Multi-Finger"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "尾杀"
+msgstr "End Spike"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "玩法与找谱"
+msgstr "Modes & Charts"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "谱面远征"
+msgstr "Chart Quest"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "异步幽灵"
+msgstr "Async Ghosts"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "按手法找谱"
+msgstr "By Pattern"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "打歌足迹"
+msgstr "Play History"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "训练中心"
+msgstr "Training Hub"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "搜索曲名或作者"
+msgstr "Search title or author"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+msgid "上一页"
+msgstr "Previous"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+msgid "下一页"
+msgstr "Next"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "返回结算"
+msgstr "Results"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "生成本周路线"
+msgstr "Build Weekly Route"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "粘贴路线"
+msgstr "Paste Route"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "复制路线"
+msgstr "Copy Route"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "远征路线已复制。"
+msgstr "Expedition route copied."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "复制战报"
+msgstr "Copy Report"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "远征战报已复制。"
+msgstr "Expedition report copied."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "正在检查曲库…"
+msgstr "Checking your Library…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "三站连打。后两站各有一条回血路线。"
+msgstr "Three stages in a row. Stages 2 and 3 each have a healing route."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "继承当前生命"
+msgstr "Keep current HP"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "通关回复 {0} 生命"
+msgstr "Clear to restore {0} HP"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "Lv.{0}  ·  {1}"
+msgstr "Lv.{0}  ·  {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "开打"
+msgstr "Play"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "上一站"
+msgstr "Last Stage"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "走过的路线"
+msgstr "Route Taken"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "远征通关"
+msgstr "Route Cleared"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "远征结束"
+msgstr "Route Ended"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "第 {0} / {1} 站"
+msgstr "Stage {0} / {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "{0} 周路线  ·  {1}  ·  生命 {2}  ·  总分 {3}"
+msgstr "Week {0} Route  ·  {1}  ·  HP {2}  ·  Total {3}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "曲库仍在检查，请稍候。"
+msgstr "Still checking your Library. Hang on."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "正在固定路线所用的谱面版本…"
+msgstr "Locking in chart versions for this route…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "粘贴好友幽灵"
+msgstr "Paste Friend’s Ghost"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "复制对战记录"
+msgstr "Copy Match Replay"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "本局幽灵已复制。"
+msgstr "This match’s ghost copied."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "正在读取本机幽灵…"
+msgstr "Loading local ghosts…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "暂时无法读取本机幽灵。"
+msgstr "Can’t load local ghosts right now."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "还没有可用幽灵。回曲库用普通模式手动打完一局，即可保存个人最佳幽灵。"
+msgstr "No ghosts yet. Go to your Library and finish a song in Normal mode using Manual Play to save your personal best ghost."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "没有符合搜索条件的幽灵。"
+msgstr "No ghosts match your search."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "{0} 张谱面有个人最佳幽灵。"
+msgid_plural "{0} 张谱面有个人最佳幽灵。"
+msgstr[0] "{0} chart has a personal best ghost."
+msgstr[1] "{0} charts have personal best ghosts."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "Lv.{0}  ·  最佳 {1}"
+msgstr "Lv.{0}  ·  Best {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "挑战自己"
+msgstr "Beat My Best"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "复制最佳"
+msgstr "Copy Best"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "个人最佳幽灵已复制。"
+msgstr "Personal best ghost copied."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "幽灵使用了不同的计分规则。"
+msgstr "This ghost uses different scoring rules."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "请先导入这份幽灵对应的谱面版本。"
+msgstr "Import the chart version this ghost uses first."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "进阶手法"
+msgstr "Adv. Patterns"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "分区与尾杀"
+msgstr "Zones & Spikes"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "基础手法"
+msgstr "Basics"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "按谱面结构排序。每遍练习在过场后留出约 1.5 秒准备时间。"
+msgstr "Sorted by chart structure. After each transition, you have about 1.5 seconds to get ready."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "正在分析已安装谱面…"
+msgstr "Analyzing installed charts…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "连续 {0} 键"
+msgstr "{0}-note run"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "8 秒峰值 {0}"
+msgstr "8s peak: {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "Lv.{0}  ·  {1}  ·  {2}"
+msgstr "Lv.{0}  ·  {1}  ·  {2}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+msgid "试听"
+msgstr "Preview"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+msgid "练这段"
+msgstr "Practice"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "存剪辑"
+msgstr "Save Clip"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "当前曲库没有符合筛选的可分析谱面。"
+msgstr "No matching charts in your Library are available for analysis."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "跨曲专项练习 · 正在分析曲库…"
+msgstr "Cross-song practice · Analyzing your Library…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "跨曲专项练习 · 选择手法"
+msgstr "Cross-song practice · Pick a pattern"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "原难段  ·  "
+msgstr "Original  ·  "
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "练原段"
+msgstr "Retry"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "曲库中暂时没有另一张符合所选手法的谱面。"
+msgstr "No other chart in your Library has this pattern."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "同类片段  ·  Lv.{0}  ·  {1}"
+msgstr "Similar segment  ·  Lv.{0}  ·  {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "练同类段"
+msgstr "Try Similar"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "每日一谱 · {0}"
+msgstr "Daily Chart · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "今日已完成"
+msgstr "Done Today"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "今日待打"
+msgstr "To Play Today"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "再打一次"
+msgstr "Play Again"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "打今日谱"
+msgstr "Play Daily"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "打一局就点亮今天的格子。"
+msgstr "Play once to light up today’s square."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "已连续打歌 {0} 天"
+msgid_plural "已连续打歌 {0} 天"
+msgstr[0] "Play streak: {0} day"
+msgstr[1] "Play streak: {0} days"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "{0}，今天也来过了。"
+msgstr "{0}, including today."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "{0}，今天再打一局就能延续。"
+msgstr "{0}. Play once today to keep it going."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "复制足迹"
+msgstr "Copy History"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "打歌足迹已复制。"
+msgstr "Play history copied."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "Lv.{0}  ·  "
+msgstr "Lv.{0}  ·  "
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "{0} 天没打"
+msgid_plural "{0} 天没打"
+msgstr[0] "{0} day ago"
+msgstr[1] "{0} days ago"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+#, csharp-format
+msgid "  ·  最佳 {0}"
+msgstr "  ·  Best {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "挑战旧我"
+msgstr "Beat Past Me"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "还没打过"
+msgstr "Never Played"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "曲库里的谱面最近都打过了。"
+msgstr "You’ve played all your Library charts recently."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "曲库里还没有可游玩的谱面。"
+msgstr "Your Library has no playable charts yet."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "每日一谱已刷新。"
+msgstr "Daily Chart refreshed."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "片段已保存到「剪辑」。"
+msgstr "Segment saved to \"Clips\"."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
+msgid "剪贴板中的记录格式无效。"
+msgstr "Invalid record format on the clipboard."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "错题本"
+msgstr "Mistakes"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "进阶雷达"
+msgstr "Adv. Radar"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "偏移趋势"
+msgstr "Offset Trend"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "今日报告"
+msgstr "Daily Report"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "能力雷达"
+msgstr "Skill Radar"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "今日训练"
+msgstr "Daily Training"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "切换至 AP"
+msgstr "Switch to AP"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "切换至 B30"
+msgstr "Switch to B30"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "冲分 · FC"
+msgstr "Score · FC"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "暂时无法生成推荐"
+msgstr "Can’t suggest charts right now"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "暂时无法读取训练数据"
+msgstr "Can’t load training data right now"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "进阶雷达  ·  按谱面等级等权统计  ·  每项至少 20 个有效样本"
+msgstr "Advanced Radar  ·  Each chart level counts equally  ·  At least 20 valid samples per skill"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "最近 {0} 局的 Perfect 率  ·  每项至少需要 20 个判定点"
+msgstr "PERFECT rate (recent plays: {0})  ·  At least 20 judgments per skill"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "最近 {0} 局  ·  {1} 个片段  ·  0.8 倍速起练，达成率 ≥ 95% 且不断连，原速连续 3 遍即掌握"
+msgstr "Recent plays: {0}  ·  Segments: {1}  ·  Start at 0.8x. For mastery, get ≥ 95% accuracy with no combo breaks 3 times in a row at 1x."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "用原生引擎完成一局普通手动演奏后，这里会收录掉分最多的三个片段。"
+msgstr "Finish a Normal run in Manual Play on the native engine to see your three biggest point losses by segment."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "没有匹配的片段。仅显示已安装且谱面版本相同的曲目。"
+msgstr "No matching segments. Only installed songs with the same chart version appear here."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "入选 {0} 次"
+msgid_plural "入选 {0} 次"
+msgstr[0] "Picked {0} time"
+msgstr[1] "Picked {0} times"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "{0}  ·  {1}  ·  最近 {2}  ·  MISS {3}"
+msgstr "{0}  ·  {1}  ·  Latest {2}  ·  MISS {3}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "自适应"
+msgstr "Adaptive"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "原速练习"
+msgstr "Practice at 1x"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "原速复习"
+msgstr "Review at 1x"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "打全曲"
+msgstr "Full Song"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "冲 FC  ·  尚未全连，最少仅 1–3 个断连判定"
+msgstr "FC Goal  ·  No FULL COMBO yet. Best: 1–3 combo break judgments"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "冲 AP  ·  已全连，最好仅 1–10 个 Great"
+msgstr "AP Goal  ·  FULL COMBO achieved. Best GREAT count: 1–10"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "冲 Best 30  ·  按已核验 Ranked 谱面取得 AP 时的理论增量排序"
+msgstr "Best 30 Goal  ·  Verified Ranked charts sorted by potential score gain from an AP"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "{0}  ·  {1} 张"
+msgstr "{0}  ·  Total {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "最少 {0} 个断连判定"
+msgstr "Fewest combo break judgments: {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "最少 {0} 个 Great"
+msgstr "Best GREAT count: {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "AP 可提升至多 {0} 点"
+msgstr "AP gain: up to {0} points"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "最高 {0}"
+msgstr "Best {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "暂无通关成绩"
+msgstr "No clears yet"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "挑战"
+msgstr "Play"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "偏移趋势  ·  更新后完成手动演奏即可积累数据"
+msgstr "Offset Trend  ·  Finish a Manual Play run after the update to start tracking"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "偏移趋势  ·  从近到远每 10 局一组，负值偏早，正值偏晚"
+msgstr "Offset Trend  ·  Sets of 10 plays, newest first. Negative is early, positive is late."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "第 {0}–{1} 局  ·  平均 {2} ms  ·  标准差 {3} ms"
+msgstr "Plays {0}–{1}  ·  Mean {2} ms  ·  SD {3} ms"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "{0} 次命中  ·  FAST {1}  ·  LATE {2}"
+msgstr "Hits {0}  ·  FAST {1}  ·  LATE {2}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "持续偏早"
+msgstr "Early Bias"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "持续偏晚"
+msgstr "Late Bias"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "未见一致偏移"
+msgstr "No Clear Bias"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "各组平均偏移同向且均达到 5 ms 才标记。请在相同设备、速度下复核。"
+msgstr "All groups must average ≥ 5 ms early or all ≥ 5 ms late. Check again on the same device at the same speed."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "今日报告  ·  {0}  ·  凌晨 4 点换日"
+msgstr "Daily Report  ·  {0}  ·  Resets at 4 AM"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "任务 {0} / {1}"
+msgstr "Tasks {0} / {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "新掌握 {0} 个片段"
+msgid_plural "新掌握 {0} 个片段"
+msgstr[0] "Mastered {0} new segment"
+msgstr[1] "Mastered {0} new segments"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "手动完成 {0} 局"
+msgid_plural "手动完成 {0} 局"
+msgstr[0] "{0} manual run finished"
+msgstr[1] "{0} manual runs finished"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
+#, csharp-format
+msgid "{0} 张谱面"
+msgid_plural "{0} 张谱面"
+msgstr[0] "{0} chart"
+msgstr[1] "{0} charts"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+#, csharp-format
+msgid "FC（含 AP）{0} 局"
+msgid_plural "FC（含 AP）{0} 局"
+msgstr[0] "{0} FC run (AP included)"
+msgstr[1] "{0} FC runs (AP included)"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+#, csharp-format
+msgid "AP {0} 局"
+msgid_plural "AP {0} 局"
+msgstr[0] "{0} AP run"
+msgstr[1] "{0} AP runs"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "刷新个人最佳 {0} 张"
+msgid_plural "刷新个人最佳 {0} 张"
+msgstr[0] "New personal best on {0} chart"
+msgstr[1] "New personal bests on {0} charts"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "与今天之前的最高分比较，首次完成不计入"
+msgstr "Based on your best scores before today. First runs don’t count."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "进步最多  ·  +{0}"
+msgstr "Biggest Gain  ·  +{0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "正在分析曲库并安排今日训练…"
+msgstr "Analyzing your Library and planning daily training…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "请先安装可游玩的曲包。"
+msgstr "Install a playable package first."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+#, csharp-format
+msgid "今日训练  ·  已完成 {0} / {1}  ·  练完请标记完成，每天凌晨 4 点更新"
+msgstr "Daily Training  ·  {0} / {1} done  ·  Mark each task done after practice. Resets daily at 4 AM."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "  ·  0.8x → 1x 循环"
+msgstr "  ·  0.8x → 1x loop"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "完整演奏"
+msgstr "Full Song"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "练片段"
+msgstr "Segment"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "撤销完成"
+msgstr "Undo"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
+msgid "标记完成"
+msgstr "Mark Done"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "背景图库"
+msgstr "Backgrounds"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "上一张"
+msgstr "Previous"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "下一张"
+msgstr "Next"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "缩放"
+msgstr "Zoom"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "亮度"
+msgstr "Light"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "向左"
+msgstr "Left"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "向右"
+msgstr "Right"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "向上"
+msgstr "Up"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "向下"
+msgstr "Down"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+msgid "重置"
+msgstr "Reset"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "导入 PNG / JPEG"
+msgstr "Import PNG / JPEG"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "绑定当前谱面"
+msgstr "Link to This Chart"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "设为全局背景"
+msgstr "Set as Global"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "随机轮换"
+msgstr "Shuffle"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "关闭全局"
+msgstr "Global Off"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "删除图片"
+msgstr "Delete Image"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "设为主页壁纸"
+msgstr "Set Home Wallpaper"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "当前谱面缺少标识"
+msgstr "This chart has no ID"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "再次点击删除这张图库副本及全部关联。不会删除原图。"
+msgstr "Tap again to delete this gallery copy and all its links. The original image will be kept."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "正在准备图片…"
+msgstr "Preparing image…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "最多保存 40 张图片"
+msgstr "You can save up to 40 images"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "选择背景"
+msgstr "Choose Background"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "图片"
+msgstr "Images"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "恢复默认主页"
+msgstr "Reset Home Wallpaper"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "解除当前谱面绑定"
+msgstr "Unlink Current Chart"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "随机轮换 · 开"
+msgstr "Shuffle · On"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "随机轮换 · 关"
+msgstr "Shuffle · Off"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "原有背景"
+msgstr "Original BG"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+#, csharp-format
+msgid "全局第 {0} 张"
+msgstr "Global Image {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+#, csharp-format
+msgid "第 {0} / {1} 张"
+msgstr "Image {0} / {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "暂无图片"
+msgstr "No images yet"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+#, csharp-format
+msgid "{0}   ·   {1}   ·   当前谱面已绑定此图"
+msgstr "{0}   ·   {1}   ·   Linked to this chart"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+#, csharp-format
+msgid "{0}   ·   {1}"
+msgstr "{0}   ·   {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "可导入最多 40 张本机图片，每张不超过 12 MiB。"
+msgstr "Import up to 40 images from your device (12 MiB max each)."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+msgid "裁剪和亮度自动保存。单谱绑定优先于全局背景。关闭全局不会解除单谱绑定。"
+msgstr "Cropping and brightness are saved automatically. Chart links take priority over the global background and stay active if you turn it off."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+#, csharp-format
+msgid "缩放 {0}%"
+msgstr "Zoom {0}%"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/BackgroundGalleryPanel.cs
+#, csharp-format
+msgid "亮度 {0}%"
+msgstr "Brightness {0}%"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardImport.cs
 msgid "检测到段位"
 msgstr "Course Found"
@@ -1841,6 +3224,33 @@ msgstr "Open Chart"
 #: Assets/Game/Runtime/OpenSekai/App/UI/ClipboardPrompt.cs
 msgid "忽略"
 msgstr "Ignore"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipPassOverlay.cs
+msgid "未达标"
+msgstr "Goal missed"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipPassOverlay.cs
+msgid "连续达标 2 遍，提速"
+msgstr "Goal met twice in a row, speeding up"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipPassOverlay.cs
+#, csharp-format
+msgid "连续达标 {0} 遍"
+msgid_plural "连续达标 {0} 遍"
+msgstr[0] "Goal streak: {0} run"
+msgstr[1] "Goal streak: {0} runs"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipPassOverlay.cs
+#, csharp-format
+msgid "第 {0} 遍"
+msgid_plural "第 {0} 遍"
+msgstr[0] "Run {0}"
+msgstr[1] "Run {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipPassOverlay.cs
+#, csharp-format
+msgid "{0}  ·  {1}  ·  {2}"
+msgstr "{0}  ·  {1}  ·  {2}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid "保存剪辑"
@@ -2086,13 +3496,6 @@ msgstr[0] "{0} clip"
 msgstr[1] "{0} clips"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
-#, csharp-format
-msgid "{0} 张谱面"
-msgid_plural "{0} 张谱面"
-msgstr[0] "{0} chart"
-msgstr[1] "{0} charts"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipsView.cs
 msgid ""
 "还没有剪辑。\n"
 "在右边选好谱面、设定起止时间，\n"
@@ -2165,6 +3568,269 @@ msgstr "This can't be undone."
 #, csharp-format
 msgid "删除「{0}」的剪辑"
 msgstr "Delete Clip for \"{0}\""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "伙伴设置"
+msgstr "Companion Settings"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "伙伴语音"
+msgstr "Companion Voice"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "播放语音"
+msgstr "Play Voices"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "语音音量"
+msgstr "Voice Volume"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "角色布局"
+msgstr "Character Layout"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "大小"
+msgstr "Size"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "左右位置"
+msgstr "X Position"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "上下位置"
+msgstr "Y Position"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "显示层级"
+msgstr "Layer"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "谱面后"
+msgstr "Behind Chart"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "谱面前"
+msgstr "Over Chart"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "左右镜像"
+msgstr "Mirror"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "不透明度"
+msgstr "Opacity"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "布局示意 · 设备安全区"
+msgstr "Layout · Device Safe Area"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "角色"
+msgstr "Character"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "靠左"
+msgstr "Left"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "居中"
+msgstr "Center"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "靠右"
+msgstr "Right"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "重置布局"
+msgstr "Reset Layout"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "角色显示 · 下次开局生效"
+msgstr "Display · Applies next round"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "画质"
+msgstr "Quality"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "高质量"
+msgstr "High"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "轻量"
+msgstr "Lite"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "高质量优先使用模型，轻量使用静态图"
+msgstr "\"High\" favors models. \"Lite\" uses a still image."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "场景显示 · 首页由伙伴中心设置常驻"
+msgstr "Visibility · Pin to Home in the Companion Hub"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "场景语音 · 受总开关控制"
+msgstr "Voice by Screen · Requires \"Play Voices\""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "局内"
+msgstr "In Play"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "练习"
+msgstr "Practice"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "结算"
+msgstr "Results"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
+msgid "首页"
+msgstr "Home"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "可能遮挡判定线，可移向两侧或切到谱面后"
+msgstr "May cover the judgment line. Try \"Behind Chart\" or move to either side."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "单指拖动位置 · 双指调整大小"
+msgstr "Drag with one finger to move · Pinch to resize"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
+msgid "资源备份"
+msgstr "Backups"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "每项单独保存为 ZIP。仅备份自己有权使用的资源。"
+msgstr "Each item gets its own ZIP file. Only back up resources you have the right to use."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "图库与绑定"
+msgstr "Gallery & Links"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "合并图片、主页壁纸与打歌背景，本机已有设置优先。"
+msgstr "Merges images, home wallpaper, and backgrounds for play. Local settings take priority."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "包含布局、互动台词和三个预设。恢复时替换，不影响生日与成长。"
+msgstr "Restoring replaces the layout, interaction dialogue, and three presets. Your birthday and progress stay intact."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "伙伴资源包"
+msgstr "Companion Resource Pack"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "导出当前伙伴所在的完整资源包，含包内其他素材。导入后需手动启用。"
+msgstr "Exports your companion’s entire resource pack, including other assets. Enable it manually after import."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "导入语音字幕"
+msgstr "Import Subtitles"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
+msgid "导出"
+msgstr "Export"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
+msgid "导入"
+msgstr "Import"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "换机时先导入伙伴资源包，再恢复设置。玩家档案请在档案页单独备份。"
+msgstr "On a new device, import the companion resource pack before restoring settings. Back up your player profile separately on the \"Profile\" page."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "已恢复伙伴设置与三个预设。需要切换资源组合时，请在伙伴面板应用预设。"
+msgstr "Companion settings and three presets restored. Apply a preset in the companion panel to switch resource sets."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "导入资源"
+msgstr "Import Resources"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "导出资源"
+msgstr "Export Resources"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "请勿关闭游戏"
+msgstr "Keep the game open"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "准备文件…"
+msgstr "Preparing files…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "正在校验备份…"
+msgstr "Verifying backup…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+#, csharp-format
+msgid "已更新 {0} 条语音标记和字幕，手动绑定优先"
+msgid_plural "已更新 {0} 条语音标记和字幕，手动绑定优先"
+msgstr[0] "Updated tags and subtitles for {0} voice line. Manual links take priority."
+msgstr[1] "Updated tags and subtitles for {0} voice lines. Manual links take priority."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "已校验。再次点「伙伴设置 → 导入」将覆盖全部伙伴布局、互动、轮换和三个预设。关闭或选择其他操作可取消。"
+msgstr "Backup verified. Tap \"Companion Settings → Import\" again to overwrite all companion layouts, interactions, rotation settings, and three presets. Close this window or choose another action to cancel."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+#, csharp-format
+msgid "已合并图库，写入 {0} 张图片。原有绑定优先。"
+msgid_plural "已合并图库，写入 {0} 张图片。原有绑定优先。"
+msgstr[0] "Gallery merged. Saved {0} image. Existing links take priority."
+msgstr[1] "Gallery merged. Saved {0} images. Existing links take priority."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "资源包过大"
+msgstr "Resource pack too large"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "资源包没有伙伴待机形象"
+msgstr "This resource pack has no idle image for the companion"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "伙伴包已安装，请在资源包页启用或应用已有预设。"
+msgstr "Companion pack installed. Enable it under \"Resource Packs\" or apply an existing preset."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "正在打包…"
+msgstr "Packaging…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "打包期间资源发生变化，请重试"
+msgstr "Resources changed during packaging. Try again."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "请选择保存位置"
+msgstr "Choose a save location"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "等待系统保存…"
+msgstr "Waiting for the system to save…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "资源备份已导出"
+msgstr "Resource backup exported"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "已取消"
+msgstr "Canceled"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+#, csharp-format
+msgid "操作失败 · {0}"
+msgstr "Action failed · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "选择对应的资源备份"
+msgstr "Choose Matching Resource Backup"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
+msgid "保存资源备份"
+msgstr "Save Resource Backup"
 
 #. Over the course's name when a dan course is passed; the English is decoration. Where it would only repeat the translation, give the translation alone.
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanAwardCeremony.cs
@@ -2622,7 +4288,7 @@ msgid "曲间休息：关"
 msgstr "Breaks: Off"
 
 #. 设置项右侧的三段式选择（曲库里「随机」条目放在列表哪里），每段约 3 个汉字宽
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalGradePicker.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Medals/MedalGradePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 msgid "不显示"
 msgstr "Hidden"
 
@@ -2707,7 +4373,7 @@ msgstr "Get Ready"
 msgid "准备全部曲目后开始挑战"
 msgstr "The course starts once all songs are ready."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs
 msgid "关闭"
 msgstr "Close"
 
@@ -3138,6 +4804,22 @@ msgstr "Chart Source"
 msgid "识别码"
 msgstr "ID"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DeviceProfiles.cs
+msgid "手机"
+msgstr "Phone"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DeviceProfiles.cs
+msgid "平板"
+msgstr "Tablet"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DeviceProfiles.cs
+msgid "有线"
+msgstr "Wired"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DeviceProfiles.cs
+msgid "蓝牙"
+msgstr "Bluetooth"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs
 #, csharp-format
 msgid "请在系统文件选择器中选择{0}文件"
@@ -3150,6 +4832,268 @@ msgstr "Reading selected file…"
 #: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs
 msgid "正在打开系统文件选择器…"
 msgstr "Opening file picker…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "同行纪念册"
+msgstr "Companion Album"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "生日月日，如 0309"
+msgstr "Birthday (MMDD, e.g. 0309)"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "保存生日"
+msgstr "Save Birthday"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "上一位"
+msgstr "Previous"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "下一位"
+msgstr "Next"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "生日仅记录月日，留空保存可清除。同行累计达到 10、50、100 点经验会解锁新称号。"
+msgstr "We save just the month and day. Leave the field blank and save to clear it. Unlock titles at 10, 50, and 100 companion XP."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+#, csharp-format
+msgid "周报读取失败 · {0}"
+msgstr "Couldn’t load weekly report · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+#, csharp-format
+msgid "全档案周报    {0} 至 {1}"
+msgstr "Profile-Wide Weekly Report    {0} to {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+#, csharp-format
+msgid ""
+"{0}\n"
+"这七天还没有手动完成记录，选一首熟悉的曲子热身吧。"
+msgstr ""
+"{0}\n"
+"No songs completed in Manual Play in the past 7 days. Warm up with a familiar song."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "优先复习错题本里的断连片段。"
+msgstr "Review combo break segments in your \"Mistake Log\" first."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "从已经全连的曲子中选一首冲 AP 吧。"
+msgstr "Pick a song with a FULL COMBO and aim for AP."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "尝试一个新的专项训练吧。"
+msgstr "Try a new skill drill."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+#, csharp-format
+msgid "练习 {0} 天"
+msgid_plural "练习 {0} 天"
+msgstr[0] "{0} day of practice"
+msgstr[1] "{0} days of practice"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+#, csharp-format
+msgid "完成 {0} 局"
+msgid_plural "完成 {0} 局"
+msgstr[0] "{0} round completed"
+msgstr[1] "{0} rounds completed"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+#, csharp-format
+msgid "{0}  ·  {1}  ·  {2}  ·  {3}"
+msgstr "{0}  ·  {1}  ·  {2}  ·  {3}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+#, csharp-format
+msgid ""
+"{0}\n"
+"{1}\n"
+"Perfect 率 {2}    {3}"
+msgstr ""
+"{0}\n"
+"{1}\n"
+"PERFECT rate {2}    {3}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "待解锁"
+msgstr "Not Unlocked"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "首次同行"
+msgstr "First Day Together"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "首次掌握"
+msgstr "First Mastery"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "首次 AP"
+msgstr "First AP"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "请使用四位月日，如 0309。留空保存可清除。"
+msgstr "Enter four digits for the month and day, like 0309. Leave it blank and save to clear it."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "已清除生日"
+msgstr "Birthday cleared"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+msgid "已保存生日，伙伴将在当天送上问候。"
+msgstr "Birthday saved. Your companion will greet you on your birthday."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
+#, csharp-format
+msgid "保存失败 · {0}"
+msgstr "Save failed · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "互动事件"
+msgstr "Interactions"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "日常"
+msgstr "Daily"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "触摸分区"
+msgstr "Touch Zones"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "待机"
+msgstr "Idle"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "时段"
+msgstr "Time"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "自定义"
+msgstr "Custom"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "事件"
+msgstr "Event"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "组合"
+msgstr "Set"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "新增组合"
+msgstr "Add Set"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "删除组合"
+msgstr "Delete Set"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "恢复默认"
+msgstr "Reset"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "选中并试听 · 返回伙伴面板编辑动作、语音与台词"
+msgstr "Select & Preview · Return to the companion panel to edit motion, voice, and dialogue"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+#, csharp-format
+msgid "切换组合  {0} / {1}"
+msgstr "Switch Set  {0} / {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "使用默认台词"
+msgstr "Using default dialogue"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "请先在伙伴面板打开分区互动，才能触发这些事件"
+msgstr "Turn on \"Zone Interactions\" in the companion panel to trigger these events."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "请先在伙伴面板打开待机互动，才能自动触发"
+msgstr "Turn on \"Idle Interactions\" in the companion panel to trigger these events automatically."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "每个事件最多 8 组。实际触发时随机选组，连续两次避开同一组。"
+msgstr "Up to 8 sets per event. The game picks a set at random and avoids picking the same one twice in a row."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "已达到 8 组上限"
+msgstr "Limit of 8 sets reached"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "至少保留一组"
+msgstr "Keep at least one set"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "再次点击恢复此事件的资源包或游戏默认设置"
+msgstr "Tap again to restore the default settings for this event from the resource pack or game."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+msgid "再次点击删除当前组合"
+msgstr "Tap again to delete the current set."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionPreferences.cs
+#, csharp-format
+msgid "今天已经掌握 {0} 个片段，试试放回整曲吧。"
+msgstr "Segments mastered today: {0}. Now try playing the full song."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionPreferences.cs
+msgid "完成一次普通手动演奏，我就能给你训练建议。"
+msgstr "Finish a regular round in Manual Play so I can give you training tips."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionPreferences.cs
+#, csharp-format
+msgid "上一局平均偏{0} {1} ms，先看看偏移趋势吧。"
+msgstr "Your hits averaged {1} ms {0} last round. Check your timing trend first."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionPreferences.cs
+msgid "早"
+msgstr "early"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionPreferences.cs
+msgid "晚"
+msgstr "late"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionPreferences.cs
+msgid "看看今天的训练清单，选一个目标吧。"
+msgstr "Pick a goal from today’s training list."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionPreferences.cs
+#, csharp-format
+msgid "有片段已入选错题本 {0} 次，试试自适应练习吧。"
+msgstr "The same segment has appeared in your \"Mistake Log\" {0} times. Try adaptive practice."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
+msgid "仅有立绘"
+msgstr "Art Only"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
+msgid "轻量立绘"
+msgstr "Lite Mode Art"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
+msgid "内置模型不可用 · 立绘"
+msgstr "Built-in model unavailable · Static art"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
+msgid "外置模型不可用 · 立绘"
+msgstr "External model unavailable · Static art"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
+msgid "未选择独立语音库"
+msgstr "No separate voice bank selected"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
+msgid "无匹配语音或本次未触发"
+msgstr "No matching voice line or no playback this time"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
+msgid "语音未启用"
+msgstr "Voice disabled"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeAboutPanel.cs
 msgid "关于"
@@ -3234,7 +5178,7 @@ msgstr "Plays (Installed)"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
 msgid "曲库为空，导入曲包即可游玩"
-msgstr "Your Library is empty. Import a package to play."
+msgstr "Library empty — import a package to play."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
 msgid "支持 ZIP / OSKP 曲包与文件夹"
@@ -3265,6 +5209,1027 @@ msgstr "Explore"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs
 msgid "即将推出"
 msgstr "Coming Soon"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "见面"
+msgstr "Greeting"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "点击"
+msgstr "Tap"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "训练"
+msgstr "Training"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "纪念"
+msgstr "Milestone"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "上部"
+msgstr "Top"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "中部"
+msgstr "Middle"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "下部"
+msgstr "Bottom"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "待机一"
+msgstr "Idle 1"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "待机二"
+msgstr "Idle 2"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "休息提醒"
+msgstr "Break Alert"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "积分新高"
+msgstr "Ranking Points PB"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "近全连"
+msgstr "Near FULL COMBO"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "连续失败"
+msgstr "Fail Streak"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "凌晨"
+msgstr "Pre-Dawn"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "早晨"
+msgstr "Morning"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "中午"
+msgstr "Noon"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "下午"
+msgstr "Afternoon"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "晚上"
+msgstr "Evening"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "深夜"
+msgstr "Late Night"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "庆祝"
+msgstr "Celebrate"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "断连"
+msgstr "Combo Break"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "担心"
+msgstr "Worried"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "全连"
+msgstr "FULL COMBO"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "完美"
+msgstr "Perfect"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "问候"
+msgstr "Greet"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "指导"
+msgstr "Guide"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "静音"
+msgstr "Mute"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "鼓励一"
+msgstr "Cheer 1"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "鼓励二"
+msgstr "Cheer 2"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "安慰"
+msgstr "Comfort"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "每日"
+msgstr "Daily"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "按时段"
+msgstr "By Time"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "按局数"
+msgstr "By Plays"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "同系列"
+msgstr "Same Series"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "全部收藏"
+msgstr "All Favorites"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "自选池"
+msgstr "My Pool"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "伙伴中心"
+msgstr "Companion Hub"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "我的伙伴"
+msgstr "My Companion"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "语音互动"
+msgstr "Voice & Taps"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "外观布局"
+msgstr "Appearance"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "显示性能"
+msgstr "Performance"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "点击互动"
+msgstr "Tap to Interact"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "在事件中选择上部、中部或下部，分别设置动作、语音和台词。"
+msgstr "Choose \"Top,\" \"Middle,\" or \"Bottom\" under \"Event\" to set the motion, voice, and line for each zone."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "已恢复整幅点击"
+msgstr "Taps now work the same across the whole portrait."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "语音库"
+msgstr "Voice Bank"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "重置首页布局"
+msgstr "Reset Home Layout"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "训练建议"
+msgstr "Training Tips"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "成长 · 相册"
+msgstr "Growth · Album"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "自定义台词，留空恢复默认"
+msgstr "Custom line (clear to reset)"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "保存预设"
+msgstr "Save Preset"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "应用为混搭"
+msgstr "Apply as Mix & Match"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "关闭面板后可在首页顶部看到伙伴"
+msgstr "Close this panel to see your companion at the top of the home screen."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "关闭面板后隐藏伙伴"
+msgstr "Your companion will disappear when you close this panel."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "空闲 45、90 秒随机互动，3 分钟提醒休息。常驻语音可在场景设置中开启。"
+msgstr "Random interactions after 45 and 90 seconds idle. Break reminder after 3 minutes. Enable voice for pinned companions in scene settings."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "演出调试"
+msgstr "Test Show"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "上一阶段"
+msgstr "Previous Stage"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "下一阶段"
+msgstr "Next Stage"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "重播本段"
+msgstr "Replay Stage"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "从头推进"
+msgstr "Run from Start"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "50 连击"
+msgstr "50 Combo"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "低生命"
+msgstr "Low HP"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "恢复 · 开曲"
+msgstr "Recover · Start Song"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "普通通关"
+msgstr "Normal Clear"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "全完美"
+msgstr "ALL PERFECT"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "清理预览缓存"
+msgstr "Clear Preview Cache"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "已清空预览缓存，当前角色保持显示"
+msgstr "Preview cache cleared. Your current character stays on screen."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "调整局内布局"
+msgstr "Edit In-Game Layout"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "场景显示与语音"
+msgstr "Scene Display & Voice"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "已关闭自动轮换"
+msgstr "Auto-rotation is off."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "下次到期返回首页时切换为混搭 · 在图鉴中加入自选池"
+msgstr "Mix & Match applies when you return home after rotation is due · Add outfits to \"My Pool\" in the gallery."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "打招呼"
+msgstr "Say Hi"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "图鉴 · 换装"
+msgstr "Gallery · Outfits"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "演奏 {0} 局"
+msgid_plural "演奏 {0} 局"
+msgstr[0] "{0} play"
+msgstr[1] "{0} plays"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "掌握 {0} 次"
+msgid_plural "掌握 {0} 次"
+msgstr[0] "{0} mastery"
+msgstr[1] "{0} masteries"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "{0}  ·  {1}  ·  Lv.{2}  ·  {3} / 10    {4}  ·  {5}"
+msgstr "{0}  ·  {1}  ·  Lv.{2}  ·  {3} / 10    {4}  ·  {5}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "我在听。再点一下，或者看看训练建议吧。"
+msgstr "I’m listening. Tap again or check out \"Training Tips.\""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "嗨，今天想从哪一首开始？"
+msgstr "Hey, which song do you want to start with today?"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "节奏不错！我们一起加油。"
+msgstr "Nice rhythm! Let’s keep it up."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "先活动一下手指，再挑战难点吧。"
+msgstr "Warm up your fingers before you tackle the tricky parts."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "我还在这里，选好下一首了吗？"
+msgstr "I’m still here. Picked your next song yet?"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "跟着节奏轻轻打两拍吧！"
+msgstr "Tap along lightly for two beats!"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "休息一下，活动活动手腕吧。"
+msgstr "Take a break and stretch your wrists."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "一起完成第一局，解锁同行纪念吧。"
+msgstr "Let’s finish our first game together to unlock a keepsake."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "从 {0} 开始，我们已经一起完成 {1} 局啦！"
+msgstr "Our first game together was on {0}. We’re up to {1} now!"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "模拟事件仅影响预览。点上方任意分页退出并恢复配置。"
+msgstr "Simulated events only affect the preview. Tap any tab above to exit and restore your settings."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid " · 当前无法切换"
+msgstr " · Can’t switch right now"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "阶段 {0}"
+msgstr "Stage {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "语音 {0}"
+msgstr "Voice {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid ""
+"{0} · 阶段 {1} · 语音 {2}\n"
+"{3}"
+msgstr ""
+"{0} · Stage {1} · Voice {2}\n"
+"{3}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "无"
+msgstr "None"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "尺寸 {0}"
+msgstr "Size {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "显 {0}%"
+msgstr "Opacity {0}%"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "镜像 开"
+msgstr "Mirror On"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "镜像 关"
+msgstr "Mirror Off"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "分区互动 · 开"
+msgstr "Tap Zones · On"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "分区互动 · 关"
+msgstr "Tap Zones · Off"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "待机互动 · 开"
+msgstr "Idle Events · On"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "待机互动 · 关"
+msgstr "Idle Events · Off"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "首页常驻 · 开"
+msgstr "Pin to Home · On"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "首页常驻 · 关"
+msgstr "Pin to Home · Off"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "事件 · {0}"
+msgstr "Event · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "事件 · {0} {1}"
+msgstr "Event · {0} {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "动作 · {0}"
+msgstr "Motion · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "语音 · 独立 WAV"
+msgstr "Voice · Custom WAV"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "语音 · {0}"
+msgstr "Voice · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "轮换 · {0}"
+msgstr "Rotate · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "每 {0} 局 · {1}/{2}"
+msgstr "{0}-Play Cycle · {1}/{2}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "预览帧率 · {0}"
+msgstr "Preview FPS · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "画质 · {0}"
+msgstr "Quality · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "预设 {0}"
+msgstr "Preset {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "{0} · 已存"
+msgstr "{0} · Saved"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "{0} · 空"
+msgstr "{0} · Empty"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "资源库尚未就绪"
+msgstr "Resource library isn’t ready yet."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "再次保存将覆盖预设 {0}"
+msgstr "Save again to overwrite preset {0}."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "已保存预设 {0}"
+msgstr "Saved preset {0}."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "请先保存预设并等待资源库就绪"
+msgstr "Save a preset first and wait for the resource library to load."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "预设损坏"
+msgstr "Preset is corrupted."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "已应用预设 {0}"
+msgstr "Applied preset {0}."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "混搭已应用，伙伴设置未能写入磁盘"
+msgstr "Mix & Match applied. Couldn’t save companion settings to disk."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#, csharp-format
+msgid "应用失败 · {0}"
+msgstr "Couldn’t apply preset · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "等待采样"
+msgstr "Waiting for samples"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "正在准备伙伴…"
+msgstr "Getting your companion ready…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "  轻量"
+msgstr "  Lite"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "  跟随全局画质"
+msgstr "  Using global graphics settings"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "  未找到可用形象。请在图鉴选择可用的角色包。"
+msgstr "  No outfits available. Select a usable character pack in the gallery."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "  伙伴加载失败 · "
+msgstr "  Couldn’t load companion · "
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "帧率持续偏低，已切换轻量"
+msgstr "Switched to Lite mode because the frame rate stayed low."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid " · 多阶段"
+msgstr " · Multi-Stage"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "请先安装伙伴资源包"
+msgstr "Install a companion Resource Pack first."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "伙伴图鉴"
+msgstr "Companion Gallery"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "搜索角色、服装或包名"
+msgstr "Search character, outfit, or pack"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "收藏"
+msgstr "Bookmark"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "有语音"
+msgstr "Voiced"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "最近"
+msgstr "Recent"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "同角色"
+msgstr "Same Character"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "移出轮换"
+msgstr "Remove"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "加入轮换"
+msgstr "Add to Pool"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "轮换池已满"
+msgstr "\"My Pool\" is full."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "自选池 · {0} 套，在我的伙伴选择自选池并开启轮换"
+msgid_plural "自选池 · {0} 套，在我的伙伴选择自选池并开启轮换"
+msgstr[0] "My Pool · {0} outfit. Select \"My Pool\" in \"My Companion\" and turn on rotation."
+msgstr[1] "My Pool · {0} outfits. Select \"My Pool\" in \"My Companion\" and turn on rotation."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "语音模式"
+msgstr "Voice Mode"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "固定阶段"
+msgstr "Fixed Stage"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "跟随歌曲"
+msgstr "Sync to Song"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "自动推进"
+msgstr "Auto-Advance"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "起始 {0} / {1}"
+msgstr "Start {0} / {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "尚未记录"
+msgstr "No record yet"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "同行 {0} 局"
+msgid_plural "同行 {0} 局"
+msgstr[0] "{0} game together"
+msgstr[1] "{0} games together"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "精通 {0} 次"
+msgid_plural "精通 {0} 次"
+msgstr[0] "{0} mastery"
+msgstr[1] "{0} masteries"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "已收藏 {0} 个形象"
+msgid_plural "已收藏 {0} 个形象"
+msgstr[0] "{0} favorite outfit"
+msgstr[1] "{0} favorite outfits"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid ""
+"{0}  ·  {1}  ·  {2}\n"
+"初遇 {3}  ·  经验 {4}  ·  {5}"
+msgstr ""
+"{0}  ·  {1}  ·  {2}\n"
+"First met {3}  ·  XP {4}  ·  {5}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "外置 Live2D"
+msgstr "External Live2D"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "内置 Live2D"
+msgstr "Built-in Live2D"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "立绘"
+msgstr "Static Art"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "{0} 个动作"
+msgid_plural "{0} 个动作"
+msgstr[0] "{0} motion"
+msgstr[1] "{0} motions"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "{0} 个额外待机阶段"
+msgid_plural "{0} 个额外待机阶段"
+msgstr[0] "{0} extra idle stage"
+msgstr[1] "{0} extra idle stages"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid ""
+"{0}  v{1}  ·  {2}\n"
+"{3}  ·  {4}  ·  {5}"
+msgstr ""
+"{0}  v{1}  ·  {2}\n"
+"{3}  ·  {4}  ·  {5}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "{0}  ·  形象 {1}/{2}  ·  {3} 个角色包"
+msgstr "{0}  ·  Outfit {1}/{2}  ·  Character Packs {3}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "随包语音  ·  {0} 个可选独立语音库"
+msgid_plural "随包语音  ·  {0} 个可选独立语音库"
+msgstr[0] "Included Voice  ·  {0} standalone voice bank available"
+msgstr[1] "Included Voice  ·  {0} standalone voice banks available"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "语音 {0}/{1}  ·  {2}  v{3}  ·  {4} 条"
+msgstr "Voice {0}/{1}  ·  {2}  v{3}  ·  Clips {4}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "语音 · {0} ›"
+msgstr "Voice · {0} ›"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "所选库未安装 · 使用随包语音，保留绑定"
+msgstr "Selected bank missing · Using bundled voice, keeping link"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "没有唯一匹配的语音库 · 保留随包语音"
+msgstr "No unique voice bank match · Keeping bundled voice"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "暂无明确匹配"
+msgstr "No clear match yet"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "匹配 {0} 条 · {1}"
+msgstr "Matches: {0} · {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "{0}  ·  应用后保存"
+msgstr "{0}  ·  Tap \"Apply\" to save"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "没有匹配的语音库，可在伙伴面板手动选择"
+msgstr "No matching voice bank. Pick one in the \"Buddy\" panel."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "请等待角色预览加载完成"
+msgstr "Wait for the character preview to load."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "随包问候 · 可在右侧轮换试听动作"
+msgstr "Bundled greeting · Cycle through poses on the right to preview them"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "请先启用伙伴语音"
+msgstr "Enable buddy voices first."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "上个语音库"
+msgstr "Previous Bank"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "下个语音库"
+msgstr "Next Bank"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "试听下一条"
+msgstr "Preview Next"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "起始阶段"
+msgstr "Start Stage"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "需要 Live2D 模型"
+msgstr "Requires a Live2D model"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "预览阶段 {0} · 不影响起始设置"
+msgstr "Previewing stage {0} · Start stage stays the same"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "请等待预览加载"
+msgstr "Wait for the preview to load."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "当前形象没有额外待机阶段"
+msgstr "This look has no extra idle stages."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "需要支持分段预览的 Live2D 模型"
+msgstr "Requires a Live2D model with stage previews."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "正在进入下一阶段"
+msgstr "Moving to the next stage…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "过渡尚未结束或已到最后阶段"
+msgstr "Still transitioning or already at the last stage."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "返回图鉴"
+msgstr "Gallery"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "角色详情"
+msgstr "Details"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "上个形象"
+msgstr "Previous Look"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "下个形象"
+msgstr "Next Look"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "当前形象不可用，请检查伙伴设置"
+msgstr "This look is unavailable. Check your buddy settings."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid " · 共享档案"
+msgstr " · Shared profile"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid " · 同系列"
+msgstr " · Same series"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "解除档案共享"
+msgstr "Unlink Profile"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "关联同系列档案"
+msgstr "Link Series Profile"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "共享档案"
+msgstr "Share Profile"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "加载中"
+msgstr "Loading…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid ""
+"{0} · v{1} · {2}{3}\n"
+"{4} · {5}"
+msgstr ""
+"{0} · v{1} · {2}{3}\n"
+"{4} · {5}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "共享 / 解除档案"
+msgstr "Link / Unlink Profile"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "没有符合条件的服装"
+msgstr "No matching outfits"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "{0} 套 · {1}/{2} 页 · 点选预览，应用后保存为混搭"
+msgstr "Outfits: {0} · Page {1}/{2} · Tap to preview, then tap \"Apply\" to save to Mix & Match"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid " · 立绘"
+msgstr " · Still Art"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "★ 收藏"
+msgstr "★ Favorites"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "✓ 有语音"
+msgstr "✓ Voiced"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "✓ 最近"
+msgstr "✓ Recent"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "✓ 同角色"
+msgstr "✓ Same Character"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "服装"
+msgstr "Outfit"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "收藏 / 取消"
+msgstr "Toggle Favorite"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "收藏已满"
+msgstr "Favorites full"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "动作试听"
+msgstr "Preview Pose"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid " · 保持当前舞台阶段，仅试听语音"
+msgstr " · Previewing voice only, with the current stage unchanged"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "应用"
+msgstr "Apply"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "设为首页伙伴"
+msgstr "Set as Home Buddy"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "开曲"
+msgstr "Song Start"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "连击"
+msgstr "Combo"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "智能匹配"
+msgstr "Smart Match"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "按服装记忆"
+msgstr "Per Outfit"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "固定语音库"
+msgstr "Fixed Voice Bank"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "随包默认"
+msgstr "Pack Default"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+#, csharp-format
+msgid "语音库 · {0}"
+msgstr "Voice Bank · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "恢复随包语音"
+msgstr "Use Bundled Voice"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "请从资源包页面安装独立语音包"
+msgstr "Install a standalone voice pack from \"Resource Packs\""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "字幕（可选，最多 80 字）"
+msgstr "Caption (optional, up to 80 characters)"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "推荐"
+msgstr "Recommended"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
+msgid "使用中"
+msgstr "In Use"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+#, csharp-format
+msgid "{0}/{1}  {2} v{3}  {4}"
+msgstr "{0}/{1}  {2} v{3}  {4}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+#, csharp-format
+msgid "{0}  ·  {1}/{2} 页"
+msgstr "{0}  ·  Page {1}/{2}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "点选语音试听"
+msgstr "Tap a voice clip to preview it."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+#, csharp-format
+msgid "{0} · {1}   音量 {2}%   概率 {3}%   {4}"
+msgstr "{0} · {1}   Volume {2}%   Chance {3}%   {4}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "已绑定"
+msgstr "Linked"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+#, csharp-format
+msgid "{0} · {1}   音量 {2}%   概率 {3}%"
+msgstr "{0} · {1}   Volume {2}%   Chance {3}%"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "单角色最多自定义 512 条"
+msgstr "Customize up to 512 clips per character."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "上个包"
+msgstr "Prev Pack"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "下个包"
+msgstr "Next Pack"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "收藏 / 全部"
+msgstr "Favorites / All"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "请启用伙伴和伙伴语音，并检查音量"
+msgstr "Enable your buddy and their voice, then check the volume."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "保存字幕"
+msgstr "Save Caption"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "音量 +25%"
+msgstr "Volume +25%"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "概率 +25%"
+msgstr "Chance +25%"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "启用库"
+msgstr "Use Bank"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "绑定当前事件"
+msgstr "Link to Event"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "解除绑定"
+msgstr "Unlink"
 
 #. 多人模式卡片上的功能列表，每行约 16 个汉字宽
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs
@@ -3502,6 +6467,10 @@ msgid_plural "已解锁 {1} / {2}  ·  {0} 项可解锁"
 msgstr[0] "{1}/{2}  ·  {0} ready"
 msgstr[1] "{1}/{2}  ·  {0} ready"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "伙伴"
+msgstr "Buddy"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/LanguageSwitchPanel.cs
 msgid "切换到{0}"
 msgstr "Switch to {0}"
@@ -3536,7 +6505,7 @@ msgstr "Deletes local package files. Re-import or download anytime."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs
 msgid "谱面统计 · 收藏 · 置顶 · 歌单"
-msgstr ""
+msgstr "Chart Stats · Favorites · Pins · Playlists"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryActionsPanel.cs
 msgid "导出曲包"
@@ -3646,6 +6615,142 @@ msgstr "Copy"
 msgid "已复制"
 msgstr "Copied"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "谱面统计与歌单"
+msgstr "Chart Stats & Playlists"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "成绩曲线"
+msgstr "Score Graph"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "新歌单名称（最多 20 字）"
+msgstr "New playlist name (up to 20 characters)"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "新建并加入"
+msgstr "Create & Add"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "上一个"
+msgstr "Previous"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "下一个"
+msgstr "Next"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "删除歌单"
+msgstr "Delete Playlist"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "暂无"
+msgstr "None yet"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+#, csharp-format
+msgid "历史游玩 {0} 次  ·  最高分 {1}"
+msgstr "Plays: {0}  ·  High score: {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "正在分析谱面…"
+msgstr "Analyzing chart…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "暂无可分析的谱面时长与密度"
+msgstr "Chart length and note density unavailable."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+#, csharp-format
+msgid "谱面时长 {0}  ·  平均 {1} NPS  ·  最密 8 秒 {2} 个判定点"
+msgstr "Chart length: {0}  ·  Average: {1} NPS  ·  Peak 8 seconds: {2} judgment points"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "谱面分析失败"
+msgstr "Couldn't analyze the chart."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "请输入有效且不重复的歌单名称"
+msgstr "Enter a valid playlist name that isn't already in use."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "确认删除"
+msgstr "Confirm Delete"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "再次点击将删除整个歌单，保留曲包和成绩"
+msgstr "Tap again to delete the entire playlist. You'll keep your packages and scores."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "已保存，可在「分组 → 收藏与歌单」中浏览"
+msgstr "Saved. Browse under \"Group → Favorites & Playlists\""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "在曲库的「分组 → 收藏与歌单」中浏览"
+msgstr "In the Library, go to \"Group → Favorites & Playlists\""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "取消收藏"
+msgstr "Unfavorite"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "取消置顶"
+msgstr "Unpin"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "置顶"
+msgstr "Pin"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "暂无自定义歌单"
+msgstr "No custom playlists yet"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+#, csharp-format
+msgid "移出 · {0}"
+msgstr "Remove · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+#, csharp-format
+msgid "加入 · {0}"
+msgstr "Add · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+#, csharp-format
+msgid "{0}（第 {1} 局）"
+msgstr "{0} (Play {1})"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "还没有手动完成记录"
+msgstr "No Completed Manual Plays"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+#, csharp-format
+msgid "最高分 {0}  ·  最近 {1} 局，由旧到新"
+msgstr "High Score: {0}  ·  Last {1}, Oldest to Newest"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+#, csharp-format
+msgid "首次 FC  {0}    ·    首次 AP  {1}"
+msgstr "First FC  {0}    ·    First AP  {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+#, csharp-format
+msgid ""
+"第 {0} 局\n"
+"{1}\n"
+"P {2}%\n"
+"断 {3}"
+msgstr ""
+"Play {0}\n"
+"{1}\n"
+"P {2}%\n"
+"CB {3}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "无法读取成绩记录"
+msgstr "Couldn't load score history."
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 msgid "封面占位"
 msgstr "No Cover"
@@ -3672,7 +6777,7 @@ msgstr "Preview"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 msgid "最佳成绩  ·  统计与歌单"
-msgstr ""
+msgstr "Best Score  ·  Stats & Playlists"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 msgid "模式"
@@ -3702,7 +6807,7 @@ msgstr "Last played {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 msgid "从当前列表随机抽取，全部抽完后再开始下一轮。"
-msgstr ""
+msgstr "Picks a random chart from this list. A new round starts once every chart has been picked."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 msgid "曲包不完整"
@@ -3719,7 +6824,7 @@ msgstr "Finish the song without failing or quitting to see your best score, judg
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 msgid "点此查看谱面统计与歌单。完成演奏后，这里会显示最佳成绩。"
-msgstr ""
+msgstr "Tap here for chart stats and playlists. Your best score appears here after you finish a song."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 #, csharp-format
@@ -3803,7 +6908,7 @@ msgstr "Ranked Status"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
 msgid "收藏与歌单"
-msgstr ""
+msgstr "Favorites & Playlists"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "不分组"
@@ -3837,6 +6942,10 @@ msgstr "Unplayed"
 msgid "待确认"
 msgstr "Pending"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "我的收藏"
+msgstr "My Favorites"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "随机"
 msgstr "Random"
@@ -3868,16 +6977,8 @@ msgid "当前模式的成绩按 Unranked 记录"
 msgstr "Scores in this mode count as Unranked."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
-msgid "练习"
-msgstr "Practice"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "无变速"
 msgstr "Fixed Scroll"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
-msgid "完美"
-msgstr "Perfect"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "死亡"
@@ -3916,6 +7017,10 @@ msgstr "Turn off \"{0}\" and \"{1}\" to use this mode."
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "全曲练习"
 msgstr "Full Song Practice"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+msgid "练难段"
+msgstr "Hard Parts"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "游玩模式"
@@ -4327,14 +7432,6 @@ msgid "舞台大小"
 msgstr "Stage Size"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
-msgid "左右位置"
-msgstr "X Position"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
-msgid "上下位置"
-msgstr "Y Position"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "延迟校准"
 msgstr "Calibration"
 
@@ -4365,6 +7462,45 @@ msgstr "Chord Matching"
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "同拍键面优先"
 msgstr "Prefer Same-Beat Note Faces"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "设备方案"
+msgstr "Device Profiles"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "空槽 · 请保存当前设置"
+msgstr "Empty slot · Save your current settings here"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#, csharp-format
+msgid "音频 {0}  画面 {1}  判定 {2} ms"
+msgstr "Audio {0}  Visuals {1}  Judgment {2} ms"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "方案"
+msgstr "Profile"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "保存当前"
+msgstr "Save Current"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#, csharp-format
+msgid "4 秒内再次点击覆盖「{0}」"
+msgstr "Tap again within 4 seconds to overwrite \"{0}\""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "应用方案"
+msgstr "Apply Profile"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#, csharp-format
+msgid "已应用「{0}」"
+msgstr "Applied \"{0}\""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "已应用，写入磁盘失败"
+msgstr "Profile applied, but saving to disk failed."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "打歌背景"
@@ -4418,17 +7554,13 @@ msgstr "Lock Orientation During Play"
 msgid "服务器支持提示"
 msgstr "Server Support Hints"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
-msgid "伙伴"
-msgstr ""
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "打歌时显示伙伴"
-msgstr ""
+msgstr "Show Buddy During Play"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "伙伴详细设置"
-msgstr ""
+msgstr "Buddy Settings"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "跟随系统"
@@ -4479,12 +7611,16 @@ msgid "响度平均"
 msgstr "Normalize Loudness"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+msgid "播放伙伴语音"
+msgstr "Play Buddy Voices"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "诊断"
 msgstr "Diagnostics"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "性能面板"
-msgstr ""
+msgstr "Performance Panel"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "帧耗时日志"
@@ -4611,20 +7747,12 @@ msgid "已确认：{0}"
 msgstr "Confirmed: {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
-msgid "导入"
-msgstr "Import"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "导入 ZIP / OSKP"
 msgstr "Import ZIP / OSKP"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
 msgid "导入文件夹"
 msgstr "Import Folder"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryView.cs
-msgid "玩法与找谱"
-msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs
 msgid "从头再打一次"
@@ -4691,10 +7819,6 @@ msgstr "Lines to Keep"
 #: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
 msgid "导出系统日志"
 msgstr "Export System Logs"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
-msgid "导出"
-msgstr "Export"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
 msgid "游玩测试日志"
@@ -4871,10 +7995,6 @@ msgstr "Hit, hold, and lane feedback and animations"
 msgid "完整"
 msgstr "Full"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
-msgid "轻量"
-msgstr "Lite"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "音效"
 msgstr "Sounds"
@@ -5037,7 +8157,7 @@ msgstr "Tick"
 msgid "CRITICAL 连接点"
 msgstr "CRITICAL Tick"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
 msgid "划键"
 msgstr "Flick Note"
 
@@ -5067,27 +8187,27 @@ msgstr "Countdown & Results"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "连击语音"
-msgstr ""
+msgstr "Combo Voice"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "备用连击语音"
-msgstr ""
+msgstr "Alt Combo Voice"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "见面语音"
-msgstr ""
+msgstr "Greeting Voice"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "训练语音"
-msgstr ""
+msgstr "Training Voice"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "纪念语音"
-msgstr ""
+msgstr "Memory Voice"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "断连语音"
-msgstr ""
+msgstr "Combo Break Voice"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "CRITICAL 宽音头"
@@ -5097,7 +8217,7 @@ msgstr "CRITICAL Wide Head"
 msgid "长条头"
 msgstr "Hold Note Head"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
 msgid "点按"
 msgstr "Tap"
 
@@ -5141,11 +8261,11 @@ msgstr "Hold Note Body"
 msgid "引导线"
 msgstr "Guide Line"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
 msgid "摩擦"
 msgstr "Trace"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
 msgid "长条"
 msgstr "Hold Note"
 
@@ -5446,6 +8566,22 @@ msgid "全屏演出"
 msgstr "Full-Screen FX"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "问候姿态"
+msgstr "Greeting Pose"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "陪伴角色"
+msgstr "Buddy"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "指导姿态"
+msgstr "Coach Pose"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "纪念姿态"
+msgstr "Memory Pose"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "分数数字"
 msgstr "Score Digits"
 
@@ -5480,7 +8616,7 @@ msgstr "Mix & Match · {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 msgid "未启用 HUD 资源组"
-msgstr ""
+msgstr "No HUD resource sets enabled"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 #, csharp-format
@@ -5513,7 +8649,7 @@ msgstr "Enabled"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 msgid "未启用 HUD 资源组。"
-msgstr ""
+msgstr "No HUD resource sets enabled."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 #, csharp-format
@@ -5542,6 +8678,42 @@ msgstr "All installed Resource Sets for {0} are enabled."
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 msgid "说明"
 msgstr "Notes"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "单独指定"
+msgstr "Manual"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "跟随 HUD"
+msgstr "Follow HUD"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "收起"
+msgstr "Close"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "更换"
+msgstr "Change"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "按已启用的 HUD 顺序选择角色"
+msgstr "Choose a character in the order of enabled HUDs."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "关闭陪伴角色和语音"
+msgstr "Hide your buddy and mute their voice."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "已选择"
+msgstr "Selected"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "选用"
+msgstr "Select"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
+msgid "已保存陪伴角色，下一次开局生效"
+msgstr "Buddy saved. Changes take effect next time you play."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 #, csharp-format
@@ -5773,6 +8945,20 @@ msgstr "This Bundle has one Resource Set per category. All are selected, so no s
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 #, csharp-format
+msgid "版本 {0} ({1}) → {2}"
+msgstr "Version {0} ({1}) → {2}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
+msgid "资源组 +{0} / −{1} · 多阶段待机 {2} · 保留两版"
+msgstr "Resource sets +{0} / −{1} · Multi-stage idle: {2} · Keep both versions"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "已配置"
+msgstr "Configured"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+#, csharp-format
 msgid "{0} 个图层，整组替换"
 msgid_plural "{0} 个图层，整组替换"
 msgstr[0] "{0} layer, replaces the entire set"
@@ -5802,23 +8988,19 @@ msgstr "Mix & Match #{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "保留配置"
-msgstr ""
+msgstr "Keep Settings"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "确认切换"
-msgstr ""
+msgstr "Confirm Switch"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "切换"
-msgstr ""
+msgstr "Switch"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "迁移此版本的混搭和预设引用，保留原包"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
-msgid "试听"
-msgstr "Preview"
+msgstr "Switch Mix & Match and preset references to the new version. Keep the original pack."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "预览"
@@ -5826,11 +9008,7 @@ msgstr "Preview"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "已保留两个版本，配置未变"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
-msgid "选用"
-msgstr "Select"
+msgstr "Kept both versions and your current settings."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "用作混搭起点"
@@ -6011,10 +9189,6 @@ msgstr[1] "{0} bundles"
 msgid "其他资源包"
 msgstr "Other Resource Packs"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
-msgid "使用中"
-msgstr "In Use"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "九类都由资源包提供"
 msgstr "Covers all 9 categories"
@@ -6087,6 +9261,14 @@ msgstr "Built-In · {0}"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "未选用资源包"
 msgstr "No resource pack selected"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "陪伴角色 · 不显示"
+msgstr "Companion · Hidden"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "陪伴角色 · 已单独指定"
+msgstr "Companion · Set Separately"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
 msgid "来自此资源包"
@@ -6279,7 +9461,7 @@ msgstr "Uninstalling deletes this revision's files. You can import it again late
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
 msgid "导入资源包或角色合集"
-msgstr ""
+msgstr "Import Resource Pack or Character Collection"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
 msgid "校验资源包的清单、文件与大小后安装"
@@ -6335,6 +9517,11 @@ msgstr "Uninstalled {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
 #, csharp-format
+msgid "已切换到 {0}，原版本仍保留"
+msgstr "Switched to {0}. The original version is still installed."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+#, csharp-format
 msgid "已重置资源包索引，原文件保存在 {0}"
 msgstr "Resource pack index reset. Original files saved in {0}"
 
@@ -6354,7 +9541,7 @@ msgstr "Verifying and installing…"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
 #, csharp-format
 msgid "角色合集 · 新装 {0} 个，已安装 {1} 个，当前配置保留"
-msgstr ""
+msgstr "Character collection · {0} new, {1} already installed. Kept your settings."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
 #, csharp-format
@@ -6362,10 +9549,9 @@ msgid "已安装相同的资源包「{0}」"
 msgstr "An identical copy of resource pack \"{0}\" is already installed."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
-#, fuzzy, csharp-format
-#| msgid "已安装资源包「{0}」的新修订，当前选择仍使用原修订"
+#, csharp-format
 msgid "已安装资源包「{0}」的新修订，详情页可切换版本"
-msgstr "Installed a new revision of resource pack \"{0}\". Your current selections still use the original revision."
+msgstr "Installed a new revision of resource pack \"{0}\". Switch versions on the details page."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
 #, csharp-format
@@ -6632,6 +9818,14 @@ msgstr "Restore the avatar and nickname \"{0}\" from the backup"
 #, csharp-format
 msgid "保留本机的头像与昵称「{0}」"
 msgstr "Keep this device's avatar and nickname \"{0}\""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
+msgid " · 合并训练数据"
+msgstr " · Merge training data"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
+msgid " · 合并伙伴档案"
+msgstr " · Merge companion profiles"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 #, csharp-format
@@ -6963,10 +10157,6 @@ msgid "合并备份后可解锁"
 msgstr "Ready to Unlock After Merge"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
-msgid "资源备份"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileView.cs
 msgid "全部历史"
 msgstr "All History"
 
@@ -7100,6 +10290,77 @@ msgstr[1] "{1} pts to go"
 msgid "星尘"
 msgstr "STARDUST"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "缓一缓吧"
+msgstr "Take a Break"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+#, csharp-format
+msgid "这首连续 {0} 次没通过了。休息一下，再从难点前几秒开始吧。"
+msgid_plural "这首连续 {0} 次没通过了。休息一下，再从难点前几秒开始吧。"
+msgstr[0] "That’s {0} attempt without a clear on this song. Take a break, then start a few seconds before the tricky part."
+msgstr[1] "That’s {0} attempts in a row without a clear on this song. Take a break, then start a few seconds before the tricky part."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "先把断连的片段放慢，找到节奏后再回到原速。"
+msgstr "Slow down the segment with the combo break. Once you find the rhythm, try it at full speed."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "全 Perfect！"
+msgstr "ALL PERFECT!"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "每一个判定都拿到了 Perfect！今天这一局值得纪念。"
+msgstr "Every judgment was PERFECT! Today’s run is one to remember."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "全连 · 积分新高"
+msgstr "FULL COMBO · Ranking Points Record"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "全连达成"
+msgstr "FULL COMBO!"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "从头到尾没有断连！看看偏移统计，下一步试试冲 AP。"
+msgstr "No combo breaks! Check your timing offsets, then aim for AP."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "单谱积分新高"
+msgstr "Chart Ranking Points Record"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "这首的最高积分又提升了，保持这个节奏！"
+msgstr "You set a new Ranking Points record for this song. Keep it up!"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "就差一点"
+msgstr "So Close"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+#, csharp-format
+msgid "只有 {0} 个断连判定了，去错题本复习一下吧。"
+msgid_plural "只有 {0} 个断连判定了，去错题本复习一下吧。"
+msgstr[0] "Just {0} combo break! Open the \"Mistake Log\" to review it."
+msgstr[1] "Just {0} combo breaks! Open the \"Mistake Log\" to review them."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "演奏完成"
+msgstr "Song Complete"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "辛苦了！看看今天的训练报告，或者挑首喜欢的歌放松一下。"
+msgstr "Nice work! Check today’s training report or relax with a favorite song."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+#, csharp-format
+msgid "伙伴 · {0}"
+msgstr "Companion · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
+msgid "收起 · 查看封面"
+msgstr "Hide · View Cover"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "新纪录"
 msgstr "New Record"
@@ -7215,6 +10476,119 @@ msgstr "#{0} → #{1}"
 msgid "第 {0} 名"
 msgstr "#{0}"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+msgid "每 8 秒得分对比"
+msgstr "8-Second Score Comparison"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#, csharp-format
+msgid "{0}  ·  1.0× 练习  ·  此段无判定"
+msgstr "{0}  ·  1.0× Practice  ·  No judgments in this segment"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#, csharp-format
+msgid "{0}  ·  1.0× 练习  ·  MISS {1}  ·  准确率 {2}"
+msgstr "{0}  ·  1.0× Practice  ·  MISS {1}  ·  Accuracy {2}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#, csharp-format
+msgid "失分最多  {0}  ·  {1}"
+msgstr "Most Points Lost  {0}  ·  {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+msgid "分差按区间内的新增得分计算"
+msgstr "The gap is based on points earned in each interval."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+msgid "  ·  领先易手"
+msgstr "  ·  Lead Swaps"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+msgid "  ·  反超"
+msgstr "  ·  Took Lead"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+msgid "  ·  被反超"
+msgstr "  ·  Lost Lead"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#, csharp-format
+msgid "你 +{0}    幽灵 +{1}"
+msgstr "You +{0}    Ghost +{1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+msgid "掉分时间轴"
+msgstr "Point Loss Timeline"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+msgid "开始复练"
+msgstr "Start Drills"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+msgid "这一局没有掉分区间"
+msgstr "You lost no points this run."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+msgid "找同手法"
+msgstr "Find Similar"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+msgid "复练完成"
+msgstr "Drills Done"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+#, csharp-format
+msgid "练第 {0}/{1} 段"
+msgstr "Drill {0}/{1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+#, csharp-format
+msgid "复练 {0} 个难段"
+msgid_plural "复练 {0} 个难段"
+msgstr[0] "Drill {0} Tough Spot"
+msgstr[1] "Drill {0} Tough Spots"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+#, csharp-format
+msgid "MISS {0} → {1}    准确率 {2} → {3}"
+msgstr "MISS {0} → {1}    Accuracy {2} → {3}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+#, csharp-format
+msgid "MISS {0}    GREAT {1}    GOOD/BAD {2}"
+msgstr "MISS {0}    GREAT {1}    GOOD/BAD {2}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+msgid "每个难段依次练习 0.8×、0.9×、1.0×。"
+msgstr "Practice each tough spot at 0.8×, then 0.9×, then 1.0×."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+#, csharp-format
+msgid ""
+"跨曲练习 · {0} · 1.0×\n"
+"MISS {1}    GREAT {2}    判定数 {3}"
+msgstr ""
+"Cross-Song Practice · {0} · 1.0×\n"
+"MISS {1}    GREAT {2}    Judgments {3}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+#, csharp-format
+msgid ""
+"{0} · 1.0× 练习完成\n"
+"判定数 {1} → {2}，本次无法直接比较。"
+msgstr ""
+"{0} · 1.0× Practice Complete\n"
+"Judgments {1} → {2}. Different counts prevent a direct comparison."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultMistakeView.cs
+#, csharp-format
+msgid ""
+"{0} · 原局 → 1.0×\n"
+"MISS {1} → {2}    GREAT {3} → {4}    早 {5} → {6}    晚 {7} → {8}"
+msgstr ""
+"{0} · Original Run → 1.0×\n"
+"MISS {1} → {2}    GREAT {3} → {4}    FAST {5} → {6}    LATE {7} → {8}"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
 msgid "轻触屏幕跳过动画"
 msgstr "Tap to skip the animation"
@@ -7278,11 +10652,11 @@ msgstr "Timing"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Pager.cs
 msgid "失误热图"
-msgstr ""
+msgstr "Error Heatmap"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Pager.cs
 msgid "幽灵战报"
-msgstr ""
+msgstr "Ghost Report"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultTimingView.cs
 msgid "偏早"
@@ -7610,10 +10984,6 @@ msgstr "Filter"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
 msgid "搜索谱面"
 msgstr "Search charts"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
-msgid "首页"
-msgstr "Home"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
 msgid "搜索结果"
@@ -8004,10 +11374,6 @@ msgstr "This server provides these options and receives your choices with every 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
 msgid "条件由服务器提供"
 msgstr "Filters are provided by the server."
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
-msgid "重置"
-msgstr "Reset"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "搜索"
@@ -8569,6 +11935,71 @@ msgid_plural "平均 {1} ms · ±{2} · {0} 次"
 msgstr[0] "Avg {1} ms · ±{2} · {0} tap"
 msgstr[1] "Avg {1} ms · ±{2} · {0} taps"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+msgid "尾段"
+msgstr "Ending"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+msgid "速度"
+msgstr "Speed"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "多指"
+msgstr "Multi-Finger"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+msgid "耐力"
+msgstr "Stamina"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+msgid "位移"
+msgstr "Shifts"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+msgid "重复落点"
+msgstr "Repeat Hits"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+#, csharp-format
+msgid "{0}  {1}"
+msgstr "{0}  {1}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+msgid "数据积累中"
+msgstr "Gathering data…"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+msgid "已统计项目均为全 Perfect"
+msgstr "ALL PERFECT in every rated skill"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+#, csharp-format
+msgid "建议复习 · {0}"
+msgstr "Review · {0}"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+msgid "每个等级单独算 Perfect 率，再对等级取平均。单级至少 5 个样本。"
+msgstr "PERFECT rates are calculated for each level, then averaged across levels. Each level needs at least 5 samples."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+msgid "按最近 30 局实际判定统计，尾段覆盖最后四分之一时间。"
+msgstr "Based on actual judgments from your last 30 runs. \"Ending\" covers the final quarter of each song."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/TrainingRadar.cs
+#, csharp-format
+msgid ""
+"{0}\n"
+"\n"
+"{1}标有「—」的项目表示样本不足。\n"
+"\n"
+"回到错题本，优先练反复入选的片段。"
+msgstr ""
+"{0}\n"
+"\n"
+"{1} Skills marked \"—\" need more samples.\n"
+"\n"
+"Go back to the \"Mistake Log\" and start with segments that keep coming up."
+
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/ChartFileReader.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/RuntimeChartLoader.cs
 #, csharp-format
 msgid "不支持的谱面格式：{0}"
@@ -8894,6 +12325,31 @@ msgstr "The file contents don't match the installed revision."
 msgid "需要 WAV 或 PNG：{0}"
 msgstr "WAV or PNG required: {0}"
 
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "存在未声明的 Cubism 文件：{0}"
+msgstr "Undeclared Cubism files: {0}"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "无效的 Cubism 模型清单：{0}"
+msgstr "Invalid Cubism model manifest: {0}"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "Cubism 模型缺少文件引用或贴图：{0}"
+msgstr "Cubism model is missing file references or textures: {0}"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "无效的 Cubism 文件引用：{0}"
+msgstr "Invalid Cubism file reference: {0}"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackArchive.cs
+#, csharp-format
+msgid "找不到已声明的 Cubism 文件：{0}"
+msgstr "Declared Cubism file not found: {0}"
+
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
 msgid "预设选择无效。"
 msgstr "The selected preset is invalid."
@@ -8942,10 +12398,6 @@ msgid "资源包类别无效：{0}"
 msgstr "Invalid resource pack category: {0}"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
-msgid "语音库配置无效"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
 #, csharp-format
 msgid "{0} 槽位索引无效：{1}"
 msgstr "Invalid {0} slot index: {1}"
@@ -8958,6 +12410,57 @@ msgstr "Invalid resource pack slot index: {0}"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
 msgid "资源包模式无效。"
 msgstr "The resource pack mode is invalid."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "角色合集超过 256 MiB。"
+msgstr "The character collection exceeds 256 MiB."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "角色合集最多包含 8 个资源包，总计不超过 256 MiB。"
+msgstr "A character collection can include up to 8 resource packs with a combined size of 256 MiB or less."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "请选择资源包或角色合集 ZIP。"
+msgstr "Choose a resource pack or character collection ZIP file."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "角色合集安装空间不足。"
+msgstr "Not enough space to install the character collection."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "分包长度异常。"
+msgstr "A pack in the collection is larger than expected."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "角色合集中第 {0} 个分包校验失败。"
+msgstr "Pack {0} in the character collection failed verification."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "合集内资源包 ID 重复。"
+msgstr "The collection contains duplicate resource pack IDs."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "请重新选择资源包版本。"
+msgstr "Select the resource pack version again."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "原版本没有可切换的配置。"
+msgstr "No settings use the original version."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "目标版本缺少当前使用的资源 {0}"
+msgstr "The selected version is missing a resource you’re using: {0}"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "目标版本没有整合包预设。"
+msgstr "The selected version has no bundle preset."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+#, csharp-format
+msgid "目标预设缺少资源组 {0}"
+msgstr "The selected preset is missing resource set {0}"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
 #, csharp-format
@@ -8977,6 +12480,10 @@ msgstr "Resource set {0} isn't an option for {1} in this bundle."
 #, csharp-format
 msgid "找不到资源组 {0}"
 msgstr "Can't find resource set {0}"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "请先在资源包页启用自定义伙伴"
+msgstr "Enable a custom companion in \"Resource Packs\" first"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
 #, csharp-format
@@ -9414,10 +12921,6 @@ msgid "准确度分数"
 msgstr "Accuracy Score"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "连击"
-msgstr "Combo"
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "准确度"
 msgstr "Accuracy"
 
@@ -9610,10 +13113,6 @@ msgid "否"
 msgstr "No"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "无"
-msgstr "None"
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "任意"
 msgstr "Any"
 
@@ -9648,10 +13147,6 @@ msgstr "Newest"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "最早"
 msgstr "Oldest"
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "推荐"
-msgstr "Recommended"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "人气"
@@ -9866,10 +13361,6 @@ msgid "露骨内容"
 msgstr "Explicit"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "多指"
-msgstr "Multi-Finger"
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "全手"
 msgstr "Full Hand"
 
@@ -10014,10 +13505,6 @@ msgid "已点踩"
 msgstr "Disliked"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "收藏"
-msgstr "Bookmark"
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已收藏"
 msgstr "Bookmarked"
 
@@ -10040,10 +13527,6 @@ msgstr "Lock"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已锁定"
 msgstr "Locked"
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "置顶"
-msgstr "Pin"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已置顶"

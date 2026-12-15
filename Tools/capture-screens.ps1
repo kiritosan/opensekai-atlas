@@ -161,6 +161,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if (-not $ProjectPath) { $ProjectPath = Split-Path -Parent $PSScriptRoot }
+if (-not $PSBoundParameters.ContainsKey('UnityExe')) {
+    if ($IsMacOS) { $UnityExe = '/Applications/Unity/Hub/Editor/6000.7.0f1/Unity.app/Contents/MacOS/Unity' }
+    elseif ($IsLinux) { $UnityExe = Join-Path $HOME 'Unity/Hub/Editor/6000.7.0f1/Editor/Unity' }
+}
 
 # "-Live 45,92.5" arrives as one string under `powershell -File`; accept both forms.
 function Split-Values([string[]]$values) {
@@ -353,7 +357,7 @@ if (Get-Command unity -ErrorAction SilentlyContinue) {
     $statusJson = Invoke-UnityCli @('status', '--project-path', $ProjectPath, '--format', 'json')
     try { $editorOpen = @((ConvertFrom-Json $statusJson).data.items | Where-Object { $_.state -eq 'ready' }).Count -gt 0 } catch { }
 }
-if (-not $editorOpen) {
+if (-not $editorOpen -and $IsWindows) {
     $running = Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" |
         Where-Object { $_.CommandLine -match [regex]::Escape($ProjectPath) -and $_.CommandLine -notmatch 'AssetImportWorker' }
     if ($running) { throw 'Unity has this project open but the Unity CLI cannot reach it (unity status). Close it, or wait until it is ready.' }
@@ -420,7 +424,7 @@ if (-not $state -or $state.status -ne 'done') {
     # find the project open and the output folder still being written (X-H1).
     if (-not $finished -and $process -and -not $process.HasExited) {
         Write-Host "[shots] stopping the Unity this run started (pid $($process.Id))"
-        & taskkill /PID $process.Id /T /F 2>&1 | Out-Null
+        if ($IsWindows) { & taskkill /PID $process.Id /T /F 2>&1 | Out-Null } else { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
     }
     # This run's own files (a -Request file was copied in, the caller keeps theirs). An open editor that
     # timed out may still be working from the request and will write its status, so those two stay then.
