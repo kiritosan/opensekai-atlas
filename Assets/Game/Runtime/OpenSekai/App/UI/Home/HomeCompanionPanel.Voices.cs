@@ -9,6 +9,7 @@ using OpenSekai.Infrastructure.Packages;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -76,12 +77,12 @@ namespace OpenSekai.App.UI
             string scene = Scene(clip.Name, tag);
             if (scene != null) return scene switch
             {
-                Sekai.Live.CrewSpeech.START => "开曲",
-                Sekai.Live.CrewSpeech.COMBO => "连击",
-                Sekai.Live.CrewSpeech.BREAK => "断连",
-                _ => "低生命"
+                Sekai.Live.CrewSpeech.START => L.T("开曲"),
+                Sekai.Live.CrewSpeech.COMBO => L.T("连击"),
+                Sekai.Live.CrewSpeech.BREAK => L.T("断连"),
+                _ => L.T("低生命")
             };
-            return tag == null ? "" : tag[0] == '+' ? "自动" : tag.Substring(1);
+            return tag == null ? "" : tag[0] == '+' ? L.T("自动") : tag.Substring(1);
         }
 
         internal static bool Eligible(int index, string name, string tag)
@@ -109,10 +110,10 @@ namespace OpenSekai.App.UI
         internal CompanionVoiceMode ActiveMode => Mode ?? (Bank == null ? CompanionVoiceMode.Bundled : CompanionVoiceMode.Fixed);
         internal string ModeName => ActiveMode switch
         {
-            CompanionVoiceMode.Smart => "智能匹配",
-            CompanionVoiceMode.Outfit => "按服装记忆",
-            CompanionVoiceMode.Fixed => "固定语音库",
-            _ => "随包默认"
+            CompanionVoiceMode.Smart => L.T("智能匹配"),
+            CompanionVoiceMode.Outfit => L.T("按服装记忆"),
+            CompanionVoiceMode.Fixed => L.T("固定语音库"),
+            _ => L.T("随包默认")
         };
 
         internal static string OutfitKey(string source, CompanionScript script)
@@ -299,7 +300,7 @@ namespace OpenSekai.App.UI
                 modal.Dispose();
                 UnityEngine.Object.Destroy(root.gameObject);
             }
-            modal = new LibraryModal(root, new Vector2(1080, 650), "语音库 · " + EventName(_index), Close, withSubtitle: true);
+            modal = new LibraryModal(root, new Vector2(1080, 650), L.T("语音库 · {0}", EventName(_index)), Close, withSubtitle: true);
             modal.Subtitle.richText = false;
             _closeVoices = Close;
             _queue = new CompanionQueue();
@@ -312,10 +313,10 @@ namespace OpenSekai.App.UI
                 Save();
                 Close();
             }
-            PanelButton(modal, "恢复随包语音", 804, 0, 190, Reset);
+            PanelButton(modal, L.T("恢复随包语音"), 804, 0, 190, Reset);
             if (banks.Length == 0)
             {
-                modal.Subtitle.text = "请从资源包页面安装独立语音包";
+                modal.Subtitle.text = L.T("请从资源包页面安装独立语音包");
                 modal.Open();
                 return;
             }
@@ -324,7 +325,7 @@ namespace OpenSekai.App.UI
             bool favorites = false;
             CompanionVoice current = null;
             CompanionVoice[] filtered = Array.Empty<CompanionVoice>();
-            var caption = LibraryWidgets.TextField("Caption", modal.Body, 46, "字幕（可选，最多 80 字）");
+            var caption = LibraryWidgets.TextField("Caption", modal.Body, 46, L.T("字幕（可选，最多 80 字）"));
             caption.richText = false;
             caption.characterLimit = 80;
             LibraryWidgets.TopStrip(caption.GetComponent<RectTransform>(), 0, 202, 338, 46);
@@ -335,8 +336,12 @@ namespace OpenSekai.App.UI
                 int pages = Math.Max(1, (filtered.Length + 7) / 8);
                 page = Math.Clamp(page, 0, pages - 1);
                 state.TryFindGroup(active.Key, out var pack, out _);
-                string recommendation = scores.ContainsKey(active.Key) ? "推荐 · " : "";
-                modal.Subtitle.text = $"{bank + 1}/{banks.Length}  {recommendation}{pack?.PackId} v{pack?.Version}  {prefs.ModeName} {(active.Key == Effective() ? "使用中" : "")}  ·  {page + 1}/{pages} 页";
+                string recommendation = scores.ContainsKey(active.Key) ? L.T("推荐") : null;
+                string inUse = active.Key == Effective() ? L.T("使用中") : null;
+                string packInfo = L.T("{0}/{1}  {2} v{3}  {4}", bank + 1, banks.Length, pack?.PackId, pack?.Version, prefs.ModeName);
+                if (recommendation != null) packInfo = L.T("{0} · {1}", recommendation, packInfo);
+                if (inUse != null) packInfo = L.T("{0} · {1}", packInfo, inUse);
+                modal.Subtitle.text = L.T("{0}  ·  {1}/{2} 页", packInfo, page + 1, pages);
                 for (int i = 0; i < rows.Length; i++)
                 {
                     int n = 8 * page + i;
@@ -348,9 +353,10 @@ namespace OpenSekai.App.UI
                 }
                 var tune = current == null ? null : prefs.Get(current.Clip);
                 caption.SetTextWithoutNotify(tune?.Caption ?? CompanionVoices.Subtitle(current) ?? "");
-                summary.text = current == null ? "点选语音试听" :
-                    $"{current.Name} · {CompanionVoices.Status(current)}   音量 {tune.Volume}%   概率 {tune.Chance}%  " +
-                    (prefs.Bindings(active.Key)?.TryGetValue(_index, out var id) == true && id == current.Clip ? "已绑定" : "");
+                bool bound = prefs.Bindings(active.Key)?.TryGetValue(_index, out var id) == true && id == current?.Clip;
+                summary.text = current == null ? L.T("点选语音试听") : bound
+                    ? L.T("{0} · {1}   音量 {2}%   概率 {3}%   {4}", current.Name, CompanionVoices.Status(current), tune.Volume, tune.Chance, L.T("已绑定"))
+                    : L.T("{0} · {1}   音量 {2}%   概率 {3}%", current.Name, CompanionVoices.Status(current), tune.Volume, tune.Chance);
             }
             void Filter()
             {
@@ -368,7 +374,7 @@ namespace OpenSekai.App.UI
             {
                 if (current == null) return;
                 if (prefs.Settings.Count >= 512 && !prefs.Settings.ContainsKey(current.Clip))
-                { summary.text = "单角色最多自定义 512 条"; return; }
+                { summary.text = L.T("单角色最多自定义 512 条"); return; }
                 var item = prefs.Get(current.Clip);
                 change(item);
                 prefs.Settings[current.Clip] = item;
@@ -384,29 +390,29 @@ namespace OpenSekai.App.UI
                 Save();
                 Refresh();
             }
-            PanelButton(modal, "上个包", 0, 0, 140, () => Choose(-1));
-            PanelButton(modal, "下个包", 150, 0, 140, () => Choose(1));
-            PanelButton(modal, "收藏 / 全部", 300, 0, 150, () => { favorites = !favorites; Filter(); });
-            PanelButton(modal, "上一页", 460, 0, 150, () => { page--; Refresh(); });
-            PanelButton(modal, "下一页", 620, 0, 160, () => { page++; Refresh(); });
+            PanelButton(modal, L.T("上个包"), 0, 0, 140, () => Choose(-1));
+            PanelButton(modal, L.T("下个包"), 150, 0, 140, () => Choose(1));
+            PanelButton(modal, L.T("收藏 / 全部"), 300, 0, 150, () => { favorites = !favorites; Filter(); });
+            PanelButton(modal, L.T("上一页"), 460, 0, 150, () => { page--; Refresh(); });
+            PanelButton(modal, L.T("下一页"), 620, 0, 160, () => { page++; Refresh(); });
             for (int i = 0; i < rows.Length; i++)
             {
                 int n = i;
-                rows[i] = PanelButton(modal, "试听", i % 2 * 504, 58 + i / 2 * 56, 490, () =>
+                rows[i] = PanelButton(modal, L.T("试听"), i % 2 * 504, 58 + i / 2 * 56, 490, () =>
                 {
                     current = filtered[page * 8 + n];
                     Refresh();
                     if (_stage?.TryVoice(banks[bank].Root, current, prefs.Get(current.Clip), Current.Pose) != true)
-                        summary.text = "请启用伙伴和伙伴语音，并检查音量";
+                        summary.text = L.T("请启用伙伴和伙伴语音，并检查音量");
                 });
             }
-            PanelButton(modal, "保存字幕", 804, 338, 190, () => Edit(x => x.Caption = caption.text.Trim()));
-            PanelButton(modal, "收藏 / 取消", 0, 396, 170, () => Edit(x => x.Favorite = !x.Favorite));
-            PanelButton(modal, "音量 +25%", 180, 396, 170, () => Edit(x => x.Volume = (x.Volume + 25) % 125));
-            PanelButton(modal, "概率 +25%", 360, 396, 170, () => Edit(x => x.Chance = (x.Chance + 25) % 125));
-            PanelButton(modal, "启用库", 540, 396, 116, () => Activate(false));
-            PanelButton(modal, "绑定当前事件", 666, 396, 164, () => Activate(true));
-            PanelButton(modal, "解除绑定", 840, 396, 154, () =>
+            PanelButton(modal, L.T("保存字幕"), 804, 338, 190, () => Edit(x => x.Caption = caption.text.Trim()));
+            PanelButton(modal, L.T("收藏 / 取消"), 0, 396, 170, () => Edit(x => x.Favorite = !x.Favorite));
+            PanelButton(modal, L.T("音量 +25%"), 180, 396, 170, () => Edit(x => x.Volume = (x.Volume + 25) % 125));
+            PanelButton(modal, L.T("概率 +25%"), 360, 396, 170, () => Edit(x => x.Chance = (x.Chance + 25) % 125));
+            PanelButton(modal, L.T("启用库"), 540, 396, 116, () => Activate(false));
+            PanelButton(modal, L.T("绑定当前事件"), 666, 396, 164, () => Activate(true));
+            PanelButton(modal, L.T("解除绑定"), 840, 396, 154, () =>
             {
                 prefs.Bindings(banks[bank].Key)?.Remove(_index);
                 Save();

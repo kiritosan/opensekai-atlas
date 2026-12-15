@@ -7,6 +7,7 @@ using OpenSekai.App.UI;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
 using OpenSekai.Shared.Storage;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.Library
 {
@@ -17,8 +18,8 @@ namespace OpenSekai.App.Library
         public DateTime First { get; set; }
         public DateTime Mastery { get; set; }
         public DateTime Perfect { get; set; }
-        internal string Title => Experience >= 100 ? "默契搭档" : Experience >= 50 ? "节奏同盟" :
-            Experience >= 10 ? "练习拍档" : "初次相遇";
+        internal string Title => Experience >= 100 ? L.T("默契搭档") : Experience >= 50 ? L.T("节奏同盟") :
+            Experience >= 10 ? L.T("练习拍档") : L.T("初次相遇");
         internal int Experience => Sessions + 3 * Masteries;
 
         internal void Record(DateTime day, bool mastery, bool perfect)
@@ -101,7 +102,7 @@ namespace OpenSekai.App.Library
     internal sealed class CompanionBook
     {
         internal const int LIMIT = 512 * 1024;
-        internal const string DEFAULT = "默认伙伴";
+        internal const string DEFAULT = "默认伙伴"; // l10n-ignore: persisted companion-profile key, not interface text
         public Dictionary<string, CompanionBond> Bonds { get; set; } = new();
         public string Birthday { get; set; }
         internal static bool ValidBirthday(string value) => string.IsNullOrEmpty(value) ||
@@ -111,11 +112,11 @@ namespace OpenSekai.App.Library
         internal string SpecialGreeting(CompanionBond bond, DateTime day)
         {
             if (day.ToString("MMdd", System.Globalization.CultureInfo.InvariantCulture) == Birthday)
-                return "生日快乐！今天的第一首歌，选你最喜欢的那首吧。";
+                return L.T("生日快乐！今天的第一首歌，选你最喜欢的那首吧。");
             if (bond.First != default && day.Year > bond.First.Year && bond.First.AddYears(day.Year - bond.First.Year) == day.Date)
-                return $"同行 {day.Year - bond.First.Year} 周年快乐！还记得第一次一起打歌吗？";
-            if (day.Month == 1 && day.Day == 1) return "新年快乐！一起为今年定个小目标吧。";
-            if (day.Month == 12 && day.Day == 31) return "今年辛苦啦！用喜欢的曲子为这一年收尾吧。";
+                return L.T("同行 {0} 周年快乐！还记得第一次一起打歌吗？", day.Year - bond.First.Year);
+            if (day.Month == 1 && day.Day == 1) return L.T("新年快乐！一起为今年定个小目标吧。");
+            if (day.Month == 12 && day.Day == 31) return L.T("今年辛苦啦！用喜欢的曲子为这一年收尾吧。");
             return null;
         }
 
@@ -126,13 +127,13 @@ namespace OpenSekai.App.Library
         {
             return hour switch
             {
-                < 0 => "欢迎回来！今天想练哪首曲子？",
-                < 5 => "夜深啦，放松一下手指，记得早点休息。",
-                < 11 => "早上好！先来一首熟悉的歌热热手吧。",
-                < 14 => "中午好！午休时间，想听哪首歌？",
-                < 18 => "下午好！今天想攻克哪个难点？",
-                < 22 => "晚上好！来一首喜欢的歌放松一下吧。",
-                _ => "这么晚还在练习呀，别忘了休息。"
+                < 0 => L.T("欢迎回来！今天想练哪首曲子？"),
+                < 5 => L.T("夜深啦，放松一下手指，记得早点休息。"),
+                < 11 => L.T("早上好！先来一首熟悉的歌热热手吧。"),
+                < 14 => L.T("中午好！午休时间，想听哪首歌？"),
+                < 18 => L.T("下午好！今天想攻克哪个难点？"),
+                < 22 => L.T("晚上好！来一首喜欢的歌放松一下吧。"),
+                _ => L.T("这么晚还在练习呀，别忘了休息。")
             };
         }
 
@@ -157,7 +158,7 @@ namespace OpenSekai.App.Library
             if (ProfileLinks.ContainsKey(key)) { ProfileLinks.Remove(key); return; }
             target = Profile(target);
             if (key == target || ProfileLinks.ContainsValue(key) || ProfileLinks.Count >= 256)
-                throw new InvalidOperationException("请选择不同的服装档案，已有其他服装引用的主档不能改绑");
+                throw new InvalidOperationException(L.T("请选择不同的服装档案，已有其他服装引用的主档不能改绑"));
             ProfileLinks[key] = target;
         }
 
@@ -216,7 +217,7 @@ namespace OpenSekai.App.Library
         internal string Encode()
         {
             string json = JsonConvert.SerializeObject(this);
-            if (ProfileBackupArchive.Utf8.GetByteCount(json) > LIMIT) throw new InvalidDataException("伙伴档案超出容量");
+            if (ProfileBackupArchive.Utf8.GetByteCount(json) > LIMIT) throw new InvalidDataException(L.T("伙伴档案超出容量"));
             return json;
         }
 
@@ -232,7 +233,7 @@ namespace OpenSekai.App.Library
                     (uint)x.Value.Sessions > 100000000 || (uint)x.Value.Masteries > 100000000) ||
                 book.Slots.Any(s => s != null && (s.Preferences?.Valid != true || s.Packs == null ||
                     !float.IsFinite(s.Volume) || !float.IsFinite(s.Scale) || !float.IsFinite(s.X) || !float.IsFinite(s.Y))))
-                throw new InvalidDataException("伙伴档案格式错误");
+                throw new InvalidDataException(L.T("伙伴档案格式错误"));
             return book;
         }
     }

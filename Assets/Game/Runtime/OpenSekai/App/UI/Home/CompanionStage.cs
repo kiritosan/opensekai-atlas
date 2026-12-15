@@ -13,6 +13,7 @@ using Sekai.Live;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -106,8 +107,8 @@ namespace OpenSekai.App.UI
             _view.Place(_camera, new Rect(0, 0, size, size));
             if (!_view.Visible) return false;
             RenderMode = _view.ShowingModel ? "Live2D" :
-                _idle?.Media?.CompanionAsset == null && _idle?.Media?.CompanionModel == null ? "仅有立绘" :
-                light ? "轻量立绘" : _idle.Media.CompanionModel != null ? "内置模型不可用 · 立绘" : "外置模型不可用 · 立绘";
+                _idle?.Media?.CompanionAsset == null && _idle?.Media?.CompanionModel == null ? L.T("仅有立绘") :
+                light ? L.T("轻量立绘") : _idle.Media.CompanionModel != null ? L.T("内置模型不可用 · 立绘") : L.T("外置模型不可用 · 立绘");
             var style = _idle?.Media?.Script;
             if (style?.Backdrop != null && UnityEngine.ColorUtility.TryParseHtmlString(style.Backdrop, out var tint))
                 _camera.backgroundColor = tint;
@@ -216,12 +217,12 @@ namespace OpenSekai.App.UI
         {
             if (!MaterialAudioPreparation.IsCrew(_idle?.Source)) return null;
             string key = settings.Resolve(_outfitKey, _matchedBank);
-            if (_banks == null || key == null) return "未选择独立语音库";
+            if (_banks == null || key == null) return L.T("未选择独立语音库");
             var bank = Array.Find(_banks, b => b.Key == key);
             var clip = settings.PickLive(bank.Clips, cue, _random);
-            if (clip == null) return "无匹配语音或本次未触发";
+            if (clip == null) return L.T("无匹配语音或本次未触发");
             var tune = settings.Get(clip.Clip);
-            if (!TryVoice(bank.Root, clip, tune, LiveCompanionPose.Idle)) return "语音未启用";
+            if (!TryVoice(bank.Root, clip, tune, LiveCompanionPose.Idle)) return L.T("语音未启用");
             return tune.Caption ?? CompanionVoices.Subtitle(clip);
         }
 
