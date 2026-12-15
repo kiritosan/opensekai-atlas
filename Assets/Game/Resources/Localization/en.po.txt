@@ -287,11 +287,11 @@ msgstr "Loop sample frames for {0} are out of range"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "语音库需要 1 到 255 条语音"
-msgstr "The voice library must contain 1 to 255 voice lines"
+msgstr "The voice bank must contain 1 to 255 voice lines"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
 msgid "语音库配置无效"
-msgstr "Invalid voice library configuration"
+msgstr "Invalid voice bank configuration"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "语音索引无效或 WAV 校验失败"
@@ -1413,7 +1413,7 @@ msgstr "Companion voice line {0} · {1}"
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
 #, csharp-format
 msgid "伙伴语音库不可用 · {0}"
-msgstr "Companion voice library unavailable · {0}"
+msgstr "Companion voice bank unavailable · {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
 msgid "正在准备另一场游玩。"
@@ -2289,11 +2289,11 @@ msgstr "Sun"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
 msgid "多"
-msgstr "Hi"
+msgstr "More"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
 msgid "少"
-msgstr "Lo"
+msgstr "Less"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
 msgid "当前连续"
@@ -2317,8 +2317,8 @@ msgid "久违重温"
 msgstr "Play It Again"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
-msgid "月"
-msgstr "mo"
+msgid "M月"
+msgstr "MMM"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
 msgid "天"
@@ -2486,12 +2486,12 @@ msgstr "Three stages in a row. Stages 2 and 3 each have a healing route."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 msgid "继承当前生命"
-msgstr "Keep current HP"
+msgstr "Carry over current Life"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 #, csharp-format
 msgid "通关回复 {0} 生命"
-msgstr "Clear to restore {0} HP"
+msgstr "Clear to restore {0} Life"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
 #, csharp-format
@@ -2526,7 +2526,7 @@ msgstr "Stage {0} / {1}"
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 #, csharp-format
 msgid "{0} 周路线  ·  {1}  ·  生命 {2}  ·  总分 {3}"
-msgstr "Week {0} Route  ·  {1}  ·  HP {2}  ·  Total {3}"
+msgstr "Week {0} Route  ·  {1}  ·  Life {2}  ·  Total {3}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 msgid "曲库仍在检查，请稍候。"
@@ -2773,7 +2773,7 @@ msgstr "Invalid record format on the clipboard."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
 msgid "错题本"
-msgstr "Mistakes"
+msgstr "Mistake Log"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.Training.cs
 msgid "进阶雷达"
@@ -3647,7 +3647,7 @@ msgstr "Reset Layout"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
 msgid "角色显示 · 下次开局生效"
-msgstr "Display · Applies next round"
+msgstr "Display · Applies next time you play"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
 msgid "画质"
@@ -4899,8 +4899,8 @@ msgstr[1] "{0} days of practice"
 #, csharp-format
 msgid "完成 {0} 局"
 msgid_plural "完成 {0} 局"
-msgstr[0] "{0} round completed"
-msgstr[1] "{0} rounds completed"
+msgstr[0] "{0} run completed"
+msgstr[1] "{0} runs completed"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
 #, csharp-format
@@ -5048,7 +5048,7 @@ msgstr "Finish a regular round in Manual Play so I can give you training tips."
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionPreferences.cs
 #, csharp-format
 msgid "上一局平均偏{0} {1} ms，先看看偏移趋势吧。"
-msgstr "Your hits averaged {1} ms {0} last round. Check your timing trend first."
+msgstr "Your hits averaged {1} ms {0} last run. Check your timing trend first."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionPreferences.cs
 msgid "早"
@@ -5288,7 +5288,7 @@ msgstr "Late Night"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "庆祝"
-msgstr "Celebrate"
+msgstr "Celebration"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
 msgid "断连"
@@ -5296,7 +5296,7 @@ msgstr "Combo Break"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "担心"
-msgstr "Worried"
+msgstr "Concern"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "全连"
@@ -5308,11 +5308,11 @@ msgstr "Perfect"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "问候"
-msgstr "Greet"
+msgstr "Greeting"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "指导"
-msgstr "Guide"
+msgstr "Coaching"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "静音"
@@ -5428,7 +5428,7 @@ msgstr "Random interactions after 45 and 90 seconds idle. Break reminder after 3
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "演出调试"
-msgstr "Test Show"
+msgstr "Performance Debug"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "上一阶段"
@@ -5452,7 +5452,7 @@ msgstr "50 Combo"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
 msgid "低生命"
-msgstr "Low HP"
+msgstr "Low Life"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "恢复 · 开曲"
@@ -5900,8 +5900,8 @@ msgstr "{0}  ·  Outfit {1}/{2}  ·  Character Packs {3}"
 #, csharp-format
 msgid "随包语音  ·  {0} 个可选独立语音库"
 msgid_plural "随包语音  ·  {0} 个可选独立语音库"
-msgstr[0] "Included Voice  ·  {0} standalone voice bank available"
-msgstr[1] "Included Voice  ·  {0} standalone voice banks available"
+msgstr[0] "Bundled Voice  ·  {0} standalone voice bank available"
+msgstr[1] "Bundled Voice  ·  {0} standalone voice banks available"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 #, csharp-format
@@ -5937,7 +5937,7 @@ msgstr "{0}  ·  Tap \"Apply\" to save"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "没有匹配的语音库，可在伙伴面板手动选择"
-msgstr "No matching voice bank. Pick one in the \"Buddy\" panel."
+msgstr "No matching voice bank. Pick one in the companion panel."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "请等待角色预览加载完成"
@@ -6064,7 +6064,7 @@ msgstr "Outfits: {0} · Page {1}/{2} · Tap to preview, then tap \"Apply\" to sa
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid " · 立绘"
-msgstr " · Still Art"
+msgstr " · Static Art"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "★ 收藏"
@@ -6722,12 +6722,12 @@ msgstr "{0} (Play {1})"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
 msgid "还没有手动完成记录"
-msgstr "No Completed Manual Plays"
+msgstr "No completed manual plays yet"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
 #, csharp-format
 msgid "最高分 {0}  ·  最近 {1} 局，由旧到新"
-msgstr "High Score: {0}  ·  Last {1}, Oldest to Newest"
+msgstr "High score: {0}  ·  Last {1} plays, oldest to newest"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
 #, csharp-format
@@ -7036,7 +7036,7 @@ msgstr "On"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "互斥"
-msgstr "Locked"
+msgstr "Exclusive"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "正在读取曲包文件夹…"
@@ -8071,7 +8071,7 @@ msgstr "Light on hit"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgctxt "eyebrow"
 msgid "打击与结算的声音"
-msgstr "Hits and results"
+msgstr "Hit & Result Sounds"
 
 #. 眉题副标题：中日韩语言显示英文单词 JUDGMENT，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
@@ -8203,7 +8203,7 @@ msgstr "Training Voice"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "纪念语音"
-msgstr "Memory Voice"
+msgstr "Milestone Voice"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "断连语音"
@@ -8579,7 +8579,7 @@ msgstr "Coach Pose"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "纪念姿态"
-msgstr "Memory Pose"
+msgstr "Milestone Pose"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "分数数字"
@@ -13743,6 +13743,9 @@ msgstr "Soon"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "The chart contains a loop in its note connections."
+
+#~ msgid "月"
+#~ msgstr "mo"
 
 #~ msgid "需要槽位或连击布局"
 #~ msgstr "Slots or a combo layout are required"

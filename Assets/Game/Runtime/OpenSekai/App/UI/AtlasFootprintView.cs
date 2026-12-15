@@ -76,7 +76,7 @@ namespace OpenSekai.App.UI
             _day = LibraryWidgets.Label("Day", _root, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
             PlaceTopLeft(_day.rectTransform, LEFT, TOP + 7 * PITCH + 8f, 520f, 30f);
             var more = LibraryWidgets.Label("More", _root, L.T("多"), 17f, LibraryTheme.Colors.TextMuted);
-            PlaceTopLeft(more.rectTransform, legendRight - 20f, TOP + 7 * PITCH + 10f, 24f, 26f);
+            PlaceTopLeft(more.rectTransform, legendRight - 20f, TOP + 7 * PITCH + 10f, 44f, 26f);
             for (int level = 0; level < _legend.Length; level++)
             {
                 _legend[level] = LibraryWidgets.Panel("Legend" + level, _root, LibraryTheme.Radius.Frame(4f), LibraryTheme.Colors.Control);
@@ -85,7 +85,7 @@ namespace OpenSekai.App.UI
             }
             var less = LibraryWidgets.Label("Less", _root, L.T("少"), 17f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Right);
-            PlaceTopLeft(less.rectTransform, legendRight - 28f - _legend.Length * 22f - 34f, TOP + 7 * PITCH + 10f, 28f, 26f);
+            PlaceTopLeft(less.rectTransform, legendRight - 28f - _legend.Length * 22f - 48f, TOP + 7 * PITCH + 10f, 42f, 26f);
 
             string[] captions = { L.T("当前连续"), L.T("最长连续"), L.T("活跃天数"), L.T("近 {0} 周局数", PlayCalendar.WEEKS) };
             for (int i = 0; i < _figures.Length; i++)
@@ -123,7 +123,7 @@ namespace OpenSekai.App.UI
             {
                 DateTime day = calendar.DayAt(week * 7 + 6);
                 bool label = day.Month != lastMonth && (week > 0 || day.Day <= 7);
-                _months[week].text = label ? day.Month + L.T("月") : string.Empty;
+                _months[week].text = label ? day.ToString(L.T("M月"), CultureInfo.InvariantCulture) : string.Empty;
                 lastMonth = day.Month;
             }
 

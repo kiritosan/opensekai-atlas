@@ -265,7 +265,7 @@ msgstr "コンボのレイアウトの数値が範囲外です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要槽位、连击布局或陪伴角色"
-msgstr "スロット、コンボのレイアウト、パートナーのいずれかが必要です"
+msgstr "スロット、コンボのレイアウト、相棒のいずれかが必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "未知槽位或槽位值无效"
@@ -287,11 +287,11 @@ msgstr "{0}のループ用サンプルフレームが範囲外です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "语音库需要 1 到 255 条语音"
-msgstr "ボイスライブラリには1～255件のボイスが必要です"
+msgstr "ボイス集には1～255件のボイスが必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
 msgid "语音库配置无效"
-msgstr "ボイスライブラリの設定が無効です"
+msgstr "ボイス集の設定が無効です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "语音索引无效或 WAV 校验失败"
@@ -299,27 +299,27 @@ msgstr "ボイスのインデックスが無効か、WAVの検証に失敗しま
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "伙伴需要待机图"
-msgstr "パートナーには待機画像が必要です"
+msgstr "相棒には待機画像が必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "未知或重复的伙伴槽位"
-msgstr "パートナーのスロットが未定義か重複しています"
+msgstr "相棒のスロットが未定義か重複しています"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "伙伴互动需要待机图和配置对象"
-msgstr "パートナーとのふれあいには待機画像と設定オブジェクトが必要です"
+msgstr "相棒とのふれあいには待機画像と設定オブジェクトが必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "伙伴互动格式无效"
-msgstr "パートナーのふれあい設定の形式が無効です"
+msgstr "相棒のふれあい設定の形式が無効です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "伙伴互动或热区超出范围"
-msgstr "パートナーのふれあい設定値かタッチ領域が範囲外です"
+msgstr "相棒のふれあい設定値かタッチ領域が範囲外です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "伙伴装饰需要有效的 512 像素以内 PNG"
-msgstr "パートナーの装飾には縦横ともに512ピクセル以内の有効なPNG画像が必要です"
+msgstr "相棒の装飾には縦横ともに512ピクセル以内の有効なPNG画像が必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 #, csharp-format
@@ -328,20 +328,20 @@ msgstr "ふれあい用のWAVファイル「{0}」が見つかりません"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "伙伴模型需要待机图和模型对象"
-msgstr "パートナーモデルには待機画像とモデルオブジェクトが必要です"
+msgstr "相棒モデルには待機画像とモデルオブジェクトが必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "陪伴模型需要指定内置 ID 或包内 Cubism 文件"
-msgstr "パートナーモデルには内蔵モデルのIDかパック内のCubismファイルを指定してください"
+msgstr "相棒モデルには内蔵モデルのIDかパック内のCubismファイルを指定してください"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 #, csharp-format
 msgid "陪伴伙伴语音组无效：{0}"
-msgstr "パートナーのボイスグループが無効です：{0}"
+msgstr "相棒のボイスグループが無効です：{0}"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要列出陪伴模型的文件"
-msgstr "パートナーモデルのファイルを一覧で指定してください"
+msgstr "相棒モデルのファイルを一覧で指定してください"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要模型文件路径"
@@ -371,7 +371,7 @@ msgstr "待機の各段階にはオブジェクトが必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要陪伴动作对象"
-msgstr "パートナーのモーションにはオブジェクトが必要です"
+msgstr "相棒のモーションにはオブジェクトが必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要进入或循环动作"
@@ -564,7 +564,7 @@ msgstr "{0}のテクスチャには{1}バイト必要です。上限は{2}バイ
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
 #, csharp-format
 msgid "陪伴角色 Live2D 纹理需要 {0} 字节，预算 {1} 字节。"
-msgstr "パートナーのLive2Dテクスチャには{0}バイト必要です。上限は{1}バイトです。"
+msgstr "相棒のLive2Dテクスチャには{0}バイト必要です。上限は{1}バイトです。"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
 #, csharp-format
@@ -1132,11 +1132,11 @@ msgstr "別の衣装のプロフィールを選んでください。他の衣装
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
 msgid "伙伴档案超出容量"
-msgstr "パートナーのプロフィールが容量の上限を超えています"
+msgstr "相棒のプロフィールが容量の上限を超えています"
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
 msgid "伙伴档案格式错误"
-msgstr "パートナーのプロフィールの形式が正しくありません"
+msgstr "相棒のプロフィールの形式が正しくありません"
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
 msgid "需要语音字幕索引"
@@ -1164,7 +1164,7 @@ msgstr "バックアップファイルが大きすぎます"
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
 msgid "请选择伙伴设置备份"
-msgstr "パートナー設定のバックアップを選んでください"
+msgstr "相棒設定のバックアップを選んでください"
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
 msgid "图库还没有图片"
@@ -1208,7 +1208,7 @@ msgstr "リソースパックにファイルやフォルダーへのリンクが
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
 msgid "伙伴资源已变化，请重新安装"
-msgstr "パートナーのリソースが変更されています。再インストールしてください"
+msgstr "相棒のリソースが変更されています。再インストールしてください"
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/PlayerProfileStore.Achievements.cs
 msgid "没有这项成就。"
@@ -1386,12 +1386,12 @@ msgstr "このバージョンでは外部のLive2Dモデルを読み込めませ
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
 #, csharp-format
 msgid "陪伴模型读取失败：{0}"
-msgstr "パートナーモデルの読み込みに失敗しました：{0}"
+msgstr "相棒モデルの読み込みに失敗しました：{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
 #, csharp-format
 msgid "伙伴演出设置读取失败 · {0}"
-msgstr "パートナーの演出設定を読み込めませんでした · {0}"
+msgstr "相棒の演出設定を読み込めませんでした · {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
 #, csharp-format
@@ -1405,12 +1405,12 @@ msgstr "プレイ中のボイスが長すぎます"
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
 #, csharp-format
 msgid "伙伴语音 {0} · {1}"
-msgstr "パートナーボイス {0} · {1}"
+msgstr "相棒ボイス {0} · {1}"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
 #, csharp-format
 msgid "伙伴语音库不可用 · {0}"
-msgstr "パートナーのボイスライブラリを利用できません · {0}"
+msgstr "相棒のボイス集を利用できません · {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/PlayService.cs
 msgid "正在准备另一场游玩。"
@@ -2280,8 +2280,8 @@ msgid "久违重温"
 msgstr "久々のプレイ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
-msgid "月"
-msgstr "月"
+msgid "M月"
+msgstr "M月"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
 msgid "天"
@@ -2412,7 +2412,7 @@ msgstr "次へ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 msgid "返回结算"
-msgstr "結果に戻る"
+msgstr "リザルトに戻る"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 msgid "生成本周路线"
@@ -3615,7 +3615,7 @@ msgstr "高画質ではモデルを優先し、軽量では静止画を使いま
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
 msgid "场景显示 · 首页由伙伴中心设置常驻"
-msgstr "シーン別表示 · ホームの常時表示は相棒センターで設定"
+msgstr "シーン別表示 · ホームの常時表示は相棒ルームで設定"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
 msgid "场景语音 · 受总开关控制"
@@ -3631,7 +3631,7 @@ msgstr "練習"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
 msgid "结算"
-msgstr "結果"
+msgstr "リザルト"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusBrowsePage.cs
 msgid "首页"
@@ -4015,7 +4015,7 @@ msgstr "{0}曲目に移行中…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs
 msgid "正在结算…"
-msgstr "結果を集計中…"
+msgstr "リザルト集計中…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs
 msgid "再点一次放弃挑战"
@@ -4742,7 +4742,7 @@ msgstr "有線"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/DeviceProfiles.cs
 msgid "蓝牙"
-msgstr "BT"
+msgstr "Bluetooth"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs
 #, csharp-format
@@ -4802,7 +4802,7 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
 msgid "优先复习错题本里的断连片段。"
-msgstr "苦手ノートのコンボ切れ区間から復習しましょう。"
+msgstr "復習帳のコンボ切れ区間から復習しましょう。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionAlbum.cs
 msgid "从已经全连的曲子中选一首冲 AP 吧。"
@@ -4899,7 +4899,7 @@ msgstr "カスタム"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
 msgid "事件"
-msgstr "反応"
+msgstr "イベント"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
 msgid "组合"
@@ -4987,7 +4987,7 @@ msgstr "今日の練習リストから目標を1つ選びましょう。"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionPreferences.cs
 #, csharp-format
 msgid "有片段已入选错题本 {0} 次，试试自适应练习吧。"
-msgstr "苦手ノートに{0}回載った区間があります。自動調整練習を試してみましょう。"
+msgstr "復習帳に{0}回載った区間があります。自動調整練習を試してみましょう。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
 msgid "仅有立绘"
@@ -5154,7 +5154,7 @@ msgstr "上部"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "中部"
-msgstr "中央"
+msgstr "中部"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "下部"
@@ -5374,7 +5374,7 @@ msgstr "50コンボ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
 msgid "低生命"
-msgstr "低ライフ"
+msgstr "ライフ低下"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "恢复 · 开曲"
@@ -8011,7 +8011,7 @@ msgstr "スコアとライフ"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgctxt "eyebrow"
 msgid "结算演出"
-msgstr "結果発表の演出"
+msgstr "リザルト演出"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
 msgid "游戏默认"
@@ -9158,11 +9158,11 @@ msgstr "リソースパック未選択"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "陪伴角色 · 不显示"
-msgstr "パートナー · 非表示"
+msgstr "相棒 · 非表示"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "陪伴角色 · 已单独指定"
-msgstr "パートナー · 個別指定済み"
+msgstr "相棒 · 個別指定済み"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
 msgid "来自此资源包"
@@ -9707,7 +9707,7 @@ msgstr " · 練習データを統合"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs
 msgid " · 合并伙伴档案"
-msgstr " · パートナー記録を統合"
+msgstr " · 相棒記録を統合"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfileScreen.cs
 #, csharp-format
@@ -10204,7 +10204,7 @@ msgstr "あと少し"
 #, csharp-format
 msgid "只有 {0} 个断连判定了，去错题本复习一下吧。"
 msgid_plural "只有 {0} 个断连判定了，去错题本复习一下吧。"
-msgstr[0] "コンボ切れの判定は{0}回だけです。ミスノートで復習しましょう。"
+msgstr[0] "コンボ切れの判定は{0}回だけです。復習帳で復習しましょう。"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
 msgid "演奏完成"
@@ -10217,7 +10217,7 @@ msgstr "お疲れさまでした！今日の練習レポートを見たり、好
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
 #, csharp-format
 msgid "伙伴 · {0}"
-msgstr "パートナー · {0}"
+msgstr "相棒 · {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCompanion.cs
 msgid "收起 · 查看封面"
@@ -11846,7 +11846,7 @@ msgstr ""
 "\n"
 "{1}「—」の項目はサンプルが不足しています。\n"
 "\n"
-"ミスノートに戻り、何度も選ばれた区間から練習しましょう。"
+"復習帳に戻り、何度も選ばれた区間から練習しましょう。"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/ChartFileReader.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/RuntimeChartLoader.cs
 #, csharp-format
@@ -12330,7 +12330,7 @@ msgstr "素材セット「{0}」が見つかりません"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
 msgid "请先在资源包页启用自定义伙伴"
-msgstr "先にリソースパック画面でカスタムパートナーを有効にしてください。"
+msgstr "先にリソースパック画面でカスタム相棒を有効にしてください。"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackTexture.cs
 #, csharp-format
@@ -13567,6 +13567,9 @@ msgstr "まもなく"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "譜面内のノーツの接続がループしています。"
+
+#~ msgid "月"
+#~ msgstr "月"
 
 #~ msgid "需要槽位或连击布局"
 #~ msgstr "スロットまたはコンボのレイアウトが必要です"

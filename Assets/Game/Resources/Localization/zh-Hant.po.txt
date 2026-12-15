@@ -2280,7 +2280,7 @@ msgid "久违重温"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
-msgid "月"
+msgid "M月"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs
