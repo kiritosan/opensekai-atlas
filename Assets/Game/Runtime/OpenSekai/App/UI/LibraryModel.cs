@@ -219,6 +219,8 @@ namespace OpenSekai.App.UI
                 case CLEAR_FAILED: return L.T("未通关");
                 case CLEAR_UNPLAYED: return L.T("未游玩");
                 case ChartRankLookup.PENDING: return L.T("待确认");
+                case LibraryCollections.FAVORITES: return L.T("我的收藏");
+                case LibraryCollections.PINNED: return L.T("置顶");
                 default: return key;
             }
         }
