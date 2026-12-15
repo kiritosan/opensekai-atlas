@@ -3,6 +3,7 @@ using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -89,9 +90,11 @@ namespace OpenSekai.App.UI
                 _previous.text = string.Empty;
                 if (_progress != null)
                 {
-                    string status = !_progress.Passed ? "未达标" : _progress.Streak == 0
-                        ? "连续达标 2 遍，提速" : $"连续达标 {_progress.Streak} 遍";
-                    _feedback.text = $"第 {_progress.Passes} 遍  ·  {_progress.LastAccuracy:P1}  ·  {status}";
+                    string status = !_progress.Passed ? L.T("未达标") : _progress.Streak == 0
+                        ? L.T("连续达标 2 遍，提速") : L.N("连续达标 {0} 遍", "连续达标 {0} 遍", _progress.Streak);
+                    string pass = L.N("第 {0} 遍", "第 {0} 遍", _progress.Passes);
+                    _feedback.text = L.T("{0}  ·  {1}  ·  {2}", pass,
+                        _progress.LastAccuracy.GetValueOrDefault().ToString("P1", CultureInfo.InvariantCulture), status);
                 }
                 _roll = 1f;
             }

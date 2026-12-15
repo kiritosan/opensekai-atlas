@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.Shared.Scoring
 {
@@ -151,6 +152,7 @@ namespace OpenSekai.Shared.Scoring
 
         /// <summary>A one-line summary to paste into a chat.</summary>
         public string Share() =>
-            $"Open Sekai Atlas 打歌足迹 · 近 {WEEKS} 周 {Plays} 局 · 活跃 {ActiveDays} 天 · 连续 {CurrentStreak} 天 · 最长连续 {LongestStreak} 天";
+            L.T("Open Sekai Atlas 打歌足迹 · 近 {0} 周 {1} 局 · 活跃 {2} 天 · 连续 {3} 天 · 最长连续 {4} 天",
+                WEEKS, Plays, ActiveDays, CurrentStreak, LongestStreak);
     }
 }

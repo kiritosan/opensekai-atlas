@@ -5,6 +5,7 @@ using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.Playback
 {
@@ -93,7 +94,7 @@ namespace OpenSekai.App.Playback
             var warm = (stable.Length == 0 ? _pool : stable).OrderBy(c => Math.Abs(c.Level - (level - 2)))
                 .ThenBy(c => c.Item.ScoreKey, StringComparer.Ordinal).Take(3).ToArray();
             string first = warm[day % warm.Length].Item.ScoreKey;
-            tasks.Add(new TaskItem { Label = "热身", Chart = first });
+            tasks.Add(new TaskItem { Label = L.Mark("热身"), Chart = first });
 
             var weakest = Enumerable.Range(0, SkillCounts.AXES).Where(i => log.PerfectRate(i).HasValue)
                 .OrderBy(i => log.PerfectRate(i)).DefaultIfEmpty(-1).First();
@@ -111,15 +112,15 @@ namespace OpenSekai.App.Playback
             {
                 var chart = choices[day % choices.Length];
                 var range = chart.Patterns.PracticeClip(preferred).Value;
-                tasks.Add(new TaskItem { Label = "专项", Pattern = (int)preferred, Chart = chart.Item.ScoreKey, From = range.Start, To = range.End });
+                tasks.Add(new TaskItem { Label = L.Mark("专项"), Pattern = (int)preferred, Chart = chart.Item.ScoreKey, From = range.Start, To = range.End });
             }
             var installed = new HashSet<string>(charts.Select(c => c.Item.ScoreKey));
             var review = log.Problems().FirstOrDefault(p => !p.Latest.Mastered && installed.Contains(p.Chart));
             if (review.Latest != null)
-                tasks.Add(new TaskItem { Label = "错题复习", Chart = review.Chart, From = review.Latest.Start, To = review.Latest.End + .6 });
+                tasks.Add(new TaskItem { Label = L.Mark("错题复习"), Chart = review.Chart, From = review.Latest.Start, To = review.Latest.End + .6 });
             var target = Targets(TrainingGoal.Fc).Concat(Targets(TrainingGoal.Ap))
                 .Concat(_pool.OrderBy(c => Math.Abs(c.Level - level - 1))).FirstOrDefault(c => c.Item.ScoreKey != first);
-            if (target != null) tasks.Add(new TaskItem { Label = "全曲挑战", Chart = target.Item.ScoreKey });
+            if (target != null) tasks.Add(new TaskItem { Label = L.Mark("全曲挑战"), Chart = target.Item.ScoreKey });
             return tasks;
         }
     }

@@ -3,6 +3,7 @@ using Newtonsoft.Json;
 using OpenSekai.Shared.Live.Simulation;
 using Sekai;
 using UnityEngine;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -42,7 +43,7 @@ namespace OpenSekai.App.UI
     internal static class DeviceProfiles
     {
         private const string KEY = "atlas.device.v1.";
-        internal static string[] Names { get; } = new[] { "手机", "平板", "有线", "蓝牙" };
+        internal static string[] Names { get; } = new[] { L.Mark("手机"), L.Mark("平板"), L.Mark("有线"), L.Mark("蓝牙") };
 
         internal static DeviceProfile Read(int index)
         {

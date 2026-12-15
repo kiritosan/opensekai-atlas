@@ -14,6 +14,7 @@ using OpenSekai.Infrastructure.Sonolus;
 using OpenSekai.Shared.Playback;
 using Sekai;
 using UnityEngine;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.Playback
 {
@@ -39,7 +40,7 @@ namespace OpenSekai.App.Playback
                 .GroupBy(item => item.ScoreKey, StringComparer.Ordinal)
                 .Select(group => group.First()).Take(CHARTS).ToArray();
             if (candidates.Length != CHARTS)
-                throw new InvalidOperationException("生成远征路线需要五张不同的可玩谱面。");
+                throw new InvalidOperationException(L.T("生成远征路线需要五张不同的可玩谱面。"));
             // The higher-level member of each pair earns the recovery bonus.
             for (int i = 1; i < CHARTS; i += 2)
                 if (candidates[i].Entry.Manifest.playLevel > candidates[i + 1].Entry.Manifest.playLevel)
@@ -69,10 +70,10 @@ namespace OpenSekai.App.Playback
         internal static ExpeditionRoute Parse(string code)
         {
             if (code == null || code.Length > MAX_CODE)
-                throw new FormatException("剪贴板里没有有效的远征路线。");
+                throw new FormatException(L.T("剪贴板里没有有效的远征路线。"));
             string routeLine = code.Split('\n').Select(line => line.Trim())
                 .LastOrDefault(line => line.StartsWith(PREFIX, StringComparison.Ordinal));
-            if (routeLine == null) throw new FormatException("剪贴板里没有有效的远征路线。");
+            if (routeLine == null) throw new FormatException(L.T("剪贴板里没有有效的远征路线。"));
             var json = JObject.Parse(routeLine.Substring(PREFIX.Length));
             return FromReferences((string)json["week"], (json["songs"] as JArray)?.Values<string>().ToArray());
         }
@@ -81,12 +82,12 @@ namespace OpenSekai.App.Playback
         {
             if (!DateTime.TryParseExact(week, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
                 || references?.Length != CHARTS)
-                throw new FormatException("路线必须包含起点和两组二选一谱面。");
+                throw new FormatException(L.T("路线必须包含起点和两组二选一谱面。"));
             var songs = new DanLibrarySong[CHARTS];
             var seen = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < songs.Length; i++)
                 if (references[i]?.Length > 1024 || !DanLibrarySong.TryParse(references[i], out songs[i]) || !seen.Add(songs[i].ScoreKey))
-                    throw new FormatException("路线含有重复或无效的谱面。");
+                    throw new FormatException(L.T("路线含有重复或无效的谱面。"));
             return new ExpeditionRoute(week, songs);
         }
     }
@@ -133,7 +134,7 @@ namespace OpenSekai.App.Playback
             DanLibrarySong candidate = Route.GetSong(Stage, choice);
             int stage = Stage;
             int startingLife = Life;
-            status?.Invoke("正在校验曲包和音乐…");
+            status?.Invoke(L.T("正在校验曲包和音乐…"));
             DanSongPreparation preparation = new DanSongPreparation(SonolusLevelInstaller.Shared,
                 Path.Combine(Application.temporaryCachePath, "AtlasExpedition"));
             bool started = false;
@@ -175,7 +176,7 @@ namespace OpenSekai.App.Playback
                 Finished = Cleared;
             }
             else Finished = true;
-            LastResult = $"{title}  ·  {score:N0} 分  ·  剩余生命 {Life}";
+            LastResult = L.T("{0}  ·  {1:N0} 分  ·  剩余生命 {2}", title, score, Life);
         }
     }
 }

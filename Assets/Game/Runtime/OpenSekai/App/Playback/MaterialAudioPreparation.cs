@@ -10,6 +10,7 @@ using OpenSekai.MaterialPacks;
 using Sekai;
 using Sekai.Live;
 using UnityEngine;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.Playback
 {
@@ -211,7 +212,7 @@ namespace OpenSekai.App.Playback
                     if (useModel && model != null)
                     {
                         if (LiveCompanionModel.PackLoader == null)
-                            diagnostics.Add("当前安装包无法加载外置 Live2D 模型。将尝试使用待机图。");
+                            diagnostics.Add(L.T("当前安装包无法加载外置 Live2D 模型。将尝试使用待机图。"));
                         else
                         {
                             try
@@ -224,7 +225,7 @@ namespace OpenSekai.App.Playback
                             }
                             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
                             {
-                                diagnostics.Add("陪伴模型读取失败：" + e.Message);
+                                diagnostics.Add(L.T("陪伴模型读取失败：{0}", e.Message));
                             }
                         }
                     }
@@ -246,7 +247,7 @@ namespace OpenSekai.App.Playback
                                 Hud.InitialStage = saved.Start;
                                 Hud.PerformanceMode = saved.Mode;
                             }
-                            catch (Exception error) { diagnostics.Add("伙伴演出设置读取失败 · " + error.Message); }
+                            catch (Exception error) { diagnostics.Add(L.T("伙伴演出设置读取失败 · {0}", error.Message)); }
                         }
                     }
                     Hud.BindCompanionModel(idle, files, crew, performance,
@@ -260,7 +261,7 @@ namespace OpenSekai.App.Playback
             {
                 try { gallery = await BackgroundGallery.ForChart(galleryChart, token); }
                 catch (OperationCanceledException) { throw; }
-                catch (Exception error) { diagnostics.Add("图库背景不可用，已恢复默认 · " + error.Message); }
+                catch (Exception error) { diagnostics.Add(L.T("图库背景不可用，已恢复默认 · {0}", error.Message)); }
             }
             if (gallery != null)
             {
@@ -353,7 +354,7 @@ namespace OpenSekai.App.Playback
                         {
                             byte[] data = MaterialPackArchive.ReadVerified(path, clip.Clip);
                             var info = MaterialPackWave.Read(data);
-                            if (info.Frames > 6L * info.Rate) throw new InvalidDataException("局内语音过长");
+                            if (info.Frames > 6L * info.Rate) throw new InvalidDataException(L.T("局内语音过长"));
                             var pcm = info.Decode(data, 0, info.Frames);
                             if (volume < 100)
                                 for (int i = 0; i < pcm.Length; ++i) pcm[i] *= volume * .01f;
@@ -364,13 +365,13 @@ namespace OpenSekai.App.Playback
                     }
                     catch (Exception error) when (error is not OperationCanceledException)
                     {
-                        diagnostics.Add($"伙伴语音 {cue} · {error.Message}");
+                        diagnostics.Add(L.T("伙伴语音 {0} · {1}", cue, error.Message));
                     }
                 }
             }
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                diagnostics.Add("伙伴语音库不可用 · " + error.Message);
+                diagnostics.Add(L.T("伙伴语音库不可用 · {0}", error.Message));
             }
         }
 

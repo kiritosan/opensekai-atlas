@@ -142,7 +142,7 @@ namespace OpenSekai.App.UI
 
         private static PracticePlan ReviewedClip(double from, double to, MistakePracticeReview review)
         {
-            var template = PracticeForm.ReadSequence("练难段", "0.8x, 0.9x, 1x");
+            var template = PracticeForm.ReadSequence(L.T("练难段"), "0.8x, 0.9x, 1x");
             return new PracticePlan(from, to, template, ClipPassOverlay.Create, SpeedFollows, JudgmentFollows, false,
                 PracticePlanKind.Clip) { Review = review, UseClipLeadIn = true };
         }

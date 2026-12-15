@@ -159,14 +159,14 @@ namespace OpenSekai.App.Playback
                     return Result(PlayStartStatus.Failed, L.T("当前界面已切换，请返回后重试。"));
                 if (request.Practice?.Adaptive is { } adaptive &&
                     (stageLevel != null || request.IsAuto || !string.Equals(adaptive.Chart, chartHash, StringComparison.Ordinal)))
-                    return Result(PlayStartStatus.Failed, "自适应练习需要原生引擎和记录时的谱面版本。");
+                    return Result(PlayStartStatus.Failed, L.T("自适应练习需要原生引擎和记录时的谱面版本。"));
                 if (request.Practice?.Review is { } review &&
                     !string.Equals(review.PracticeChartHash, chartHash, StringComparison.Ordinal))
-                    return Result(PlayStartStatus.Failed, "谱面已更新，请重新打歌后再练习难段。");
+                    return Result(PlayStartStatus.Failed, L.T("谱面已更新，请重新打歌后再练习难段。"));
                 if (request.Ghost != null && (stageLevel != null || request.IsAuto || request.Practice != null
                     || request.DanSong != null || request.ConstantScroll || request.Death || request.Perfect
                     || !request.Ghost.Matches(chartHash, PlaySessionContext.RULES_VERSION)))
-                    return Result(PlayStartStatus.Failed, "幽灵仅适用于同一版本谱面的普通手动演奏。");
+                    return Result(PlayStartStatus.Failed, L.T("幽灵仅适用于同一版本谱面的普通手动演奏。"));
                 SongPackageSource source = temporary == null ? SongPackageSource.Read(entry) : null;
                 bool ranked = !request.ConstantScroll && !request.IsAuto && request.Practice == null && (request.DanRanked ?? temporary?.Ranked ??
                     ((await ChartRankLookup.ReadInstalledAsync(source, entry, chartHash))?.Matches(chartHash, entry.Manifest.playLevel) == true));

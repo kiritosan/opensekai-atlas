@@ -9,6 +9,7 @@ using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.Library
 {
@@ -69,7 +70,7 @@ namespace OpenSekai.App.Library
             foreach (var path in Paths(directory))
             {
                 size += new FileInfo(path).Length;
-                if (size > LIMIT) throw new InvalidDataException("训练数据超过 32 MiB");
+                if (size > LIMIT) throw new InvalidDataException(L.T("训练数据超过 32 MiB"));
                 string text = File.ReadAllText(path);
                 switch (Path.GetFileName(path))
                 {
@@ -91,7 +92,7 @@ namespace OpenSekai.App.Library
         internal byte[] Encode()
         {
             var bytes = ProfileBackupArchive.Utf8.GetBytes(JsonConvert.SerializeObject(this));
-            if (bytes.Length > LIMIT) throw new InvalidDataException("训练数据超过 32 MiB");
+            if (bytes.Length > LIMIT) throw new InvalidDataException(L.T("训练数据超过 32 MiB"));
             return bytes;
         }
 
@@ -119,10 +120,10 @@ namespace OpenSekai.App.Library
                         !double.IsFinite(r.Mean) || !double.IsFinite(r.Spread) || (uint)r.TimingCount > 10000000 ||
                         r.Sections == null || r.Sections.Any(s => s == null || !double.IsFinite(s.Start) ||
                         !double.IsFinite(s.End) || !double.IsFinite(s.Accuracy)))))
-                throw new InvalidDataException("训练档案格式无效");
+                throw new InvalidDataException(L.T("训练档案格式无效"));
             foreach (var entry in Ghosts)
                 if (GhostReplayStore.Import(entry.Value).ChartKey != entry.Key)
-                    throw new InvalidDataException("幽灵记录与谱面不匹配");
+                    throw new InvalidDataException(L.T("幽灵记录与谱面不匹配"));
         }
 
         internal bool Merge(TrainingArchive incoming)

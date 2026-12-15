@@ -10,6 +10,7 @@ using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.Playback
 {
@@ -40,14 +41,14 @@ namespace OpenSekai.App.Playback
         internal static GhostReplay Import(string code)
         {
             if (code == null || code.Length > MAX_CODE || !code.StartsWith(PREFIX, StringComparison.Ordinal))
-                throw new FormatException("剪贴板里没有有效的幽灵记录。");
+                throw new FormatException(L.T("剪贴板里没有有效的幽灵记录。"));
             using var text = new StringReader(code.Substring(PREFIX.Length));
             using var reader = new JsonTextReader(text) { MaxDepth = 4 };
             var json = JObject.Load(reader);
             if (reader.Read() || json["scores"] is not JArray scores || json["combos"] is not JArray combos
                 || scores.Count > GhostReplay.MAX_SAMPLES || combos.Count > GhostReplay.MAX_SAMPLES
                 || scores.Any(value => value.Type != JTokenType.Integer) || combos.Any(value => value.Type != JTokenType.Integer))
-                throw new FormatException("幽灵记录中的采样不完整。");
+                throw new FormatException(L.T("幽灵记录中的采样不完整。"));
             return new GhostReplay((string)json["chart"], (int)json["rules"], scores.Values<int>().ToArray(),
                 combos.Values<int>().ToArray());
         }
@@ -103,9 +104,9 @@ namespace OpenSekai.App.Playback
                 !result.GhostReplay.Matches(result.GhostOpponent.ChartKey, result.GhostOpponent.RulesVersion)) return string.Empty;
             var comparison = result.GhostReplay.Compare(result.GhostOpponent);
             string lead = comparison.OvertakeMs is long time
-                ? "最近一次进入领先 " + TimeSpan.FromMilliseconds(time).ToString(@"mm\:ss")
-                : "最大落后 " + (-comparison.PeakDeficit).ToString("N0");
-            return $"幽灵分差 {comparison.FinalDelta:+#,0;-#,0;0}" + separator + lead;
+                ? L.T("最近一次进入领先 {0}", TimeSpan.FromMilliseconds(time).ToString(@"mm\:ss"))
+                : L.T("最大落后 {0}", (-comparison.PeakDeficit).ToString("N0"));
+            return L.T("幽灵分差 {0}", comparison.FinalDelta.ToString("+#,0;-#,0;0")) + separator + lead;
         }
 
         internal static void Record(PlayResult result)

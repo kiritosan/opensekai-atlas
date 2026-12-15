@@ -3,6 +3,7 @@ using OpenSekai.Shared.Scoring;
 using System.Collections.Generic;
 using OpenSekai.MaterialPacks;
 using UnityEngine;
+using OpenSekai.Shared.Localization;
 
 namespace Sekai.Live
 {
@@ -112,7 +113,7 @@ namespace Sekai.Live
                 if (prefab == null || !prefab.Supported)
                 {
                     Debug.LogWarning("[Companion] " + skin.CompanionModel +
-                        (prefab == null ? " · 安装包缺少内置模型" : " · 内置模型或 Cubism 运行库不可用"));
+                        (prefab == null ? " · 安装包缺少内置模型" : " · 内置模型或 Cubism 运行库不可用")); // l10n-ignore: diagnostic log only
                     return null;
                 }
                 model = Instantiate(prefab, parent, false);
