@@ -7696,7 +7696,7 @@ msgstr "今回の挑戦は未完了として記録されます"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs
 msgid "结束这场段位，查看结算"
-msgstr "段位への挑戦を終了して結果を表示します"
+msgstr "段位への挑戦を終了してリザルトを表示します"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs
 msgid "这一场会记为未完成，不授予段位牌"

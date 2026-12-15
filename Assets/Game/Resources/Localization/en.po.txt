@@ -2450,7 +2450,7 @@ msgstr "Next"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 msgid "返回结算"
-msgstr "Results"
+msgstr "Back to Results"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 msgid "生成本周路线"
@@ -2466,7 +2466,7 @@ msgstr "Copy Route"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 msgid "远征路线已复制。"
-msgstr "Expedition route copied."
+msgstr "Quest route copied."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 msgid "复制战报"
@@ -2474,7 +2474,7 @@ msgstr "Copy Report"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 msgid "远征战报已复制。"
-msgstr "Expedition report copied."
+msgstr "Quest report copied."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs
 msgid "正在检查曲库…"
@@ -5509,8 +5509,8 @@ msgstr[1] "{0} plays"
 #, csharp-format
 msgid "掌握 {0} 次"
 msgid_plural "掌握 {0} 次"
-msgstr[0] "{0} mastery"
-msgstr[1] "{0} masteries"
+msgstr[0] "Mastered ×{0}"
+msgstr[1] "Mastered ×{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 #, csharp-format
@@ -5837,8 +5837,8 @@ msgstr[1] "{0} games together"
 #, csharp-format
 msgid "精通 {0} 次"
 msgid_plural "精通 {0} 次"
-msgstr[0] "{0} mastery"
-msgstr[1] "{0} masteries"
+msgstr[0] "Mastered ×{0}"
+msgstr[1] "Mastered ×{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 #, csharp-format
@@ -8575,7 +8575,7 @@ msgstr "Buddy"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "指导姿态"
-msgstr "Coach Pose"
+msgstr "Coaching Pose"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "纪念姿态"
