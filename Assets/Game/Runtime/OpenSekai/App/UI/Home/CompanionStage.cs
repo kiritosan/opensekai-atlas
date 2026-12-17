@@ -216,7 +216,7 @@ namespace OpenSekai.App.UI
         internal string RehearseVoice(CompanionVoices settings, string cue)
         {
             if (!MaterialAudioPreparation.IsCrew(_idle?.Source)) return null;
-            string key = settings.Resolve(_outfitKey, _matchedBank);
+            string key = settings.ResolveStage(_outfitKey, _matchedBank, CurrentStage, _banks);
             if (_banks == null || key == null) return L.T("未选择独立语音库");
             var bank = Array.Find(_banks, b => b.Key == key);
             var clip = settings.PickLive(bank.Clips, cue, _random);
@@ -226,10 +226,11 @@ namespace OpenSekai.App.UI
             return tune.Caption ?? CompanionVoices.Subtitle(clip);
         }
 
-        internal bool PlayBank(CompanionVoices settings, int index, LiveCompanionPose pose, out string subtitle)
+        internal bool PlayBank(CompanionVoices settings, int index, LiveCompanionPose pose, out string subtitle, bool completed = false)
         {
             subtitle = null;
-            string key = settings.Resolve(_outfitKey, _matchedBank);
+            int stage = completed ? LiveHudSkin.TakeCompletedStage(_idle?.Source) : -1;
+            string key = settings.ResolveStage(_outfitKey, _matchedBank, stage < 0 ? CurrentStage : stage, _banks);
             if (_banks == null || key == null) return false;
             var bank = Array.Find(_banks, b => b.Key == key);
             var clip = settings.PickFor(key, bank.Clips, index, _random);

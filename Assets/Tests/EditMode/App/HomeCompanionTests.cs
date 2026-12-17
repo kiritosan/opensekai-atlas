@@ -233,6 +233,24 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void StageBanksFollowSmartPairsAndRespectFixedOverrides()
+        {
+            const string BEFORE = "local.voice.vo035-konoha-before/hash/voice";
+            const string AFTER = "local.voice.vo035-konoha-after/hash/voice";
+            const string OUTFIT = "local.sdvx.konoha/konoha/konoha-kiskil";
+            var banks = new[] { (AFTER, "", Array.Empty<CompanionVoice>(), "") };
+            var settings = new CompanionVoices { Mode = CompanionVoiceMode.Smart };
+            Assert.AreEqual(BEFORE, settings.ResolveStage(OUTFIT, BEFORE, 0, banks));
+            Assert.AreEqual(AFTER, settings.ResolveStage(OUTFIT, BEFORE, 1, banks));
+            settings.Mode = CompanionVoiceMode.Outfit;
+            settings.SelectStage(OUTFIT, 1, AFTER);
+            Assert.AreEqual(AFTER, settings.Draft().ResolveStage(OUTFIT, null, 1, banks));
+            settings.Mode = CompanionVoiceMode.Fixed;
+            settings.Bank = BEFORE;
+            Assert.AreEqual(BEFORE, settings.ResolveStage(OUTFIT, BEFORE, 1, banks));
+        }
+
+        [Test]
         public void InteractionStylesRespectMuteAndOnlyOfferOneExtraMilestone()
         {
             var settings = JsonConvert.DeserializeObject<LiveSettingData>("{}");

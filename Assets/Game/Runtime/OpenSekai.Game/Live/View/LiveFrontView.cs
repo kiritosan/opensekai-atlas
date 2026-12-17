@@ -545,7 +545,7 @@ namespace Sekai.Live
 		{
 			var type = (LiveResultAnimationType)result;
 			_companion?.StopVoice();
-			_companion?.State.Result(type);
+			_companion?.Complete(type);
 			liveResultView?.Execute(type);
 		}
 

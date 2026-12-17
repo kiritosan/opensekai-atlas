@@ -163,9 +163,33 @@ namespace OpenSekai.App.UI
             _ => null
         };
 
+        public Dictionary<string, string> StageBanks { get; set; } = new();
+
+        internal string ResolveStage(string outfit, string match, int stage,
+            (string Key, string Root, CompanionVoice[] Clips, string Series)[] banks)
+        {
+            string fallback = Resolve(outfit, match);
+            if (stage <= 0 || outfit == null || banks == null) return fallback;
+            if (ActiveMode == CompanionVoiceMode.Outfit && StageBanks.TryGetValue(stage + "/" + outfit, out var chosen))
+                return banks.Any(b => b.Key == chosen) ? chosen : fallback;
+            if (ActiveMode != CompanionVoiceMode.Smart || match == null ||
+                !outfit.StartsWith("local.sdvx.konoha/", StringComparison.Ordinal) ||
+                !match.StartsWith("local.voice.vo035-konoha-before/", StringComparison.Ordinal)) return fallback;
+            var after = banks.Where(b => b.Key.StartsWith("local.voice.vo035-konoha-after/", StringComparison.Ordinal)).ToArray();
+            return after.Length == 1 ? after[0].Key : fallback;
+        }
+
+        internal void SelectStage(string outfit, int stage, string key)
+        {
+            if (stage <= 0 || outfit == null || ActiveMode != CompanionVoiceMode.Outfit) { Select(outfit, key); return; }
+            string id = stage + "/" + outfit;
+            if (key == null) StageBanks.Remove(id);
+            else StageBanks[id] = key;
+        }
+
         internal CompanionVoices Draft() => new()
         {
-            Mode = Mode, Bank = Bank, Settings = Settings, OutfitBanks = new(OutfitBanks),
+            Mode = Mode, Bank = Bank, Settings = Settings, OutfitBanks = new(OutfitBanks), StageBanks = new(StageBanks),
             Overrides = new(Overrides), SavedBindings = SavedBindings.ToDictionary(p => p.Key, p => new Dictionary<int, string>(p.Value))
         };
 
@@ -201,6 +225,9 @@ namespace OpenSekai.App.UI
 
         internal bool Valid => (Mode == null || (uint)Mode.Value <= (uint)CompanionVoiceMode.Fixed) &&
             (Bank == null || ValidBank(Bank)) && ValidBindings(Overrides) &&
+            StageBanks != null && StageBanks.Count <= 2048 && StageBanks.All(p => p.Key.Length is > 2 and <= 388 &&
+                p.Key[0] is >= '1' and <= '8' && p.Key[1] == '/' &&
+                InstalledMaterialPack.TryParseReference(p.Key.Substring(2), out _, out _, out _) && ValidBank(p.Value)) &&
             OutfitBanks != null && OutfitBanks.All(p => p.Key.Length <= 386 &&
                 InstalledMaterialPack.TryParseReference(p.Key, out _, out _, out _) && ValidBank(p.Value)) &&
             SavedBindings != null && SavedBindings.All(p => p.Key != Bank && ValidBank(p.Key) && ValidBindings(p.Value)) &&

@@ -350,7 +350,7 @@ namespace OpenSekai.App.UI
                         bank + 1, choices.Length, pack?.PackId, pack?.Version, b.Clips.Length);
                 }
                 Title(mode, L.T("语音 · {0} ›", draft.ModeName));
-                string wanted = draft.Resolve(outfitKey, match.Key);
+                string wanted = draft.ResolveStage(outfitKey, match.Key, plan.Start, banks);
                 if (wanted != null && bank < 0)
                     hint.text = L.T("所选库未安装 · 使用随包语音，保留绑定");
                 else if (draft.ActiveMode == CompanionVoiceMode.Smart && match.Key == null)
@@ -367,7 +367,7 @@ namespace OpenSekai.App.UI
                 if (reset) draft = _book.SettingsFor(selected.Role).Voices.Draft();
                 outfitKey = CompanionVoices.OutfitKey(selected.Source, selected.Art.Script);
                 match = CompanionVoices.Match(selected.Art.Script, selected.Group.CompanionSeries, banks);
-                string current = draft.Resolve(outfitKey, match.Key);
+                string current = draft.ResolveStage(outfitKey, match.Key, plan.Start, banks);
                 var scores = VoiceMatches(state, selected.Role);
                 choices = Enumerable.Range(0, banks.Length)
                     .Where(i => scores.ContainsKey(banks[i].Key) || banks[i].Key == current || banks[i].Key == match.Key)
@@ -381,7 +381,7 @@ namespace OpenSekai.App.UI
                 if (choices.Length == 0) { hint.text = L.T("没有匹配的语音库，可在伙伴面板手动选择"); return; }
                 _galleryPreview?.Silence();
                 bank = (bank + 1 + delta + choices.Length + 1) % (choices.Length + 1) - 1;
-                draft.Select(outfitKey, BankKey());
+                draft.SelectStage(outfitKey, plan.Start, BankKey());
                 clip = 0;
                 DescribeDetail();
             }
@@ -421,6 +421,7 @@ namespace OpenSekai.App.UI
             startStage = DetailButton(L.T("起始阶段"), 170, () =>
             {
                 plan.Start = (plan.Start + 1) % (selected.Stages + 1);
+                SelectBank(false);
                 _galleryPreview?.Configure(plan);
                 DescribeDetail();
             }, 222);

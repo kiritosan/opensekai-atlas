@@ -169,6 +169,7 @@ namespace OpenSekai.App.Playback
         internal MaterialAudioPreparation(MaterialPackStore store) : this(store.Capture(), store.Release)
         {
             _voiceStore = store;
+            LiveHudSkin.TakeCompletedStage(null);
         }
 
         /// <summary>
@@ -244,8 +245,6 @@ namespace OpenSekai.App.Playback
                         }
                     }
                     bool crew = IsCrew(companion.Source);
-                    if (crew && _voiceStore != null && settings?.CompanionVoiceEnabled == true && settings.CompanionVoiceVolume > 0)
-                        await PrepareCrewAsync(companion.Source, idle.Script, settings.CompanionInteraction == LiveSettingData.InteractionStyle.Active, diagnostics, token);
                     bool performance = model?.IdleStages.Length > 0 || crew && companion.Source.EndsWith(".fixed", StringComparison.Ordinal);
                     if (model?.IdleStages.Length > 0 &&
                         InstalledMaterialPack.TryParseReference(companion.Source, out var packId, out _, out var group))
@@ -264,6 +263,9 @@ namespace OpenSekai.App.Playback
                             catch (Exception error) { diagnostics.Add(L.T("伙伴演出设置读取失败 · {0}", error.Message)); }
                         }
                     }
+                    Hud.CompanionSource = companion.Source;
+                    if (crew && _voiceStore != null && settings?.CompanionVoiceEnabled == true && settings.CompanionVoiceVolume > 0)
+                        await PrepareCrewAsync(companion.Source, idle.Script, settings.CompanionInteraction == LiveSettingData.InteractionStyle.Active, diagnostics, token);
                     var repaired = crew || performance ? RepairStagePairs(idle.Script?.CostumeId, model) : null;
                     Hud.BindCompanionModel(idle, files, crew, performance || repaired != null, repaired);
                     if (useModel) hudArt = hudArt.Where(b => b.Slot == MaterialHudSlots.COMPANION_IDLE || !MaterialHudSlots.IsCompanion(b.Slot)).ToArray();
@@ -350,41 +352,60 @@ namespace OpenSekai.App.Playback
                 if (prefs.ActiveMode == CompanionVoiceMode.Bundled) return;
                 var banks = _voiceStore.VoiceBanks();
                 string match = CompanionVoices.Match(script, _voiceStore.VoiceSeries(source), banks).Key;
-                string key = prefs.Resolve(CompanionVoices.OutfitKey(source, script), match);
-                var bank = Array.Find(banks, b => b.Key == key);
-                if (bank.Clips == null) return;
+                string outfit = CompanionVoices.OutfitKey(source, script);
                 await CompanionVoices.LoadIndex();
                 var random = new System.Random();
-                string praise = null;
-                foreach (string cue in new[] { CrewSpeech.START, CrewSpeech.COMBO, CrewSpeech.BREAK, CrewSpeech.LOW, CrewSpeech.ENCORE })
+                var prepared = new Dictionary<string, Dictionary<string, string>>();
+                Hud.StageCues = new Dictionary<string, string>[StageCount + 1];
+                for (int stage = 0; stage <= StageCount; stage++)
                 {
-                    token.ThrowIfCancellationRequested();
-                    if (cue == CrewSpeech.ENCORE && (!active || praise == null)) continue;
-                    var clip = cue == CrewSpeech.ENCORE
-                        ? prefs.PickLive(bank.Clips, CrewSpeech.COMBO, random, praise)
-                        : prefs.PickLive(bank.Clips, cue, random);
-                    if (clip == null) continue;
-                    int volume = prefs.Get(clip.Clip).Volume;
-                    string path = Path.Combine(bank.Root, CompanionScript.ClipFile(clip.Clip));
-                    try
+                    string key = prefs.ResolveStage(outfit, match, stage, banks);
+                    if (key == null) continue;
+                    if (!prepared.TryGetValue(key, out var cues))
                     {
-                        var (wave, samples) = await Task.Run(() =>
-                        {
-                            byte[] data = MaterialPackArchive.ReadVerified(path, clip.Clip);
-                            var info = MaterialPackWave.Read(data);
-                            if (info.Frames > 6L * info.Rate) throw new InvalidDataException(L.T("局内语音过长"));
-                            var pcm = info.Decode(data, 0, info.Frames);
-                            if (volume < 100)
-                                for (int i = 0; i < pcm.Length; ++i) pcm[i] *= volume * .01f;
-                            return (info, pcm);
-                        }, token);
-                        token.ThrowIfCancellationRequested();
-                        Audio.Bind(cue, false, Audio.CreateClip(clip.Name, wave.Frames, wave.Channels, wave.Rate, samples));
-                        if (cue == CrewSpeech.COMBO) praise = clip.Clip;
+                        var bank = Array.Find(banks, b => b.Key == key);
+                        if (bank.Clips == null) continue;
+                        prepared[key] = cues = new Dictionary<string, string>();
+                        await LoadBank(bank.Root, bank.Clips, cues, stage);
                     }
-                    catch (Exception error) when (error is not OperationCanceledException)
+                    Hud.StageCues[stage] = cues;
+                }
+
+                async Task LoadBank(string root, CompanionVoice[] clips, Dictionary<string, string> cues, int stage)
+                {
+                    string praise = null;
+                    foreach (string cue in new[] { CrewSpeech.START, CrewSpeech.COMBO, CrewSpeech.BREAK, CrewSpeech.LOW, CrewSpeech.ENCORE })
                     {
-                        diagnostics.Add(L.T("伙伴语音 {0} · {1}", cue, error.Message));
+                        token.ThrowIfCancellationRequested();
+                        if (cue == CrewSpeech.ENCORE && (!active || praise == null)) continue;
+                        var clip = cue == CrewSpeech.ENCORE
+                            ? prefs.PickLive(clips, CrewSpeech.COMBO, random, praise)
+                            : prefs.PickLive(clips, cue, random);
+                        if (clip == null) continue;
+                        int volume = prefs.Get(clip.Clip).Volume;
+                        string path = Path.Combine(root, CompanionScript.ClipFile(clip.Clip));
+                        try
+                        {
+                            var (wave, samples) = await Task.Run(() =>
+                            {
+                                byte[] data = MaterialPackArchive.ReadVerified(path, clip.Clip);
+                                var info = MaterialPackWave.Read(data);
+                                if (info.Frames > 6L * info.Rate) throw new InvalidDataException(L.T("局内语音过长"));
+                                var pcm = info.Decode(data, 0, info.Frames);
+                                if (volume < 100)
+                                    for (int i = 0; i < pcm.Length; ++i) pcm[i] *= volume * .01f;
+                                return (info, pcm);
+                            }, token);
+                            token.ThrowIfCancellationRequested();
+                            string alias = cue + "." + stage;
+                            Audio.Bind(alias, false, Audio.CreateClip(clip.Name, wave.Frames, wave.Channels, wave.Rate, samples));
+                            cues.Add(cue, alias);
+                            if (cue == CrewSpeech.COMBO) praise = clip.Clip;
+                        }
+                        catch (Exception error) when (error is not OperationCanceledException)
+                        {
+                            diagnostics.Add(L.T("伙伴语音 {0} · {1}", cue, error.Message));
+                        }
                     }
                 }
             }

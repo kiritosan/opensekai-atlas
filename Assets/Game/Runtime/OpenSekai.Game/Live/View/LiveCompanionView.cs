@@ -185,6 +185,7 @@ namespace Sekai.Live
         private float _scale;
         private float _poseAt;
         private bool _songDriven;
+        private readonly LiveHudSkin _skin;
         private readonly CrewSpeech _speech = new();
         private float _chartTime;
         internal void SyncSong(float time)
@@ -208,6 +209,7 @@ namespace Sekai.Live
             LiveMaterialAudio audio, LiveSettingData settings)
         {
             _settings = settings ?? new LiveSettingData();
+            _skin = skin;
             _speech.Active = _settings.CompanionInteraction == LiveSettingData.InteractionStyle.Active;
             _voiceAudio = audio;
             _poses = poses;
@@ -283,13 +285,26 @@ namespace Sekai.Live
             if (State.ResultsOnly) SpeakCrew(_speech.Life(value, full));
         }
 
+        internal void Complete(LiveResultAnimationType type)
+        {
+            State.Result(type);
+            if (State.Finished) LiveHudSkin.CompletedStage = (_skin.CompanionSource, CurrentStage);
+        }
+
         private void SpeakCrew(string cue)
         {
+            string playbackCue = cue;
+            if (cue != null && _skin.StageCues != null)
+            {
+                int stage = CurrentStage;
+                if ((uint)stage >= _skin.StageCues.Length || _skin.StageCues[stage] == null ||
+                    !_skin.StageCues[stage].TryGetValue(cue, out playbackCue)) return;
+            }
             if (cue == null || State.Paused || State.Finished || State.Time < _voiceReadyAt ||
-                _voiceAudio == null || !_voiceAudio.Contains(cue) || !Visible ||
+                _voiceAudio == null || !_voiceAudio.Contains(playbackCue) || !Visible ||
                 !_settings.CompanionVoiceEnabled || _settings.CompanionVoiceVolume <= 0 ||
                 _voicePlayback.GetStatus() is CriAtomExPlayback.Status.Prep or CriAtomExPlayback.Status.Playing) return;
-            _voicePlayback = SoundManager.Instance.PlayCompanionVoice(_voiceAudio, cue, _settings.CompanionVoiceVolume);
+            _voicePlayback = SoundManager.Instance.PlayCompanionVoice(_voiceAudio, playbackCue, _settings.CompanionVoiceVolume);
             if (_voicePlayback.id == 0) return;
             _speech.Played(cue);
             LastVoice = cue;

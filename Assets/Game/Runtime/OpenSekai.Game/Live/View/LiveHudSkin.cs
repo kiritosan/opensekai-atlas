@@ -23,6 +23,16 @@ namespace Sekai
 
         public CompanionPerformanceMode PerformanceMode { get; set; }
         public float[] PerformanceCues { get; set; }
+        public Dictionary<string, string>[] StageCues { get; set; }
+        public string CompanionSource { get; set; }
+        internal static (string Source, int Stage) CompletedStage { get; set; }
+
+        public static int TakeCompletedStage(string source)
+        {
+            var completed = CompletedStage;
+            CompletedStage = default;
+            return source != null && source == completed.Source ? completed.Stage : -1;
+        }
         public int InitialStage { get; set; }
         internal bool ResultsOnly { get; private set; }
         internal bool ContinuousIdle { get; private set; }
