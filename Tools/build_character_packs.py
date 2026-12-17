@@ -116,7 +116,7 @@ def fit_textures(z, model, files):
 
 def convert(z, banks, index, audit, external=False):
     m = json.loads(z.read("pack.json"))
-    m["version"] = "5.0.0"
+    m["version"] = "6.1.0"
     files = {n: z.read(n) for n in z.namelist() if n != "pack.json" and
              (external or not n.endswith(".wav")) and not n.endswith("/")}
     groups, sets = [], {}
@@ -126,6 +126,9 @@ def convert(z, banks, index, audit, external=False):
                 groups.append(g)
             continue
         ext = g["extensions"]
+        ext.pop("opensekai.companionSeries", None)
+        idle = ext["opensekai.companion"]["hud.companion.idle"]
+        ext["opensekai.companion"] = {"hud.companion.idle": idle}
         model = ext["opensekai.companionModel"]
         if not model.get("file"):
             raise ValueError(g["id"])
@@ -152,12 +155,51 @@ def convert(z, banks, index, audit, external=False):
                     sets[bank] = {"characterId": role, "clips": speech(banks[bank], index, files)}
         if stages:
             g["displayName"] = g["displayName"].removesuffix(" · 多阶段")
-        audit[key] = keys or ([model["voiceGroup"]] if "voiceGroup" in model else [])
+        audit[key] = keys
         groups.append(g)
     m["groups"] = groups
     if sets:
         m.setdefault("extensions", {})["opensekai.speech"] = sets
     return write_pack(m, files)
+
+
+def lab_packs(src, audit):
+    cues = {"audio.companionCombo": "crew.combo", "audio.companionComboAlt": "crew.combo",
+            "audio.companionBreak": "crew.break"}
+    for name in sorted(src.namelist()):
+        with ZipFile(io.BytesIO(src.read(name))) as z:
+            original = json.loads(z.read("pack.json"))
+            for group in original["groups"]:
+                if group["category"] != "hud":
+                    continue
+                ext = group["extensions"]
+                role = group["id"].removeprefix("companion-")
+                model = ext["opensekai.companionModel"]
+                bank = model.pop("voiceGroup")
+                slots = next(v["slots"] for v in original["groups"] if v["id"] == bank)
+                idle = ext["opensekai.companion"]["hud.companion.idle"]
+                ext["opensekai.companion"] = {"hud.companion.idle": idle}
+                ext["opensekai.companionScript"] = {"characterId": role, "costumeId": "default"}
+                paths = set(model["files"]) | {idle["file"]}
+                files = {path: z.read(path) for path in paths}
+                fit_textures(z, model, files)
+                clips = []
+                for slot, entry in slots.items():
+                    data = z.read(entry["file"])
+                    digest = hashlib.sha256(data).hexdigest()
+                    files[f"voices/custom/{digest}.wav"] = data
+                    clips.append({"clip": digest, "name": Path(entry["file"]).stem, "cue": cues[slot]})
+                model["speech"] = [role]
+                manifest = dict(original, packId="local.atlas.lab." + role, version="6.1.0", groups=[group])
+                manifest["extensions"] = dict(original.get("extensions", {}))
+                manifest["extensions"]["opensekai.metadata"] = {"displayName": "PLATiNA LAB · " + group["displayName"],
+                                                               "icon": idle["file"]}
+                manifest["extensions"]["opensekai.speech"] = {role: {"characterId": role, "clips": clips}}
+                key = manifest["packId"] + "/" + role + "/default"
+                if key in audit:
+                    raise ValueError(key)
+                audit[key] = [role]
+                yield f"lab-{role}.zip", write_pack(manifest, files)
 
 
 def publish(source, lab, guest, output):
@@ -174,11 +216,9 @@ def publish(source, lab, guest, output):
         (output / path.name).write_bytes(data)
     with ZipFile(guest) as z:
         (output / "deepseek.zip").write_bytes(convert(z, {}, {}, audit, True))
-    with ZipFile(lab) as src, ZipFile(output / "platina-lab.zip", "w") as dest:
-        for i, name in enumerate(sorted(src.namelist())):
-            with ZipFile(io.BytesIO(src.read(name))) as z:
-                data = convert(z, {}, {}, audit, True)
-            dest.writestr(f"atlas-v1/{i:02}-{hashlib.sha256(data).hexdigest()}.zip", data)
+    with ZipFile(lab) as src:
+        for name, data in lab_packs(src, audit):
+            (output / name).write_bytes(data)
     (output / "routes.json").write_text(json.dumps(audit, indent=2), encoding="utf8")
     print(len(audit), "outfits", sum(bool(v) for v in audit.values()), "voiced")
 

@@ -155,14 +155,13 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(Hud(MaterialHudSlots.COMPANION_CELEBRATE).Source, Is.EqualTo(guestHud));
             Assert.That(Hud(MaterialHudSlots.COMPANION_BREAK).Source, Is.Null);
             Assert.That(Audio("audio.tap"), Is.EqualTo(mainAudio));
-            string guestVoice = guest.GroupReference("guest-voice");
-            Assert.That(Audio(MaterialPackAudio.COMPANION_COMBO), Is.EqualTo(guestVoice));
+            Assert.That(Audio(MaterialPackAudio.COMPANION_COMBO), Is.Null);
             Assert.That(Audio(MaterialPackAudio.COMPANION_BREAK), Is.Null);
 
             var followHud = new MaterialPackConfiguration();
             followHud.Hud.Groups.Add(guestHud);
             bindings = _store.Bind(followHud);
-            Assert.That(Audio(MaterialPackAudio.COMPANION_COMBO), Is.EqualTo(guestVoice));
+            Assert.That(Audio(MaterialPackAudio.COMPANION_COMBO), Is.Null);
 
             mix.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = null;
             bindings = _store.Bind(mix);
@@ -176,7 +175,7 @@ namespace OpenSekai.Tests.EditMode
             bindings = _store.Bind(state.ActiveConfiguration());
             Assert.That(Hud(MaterialHudSlots.COMPANION_IDLE).Source, Is.EqualTo(mainHud));
             Assert.That(Hud(MaterialHudSlots.COMPANION_BREAK).Source, Is.EqualTo(mainHud));
-            Assert.That(Audio(MaterialPackAudio.COMPANION_BREAK), Is.EqualTo(mainAudio));
+            Assert.That(Audio(MaterialPackAudio.COMPANION_BREAK), Is.Null);
         }
 
         private string CompanionPack(string id, string pose, string voice) => MixedPack("external", edit: manifest =>
@@ -201,18 +200,6 @@ namespace OpenSekai.Tests.EditMode
             var voiceClip = new JObject { ["file"] = "sound/click.wav" };
             var defaultAudio = groups.First(group => (string)group["id"] == "clicks")["slots"];
             defaultAudio[voice] = voiceClip;
-            hud["extensions"]["opensekai.companionModel"]["voiceGroup"] = "clicks";
-            if (id == "guest")
-            {
-                defaultAudio[MaterialPackAudio.COMPANION_BREAK] = voiceClip.DeepClone();
-                hud["extensions"]["opensekai.companionModel"]["voiceGroup"] = "guest-voice";
-                groups.Add(new JObject
-                {
-                    ["id"] = "guest-voice",
-                    ["category"] = MaterialCategories.AUDIO,
-                    ["slots"] = new JObject { [voice] = voiceClip.DeepClone() }
-                });
-            }
         });
 
         [Test]

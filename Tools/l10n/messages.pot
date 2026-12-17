@@ -338,11 +338,6 @@ msgid "重复的角色服装：{0}"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-#, csharp-format
-msgid "伙伴语音组无效：{0}"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要列出伙伴模型的文件"
 msgstr ""
 

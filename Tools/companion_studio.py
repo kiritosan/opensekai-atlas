@@ -86,7 +86,7 @@ def motion_variants(rows):
 
 def wardrobe(catalog, out):
     """Compile shared role defaults into regular HUD groups for the existing installer."""
-    files, groups, seen = {}, [], set()
+    files, groups, seen, banks = {}, [], set(), {}
     total = 0
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         for item, scheme in motion_variants(catalog["costumes"]):
@@ -106,11 +106,11 @@ def wardrobe(catalog, out):
             require("costumes" not in project and all(Path(v).resolve() != out.resolve() for k, v in project.items()
                     if k not in ("script", "version", "packId", "textureSide", "idleStages")), "无效嵌套或输出覆盖素材")
             part = Path(tmp) / "part.zip"
-            hud, *audio = build(project, part)["groups"]
+            manifest = build(project, part)
+            hud, = manifest["groups"]
             hud.update(id="role." + key, displayName=item.get("name", role + "." + suit) + (" · " + scheme if scheme else ""))
             require(0 < len(hud["displayName"]) <= 64, "显示名长度无效")
             ext = hud["extensions"]
-            set_series(hud, item.get("seriesId", catalog.get("seriesId")))
             ext.setdefault("opensekai.companionScript", {}).update(characterId=role, costumeId=suit)
             paths = {}
             with zipfile.ZipFile(part) as archive:
@@ -128,13 +128,15 @@ def wardrobe(catalog, out):
             require(total <= 64 * MB and len(files) < 256, "衣柜超过单包限制")
             for sprite in ext["opensekai.companion"].values():
                 sprite["file"] = paths[sprite["file"]]
-            if audio:
-                audio[0]["id"] = model["voiceGroup"] = "voice." + key
-                for slot in audio[0]["slots"].values():
-                    slot["file"] = paths[slot["file"]]
-            groups.extend([hud, *audio])
+            if model.get("speech"):
+                bank = manifest["extensions"]["opensekai.speech"]["buddy"]
+                bank["characterId"] = role
+                bank_id = next((k for k, v in banks.items() if v == bank), key)
+                banks[bank_id] = bank
+                model["speech"] = [bank_id]
+            groups.append(hud)
     require(groups, "衣柜为空")
-    return write_pack(catalog["packId"].strip(), catalog["version"].strip(), groups, files, total, out)
+    return write_pack(catalog["packId"].strip(), catalog["version"].strip(), groups, files, total, out, banks)
 
 
 def build(project, out):
@@ -180,14 +182,18 @@ def build(project, out):
 
     sprites, voices, model = {}, {}, {}
     require(project.get("idle.png"), "请选择待机 PNG")
-    for key in POSES:
-        if path := project.get(key + ".png"):
-            sprites["hud.companion." + key] = {"file": add(f"poses/{key}.png", path, ".png")}
-    require(sum(math.prod(png_size(data)) * 4 for data in set(files.values())) <= BUDGET,
-            "姿态图解码合计超过 32 MiB")
+    sprites["hud.companion.idle"] = {"file": add("thumbnail.png", project["idle.png"], ".png")}
     for key in VOICES:
         if path := project.get(key + ".wav"):
-            voices["audio.companion" + key] = {"file": add(f"voices/{key}.wav", path, ".wav")}
+            require(0 < Path(path).stat().st_size <= 8 * MB, "语音大小无效")
+            digest = hashlib.sha256(Path(path).read_bytes()).hexdigest()
+            name = f"voices/custom/{digest}.wav"
+            if name not in files:
+                add(name, path, ".wav")
+            routing = {"Combo": {"cue": "crew.combo"}, "ComboAlt": {"cue": "crew.combo"},
+                       "Break": {"cue": "crew.break"}, "Hello": {"events": [0, 1, 4]},
+                       "Coach": {"events": [6]}, "Memory": {"events": [7]}}
+            voices[key] = dict(name=key, clip=digest, **routing[key])
     ext = {"opensekai.companion": sprites}
     if project.get("script") is not None:
         script = json.loads(json.dumps(check_script(project["script"])))
@@ -219,8 +225,7 @@ def build(project, out):
         ext.setdefault("opensekai.companionScript", {})["ornament"] = digest
     groups = [{"id": "buddy", "category": "hud", "extensions": ext}]
     if voices:
-        groups.append({"id": "voices", "category": "audio", "slots": voices})
-        model["voiceGroup"] = "voices"
+        model["speech"] = ["buddy"]
     motion_keys = [(p, phase) for p in POSES for phase in ("entry", "loop", "expression") if project.get(p + "." + phase)]
     if project.get("idle.exit"):
         require(project.get("idle.loop"), "基础退场需要基础循环")
@@ -260,21 +265,15 @@ def build(project, out):
         raise ValueError("请选择外置 Live2D model3.json")
     ext["opensekai.companionModel"] = model
     ext.setdefault("opensekai.companionScript", {}).update(characterId="buddy", costumeId="default")
-    for group in groups:
-        if group["category"] == "hud":
-            set_series(group, project.get("seriesId"))
-    return write_pack(pack_id, version, groups, files, total, out)
+    banks = {"buddy": {"characterId": "buddy", "clips": list(voices.values())}} if voices else {}
+    return write_pack(pack_id, version, groups, files, total, out, banks)
 
 
-def set_series(group, series):
-    if series is None:
-        return
-    require(isinstance(series, str) and re.fullmatch("[a-z][a-z0-9.-]{0,127}", series), "角色系列 ID 无效")
-    group.setdefault("extensions", {})["opensekai.companionSeries"] = series
-
-
-def write_pack(pack_id, version, groups, files, total, out):
+def write_pack(pack_id, version, groups, files, total, out, banks):
     manifest = dict(schemaVersion=1, packId=pack_id, version=version, groups=groups)
+    if banks:
+        require(len(banks) <= 64, "语音组过多")
+        manifest["extensions"] = {"opensekai.speech": banks}
     files["pack.json"] = json.dumps(manifest, ensure_ascii=False).encode("utf-8")
     require(len(files["pack.json"]) <= 256 * 1024 and len(files) <= 256, "清单或文件数量超过资源包限制")
     require(total + len(files["pack.json"]) <= 64 * MB, "资源包超过 64 MiB")
@@ -342,17 +341,14 @@ def import_pack(path, destination):
                 for phase, name in phases.items():
                     require(pose in POSES and (phase in ("entry", "loop", "expression") or (pose, phase) == ("idle", "exit")), "动作映射不支持")
                     project[pose + "." + phase] = media(name)
-        audio = [g for g in groups if g["category"] == "audio"]
-        for group in audio:
-            if group["id"] != model.get("voiceGroup") and ("voiceGroup" in model or len(audio) > 1):
-                continue
-            for key in VOICES:
-                slot = group.get("slots", {}).get("audio.companion" + key)
-                if slot:
-                    project[key + ".wav"] = media(slot["file"])
         if "opensekai.companionScript" in ext:
             script = ext["opensekai.companionScript"]
-            require(not manifest.get("extensions", {}).get("opensekai.speech"), "含分阶段语音的角色包请从原工程重新制作")
+            banks = manifest.get("extensions", {}).get("opensekai.speech", {})
+            if banks:
+                require(model.get("speech") == ["buddy"] and set(banks) == {"buddy"}, "请从原工程编辑多套语音")
+                for clip in banks["buddy"]["clips"]:
+                    require(clip["name"] in VOICES, "请从原工程编辑自定义语音")
+                    project[clip["name"] + ".wav"] = media("voices/custom/" + clip["clip"] + ".wav")
             require((script.pop("characterId", None), script.pop("costumeId", None)) == ("buddy", "default"),
                     "请使用原衣柜工程编辑自定义角色和服装 ID")
             if "ornament" in script:
@@ -468,8 +464,6 @@ def interactions(app, project):
         nonlocal bounds, image_path
         draw = tabs.index("current") == 1
         path = project.get("idle.png")
-        if not draw:
-            path = project.get(list(POSES)[pose.current()] + ".png") or path
         if path != image_path or not bounds:
             image_path = path
             canvas.delete("all")
@@ -991,7 +985,7 @@ def studio():
     for column, (name, var, width) in enumerate([("资源包 ID", pack_id, 26), ("版本", version, 9)]):
         ttk.Label(fields, text=name).grid(row=0, column=column * 2)
         ttk.Entry(fields, textvariable=var, width=width).grid(row=0, column=column * 2 + 1, padx=6)
-    for row, name, mapping, var in [(2, "当前姿态", POSES, pose), (7, "当前语音", VOICES, voice)]:
+    for row, name, mapping, var in [(2, "缩略图", {"idle": "待机"}, pose), (7, "当前语音", VOICES, voice)]:
         box = ttk.LabelFrame(body, text=name, padding=4)
         box.grid(row=row, column=1, sticky="ew")
         menu = ttk.Combobox(box, textvariable=var, values=list(mapping.values()), state="readonly")
@@ -1000,6 +994,8 @@ def studio():
     labels = {}
 
     def key(ext):
+        if ext == "png":
+            return "idle.png"
         if ext == "model":
             return ext
         mapping, var = (VOICES, voice) if ext == "wav" else (POSES, pose)
@@ -1033,6 +1029,8 @@ def studio():
     ttk.Button(body, text="扫描模型目录 · 检查贴图与自动匹配动作", command=browse).grid(row=9, column=1, sticky="ew")
 
     def remove(ext):
+        if ext == "png":
+            return "idle.png"
         if ext == "model":
             project.pop("idleStages", None)
         project.pop(key(ext), None)
@@ -1112,7 +1110,7 @@ def studio():
     ttk.Button(footer, text="互动与热区", command=lambda: interactions(app, project)).pack(side="left", padx=6)
     for action in ("外观", "衣柜", "试听", "打开工程", "导入 ZIP", "保存工程", "导出 ZIP"):
         ttk.Button(footer, text=action, command=lambda a=action: run(a)).pack(side="left", padx=6)
-    ttk.Label(body, text="姿态图即时预览  ·  仅待机 PNG 必填  ·  Live2D 动作请在游戏内检查").grid(row=11, columnspan=2)
+    ttk.Label(body, text="缩略图预览  ·  Live2D 动作请在游戏内检查").grid(row=11, columnspan=2)
     refresh()
     app.mainloop()
 

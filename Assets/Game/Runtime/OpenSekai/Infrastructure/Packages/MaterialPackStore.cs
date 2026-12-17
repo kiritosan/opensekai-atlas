@@ -494,7 +494,6 @@ namespace OpenSekai.Infrastructure.Packages
                         MaterialPackManifest.CheckPath(media.File);
                     }
                 }
-                MaterialPackManifest.ValidateCompanionVoiceGroups(pack);
                 MaterialPresets.Validate(pack);
             }
             Resolve(state, state.Audio);

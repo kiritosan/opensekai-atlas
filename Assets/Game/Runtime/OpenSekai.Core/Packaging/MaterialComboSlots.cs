@@ -52,7 +52,6 @@ namespace OpenSekai.MaterialPacks
         public MaterialCompanionAsset CompanionAsset { get; set; }
 
         /// <summary>Optional audio group in the same revision for this companion's reactions.</summary>
-        public string CompanionVoiceGroup { get; set; }
 
         public int? TemplateSet { get; set; }
         public MaterialEffectLayer[] Layers { get; set; }
@@ -62,7 +61,7 @@ namespace OpenSekai.MaterialPacks
         internal bool IsValid(string slot)
         {
             if (Script != null && (slot != MaterialHudSlots.COMPANION_IDLE || !Script.Valid())) return false;
-            if ((CompanionVoiceGroup != null || CompanionAsset != null)
+            if (CompanionAsset != null
                 && slot != MaterialHudSlots.COMPANION_IDLE) return false;
             if (CompanionAsset != null && (!CompanionAsset.IsValid() || CompanionAsset.Speech.Any(b => b.CharacterId != Script?.CharacterId))) return false;
             if (DrawMode != null && (!MaterialHudSlots.HasSlot(slot) || MaterialHudSlots.IsLayout(slot) || MaterialHudSlots.IsRing(slot) || DrawMode is not ("stretch" or "tile"))) return false;

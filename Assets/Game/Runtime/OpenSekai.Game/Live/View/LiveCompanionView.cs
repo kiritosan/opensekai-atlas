@@ -211,7 +211,7 @@ namespace Sekai.Live
                 _reportedStage = CurrentStage;
                 Report("stage", _showModel ? "model" : "hidden");
             }
-            if (State.ResultsOnly && !State.Paused && !State.Finished) SpeakCrew(_speech.Start(time));
+            if (_skin.CompanionAsset.Speech.Length > 0 && !State.Paused && !State.Finished) SpeakCrew(_speech.Start(time));
             if (_songDriven && !State.Paused && !State.Finished && float.IsFinite(time))
                 _chartTime = Mathf.Max(0f, time);
         }
@@ -263,14 +263,15 @@ namespace Sekai.Live
 
         internal void Combo(int value)
         {
-            if (State.ResultsOnly) SpeakCrew(_speech.Combo(value));
-            else Speak(State.Combo(value));
+            var reaction = State.Combo(value);
+            if (_skin.CompanionAsset.Speech.Length > 0) SpeakCrew(_speech.Combo(value));
+            else Speak(reaction);
         }
 
         internal void Life(int value, int full)
         {
             State.Life(value, full);
-            if (State.ResultsOnly) SpeakCrew(_speech.Life(value, full));
+            if (_skin.CompanionAsset.Speech.Length > 0) SpeakCrew(_speech.Life(value, full));
         }
 
         internal void Complete(LiveResultAnimationType type)

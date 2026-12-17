@@ -340,11 +340,6 @@ msgid "重复的角色服装：{0}"
 msgstr "Duplicate outfit: {0}"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-#, csharp-format
-msgid "伙伴语音组无效：{0}"
-msgstr "Invalid companion voice group: {0}"
-
-#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要列出伙伴模型的文件"
 msgstr "List the files for the companion model"
 
@@ -13473,6 +13468,10 @@ msgstr "Soon"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "The chart contains a loop in its note connections."
+
+#, csharp-format
+#~ msgid "伙伴语音组无效：{0}"
+#~ msgstr "Invalid companion voice group: {0}"
 
 #~ msgid "请选择不同的服装档案，已有其他服装引用的主档不能改绑"
 #~ msgstr "Choose a different outfit profile. You can't relink a main profile that other outfits use."

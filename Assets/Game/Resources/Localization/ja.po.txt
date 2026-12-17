@@ -340,11 +340,6 @@ msgid "重复的角色服装：{0}"
 msgstr "衣装が重複しています：{0}"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-#, csharp-format
-msgid "伙伴语音组无效：{0}"
-msgstr "相棒のボイスグループが無効です：{0}"
-
-#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要列出伙伴模型的文件"
 msgstr "相棒モデルのファイルを一覧で指定してください"
 
@@ -13300,6 +13295,10 @@ msgstr "まもなく"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "譜面内のノーツの接続がループしています。"
+
+#, csharp-format
+#~ msgid "伙伴语音组无效：{0}"
+#~ msgstr "相棒のボイスグループが無効です：{0}"
 
 #~ msgid "请选择不同的服装档案，已有其他服装引用的主档不能改绑"
 #~ msgstr "別の衣装のプロフィールを選んでください。他の衣装が参照しているメインプロフィールは紐付けを変更できません"

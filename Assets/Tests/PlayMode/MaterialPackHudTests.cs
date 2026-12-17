@@ -131,13 +131,7 @@ namespace OpenSekai.Tests.PlayMode
                         bool crew = prep.Hud.CompanionAsset.ResultsOnly;
                         Assert.That(companion.State.Pose, Is.EqualTo(crew ? LiveCompanionPose.Idle : LiveCompanionPose.Celebrate));
                         Assert.That(ChangedPixels(idle, CaptureCompanion(camera, target)), Is.GreaterThan(8), group.Id);
-                        string voice = group.Sprites[MaterialHudSlots.COMPANION_IDLE].CompanionVoiceGroup;
-                        if (voice != null)
-                        {
-                            Assert.That(bindings.Audio.Where(b => b.Source != null).Select(b => b.Source),
-                                Has.All.EqualTo(pack.GroupReference(voice)));
-                            Assert.That(prep.Audio.Contains(MaterialPackAudio.Cue(MaterialPackAudio.COMPANION_COMBO)), Is.EqualTo(!crew));
-                        }
+                        Assert.IsFalse(bindings.Audio.Any(b => b.Source != null && MaterialPackAudio.CompanionSlots.Contains(b.Slot)));
                         Debug.Log("ATLAS_EXTERNAL_COMPANION_VERIFIED " + group.Id);
                     }
                     finally

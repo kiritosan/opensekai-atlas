@@ -129,18 +129,9 @@ namespace OpenSekai.MaterialPacks
         {
             if (UsesCompanionVoice(companion))
             {
-                // A pinned companion takes its reactions from the same installed revision as its art.
-                InstalledMaterialPack.TryParseReference(companion.Source, out string packId, out string digest, out _);
-                var pack = packs.FirstOrDefault(p => p.PackId == packId && p.Digest == digest);
-                string voiceGroup = companion.Media?.CompanionVoiceGroup;
-                var voices = pack?.Groups.Where(g => g.Category == MaterialCategories.AUDIO
-                    && g.Id == voiceGroup).ToArray();
+                // The model owns its event clips. Never inherit companion sounds from a mixed skin.
                 selection = MaterialGroupSelection.CopyAs<MaterialAudioSelection>(selection);
-                foreach (string slot in MaterialPackAudio.CompanionSlots)
-                {
-                    var group = voices?.FirstOrDefault(g => g.Provides(slot));
-                    selection.Overrides[slot] = group == null ? null : pack.GroupReference(group.Id);
-                }
+                foreach (string slot in MaterialPackAudio.CompanionSlots) selection.Overrides[slot] = null;
             }
             var bindings = ResolveSlots<MaterialAudioSlot, MaterialAudioBinding>(packs, selection, installedRoot,
                 "audio", MaterialPackAudio.Slots, group => group.Slots);

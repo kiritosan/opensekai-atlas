@@ -40,7 +40,7 @@ class StudioTests(unittest.TestCase):
             dict(characterId="a", costumeId="day", project={}),
             dict(characterId="a", costumeId="night", project=alt)])
         groups = build(catalog, self.out)["groups"]
-        scripts = [g["extensions"]["opensekai.companionScript"] for g in groups[::2]]
+        scripts = [g["extensions"]["opensekai.companionScript"] for g in groups]
         self.assertEqual([s["events"]["1"][0]["line"] for s in scripts], ["base", "alt"])
         with ZipFile(self.out) as archive:
             self.assertEqual(sum(n.endswith(".moc3") for n in archive.namelist()), 1)
@@ -230,14 +230,17 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(project["hello.expression"], "manual")
         self.assertIn("idle.loop", project)
 
-    def test_poses_and_voice(self):
+    def test_thumbnail_and_event_speech(self):
         build(self.project, self.out)
         with ZipFile(self.out) as archive:
-            self.assertEqual(set(archive.namelist()), {"pack.json", "poses/idle.png", "poses/coach.png", "voices/Coach.wav",
-                                                 "model/actor.moc3", "model/idle.png", "model/role.model3.json"})
-            hud, audio = json.loads(archive.read("pack.json"))["groups"]
-            self.assertEqual(hud["extensions"]["opensekai.companionModel"]["voiceGroup"], audio["id"])
-            self.assertIn("audio.companionCoach", audio["slots"])
+            manifest = json.loads(archive.read("pack.json"))
+            hud, = manifest["groups"]
+            self.assertEqual(hud["extensions"]["opensekai.companionModel"]["speech"], ["buddy"])
+            clip, = manifest["extensions"]["opensekai.speech"]["buddy"]["clips"]
+            self.assertEqual(clip["events"], [6])
+            self.assertIn("voices/custom/" + clip["clip"] + ".wav", archive.namelist())
+            self.assertIn("thumbnail.png", archive.namelist())
+            self.assertFalse(any(path.startswith("poses/") for path in archive.namelist()))
 
     def test_all_events_and_overlapping_regions(self):
         script = {"events": {str(i): [dict(pose=8, voice=5, line="你好"), dict(pose=1, voice=0, line="")]

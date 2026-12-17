@@ -255,19 +255,16 @@ namespace OpenSekai.MaterialPacks
                 {
                     if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))
                         throw Error(model, L.T("伙伴模型需要待机图和模型对象"));
-                    Fields(spec, "file", "files", "motions", "voiceGroup", "idleStages", "speech", "resultsOnly", "continuousIdle");
+                    Fields(spec, "file", "files", "motions", "idleStages", "speech", "resultsOnly", "continuousIdle");
                     idle.CompanionAsset = ParseCompanionAsset(spec, cubismFiles, images);
                     if (spec["resultsOnly"]?.Type is not (null or JTokenType.Boolean) ||
                         spec["continuousIdle"]?.Type is not (null or JTokenType.Boolean))
                         throw Error(spec, L.T("伙伴互动格式无效"));
                     idle.CompanionAsset.ResultsOnly = (bool?)spec["resultsOnly"] ?? false;
                     idle.CompanionAsset.ContinuousIdle = (bool?)spec["continuousIdle"] ?? false;
-                    if (spec["voiceGroup"] != null) idle.CompanionVoiceGroup = Id(spec, "voiceGroup");
                     if (spec["speech"] is JToken route)
                     {
-                        if (route is not JArray keys || keys.Count != 1 && keys.Count != idle.CompanionAsset.IdleStages.Length + 1 ||
-                            idle.CompanionVoiceGroup != null) throw Error(route, L.T("语音库配置无效"));
-                        idle.CompanionAsset.ResultsOnly = true;
+                        if (route is not JArray keys || keys.Count != 1 && keys.Count != idle.CompanionAsset.IdleStages.Length + 1) throw Error(route, L.T("语音库配置无效"));
                         idle.CompanionAsset.Speech = keys.Select(key =>
                         {
                             if (key.Type != JTokenType.String || !banks.TryGetValue((string)key, out var bank) ||
@@ -285,21 +282,9 @@ namespace OpenSekai.MaterialPacks
                 }
                 pack.Groups.Add(result);
             }
-            ValidateCompanionVoiceGroups(pack);
             ParseExtensions(root, pack, images);
             pack.MetadataVersion = InstalledMaterialPack.CURRENT_METADATA_VERSION;
             return pack;
-        }
-
-        internal static void ValidateCompanionVoiceGroups(InstalledMaterialPack pack)
-        {
-            foreach (var group in pack.Groups.Where(g => g.Category == MaterialCategories.HUD))
-            {
-                if (!group.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle) || idle.CompanionVoiceGroup == null) continue;
-                if (!pack.Groups.Any(g => g.Id == idle.CompanionVoiceGroup && g.Category == MaterialCategories.AUDIO
-                    && MaterialPackAudio.CompanionSlots.Any(g.Provides)))
-                    throw new InvalidDataException(L.T("伙伴语音组无效：{0}", idle.CompanionVoiceGroup));
-            }
         }
 
         private static MaterialCompanionAsset ParseCompanionAsset(JObject spec, IReadOnlyDictionary<string, string> files,

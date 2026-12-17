@@ -47,9 +47,7 @@ namespace OpenSekai.App.UI
                 Pack = pack;
                 Group = group;
                 Role = RoleOf(pack.PackId, group);
-                Voiced = Art.CompanionAsset.Speech.Length > 0 || Art.Script?.Events.Values.Any(list => list.Any(o => o.Clip != null)) == true ||
-                    pack.Groups.Any(g => g.Category == "audio" && g.Id == Art.CompanionVoiceGroup &&
-                        MaterialPackAudio.CompanionSlots.Any(g.Provides));
+                Voiced = Art.CompanionAsset.Speech.Length > 0 || Art.Script?.Events.Values.Any(list => list.Any(o => o.Clip != null)) == true;
             }
         }
 
