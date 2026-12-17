@@ -411,6 +411,10 @@ namespace OpenSekai.Tests.EditMode
             {
                 var from = new PlayerProfileStore(Path.Combine(root, "a"));
                 var to = new PlayerProfileStore(Path.Combine(root, "b"));
+                var empty = from.ReadCompanions();
+                Assert.IsEmpty(empty.Bonds);
+                Assert.IsTrue(Array.TrueForAll(empty.Slots, slot => slot == null));
+                Assert.IsFalse(from.HasCompanions);
                 var book = new CompanionBook { Preferences = new CompanionPreferences() };
                 book.For("pack/a").Record(new DateTime(2026, 12, 1), false, true);
                 book.For("pack/b").Record(new DateTime(2026, 12, 2), true, false);

@@ -20,7 +20,6 @@ namespace OpenSekai.App.UI
 {
     internal sealed partial class HomeCompanionPanel : IDisposable
     {
-        private const string KEY = "atlas.companion.v1";
         private static readonly string[] _events = { L.Mark("见面"), L.Mark("点击"), L.Mark("训练"), L.Mark("纪念"), L.Mark("上部"), L.Mark("中部"), L.Mark("下部"),
             L.Mark("待机一"), L.Mark("待机二"), L.Mark("休息提醒"), "AP", "FC", L.Mark("积分新高"), L.Mark("近全连"), L.Mark("通关"), L.Mark("失败"), L.Mark("连续失败"),
             L.Mark("凌晨"), L.Mark("早晨"), L.Mark("中午"), L.Mark("下午"), L.Mark("晚上"), L.Mark("深夜") };
@@ -80,34 +79,6 @@ namespace OpenSekai.App.UI
         private CompanionBond _bond;
         private CompanionPreset Slot => _book.Slots[_number - 1];
 
-        internal static void Migrate()
-        {
-            try
-            {
-                var store = PlayerProfileStore.Local;
-                if (store.HasCompanions) return;
-                var book = new CompanionBook();
-                T Read<T>(string key) where T : class
-                {
-                    try { return JsonConvert.DeserializeObject<T>(PlayerPrefs.GetString(key)); }
-                    catch (JsonException) { return null; }
-                }
-                var prefs = Read<CompanionPreferences>(KEY);
-                if (prefs?.Valid == true) book.Preferences = prefs;
-                for (int i = 0; i < 3; i++)
-                {
-                    var slot = Read<CompanionPreset>(KEY + ".slot." + (i + 1));
-                    if (slot?.Preferences?.Valid == true && slot.Packs != null) book.Slots[i] = slot;
-                }
-                var log = TrainingJournal.Progress;
-                if (log.Sessions + log.Masteries > 0)
-                    book.Bonds[CompanionBook.DEFAULT] = new CompanionBond { Sessions = log.Sessions, Masteries = log.Masteries,
-                        First = log.FirstSession, Perfect = log.FirstPerfect, Mastery = log.FirstMastery };
-                if (book.Bonds.Count > 0 || book.Preferences != null || Array.Exists(book.Slots, slot => slot != null))
-                    store.SaveCompanions(book);
-            }
-            catch (Exception error) { Debug.LogWarning("[Companion] " + error.Message); }
-        }
         private CompanionEventPanel _editor;
         private CompanionScript _script;
         private readonly CompanionPicker _picker = new();
