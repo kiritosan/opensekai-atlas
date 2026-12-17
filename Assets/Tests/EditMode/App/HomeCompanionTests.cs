@@ -19,6 +19,26 @@ namespace OpenSekai.Tests.EditMode
     public sealed class HomeCompanionTests
     {
         [Test]
+        public void SamplingCadenceLimitsWorkWithoutCatchUpBursts()
+        {
+            foreach (int hz in new[] { 60, 90, 120, 144 })
+            foreach (int cap in new[] { 15, 30, 60 })
+            {
+                var clock = new CompanionCadence();
+                int frames = 0;
+                for (int i = 0; i < hz * 10; i++)
+                    if (clock.Due(1f / hz, cap)) frames++;
+                Assert.AreEqual(cap * 10, frames, $"hz={hz}, cap={cap}");
+                Assert.IsTrue(clock.Due(1, cap));
+                Assert.IsFalse(clock.Due(0, cap));
+            }
+            Assert.AreEqual(15, CompanionStage.PreviewLimit(0, false, true));
+            Assert.AreEqual(15, CompanionStage.PreviewLimit(0, true, false));
+            Assert.AreEqual(30, CompanionStage.PreviewLimit(0, false, false));
+            Assert.AreEqual(60, CompanionStage.PreviewLimit(60, true, true));
+        }
+
+        [Test]
         public void CharacterIdentityUsesExplicitPackAndRoleOnly()
         {
             var group = new MaterialPackGroup { Id = "skin" };

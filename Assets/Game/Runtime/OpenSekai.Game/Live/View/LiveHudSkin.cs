@@ -35,6 +35,9 @@ namespace Sekai
         internal bool ResultsOnly { get; private set; }
         internal bool ContinuousIdle { get; private set; }
 
+        // Preview stages are single-use. A live keeps its source bytes for retries.
+        public void ReleasePreviewFiles() => CompanionFiles = null;
+
         public void BindCompanionModel(MaterialSpriteSlot idle, IReadOnlyDictionary<string, byte[]> files)
         {
             ResultsOnly = idle.CompanionAsset?.ResultsOnly == true;

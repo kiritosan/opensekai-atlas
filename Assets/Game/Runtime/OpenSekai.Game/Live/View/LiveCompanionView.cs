@@ -171,7 +171,23 @@ namespace Sekai.Live
         }
     }
 
-    /// <summary>Draws a pack companion in the space beside the lane and inside the safe area.</summary>
+    /// <summary>Accumulate fractional frame time without issuing catch-up bursts after stalls.</summary>
+    public struct CompanionCadence
+    {
+        private double _credit;
+
+        public bool Due(float delta, int fps)
+        {
+            if (fps <= 0) return true;
+            double period = 1d / fps;
+            _credit += delta;
+            if (_credit + 1e-7 < period) return false;
+            _credit = Math.Max(0, _credit - period);
+            if (_credit >= period) _credit %= period;
+            return true;
+        }
+    }
+
     public sealed class LiveCompanionView : IDisposable
     {
         private const float VOICE_INTERVAL = 5f;
@@ -200,6 +216,8 @@ namespace Sekai.Live
                 _chartTime = Mathf.Max(0f, time);
         }
         private float _alpha = 1f;
+        private CompanionCadence _liveCadence;
+        private readonly int _liveLimit;
         private bool _showModel;
         private LiveCompanionPose? _shown;
         private CriAtomExPlayback _voicePlayback;
@@ -218,6 +236,7 @@ namespace Sekai.Live
             _voiceAudio = audio;
             _host = host;
             _model = model;
+            _liveLimit = _settings.LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount) ? 30 : 60;
             SetAlpha(1f);
             _model.ConfigureStages(skin.PerformanceMode, skin.InitialStage);
             _songDriven = skin.PerformanceMode == CompanionPerformanceMode.Song && skin.PerformanceCues is { Length: > 0 };
@@ -381,6 +400,8 @@ namespace Sekai.Live
             _preferAlternateVoice = false;
             _shown = null;
             _chartTime = 0f;
+            _liveCadence = default;
+            _reportedStage = -1;
             _speech.Reset(combo);
             State.Reset(combo);
         }
@@ -456,11 +477,18 @@ namespace Sekai.Live
 
         private Vector3 Direction => _settings.CompanionMirror ? new Vector3(-1f, 1f, 1f) : Vector3.one;
 
-        public void Draw(float seconds)
+        public void Draw(float seconds) => Draw(seconds, true);
+
+        // Advance simulation every frame. Throttle only Cubism sampling, never judgments or song time.
+        internal void DrawLive(float seconds) => Draw(seconds, _liveCadence.Due(seconds, _liveLimit));
+
+        private void Draw(float seconds, bool sample)
         {
             State.Advance(seconds);
+            if (_songDriven && State.Finished && !State.Paused) _chartTime += seconds;
             var pose = State.Pose;
             bool entered = _shown != pose || _poseAt > State.Time;
+            if (!sample && !entered) return;
             if (entered)
             {
                 _poseAt = State.Time;
@@ -475,7 +503,6 @@ namespace Sekai.Live
                 {
                     if (_songDriven)
                     {
-                        if (State.Finished && !State.Paused) _chartTime += seconds;
                         elapsed = _chartTime;
                     }
                     if (ContinuousIdle && State.Finished) _model.FinishPerformance();

@@ -44,7 +44,10 @@ namespace OpenSekai.App.UI
         private MaterialSpriteBinding _idle;
         private LiveMaterialAudio _custom;
         private int _request;
-        private double _elapsed, _credit;
+        private double _elapsed;
+        private CompanionCadence _cadence;
+        private bool _light;
+        private bool _disposed;
         private bool _cacheVoice;
         private RawImage _ornament;
         private Texture2D _decoration;
@@ -84,12 +87,14 @@ namespace OpenSekai.App.UI
             lens.transform.SetParent(_host.transform, false);
             lens.transform.localPosition = Vector3.back * 10;
             _camera = lens.AddComponent<Camera>();
+            _camera.enabled = false;
             _camera.orthographic = true;
             _camera.orthographicSize = 5;
             _camera.clearFlags = CameraClearFlags.SolidColor;
             _camera.backgroundColor = Color.clear;
             _camera.allowHDR = false;
             _camera.allowMSAA = false;
+            _light = light;
             int size = light ? 320 : 640;
             _texture = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32);
             if (!_texture.Create()) return false;
@@ -101,6 +106,7 @@ namespace OpenSekai.App.UI
                 _assets.Hud.PerformanceMode = plan.Mode;
             }
             _view = LiveCompanionView.Create(_host.transform, _assets.Hud, _assets.Audio, settings);
+            _assets.Hud.ReleasePreviewFiles();
             if (_view == null) return false;
             _view.Place(_camera, new Rect(0, 0, size, size));
             if (!_view.ShowingModel) return false;
@@ -133,6 +139,7 @@ namespace OpenSekai.App.UI
             _screen = screen;
             screen.texture = _texture;
             screen.enabled = true;
+            _camera.enabled = true;
         }
 
         internal static CompanionScript Script(MaterialPackBindings source) =>
@@ -140,18 +147,23 @@ namespace OpenSekai.App.UI
 
         internal Vector2 Point(Vector2 uv) => _view.PreviewPoint(_camera, uv);
 
-        internal void Tick()
+        internal static int PreviewLimit(int configured, bool light, bool docked) =>
+            configured > 0 ? configured : light || docked ? 15 : 30;
+
+        internal void Tick(bool covered = false, bool docked = false)
         {
-            _elapsed += Time.unscaledDeltaTime;
-            int limit = FrameLimit;
-            _credit += Time.unscaledDeltaTime;
-            bool render = limit <= 0 || _credit >= 1d / limit;
+            bool visible = !covered && Application.isFocused && _screen != null && _screen.isActiveAndEnabled;
+            if (_host.activeSelf != visible) _host.SetActive(visible);
+            if (!visible) return;
+            float delta = Mathf.Min(Time.unscaledDeltaTime, .1f);
+            _elapsed += delta;
+            bool render = _cadence.Due(delta, PreviewLimit(FrameLimit, _light, docked));
             if (_camera.enabled != render) _camera.enabled = render;
-            if (!_camera.enabled) return;
-            _credit = limit > 0 ? _credit % (1d / limit) : 0;
+            if (!render) return;
             _view.Draw((float)_elapsed);
             _elapsed = 0;
         }
+
         internal void Silence()
         {
             _request++;
@@ -252,6 +264,8 @@ namespace OpenSekai.App.UI
 
         public void Dispose()
         {
+            if (_disposed) return;
+            _disposed = true;
             if (_screen != null && _screen.texture == _texture) { _screen.enabled = false; _screen.texture = null; }
             Silence();
             if (_ornament != null)

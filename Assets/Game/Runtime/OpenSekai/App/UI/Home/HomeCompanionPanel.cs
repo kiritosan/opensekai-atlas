@@ -683,7 +683,7 @@ namespace OpenSekai.App.UI
                 if (index >= 0) Play(index, true);
             }
             if (_stage == null) return;
-            _stage.Tick();
+            _stage.Tick(_options?.IsOpen == true || _editor?.IsOpen == true || _album?.IsOpen == true, !IsOpen);
             if (_rehearsing) { UpdateRehearsal(); return; }
             int next = _queue.Next(Time.unscaledTimeAsDouble);
             if (next >= 0) Play(next);

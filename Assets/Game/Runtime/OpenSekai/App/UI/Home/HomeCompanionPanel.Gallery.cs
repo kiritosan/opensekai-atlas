@@ -380,7 +380,8 @@ namespace OpenSekai.App.UI
                 CompanionStage pending = null;
                 try
                 {
-                    await UniTask.NextFrame(cancellationToken: token);
+                    // Let a burst of taps settle before binding and reading a model.
+                    await UniTask.Delay(120, ignoreTimeScale: true, cancellationToken: token);
                     var config = state.ActiveConfiguration();
                     config.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = outfit.Source;
                     var bindings = _store.Bind(config);
@@ -429,6 +430,11 @@ namespace OpenSekai.App.UI
             }
             void Choose(Outfit item)
             {
+                if (item != null && item == selected && loading != null && !previewFailed)
+                {
+                    Describe();
+                    return;
+                }
                 StopPreview();
                 selected = item;
                 previewFailed = false;

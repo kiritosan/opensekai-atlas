@@ -400,7 +400,7 @@ namespace Sekai.Live
 		private void Update()
 		{
 			RefreshScreenDependentLayout(force: false);
-			_companion?.Draw(Mathf.Min(Time.unscaledDeltaTime, .1f));
+			_companion?.DrawLive(Mathf.Min(Time.unscaledDeltaTime, .1f));
 		}
 
 		public override void CreateNotePool(Dictionary<(NoteCategory, NoteType), int> notePoolCount)
