@@ -49,6 +49,12 @@ namespace OpenSekai.Tests.EditMode
             var sprite = new MaterialSpriteSlot();
             var builtin = new MaterialSpriteSlot { CompanionModel = "hero" };
             var external = new MaterialSpriteSlot { CompanionAsset = new MaterialCompanionAsset() };
+            Assert.AreEqual(HomeCompanionPanel.OutfitKind.Art, HomeCompanionPanel.KindOf(sprite));
+            Assert.AreEqual(HomeCompanionPanel.OutfitKind.BuiltIn, HomeCompanionPanel.KindOf(builtin));
+            Assert.AreEqual(HomeCompanionPanel.OutfitKind.External, HomeCompanionPanel.KindOf(external));
+            Assert.AreEqual("K", HomeCompanionPanel.OutfitTitle("K · 多阶段", 2));
+            Assert.AreEqual("K · 多阶段", HomeCompanionPanel.OutfitTitle("K · 多阶段", 0));
+            Assert.AreEqual("K · 多阶段 B", HomeCompanionPanel.OutfitTitle("K · 多阶段 B", 2));
             Assert.Greater(HomeCompanionPanel.RevisionRank(builtin, false), HomeCompanionPanel.RevisionRank(sprite, true));
             Assert.Greater(HomeCompanionPanel.RevisionRank(external, true), HomeCompanionPanel.RevisionRank(builtin, false));
         }

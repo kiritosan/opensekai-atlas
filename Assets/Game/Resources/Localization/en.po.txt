@@ -5083,7 +5083,7 @@ msgstr "Pick a goal from today’s training list."
 msgid "有片段已入选错题本 {0} 次，试试自适应练习吧。"
 msgstr "The same segment has appeared in your \"Mistake Log\" {0} times. Try adaptive practice."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "仅有立绘"
 msgstr "Art Only"
 
@@ -5767,10 +5767,6 @@ msgid "帧率持续偏低，已切换轻量"
 msgstr "Switched to Lite mode because the frame rate stayed low."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid " · 多阶段"
-msgstr " · Multi-Stage"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "请先安装伙伴资源包"
 msgstr "Install a companion Resource Pack first."
 
@@ -5781,6 +5777,18 @@ msgstr "Companion Gallery"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "搜索角色、服装或包名"
 msgstr "Search character, outfit, or pack"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "外置 Live2D"
+msgstr "External Live2D"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "内置 Live2D"
+msgstr "Built-in Live2D"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "全部类型"
+msgstr "All types"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "收藏"
@@ -5871,14 +5879,6 @@ msgid ""
 msgstr ""
 "{0}  ·  {1}  ·  {2}\n"
 "First met {3}  ·  XP {4}  ·  {5}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "外置 Live2D"
-msgstr "External Live2D"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "内置 Live2D"
-msgstr "Built-in Live2D"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "立绘"
@@ -13767,6 +13767,9 @@ msgstr "Soon"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "The chart contains a loop in its note connections."
+
+#~ msgid " · 多阶段"
+#~ msgstr " · Multi-Stage"
 
 #~ msgid "陪伴角色"
 #~ msgstr "Companion"

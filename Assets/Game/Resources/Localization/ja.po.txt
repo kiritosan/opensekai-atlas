@@ -5005,7 +5005,7 @@ msgstr "今日の練習リストから目標を1つ選びましょう。"
 msgid "有片段已入选错题本 {0} 次，试试自适应练习吧。"
 msgstr "復習帳に{0}回載った区間があります。自動調整練習を試してみましょう。"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "仅有立绘"
 msgstr "立ち絵のみ"
 
@@ -5687,10 +5687,6 @@ msgid "帧率持续偏低，已切换轻量"
 msgstr "FPSが低い状態が続いたため、軽量モードに切り替えました"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid " · 多阶段"
-msgstr " · 複数段階"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "请先安装伙伴资源包"
 msgstr "まず相棒のリソースパックをインストールしてください"
 
@@ -5701,6 +5697,18 @@ msgstr "相棒図鑑"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "搜索角色、服装或包名"
 msgstr "キャラ、衣装、パック名で検索"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "外置 Live2D"
+msgstr "外部Live2D"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "内置 Live2D"
+msgstr "内蔵Live2D"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "全部类型"
+msgstr "全タイプ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "收藏"
@@ -5787,14 +5795,6 @@ msgid ""
 msgstr ""
 "{0}  ·  {1}  ·  {2}\n"
 "出会った日 {3}  ·  経験値 {4}  ·  {5}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "外置 Live2D"
-msgstr "外部Live2D"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "内置 Live2D"
-msgstr "内蔵Live2D"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "立绘"
@@ -13591,6 +13591,9 @@ msgstr "まもなく"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "譜面内のノーツの接続がループしています。"
+
+#~ msgid " · 多阶段"
+#~ msgstr " · 複数段階"
 
 #~ msgid "陪伴角色"
 #~ msgstr "相棒キャラ"

@@ -39,6 +39,19 @@ namespace OpenSekai.App.UI
         internal static int RevisionRank(MaterialSpriteSlot art, bool current) =>
             (art.CompanionModel != null || art.CompanionAsset != null ? 2 : 0) + (current ? 1 : 0);
 
+        internal enum OutfitKind { All, External, BuiltIn, Art }
+
+        internal static OutfitKind KindOf(MaterialSpriteSlot art) =>
+            art.CompanionAsset != null ? OutfitKind.External :
+            !string.IsNullOrEmpty(art.CompanionModel) ? OutfitKind.BuiltIn : OutfitKind.Art;
+
+        internal static string OutfitTitle(string name, int stages)
+        {
+            const string SUFFIX = " · 多阶段"; // l10n-ignore: suffix in legacy pack metadata
+            return stages > 0 && name.EndsWith(SUFFIX, StringComparison.Ordinal) && name.Length > SUFFIX.Length
+                ? name.Substring(0, name.Length - SUFFIX.Length) : name;
+        }
+
         private sealed class Outfit
         {
             internal InstalledMaterialPack Pack { get; }
@@ -50,7 +63,7 @@ namespace OpenSekai.App.UI
             internal string Series { get; }
             internal string Suit => Art.Script?.CostumeId ?? Group.Id;
             internal int Stages => Art.CompanionAsset?.IdleStages.Length ?? 0;
-            internal string Name => Stages > 0 ? (Group.DisplayName ?? Group.Id).Replace(L.T(" · 多阶段"), "") : Group.DisplayName ?? Group.Id;
+            internal string Name => OutfitTitle(Group.DisplayName ?? Group.Id, Stages);
             internal bool Voiced { get; }
 
             internal Outfit(InstalledMaterialPack pack, MaterialPackGroup group)
@@ -179,7 +192,7 @@ namespace OpenSekai.App.UI
             var body = _wardrobe.Body;
             var search = LibraryWidgets.TextField("Search", body, 46, L.T("搜索角色、服装或包名"));
             search.richText = false;
-            LibraryWidgets.TopStrip(search.GetComponent<RectTransform>(), 0, 812, 0, 46);
+            LibraryWidgets.TopStrip(search.GetComponent<RectTransform>(), 0, 944, 0, 46);
             var preview = LibraryUi.CreateRect("Preview", body).gameObject.AddComponent<RawImage>();
             LibraryWidgets.Place(preview.rectTransform, Vector2.up, Vector2.up, new Vector2(766, -58), new Vector2(262, 262));
             preview.enabled = false;
@@ -201,6 +214,21 @@ namespace OpenSekai.App.UI
             string pinnedRole = null, pinnedSeries = null;
             Button share = null, pool = null;
             Button fav = null, sound = null, last = null, role = null;
+            var kind = OutfitKind.All;
+            string KindLabel() => kind switch
+            {
+                OutfitKind.External => L.T("外置 Live2D"),
+                OutfitKind.BuiltIn => L.T("内置 Live2D"),
+                OutfitKind.Art => L.T("仅有立绘"),
+                _ => L.T("全部类型")
+            };
+            Button kindButton = null;
+            kindButton = Add(KindLabel(), 172, 0, 142, () =>
+            {
+                kind = (OutfitKind)(((int)kind + 1) % 4);
+                Title(kindButton, KindLabel());
+                Filter();
+            });
             fav = Add(L.T("收藏"), 322, 0, 106, () => { favorite = !favorite; Filter(); });
             sound = Add(L.T("有语音"), 436, 0, 108, () => { voiced = !voiced; Filter(); });
             last = Add(L.T("最近"), 552, 0, 116, () => { recent = !recent; Filter(); });
@@ -404,7 +432,7 @@ namespace OpenSekai.App.UI
                 if (selected == null) return;
                 details = !details;
                 detailRoot.gameObject.SetActive(details);
-                foreach (var control in new[] { search.gameObject, fav.gameObject, sound.gameObject, last.gameObject, role.gameObject })
+                foreach (var control in new[] { search.gameObject, kindButton.gameObject, fav.gameObject, sound.gameObject, last.gameObject, role.gameObject })
                     control.SetActive(!details);
                 Title(detail, details ? L.T("返回图鉴") : L.T("角色详情"));
                 Title(previous, details ? L.T("上个形象") : L.T("上一页"));
@@ -554,7 +582,7 @@ namespace OpenSekai.App.UI
                     if (i >= items.Length) continue;
                     var item = items[i];
                     Title(cards[i], (Star(item) ? "★ " : "") + (item.Source == active ? "● " : "") + item.Name +
-                        (item.Art.CompanionAsset == null && item.Art.CompanionModel == null ? L.T(" · 立绘") : ""));
+                        (KindOf(item.Art) == OutfitKind.Art ? L.T(" · 立绘") : " · Live2D"));
                 }
                 Thumbnails(items, art.Token).Forget();
                 Choose(items.Contains(selected) ? selected : items.FirstOrDefault());
@@ -570,7 +598,8 @@ namespace OpenSekai.App.UI
                 }
                 if (!pinned) pinnedRole = null;
                 string query = search.text.Trim();
-                var matches = all.Where(e => (!pinned || e.Series == pinnedSeries || _book.Profile(e.Role) == pinnedRole) && (!favorite || Star(e)) &&
+                var matches = all.Where(e => (kind == OutfitKind.All || KindOf(e.Art) == kind) &&
+                    (!pinned || e.Series == pinnedSeries || _book.Profile(e.Role) == pinnedRole) && (!favorite || Star(e)) &&
                     (!voiced || e.Voiced) && (e.Name + " " + e.Role + " " + e.Suit + " " + e.Series).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (recent) matches = matches.Where(e => _book.Recent.Contains(e.Id)).OrderBy(e => _book.Recent.IndexOf(e.Id));
                 visible = matches.ToArray();

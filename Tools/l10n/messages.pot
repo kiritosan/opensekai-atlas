@@ -5065,7 +5065,7 @@ msgstr ""
 msgid "有片段已入选错题本 {0} 次，试试自适应练习吧。"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "仅有立绘"
 msgstr ""
 
@@ -5744,10 +5744,6 @@ msgid "帧率持续偏低，已切换轻量"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid " · 多阶段"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "请先安装伙伴资源包"
 msgstr ""
 
@@ -5757,6 +5753,18 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "搜索角色、服装或包名"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "外置 Live2D"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "内置 Live2D"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "全部类型"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
@@ -5845,14 +5853,6 @@ msgstr[1] ""
 msgid ""
 "{0}  ·  {1}  ·  {2}\n"
 "初遇 {3}  ·  经验 {4}  ·  {5}"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "外置 Live2D"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "内置 Live2D"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs

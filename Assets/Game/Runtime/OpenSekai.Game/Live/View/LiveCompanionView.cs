@@ -511,7 +511,7 @@ namespace Sekai.Live
             }
             bool upbeat = pose is LiveCompanionPose.Celebrate or LiveCompanionPose.Clear or LiveCompanionPose.FullCombo or LiveCompanionPose.AllPerfect;
             float pulse = Mathf.Sin(Mathf.Clamp01(elapsed / .42f) * Mathf.PI);
-            float bob = Mathf.Sin(State.Time * 3f) * .035f + (upbeat ? .20f * pulse : 0f);
+            float bob = upbeat ? .20f * pulse : 0f;
             float lean = pose is LiveCompanionPose.Break or LiveCompanionPose.Failure ? -8f * pulse : 0f;
             _renderer.transform.position = _anchor + Vector3.up * (bob * _scale);
             _renderer.transform.localRotation = Quaternion.Euler(0f, 0f, lean);
