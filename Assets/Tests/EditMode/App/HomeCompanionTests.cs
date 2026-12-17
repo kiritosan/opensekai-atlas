@@ -81,6 +81,21 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void SongChangesFollowLocalBurstsInsteadOfPracticeLeadIns()
+        {
+            var times = Enumerable.Range(0, 121).Select(i => (double)i).ToList();
+            foreach (double anchor in new[] { 35d, 85d })
+                times.AddRange(Enumerable.Range(0, 24).Select(i => anchor + i * .125));
+            var chart = ChartPatterns.Analyze(times, times, 0, new[] { (12d, 40d), (62d, 90d) });
+            times.Reverse();
+            times.Add(double.NaN);
+            var cues = CompanionTimeline.Build(chart, 2, times);
+            Assert.AreEqual(35f, cues[0]);
+            Assert.AreEqual(85f, cues[1]);
+            Assert.AreEqual(1, CompanionTimeline.Section(cues, 65f));
+        }
+
+        [Test]
         public void VoiceStageRoutingSharesOneBankOrUsesExactStage()
         {
             var before = new CompanionSpeech { Id = "a" };

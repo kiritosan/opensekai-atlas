@@ -264,8 +264,8 @@ namespace OpenSekai.App.Playback
                 if (material != null) await material.PrepareAsync(materialDiagnostics, cancellationToken, settings.ToLegacyData(), previewStore == null ? chartHash : null);
                 if (material?.Hud?.PerformanceMode == CompanionPerformanceMode.Song && material.StageCount > material.Hud.InitialStage)
                 {
-                    var patterns = ChartPatternAnalysis.Measure(chart.Score);
-                    material.Hud.PerformanceCues = CompanionTimeline.Build(patterns, material.StageCount - material.Hud.InitialStage);
+                    var patterns = ChartPatternAnalysis.Measure(chart.Score, out var judgments);
+                    material.Hud.PerformanceCues = CompanionTimeline.Build(patterns, material.StageCount - material.Hud.InitialStage, judgments);
                 }
                 PlaySession session;
                 FreeLiveBootData boot;

@@ -19,11 +19,14 @@ namespace Sekai.Live
         }
 
         // Pick a nearby phrase without changing the order authored by the model creator.
-        public static float[] Build(ChartPatterns chart, int transitions)
+        public static float[] Build(ChartPatterns chart, int transitions, List<double> judgments = null)
         {
             if (chart == null || chart.DurationSeconds <= 0 || transitions <= 0) return Array.Empty<float>();
             double span = chart.DurationSeconds / (transitions + 1);
             var cues = new float[transitions];
+            // Only the song boot path owns this scratch list. Do not retain it in cached chart analysis.
+            judgments?.RemoveAll(time => !double.IsFinite(time));
+            judgments?.Sort();
             var phrases = new[] { ChartPattern.All, ChartPattern.LateBurst, ChartPattern.Finale,
                 ChartPattern.HoldFlicks, ChartPattern.Wide, ChartPattern.Alternating, ChartPattern.Chords };
             for (int i = 0; i < transitions; i++)
@@ -37,9 +40,37 @@ namespace Sekai.Live
                     at = clip.Value.Start;
                     break;
                 }
-                cues[i] = (float)at;
+                cues[i] = (float)(BurstStart(judgments, target, span, chart.NotesPerSecond) ?? at);
             }
             return cues;
+        }
+
+        // Practice clips can extend backwards over a long hold. Anchor a change to the
+        // actual increase in judgments, within a separate window for each transition.
+        private static double? BurstStart(List<double> notes, double target, double span, double average)
+        {
+            if (notes == null || notes.Count < 6 || span < 6) return null;
+            const double WINDOW = 3;
+            int left = 0, right = 0;
+            double best = 0;
+            double? start = null;
+            for (int i = 0; i < notes.Count; i++)
+            {
+                double time = notes[i];
+                if (time < target - span * .3 || i > 0 && notes[i - 1] == time) continue;
+                if (time > target + span * .3) break;
+                while (notes[left] < time - WINDOW) left++;
+                while (right < notes.Count && notes[right] < time + WINDOW) right++;
+                int before = i - left;
+                int after = right - i;
+                if (after < 6 || after < average * WINDOW * 1.25 || after < before * 1.5 ||
+                    notes[right - 1] - time < 1) continue;
+                double score = (after - before) * (1 - Math.Abs(time - target) / span);
+                if (score <= best) continue;
+                best = score;
+                start = time;
+            }
+            return start;
         }
 
         public static int Section(float[] cues, float time)

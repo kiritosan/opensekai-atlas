@@ -7,10 +7,12 @@ namespace OpenSekai.Shared.Playback
 {
     public static class ChartPatternAnalysis
     {
-        public static ChartPatterns Measure(MusicScore score)
+        public static ChartPatterns Measure(MusicScore score) => Measure(score, out _);
+
+        public static ChartPatterns Measure(MusicScore score, out List<double> judged)
         {
             var presses = new List<(double Time, double Lane)>();
-            var judged = new List<double>();
+            judged = new List<double>();
             var seen = new HashSet<NoteBase>();
             var holdFlicks = new List<(double Start, double End)>();
             foreach (NoteBase root in score?.NoteArray ?? Array.Empty<NoteBase>())
