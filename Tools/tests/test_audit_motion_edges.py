@@ -4,10 +4,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from audit_motion_edges import compare, endpoints, transitions
-from voice_index import classify
+from voice_index import classify, translations, CAPTIONS, LIVE
 
 
 class MotionAuditTests(unittest.TestCase):
+    def test_localized_captions(self):
+        for label in set(CAPTIONS) | set(LIVE):
+            pair = dict(translations({"label": label, "caption_en": "Custom"}))
+            self.assertEqual("+Custom", pair["en"])
+            self.assertTrue(pair["ja"].startswith("+"))
+        with self.assertRaises(ValueError):
+            dict(translations({"label": "comp01", "caption_ja": "<bad>"}))
+
     def test_curve_types_and_absent_parameters(self):
         def motion(segments):
             return endpoints({"Meta": {"Duration": 1}, "Curves": [

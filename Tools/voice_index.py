@@ -52,10 +52,34 @@ def classify(row):
     return "+" + (row.get("chinese") or CAPTIONS[label]).strip()[:60]
 
 
-def build(source, root, output):
+SUMMARIES = {
+    "entry01": ("Welcome back!", "おかえり！"), "entry02": ("Ready to go?", "準備はいい？"),
+    "cus03": ("Thanks for choosing me.", "選んでくれてありがとう。"), "cus05": ("It's settled!", "決まりだね！"),
+    "comp01": ("Track clear!", "クリア！"), "comp02": ("Full Combo!", "フルコンボ！"),
+    "comp03": ("Great Full Combo!", "フルコンボ、お見事！"), "comp04": ("All Perfect!", "オールパーフェクト！"),
+    "comp05": ("Amazing All Perfect!", "オールパーフェクト、すごい！"), "comp07": ("Track failed.", "クリア失敗。"),
+    "result17": ("You did it!", "やったね！"), "result18": ("Keep it up!", "その調子！"),
+    "result19": ("You can try again.", "また挑戦しよう。"), "result20": ("Practice and try again!", "練習して再挑戦しよう！"),
+    "mode05": ("Let's start!", "始めよう！"), "tt04": ("Stay calm!", "落ち着いて！"),
+    "arena06": ("Don't give up!", "最後まで諦めないで！"), "mm02": ("Let's play this one!", "この曲でいこう！"),
+    "result22": ("Shake it off!", "気持ちを切り替えて！"), "arena03": ("Nice rhythm!", "いいリズム！"),
+    "arena04": ("Stay focused!", "最後まで集中！"),
+}
+
+
+def translations(row):
+    for lang, summary in zip(("en", "ja"), SUMMARIES[row["label"]]):
+        text = (row.get("caption_" + lang) or "").strip() or summary
+        if len(text.encode("utf-16-le")) > 160 or any(c in "<>" or not c.isprintable() for c in text):
+            raise ValueError(f"Invalid caption for {row['label']} ({lang})")
+        yield lang, "+" + text
+
+
+def build(source, root, output, multilingual=False):
     with source.open(encoding="utf-8-sig", newline="") as stream:
         rows = {(r["pack"], r["category"] + " / " + r["label"]): r for r in csv.DictReader(stream)}
     index = {}
+    selected = {}
     for path in sorted(root.glob("*/Voices/*.zip")):
         with ZipFile(path) as archive:
             pack = json.loads(archive.read("pack.json"))
@@ -66,15 +90,25 @@ def build(source, root, output):
                 caption = classify(row)
                 if key not in index or caption.startswith("-"):
                     index[key] = caption
+                    selected[key] = row
     if rows or not index:
         raise ValueError(f"Unmatched transcript rows: {len(rows)}")
+    if multilingual:
+        for key, row in selected.items():
+            if index[key].startswith("+"):
+                digest, name = key.split("/", 1)
+                for lang, text in translations(row):
+                    index[f"{digest}/@{lang}/{name}"] = text
+    if len(index) > 12000 or any(len(key) > 129 for key in index):
+        raise ValueError("Voice index exceeds import limits")
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
         archive.writestr("voice-index.json", json.dumps(index, ensure_ascii=False))
-    print(len(index), "unique entries,", sum(c.startswith("+") for c in index.values()), "automatic captions")
+    print(len(index), "unique entries,", sum(index[key].startswith("+") for key in selected), "automatic captions")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("source", "root", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--multilingual", action="store_true")
     build(**vars(parser.parse_args()))

@@ -44,8 +44,18 @@ namespace OpenSekai.App.UI
         internal static string Subtitle(CompanionVoice clip)
         {
             string tag = Tag(clip);
-            if (tag?.StartsWith("+@", StringComparison.Ordinal) == true) return tag.Substring(tag.IndexOf('|') + 1);
-            return tag?.StartsWith("+", StringComparison.Ordinal) == true ? tag.Substring(1) : clip?.Caption;
+            if (tag?.StartsWith("+", StringComparison.Ordinal) != true) return clip?.Caption;
+            string language = L.Language.Code;
+            if (language is not (Languages.SOURCE or "zh-Hant"))
+            {
+                string translated = Translation(language) ?? (language == "en" ? null : Translation("en"));
+                if (translated != null) return translated;
+            }
+            return tag.Substring(tag.StartsWith("+@", StringComparison.Ordinal) ? tag.IndexOf('|') + 1 : 1);
+
+            string Translation(string code) =>
+                _index.TryGetValue(clip.Clip + "/@" + code + "/" + clip.Name, out string text)
+                && text.StartsWith("+", StringComparison.Ordinal) ? text.Substring(1) : null;
         }
 
         internal static string Scene(string name, string tag)
