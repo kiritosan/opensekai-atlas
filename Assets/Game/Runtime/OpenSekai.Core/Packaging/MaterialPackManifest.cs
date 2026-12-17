@@ -235,7 +235,7 @@ namespace OpenSekai.MaterialPacks
                 {
                     if (script is not JObject obj || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var sprite))
                         throw Error(script, L.T("伙伴互动需要待机图和配置对象"));
-                    Fields(obj, "events", "regions", "names", "characterId", "costumeId", "backdrop", "ornament");
+                    Fields(obj, "events", "regions", "names", "characterId", "characterName", "costumeId", "backdrop", "ornament");
                     try { sprite.Script = obj.ToObject<CompanionScript>(); }
                     catch (Exception e) when (e is JsonException or FormatException or OverflowException)
                     {

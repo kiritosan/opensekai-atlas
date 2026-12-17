@@ -1,0 +1,451 @@
+{
+  "routes": {
+    "grace": {
+      "default": "vo004_grace",
+      "outfits": {
+        "grace-ver7": [
+          "vo033_grace_nabra"
+        ],
+        "grace-yumebuki-a": [
+          "vo029_grace_yumebuki"
+        ],
+        "grace-yumebuki-b": [
+          "vo029_grace_yumebuki"
+        ],
+        "grace-yumebuki-c": [
+          "vo029_grace_yumebuki"
+        ],
+        "grace-yumebuki-d": [
+          "vo029_grace_yumebuki"
+        ]
+      }
+    },
+    "rasis": {
+      "default": "vo001_rasis",
+      "outfits": {
+        "rasis-bpls5": [
+          "vo015_rasis_bpl"
+        ],
+        "rasis-hexathlon-bpl": [
+          "vo015_rasis_bpl"
+        ],
+        "rasis-ver7": [
+          "vo032_rasis_nabra"
+        ]
+      }
+    },
+    "konoha": {
+      "default": "vo035_konoha_before",
+      "outfits": {
+        "konoha-kiskil-b": [
+          "vo035_konoha_after"
+        ],
+        "konoha-kiskil": [
+          "vo035_konoha_before",
+          "vo035_konoha_after"
+        ],
+        "konoha-kiskil-game": [
+          "vo035_konoha_before",
+          "vo035_konoha_after"
+        ]
+      }
+    },
+    "kanade": {
+      "default": null,
+      "outfits": {}
+    }
+  },
+  "repairs": {
+    "usagi-saihate-game": {
+      "idle": [
+        "hello",
+        "fullCombo"
+      ]
+    },
+    "rasis-hexathlon-game": {
+      "entries": [
+        "fullCombo",
+        0,
+        1
+      ],
+      "missingEntry": 2
+    },
+    "rasis-hexathlon-bpl": {
+      "entries": [
+        "fullCombo",
+        0,
+        1
+      ],
+      "missingEntry": 2
+    },
+    "left-right-hexathlon-game": {
+      "entries": [
+        "celebrate",
+        null,
+        null,
+        2,
+        null,
+        null,
+        4,
+        5
+      ],
+      "missingEntry": 0
+    },
+    "left-right-hexathlon-bpl": {
+      "entries": [
+        "celebrate",
+        null,
+        null,
+        2,
+        null,
+        null,
+        4,
+        5
+      ],
+      "missingEntry": 0
+    }
+  },
+  "characters": {
+    "aqua": {
+      "name": "Aqua",
+      "outfits": {}
+    },
+    "asumi-sena": {
+      "name": "Asumi Sena",
+      "outfits": {}
+    },
+    "cat-ao": {
+      "name": "Cat Ao",
+      "outfits": {}
+    },
+    "cat-hina": {
+      "name": "Cat Hina",
+      "outfits": {}
+    },
+    "cat-momo": {
+      "name": "Cat Momo",
+      "outfits": {}
+    },
+    "cocona": {
+      "name": "Cocona",
+      "outfits": {
+        "cocona-bunny-0101": "Bunny",
+        "cocona-otona-0101": "Otona"
+      }
+    },
+    "darkness": {
+      "name": "Darkness",
+      "outfits": {}
+    },
+    "deepseek": {
+      "name": "DeepSeek-chan",
+      "outfits": {}
+    },
+    "emilia": {
+      "name": "Emilia",
+      "outfits": {}
+    },
+    "grace": {
+      "name": "GRACE",
+      "outfits": {
+        "grace-bpls5": "BPL Season 5",
+        "grace-mini": "Mini",
+        "grace-mixxion-0101": "MIXXION",
+        "grace-mixxion-game": "MIXXION Game",
+        "grace-sudden-game": "Sudden Game",
+        "grace-suddendeath-0101": "Sudden Death",
+        "grace-ver5-0102": "Ver. 5",
+        "grace-ver6-0101": "Ver. 6",
+        "grace-ver6april-0101": "Ver. 6 · April",
+        "grace-ver7": "NABLA",
+        "grace-yukata-0101": "Yukata",
+        "grace-yumebuki-a": "Yumebuki A",
+        "grace-yumebuki-b": "Yumebuki B",
+        "grace-yumebuki-c": "Yumebuki C",
+        "grace-yumebuki-d": "Yumebuki D"
+      }
+    },
+    "grim-aloe": {
+      "name": "Grim Aloe",
+      "outfits": {
+        "grim-aloe-a": "A",
+        "grim-aloe-b": "B"
+      }
+    },
+    "haruka": {
+      "name": "Haruka",
+      "outfits": {}
+    },
+    "hatsune-miku": {
+      "name": "Hatsune Miku",
+      "outfits": {}
+    },
+    "hiyuki": {
+      "name": "Hiyuki",
+      "outfits": {}
+    },
+    "houshou-marine": {
+      "name": "Houshou Marine",
+      "outfits": {}
+    },
+    "ichika": {
+      "name": "Ichika",
+      "outfits": {
+        "ichika-a": "A",
+        "ichika-b": "B",
+        "ichika-c": "C"
+      }
+    },
+    "kaga-sumire": {
+      "name": "Kaga Sumire",
+      "outfits": {}
+    },
+    "kanade": {
+      "name": "Kanade",
+      "outfits": {}
+    },
+    "kawoashi": {
+      "name": "Kawoashi",
+      "outfits": {}
+    },
+    "konoha": {
+      "name": "KONOHA",
+      "outfits": {
+        "konoha-kiskil": "KILL KISS",
+        "konoha-kiskil-a": "KILL KISS A",
+        "konoha-kiskil-b": "KILL KISS B",
+        "konoha-kiskil-game": "KILL KISS Game",
+        "konoha-ver5-0101": "Ver. 5"
+      }
+    },
+    "kureha": {
+      "name": "KUREHA",
+      "outfits": {
+        "kureha-666-0101": "666",
+        "kureha-9thkac-0101": "9th KAC",
+        "kureha-ver5-0101": "Ver. 5",
+        "kureha-ver6-0101": "Ver. 6"
+      }
+    },
+    "kurumi-noah": {
+      "name": "Kurumi Noah",
+      "outfits": {}
+    },
+    "lab-airing-hoppang": {
+      "name": "Airing · Hoppang",
+      "outfits": {}
+    },
+    "lab-airing-sasakure": {
+      "name": "Airing · sasakure",
+      "outfits": {}
+    },
+    "lab-airing": {
+      "name": "Airing",
+      "outfits": {}
+    },
+    "lab-bambi": {
+      "name": "Bambi",
+      "outfits": {}
+    },
+    "lab-cake": {
+      "name": "Cake",
+      "outfits": {}
+    },
+    "lab-dear": {
+      "name": "Dear",
+      "outfits": {}
+    },
+    "lab-ena": {
+      "name": "Ena",
+      "outfits": {}
+    },
+    "lab-grippe": {
+      "name": "Grippe",
+      "outfits": {}
+    },
+    "lab-haru": {
+      "name": "Haru",
+      "outfits": {}
+    },
+    "lab-label-diving": {
+      "name": "Label · Diving",
+      "outfits": {}
+    },
+    "lab-label": {
+      "name": "Label",
+      "outfits": {}
+    },
+    "lab-phrase": {
+      "name": "Phrase",
+      "outfits": {}
+    },
+    "lab-rine": {
+      "name": "Rine",
+      "outfits": {}
+    },
+    "lab-roro": {
+      "name": "Roro（Lolo）",
+      "outfits": {}
+    },
+    "lab-serene": {
+      "name": "Serene",
+      "outfits": {}
+    },
+    "lab-socia": {
+      "name": "Socia",
+      "outfits": {}
+    },
+    "lab-zundamon": {
+      "name": "Zundamon",
+      "outfits": {}
+    },
+    "left-right": {
+      "name": "LEFT & RIGHT",
+      "outfits": {
+        "left-right-hexathlon-bpl": "Hexathlon BPL",
+        "left-right-hexathlon-game": "Hexathlon Game"
+      }
+    },
+    "left": {
+      "name": "Left",
+      "outfits": {
+        "left-mini": "Mini",
+        "left-hexathlon": "Hexathlon",
+        "left-ver5-0101": "Ver. 5"
+      }
+    },
+    "maxima": {
+      "name": "MAXIMA",
+      "outfits": {}
+    },
+    "megmin": {
+      "name": "Megumin",
+      "outfits": {}
+    },
+    "meu": {
+      "name": "Meu",
+      "outfits": {}
+    },
+    "mion": {
+      "name": "Mion",
+      "outfits": {
+        "mion-10thkac-0101": "10th KAC",
+        "mion-xhrono-0101": "XHRONO"
+      }
+    },
+    "nana": {
+      "name": "Nana",
+      "outfits": {}
+    },
+    "natsuhi": {
+      "name": "Natsuhi",
+      "outfits": {
+        "natsuhi-bunny": "Bunny",
+        "natsuhi-otona-0100": "Otona"
+      }
+    },
+    "nekomata-okayu": {
+      "name": "Nekomata Okayu",
+      "outfits": {}
+    },
+    "nianoa": {
+      "name": "Nianoa",
+      "outfits": {
+        "nianoa-egbpl-0101": "EG BPL A",
+        "nianoa-egbpl-0201": "EG BPL B",
+        "nianoa-ver5-0101": "Ver. 5",
+        "nianoa-ver6-0101": "Ver. 6"
+      }
+    },
+    "ortlinde": {
+      "name": "Ortlinde",
+      "outfits": {
+        "ortlinde-akasha-0101": "Akasha A",
+        "ortlinde-akasha-0102": "Akasha B",
+        "ortlinde-akasha-game": "Akasha Game",
+        "ortlinde-akasha-kac": "Akasha Kac",
+        "ortlinde-normal-0101": "Original"
+      }
+    },
+    "pilica": {
+      "name": "Pilica",
+      "outfits": {
+        "pilica-mini": "Mini",
+        "pilica-saihate-a": "Saihate A",
+        "pilica-saihate-b": "Saihate B",
+        "pilica-saihate-game": "Saihate Game"
+      }
+    },
+    "rasis": {
+      "name": "RASIS",
+      "outfits": {
+        "rasis-10thkac-0101": "10th KAC",
+        "rasis-bpls5": "BPL Season 5",
+        "rasis-energy": "Energy",
+        "rasis-hexathlon": "Hexathlon",
+        "rasis-hexathlon-bpl": "Hexathlon BPL",
+        "rasis-hexathlon-game": "Hexathlon Game",
+        "rasis-redbull5g": "Red Bull 5G",
+        "rasis-ver5-0103": "Ver. 5",
+        "rasis-ver6-0101": "Ver. 6",
+        "rasis-ver7": "NABLA",
+        "rasis-xhrono-0101": "XHRONO"
+      }
+    },
+    "reimu": {
+      "name": "Reimu",
+      "outfits": {}
+    },
+    "rem": {
+      "name": "Rem",
+      "outfits": {}
+    },
+    "right": {
+      "name": "Right",
+      "outfits": {
+        "right-hexathlon": "Hexathlon",
+        "right-mini": "Mini",
+        "right-ver5-0101": "Ver. 5"
+      }
+    },
+    "rio": {
+      "name": "Rio",
+      "outfits": {}
+    },
+    "shirakami-fubuki": {
+      "name": "Shirakami Fubuki",
+      "outfits": {}
+    },
+    "shiranui-flare": {
+      "name": "Shiranui Flare",
+      "outfits": {}
+    },
+    "suzukihina": {
+      "name": "Suzuki Hina",
+      "outfits": {}
+    },
+    "tanakahime": {
+      "name": "Tanaka Hime",
+      "outfits": {}
+    },
+    "tsumabuki": {
+      "name": "Tsumabuki",
+      "outfits": {
+        "tsumabuki-setu-o": "Setu O",
+        "tsumabuki-ver6-0101": "Ver. 6"
+      }
+    },
+    "tsunomaki-watame": {
+      "name": "Tsunomaki Watame",
+      "outfits": {}
+    },
+    "usada-pekora": {
+      "name": "Usada Pekora",
+      "outfits": {}
+    },
+    "usagi": {
+      "name": "Usagi",
+      "outfits": {}
+    }
+  }
+}

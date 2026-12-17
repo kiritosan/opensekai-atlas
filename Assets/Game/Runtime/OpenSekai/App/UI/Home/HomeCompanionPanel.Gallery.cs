@@ -39,6 +39,7 @@ namespace OpenSekai.App.UI
             internal string Role { get; }
             internal string Suit => Art.Script?.CostumeId ?? Group.Id;
             internal int Stages => Art.CompanionAsset?.IdleStages.Length ?? 0;
+            internal string CharacterName => Art.Script?.CharacterName ?? Name;
             internal string Name => Group.DisplayName ?? Group.Id;
             internal bool Voiced { get; }
 
@@ -106,7 +107,7 @@ namespace OpenSekai.App.UI
             bool favorite = false, voiced = false, recent = false, pinned = false;
             bool details = false, previewFailed = false;
             var roleCounts = all.GroupBy(e => e.Role).ToDictionary(group => group.Key, group => group.Count());
-            var series = Array.Empty<Outfit>();
+            var roleOutfits = Array.Empty<Outfit>();
             int clip = 0;
             CompanionPreferences.Performance plan = null;
             Button playMode = null, startStage = null, previousStage = null, nextStage = null;
@@ -224,7 +225,7 @@ namespace OpenSekai.App.UI
                 if (!details || selected == null) return;
                 _book.Bonds.TryGetValue(selected.Role, out var bond);
                 bool staged = selected.Stages > 0;
-                previous.interactable = next.interactable = series.Length > 1;
+                previous.interactable = next.interactable = roleOutfits.Length > 1;
                 playMode.gameObject.SetActive(staged);
                 startStage.gameObject.SetActive(staged);
                 previousStage.gameObject.SetActive(staged);
@@ -241,7 +242,7 @@ namespace OpenSekai.App.UI
                 string bondTitle = bond?.Title ?? L.T("初次相遇");
                 string sessions = L.N("同行 {0} 局", "同行 {0} 局", bond?.Sessions ?? 0);
                 string masteries = L.N("精通 {0} 次", "精通 {0} 次", bond?.Masteries ?? 0);
-                string favorites = L.N("已收藏 {0} 个形象", "已收藏 {0} 个形象", series.Count(Star));
+                string favorites = L.N("已收藏 {0} 个形象", "已收藏 {0} 个形象", roleOutfits.Count(Star));
                 stats.text = L.T("{0}  ·  {1}  ·  {2}\n初遇 {3}  ·  经验 {4}  ·  {5}",
                     bondTitle, sessions, masteries, first, bond?.Experience ?? 0, favorites);
                 assets.text = !staged ? L.T("这套服装使用固定待机。") : plan.Mode switch
@@ -250,7 +251,7 @@ namespace OpenSekai.App.UI
                     CompanionPerformanceMode.Song => L.T("跟随谱面节奏切换阶段，图鉴中按时间预览。"),
                     _ => L.T("按顺序切换阶段，到最后一段后保持。")
                 };
-                _wardrobe.Subtitle.text = L.T("服装 {0} / {1}", Array.IndexOf(series, selected) + 1, series.Length);
+                _wardrobe.Subtitle.text = L.T("服装 {0} / {1}", Array.IndexOf(roleOutfits, selected) + 1, roleOutfits.Length);
                 hint.text = "";
                 UpdateStage();
             }
@@ -319,8 +320,8 @@ namespace OpenSekai.App.UI
             void Navigate(int direction)
             {
                 if (!details) { page += direction; DrawPage(); return; }
-                if (series.Length < 2) return;
-                var item = series[(Array.IndexOf(series, selected) + direction + series.Length) % series.Length];
+                if (roleOutfits.Length < 2) return;
+                var item = roleOutfits[(Array.IndexOf(roleOutfits, selected) + direction + roleOutfits.Length) % roleOutfits.Length];
                 Choose(item);
                 DescribeDetail();
             }
@@ -341,7 +342,7 @@ namespace OpenSekai.App.UI
                     ClearArt();
                     art = null;
                     foreach (var card in cards) card.gameObject.SetActive(false);
-                    series = all.Where(e => e.Role == selected.Role).ToArray();
+                    roleOutfits = all.Where(e => e.Role == selected.Role).ToArray();
                     DescribeDetail();
                 }
                 else
@@ -473,8 +474,8 @@ namespace OpenSekai.App.UI
                     cards[i].gameObject.SetActive(i < items.Length);
                     if (i >= items.Length) continue;
                     var item = items[i];
-                    string label = pinned || roleCounts[item.Role] == 1 ? item.Name :
-                        L.T("{0} · {1} 套", item.Name, roleCounts[item.Role]);
+                    string label = pinned ? item.Name : roleCounts[item.Role] == 1 ? item.CharacterName :
+                        L.T("{0} · {1} 套", item.CharacterName, roleCounts[item.Role]);
                     Title(cards[i], (Star(item) ? "★ " : "") + (item.Source == active ? "● " : "") + label);
                 }
                 Thumbnails(items, art.Token).Forget();
@@ -492,7 +493,7 @@ namespace OpenSekai.App.UI
                 string query = search.text.Trim();
                 var matches = all.Where(e =>
                     (!pinned || e.Role == pinnedRole) && (!favorite || Star(e)) &&
-                    (!voiced || e.Voiced) && (e.Name + " " + e.Role + " " + e.Suit).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                    (!voiced || e.Voiced) && (e.CharacterName + " " + e.Name + " " + e.Role + " " + e.Suit).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (recent) matches = matches.Where(e => _book.Recent.Contains(e.Id)).OrderBy(e => _book.Recent.IndexOf(e.Id));
                 visible = pinned ? matches.ToArray() : matches.GroupBy(e => e.Role)
                     .Select(group => group.FirstOrDefault(e => e == selected) ??

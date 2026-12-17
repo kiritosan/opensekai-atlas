@@ -44,8 +44,10 @@ namespace OpenSekai.Tests.EditMode
             var group = new MaterialPackGroup { Id = "skin" };
             group.Sprites[MaterialHudSlots.COMPANION_IDLE] = new MaterialSpriteSlot
             {
-                Script = new CompanionScript { CharacterId = "singer", CostumeId = "blue" }
+                Script = new CompanionScript { CharacterId = "singer", CharacterName = "Singer", CostumeId = "blue" }
             };
+            Assert.AreEqual("demo/singer", HomeCompanionPanel.RoleOf("demo", group));
+            group.Sprites[MaterialHudSlots.COMPANION_IDLE].Script.CharacterName = "Renamed";
             Assert.AreEqual("demo/singer", HomeCompanionPanel.RoleOf("demo", group));
             Assert.AreEqual("demo-part2/singer", HomeCompanionPanel.RoleOf("demo-part2", group));
         }

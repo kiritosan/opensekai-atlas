@@ -600,6 +600,8 @@ namespace OpenSekai.App.UI
                 _outfitName = idle?.Source != null && state.TryFindGroup(idle.Source, out _, out var outfit)
                     ? outfit.DisplayName ?? idle.Media?.Script?.CharacterId : null;
                 _script = CompanionStage.Script(source);
+                if (_script?.CharacterName != null && _outfitName != _script.CharacterName)
+                    _outfitName = string.IsNullOrEmpty(_outfitName) ? _script.CharacterName : _script.CharacterName + " · " + _outfitName;
                 ShowBond(CompanionBook.Identity(source));
                 _preferences = _book.SettingsFor(_identity);
                 if (IsOpen) Refresh();

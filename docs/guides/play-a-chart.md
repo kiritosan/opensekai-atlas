@@ -274,6 +274,8 @@ Ranked 曲包带金色的「RANKED」标签，AP / FC 的曲包带彩色徽章�
 
 使用 [角色打包工具](../../Tools/build_character_packs.py) 从本地制作源生成可分发到自己设备的目录。命令为 `python -B Tools/build_character_packs.py <制作源目录> <外置模型合集ZIP> <单角色外置模型ZIP> <空输出目录>`。制作源按角色分目录存放 Characters 和 Voices，上级目录提供 voice-transcripts.csv。生成的 routes.json 记录每套服装按阶段使用的语音组，空数组代表没有绑定。正式包使用 opensekai.speech 绑定事件语音，局内语音与模型是否只在结算做动作分别配置。LAB 合集会拆成每个角色一个 ZIP，连击和断连均保留原始事件。只安装输出目录中的 ZIP，旧合集与单角色包的 ID 不同，请先卸载旧合集。保留原始素材，方便重新制作。
 
+[角色目录](../../Tools/companion_catalog.json) 的 characters 定义角色名和服装名，routes 定义角色默认及服装专用的语音组，repairs 记录源动作缺失时使用的入场片段。数组中的数字从零开始，引用修改前的阶段，null 表示由播放器混合过渡。修改名称时保持包、角色、服装和组 ID 不变。角色名写入 opensekai.companionScript 的 characterName，服装名使用组的 displayName。更新游戏后再导入新包，旧版解析器无法识别新字段。
+
 #### 伙伴资源和演出排查
 
 - 图鉴卡片使用静态缩略图，点击后加载 Live2D。预览成功才可应用。模型不可用时检查包内文件和游戏是否包含 Cubism 运行库。

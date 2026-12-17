@@ -7,6 +7,7 @@ namespace OpenSekai.MaterialPacks
     // Numeric event IDs match the original home preferences, including the seven result events.
     public sealed class CompanionScript
     {
+        public string CharacterName { get; set; }
         public string CharacterId { get; set; }
         public string Backdrop { get; set; }
         public string Ornament { get; set; }
@@ -78,6 +79,8 @@ namespace OpenSekai.MaterialPacks
         internal bool Valid() =>
             (Backdrop == null || System.Text.RegularExpressions.Regex.IsMatch(Backdrop, @"\A#[a-fA-F0-9]{6}\z")) &&
             (Ornament == null || IsClip(Ornament)) &&
+            (CharacterName == null || (!string.IsNullOrWhiteSpace(CharacterName) && CharacterName.Length <= 64 &&
+                CharacterName.All(c => !char.IsControl(c) && c is not ('<' or '>')))) &&
             ((CharacterId == null && CostumeId == null) || (ValidId(CharacterId) && ValidId(CostumeId))) &&
             Names != null && Names.Length <= LIMIT - CUSTOM_START &&
             Names.All(n => !string.IsNullOrWhiteSpace(n) && n.Length <= 8 && n.All(c => !char.IsControl(c) && c != '<' && c != '>')) &&

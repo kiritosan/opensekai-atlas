@@ -10,20 +10,9 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from voice_index import build
 from companion_models import BUDGET, png_size, texture_copy
 
-# Exact author decisions, never inferred from shared audio, filename fragments or display names.
-ROUTES = {
-    "grace": ("vo004_grace", {
-        "grace-ver7": ["vo033_grace_nabra"],
-        **{"grace-yumebuki-" + suffix: ["vo029_grace_yumebuki"] for suffix in "abcd"}}),
-    "rasis": ("vo001_rasis", {
-        "rasis-bpls5": ["vo015_rasis_bpl"], "rasis-hexathlon-bpl": ["vo015_rasis_bpl"],
-        "rasis-ver7": ["vo032_rasis_nabra"]}),
-    "konoha": ("vo035_konoha_before", {
-        "konoha-kiskil-b": ["vo035_konoha_after"],
-        "konoha-kiskil": ["vo035_konoha_before", "vo035_konoha_after"],
-        "konoha-kiskil-game": ["vo035_konoha_before", "vo035_konoha_after"]}),
-    "kanade": (None, {}),  # one duo model, no confirmed individual speaker
-}
+CATALOG = json.loads(Path(__file__).with_name("companion_catalog.json").read_text(encoding="utf8"))
+ROUTES = CATALOG["routes"]
+VERSION = "6.2.0"
 EVENTS = {"entry01": [0], "entry02": [0], "cus03": [1], "cus05": [1],
           "comp01": [12, 13, 14], "comp02": [11], "comp03": [11],
           "comp04": [10], "comp05": [10], "comp07": [15, 16],
@@ -32,7 +21,7 @@ EVENTS = {"entry01": [0], "entry02": [0], "cus03": [1], "cus05": [1],
 
 def route(role, suit, stages, banks):
     if role in ROUTES:
-        default, overrides = ROUTES[role]
+        default, overrides = ROUTES[role]["default"], ROUTES[role]["outfits"]
         keys = overrides.get(suit, [default] if default else [])
     elif len(banks) <= 1:
         keys = list(banks)
@@ -84,21 +73,34 @@ def performance(model, suit):
     model["resultsOnly"] = True
     motions = model.get("motions", {})
     seq = model.get("idleStages", [])
-    if suit == "usagi-saihate-game":
-        motions["idle"] = {"entry": motions["hello"]["entry"], "exit": motions["fullCombo"]["entry"]}
+    rule = CATALOG["repairs"].get(suit, {})
+    if "idle" in rule:
+        start, end = rule["idle"]
+        motions["idle"] = {"entry": motions[start]["entry"], "exit": motions[end]["entry"]}
         model["continuousIdle"] = True
-    elif suit in ("rasis-hexathlon-game", "rasis-hexathlon-bpl") and len(seq) == 3 and "entry" not in seq[2]:
-        entries = [motions["fullCombo"]["entry"], seq[0]["entry"], seq[1]["entry"]]
-        for item, entry in zip(seq, entries):
-            item["entry"] = entry
-    elif suit in ("left-right-hexathlon-game", "left-right-hexathlon-bpl") and len(seq) == 8 and "entry" not in seq[0]:
-        # Interleaved performers. Missing transitions use the player's blend.
-        entries = [motions["celebrate"]["entry"], None, None, seq[2]["entry"],
-                   None, None, seq[4]["entry"], seq[5]["entry"]]
-        for item, entry in zip(seq, entries):
-            item.pop("entry", None)
-            if entry:
-                item["entry"] = entry
+    if "entries" in rule:
+        sources = rule["entries"]
+        if len(sources) != len(seq):
+            raise ValueError(f"Stage count changed for {suit}")
+        if "entry" not in seq[rule["missingEntry"]]:
+            entries = [None if k is None else (seq[k] if isinstance(k, int) else motions[k])["entry"] for k in sources]
+            for stage, entry in zip(seq, entries):
+                stage.pop("entry", None)
+                if entry:
+                    stage["entry"] = entry
+
+
+def thumbnail(idle, archive):
+    from PIL import Image
+    # Material pack rectangles use PNG coordinates, with the origin at the top left.
+    with Image.open(io.BytesIO(archive.read(idle["file"]))) as image:
+        left, top, width, height = idle.pop("rect", (0, 0, *image.size))
+        if not (0 <= left < left + width <= image.width and 0 <= top < top + height <= image.height):
+            raise ValueError(idle["file"])
+        data = io.BytesIO()
+        image.crop((left, top, left + width, top + height)).save(data, format="PNG")
+        idle["file"] = "thumbnail.png"
+        return data.getvalue()
 
 
 def fit_textures(z, model, files):
@@ -114,9 +116,10 @@ def fit_textures(z, model, files):
         raise ValueError("Model exceeds texture budget")
 
 
-def convert(z, banks, index, audit, external=False):
+def convert(z, banks, index, audit, catalog_id, external=False):
+    labels = CATALOG["characters"][catalog_id]
     m = json.loads(z.read("pack.json"))
-    m["version"] = "6.1.0"
+    m["version"] = VERSION
     files = {n: z.read(n) for n in z.namelist() if n != "pack.json" and
              (external or not n.endswith(".wav")) and not n.endswith("/")}
     groups, sets = [], {}
@@ -153,8 +156,8 @@ def convert(z, banks, index, audit, external=False):
             for bank in keys:
                 if bank not in sets:
                     sets[bank] = {"characterId": role, "clips": speech(banks[bank], index, files)}
-        if stages:
-            g["displayName"] = g["displayName"].removesuffix(" · 多阶段")
+        script["characterName"] = labels["name"]
+        g["displayName"] = labels["outfits"][suit] if labels["outfits"] else labels["name"]
         audit[key] = keys
         groups.append(g)
     m["groups"] = groups
@@ -180,9 +183,12 @@ def lab_packs(src, audit):
                 idle = ext["opensekai.companion"]["hud.companion.idle"]
                 ext["opensekai.companion"] = {"hud.companion.idle": idle}
                 ext["opensekai.companionScript"] = {"characterId": role, "costumeId": "default"}
-                paths = set(model["files"]) | {idle["file"]}
+                paths = set(model["files"])
                 files = {path: z.read(path) for path in paths}
+                files["thumbnail.png"] = thumbnail(idle, z)
                 fit_textures(z, model, files)
+                label = CATALOG["characters"]["lab-" + role]["name"]
+                group["displayName"] = ext["opensekai.companionScript"]["characterName"] = label
                 clips = []
                 for slot, entry in slots.items():
                     data = z.read(entry["file"])
@@ -190,7 +196,7 @@ def lab_packs(src, audit):
                     files[f"voices/custom/{digest}.wav"] = data
                     clips.append({"clip": digest, "name": Path(entry["file"]).stem, "cue": cues[slot]})
                 model["speech"] = [role]
-                manifest = dict(original, packId="local.atlas.lab." + role, version="6.1.0", groups=[group])
+                manifest = dict(original, packId="local.atlas.lab." + role, version=VERSION, groups=[group])
                 manifest["extensions"] = dict(original.get("extensions", {}))
                 manifest["extensions"]["opensekai.metadata"] = {"displayName": "PLATiNA LAB · " + group["displayName"],
                                                                "icon": idle["file"]}
@@ -212,10 +218,10 @@ def publish(source, lab, guest, output):
     for path in sorted(source.glob("*/Characters/*.zip")):
         banks = {p.stem: p for p in (path.parent.parent / "Voices").glob("*.zip")}
         with ZipFile(path) as z:
-            data = convert(z, banks, index, audit)
+            data = convert(z, banks, index, audit, path.stem)
         (output / path.name).write_bytes(data)
     with ZipFile(guest) as z:
-        (output / "deepseek.zip").write_bytes(convert(z, {}, {}, audit, True))
+        (output / "deepseek.zip").write_bytes(convert(z, {}, {}, audit, "deepseek", True))
     with ZipFile(lab) as src:
         for name, data in lab_packs(src, audit):
             (output / name).write_bytes(data)
