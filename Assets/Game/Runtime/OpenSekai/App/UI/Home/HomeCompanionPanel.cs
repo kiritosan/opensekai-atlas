@@ -611,35 +611,20 @@ namespace OpenSekai.App.UI
                 else ApplyLayout();
                 var live = LiveSettingsStore.Shared.Load();
                 bool light = (live.CompanionDisplay == 0 && _reduced) || live.LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
-                for (;;)
+                pending = new CompanionStage();
+                if (await pending.Load(source, IsOpen ? _screen : _dock, light, token, preferences: _preferences))
                 {
-                    pending = new CompanionStage();
-                    bool ready;
-                    try { ready = await pending.Load(source, IsOpen ? _screen : _dock, light, token, preferences: _preferences); }
-                    catch (Exception error) when (!light && !token.IsCancellationRequested)
-                    {
-                        Debug.LogWarning("[Home] 伙伴预览失败，尝试轻量模式 · " + error.Message);
-                        ready = false;
-                    }
-                    if (ready)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        _stage = pending;
-                        _stage.FrameLimit = _preferences.PreviewFps;
-
-                        _stage.Present(IsOpen ? _screen : _dock);
-                        _performance = new CompanionPerformance();
-                        _light = light;
-                        pending = null;
-                        _status.text = string.IsNullOrEmpty(message) ? L.T("在图鉴中换装，打开服装详情可调整演出。") : message;
-                        Play(0);
-                        return;
-                    }
                     token.ThrowIfCancellationRequested();
-                    if (light) break;
-                    pending.Dispose();
+                    _stage = pending;
+                    _stage.FrameLimit = _preferences.PreviewFps;
+
+                    _stage.Present(IsOpen ? _screen : _dock);
+                    _performance = new CompanionPerformance();
+                    _light = _stage.Light;
                     pending = null;
-                    light = true;
+                    _status.text = string.IsNullOrEmpty(message) ? L.T("在图鉴中换装，打开服装详情可调整演出。") : message;
+                    Play(0);
+                    return;
                 }
                 Play(0);
                 _status.text = message + L.T("  未找到可用形象。请在图鉴选择可用的角色包。");

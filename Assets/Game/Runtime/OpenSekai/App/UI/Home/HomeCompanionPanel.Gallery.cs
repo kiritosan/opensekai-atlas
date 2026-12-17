@@ -400,22 +400,14 @@ namespace OpenSekai.App.UI
                     var prefs = _book.SettingsFor(outfit.Role);
                     var settings = LiveSettingsStore.Shared.Load();
                     bool light = settings.LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
-                    for (;;)
+                    pending = new CompanionStage { FrameLimit = prefs.PreviewFps };
+                    bool ready = await pending.Load(bindings, preview, light, token);
+                    token.ThrowIfCancellationRequested();
+                    if (!ready)
                     {
-                        pending = new CompanionStage { FrameLimit = prefs.PreviewFps };
-                        bool ready;
-                        try { ready = await pending.Load(bindings, preview, light, token); }
-                        catch (Exception error) when (!light && !token.IsCancellationRequested)
-                        {
-                            Debug.LogWarning("[Companion] " + outfit.Id + " · " + error.Message);
-                            ready = false;
-                        }
-                        token.ThrowIfCancellationRequested();
-                        if (ready) break;
-                        if (light) { previewFailed = true; info.text = L.T("当前形象不可用，请检查伙伴设置"); return; }
-                        pending.Dispose();
-                        pending = null;
-                        light = true;
+                        previewFailed = true;
+                        info.text = L.T("当前形象不可用，请检查伙伴设置");
+                        return;
                     }
                     _galleryPreview = pending;
                     pending = null;

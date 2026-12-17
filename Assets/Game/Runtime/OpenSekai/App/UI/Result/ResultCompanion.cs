@@ -149,25 +149,18 @@ namespace OpenSekai.App.UI
                     _score, _attempts, _priorFailures, _firstClear, CompanionBook.Identity(bindings), Time.unscaledTimeAsDouble);
                 _line.text = string.IsNullOrWhiteSpace(action.Line) ? _reaction.Line : action.Line;
                 bool light = LiveSettingsStore.Shared.Load().LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
-                for (;;)
+                pending = new CompanionStage();
+                if (await pending.Load(bindings, _image, light, token, LiveSettingsStore.Shared.Load().CompanionResultVoice, prefs))
                 {
-                    pending = new CompanionStage();
-                    if (await pending.Load(bindings, _image, light, token, LiveSettingsStore.Shared.Load().CompanionResultVoice, prefs))
-                    {
-                        token.ThrowIfCancellationRequested();
-                        _stage = pending;
-                        _stage.FrameLimit = prefs.PreviewFps;
-                        pending = null;
-
-                        if (!_stage.PlayBank(_eventIndex, action.Pose, out var subtitle, completed: true))
-                            _stage.ReactEvent(prefs, _eventIndex, action.Pose, action.Voice, action.Clip);
-                        else if (!string.IsNullOrWhiteSpace(subtitle)) _line.text = subtitle;
-                        return;
-                    }
-                    if (light) break;
-                    pending.Dispose();
+                    token.ThrowIfCancellationRequested();
+                    _stage = pending;
+                    _stage.FrameLimit = prefs.PreviewFps;
                     pending = null;
-                    light = true;
+
+                    if (!_stage.PlayBank(_eventIndex, action.Pose, out var subtitle, completed: true))
+                        _stage.ReactEvent(prefs, _eventIndex, action.Pose, action.Voice, action.Clip);
+                    else if (!string.IsNullOrWhiteSpace(subtitle)) _line.text = subtitle;
+                    return;
                 }
                 LibraryWidgets.TopStrip(_line.rectTransform, 28, 28, 50, 230);
             }

@@ -46,7 +46,21 @@ namespace OpenSekai.App.UI
         private int _request;
         private double _elapsed;
         private CompanionCadence _cadence;
-        private bool _light;
+        internal bool Light { get; private set; }
+
+        private bool AllocateTarget(int size)
+        {
+            _texture = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32);
+            try
+            {
+                if (_texture.Create()) return true;
+            }
+            catch (OutOfMemoryException) when (size > 320) { }
+            _texture.Release();
+            Object.Destroy(_texture);
+            _texture = null;
+            return false;
+        }
         private bool _disposed;
         private bool _cacheVoice;
         private RawImage _ornament;
@@ -94,10 +108,16 @@ namespace OpenSekai.App.UI
             _camera.backgroundColor = Color.clear;
             _camera.allowHDR = false;
             _camera.allowMSAA = false;
-            _light = light;
             int size = light ? 320 : 640;
-            _texture = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32);
-            if (!_texture.Create()) return false;
+            // Only the render target depends on resolution. Keep the decoded model for the retry.
+            if (!AllocateTarget(size))
+            {
+                token.ThrowIfCancellationRequested();
+                if (light || !AllocateTarget(320)) return false;
+                light = true;
+                size = 320;
+            }
+            Light = light;
             _camera.targetTexture = _texture;
             if (preferences != null && _assets.PerformanceKey != null)
             {
@@ -157,7 +177,7 @@ namespace OpenSekai.App.UI
             if (!visible) return;
             float delta = Mathf.Min(Time.unscaledDeltaTime, .1f);
             _elapsed += delta;
-            bool render = _cadence.Due(delta, PreviewLimit(FrameLimit, _light, docked));
+            bool render = _cadence.Due(delta, PreviewLimit(FrameLimit, Light, docked));
             if (_camera.enabled != render) _camera.enabled = render;
             if (!render) return;
             _view.Draw((float)_elapsed);
