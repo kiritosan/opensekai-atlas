@@ -105,6 +105,7 @@ namespace OpenSekai.App.UI
             int page = Array.IndexOf(all, selected) / cards.Length;
             bool favorite = false, voiced = false, recent = false, pinned = false;
             bool details = false, previewFailed = false;
+            var roleCounts = all.GroupBy(e => e.Role).ToDictionary(group => group.Key, group => group.Count());
             var series = Array.Empty<Outfit>();
             int clip = 0;
             CompanionPreferences.Performance plan = null;
@@ -169,8 +170,7 @@ namespace OpenSekai.App.UI
                 PanelButton(_wardrobe, title, x, y, width, onClick, 44, 18);
             void Title(Button button, string value) => button.GetComponentInChildren<TextMeshProUGUI>().text = value;
             bool Star(Outfit e) => _book.Partners.TryGetValue(e.Role, out var saved)
-                ? saved.FavoriteOutfits.Contains(e.Suit)
-                : _book.Partners.Count == 0 && _book.Preferences?.FavoriteOutfits.Contains(e.Suit) == true;
+                && saved.FavoriteOutfits.Contains(e.Suit);
             string pinnedRole = null;
             Button previous = null, next = null, detail = null, favoriteButton = null;
             Button pool = null;
@@ -178,7 +178,11 @@ namespace OpenSekai.App.UI
             fav = Add(L.T("收藏"), 322, 0, 106, () => { favorite = !favorite; Filter(); });
             sound = Add(L.T("有语音"), 436, 0, 108, () => { voiced = !voiced; Filter(); });
             last = Add(L.T("最近"), 552, 0, 116, () => { recent = !recent; Filter(); });
-            role = Add(L.T("同角色"), 690, 0, 130, () => { pinned = !pinned; Filter(); });
+            role = Add(L.T("更换服装"), 690, 0, 130, () =>
+            {
+                pinned = !pinned;
+                Filter(keepSelection: true);
+            });
             void UpdatePool() => Title(pool, selected != null && _book.Rotation.Pool.Contains(selected.Id) ? L.T("移出轮换") : L.T("加入轮换"));
             pool = Add(L.T("加入轮换"), 828, 0, 126, () =>
             {
@@ -330,7 +334,7 @@ namespace OpenSekai.App.UI
                 Title(detail, details ? L.T("返回图鉴") : L.T("服装详情"));
                 Title(previous, details ? L.T("上个形象") : L.T("上一页"));
                 Title(next, details ? L.T("下个形象") : L.T("下一页"));
-                _wardrobe.Title.text = details ? L.T("服装详情") : L.T("伙伴图鉴");
+                _wardrobe.Title.text = details ? L.T("服装详情") : pinned ? L.T("更换服装") : L.T("伙伴图鉴");
                 Describe();
                 if (details)
                 {
@@ -460,7 +464,8 @@ namespace OpenSekai.App.UI
                 page = Math.Clamp(page, 0, pages - 1);
                 previous.interactable = page > 0;
                 next.interactable = page < pages - 1;
-                _wardrobe.Subtitle.text = L.T("{0} 套 · {1}/{2} 页 · 点选预览，应用后生效",
+                _wardrobe.Subtitle.text = L.T(pinned ? L.Mark("{0} 套 · {1}/{2} 页 · 点选预览，应用后生效") :
+                    L.Mark("{0} 位伙伴 · {1}/{2} 页 · 点选角色查看服装"),
                     visible.Length, page + 1, pages);
                 var items = visible.Skip(page * 6).Take(6).ToArray();
                 for (int i = 0; i < 6; i++)
@@ -468,13 +473,15 @@ namespace OpenSekai.App.UI
                     cards[i].gameObject.SetActive(i < items.Length);
                     if (i >= items.Length) continue;
                     var item = items[i];
-                    Title(cards[i], (Star(item) ? "★ " : "") + (item.Source == active ? "● " : "") + item.Name);
+                    string label = pinned || roleCounts[item.Role] == 1 ? item.Name :
+                        L.T("{0} · {1} 套", item.Name, roleCounts[item.Role]);
+                    Title(cards[i], (Star(item) ? "★ " : "") + (item.Source == active ? "● " : "") + label);
                 }
                 Thumbnails(items, art.Token).Forget();
                 Choose(items.Contains(selected) ? selected : items.FirstOrDefault());
             }
 
-            void Filter()
+            void Filter(bool keepSelection = false)
             {
                 if (details) return;
                 if (pinned && pinnedRole == null)
@@ -487,19 +494,30 @@ namespace OpenSekai.App.UI
                     (!pinned || e.Role == pinnedRole) && (!favorite || Star(e)) &&
                     (!voiced || e.Voiced) && (e.Name + " " + e.Role + " " + e.Suit).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (recent) matches = matches.Where(e => _book.Recent.Contains(e.Id)).OrderBy(e => _book.Recent.IndexOf(e.Id));
-                visible = matches.ToArray();
+                visible = pinned ? matches.ToArray() : matches.GroupBy(e => e.Role)
+                    .Select(group => group.FirstOrDefault(e => e == selected) ??
+                        (recent ? group.First() : group.FirstOrDefault(e => e.Source == active) ?? group.First())).ToArray();
+                role.interactable = pinned || visible.Length > 0;
+                _wardrobe.Title.text = pinned ? L.T("更换服装") : L.T("伙伴图鉴");
                 Title(fav, favorite ? L.T("★ 收藏") : L.T("收藏"));
                 Title(sound, voiced ? L.T("✓ 有语音") : L.T("有语音"));
                 Title(last, recent ? L.T("✓ 最近") : L.T("最近"));
-                Title(role, pinned ? L.T("✓ 同角色") : L.T("同角色"));
-                page = 0;
+                Title(role, pinned ? L.T("全部角色") : L.T("更换服装"));
+                page = keepSelection ? Math.Max(0, Array.IndexOf(visible, selected)) / cards.Length : 0;
                 DrawPage();
             }
             for (int i = 0; i < 6; i++)
             {
                 int n = i;
                 var card = cards[i] = PanelButton(_wardrobe, L.T("服装"), i % 3 * 226, 58 + i / 3 * 166, 216,
-                    () => Choose(visible[page * 6 + n]), 156, 17);
+                    () =>
+                    {
+                        var item = visible[page * 6 + n];
+                        Choose(item);
+                        if (pinned) return;
+                        pinned = true;
+                        Filter(keepSelection: true);
+                    }, 156, 17);
                 var label = card.GetComponentInChildren<TextMeshProUGUI>();
                 LibraryWidgets.TopStrip(label.rectTransform, 10, 10, 113, 35);
                 label.enableAutoSizing = true;
@@ -572,7 +590,7 @@ namespace OpenSekai.App.UI
             Add(L.T("设为首页伙伴"), 938, 398, 166, () => Apply(true));
             search.onValueChanged.AddListener(_ => Filter());
             _wardrobe.Open();
-            DrawPage();
+            Filter(keepSelection: true);
         }
     }
 }

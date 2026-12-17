@@ -33,8 +33,8 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(picker.Pick(prefs, script, 1).Line, Is.EqualTo("legacy"));
             prefs.ResetEvent(1);
             prefs.Edit(1, script)[0].Line = "custom";
-            var book = new CompanionBook { Preferences = prefs };
-            var copy = CompanionBook.Decode(book.Encode()).Preferences;
+            var book = new CompanionBook { Partners = { ["main/overlay"] = prefs } };
+            var copy = CompanionBook.Decode(book.Encode()).SettingsFor("main/overlay");
             Assert.That(copy.Options(1, script)[0].Line, Is.EqualTo("custom"));
             copy.ResetEvent(1);
             Assert.That(copy.Options(1, script)[0].Line, Is.EqualTo("A"));
@@ -45,8 +45,7 @@ namespace OpenSekai.Tests.EditMode
         [Test]
         public void IndependentCompanionPreferencesAndTimedEventsSurviveBackup()
         {
-            var book = new CompanionBook { Preferences = new CompanionPreferences { Size = 3 } };
-            book.SetSettings("main/overlay", book.SettingsFor("main/overlay"));
+            var book = new CompanionBook { Partners = { ["main/overlay"] = new CompanionPreferences { Size = 3 } } };
             var guest = book.SettingsFor("guest/overlay");
             Assert.That(guest.Size, Is.Zero);
             guest.Edit(18, null)[0].Line = "早上好";
@@ -83,14 +82,14 @@ namespace OpenSekai.Tests.EditMode
         [Test]
         public void TimedGreetingsAndResultOverridesRespectSpecialEvents()
         {
-            var book = new CompanionBook { Preferences = new CompanionPreferences { IdleEnabled = true } };
+            var book = new CompanionBook { Partners = { ["main/overlay"] = new CompanionPreferences { IdleEnabled = true } } };
             var day = new DateTime(2026, 7, 15);
             Assert.That(book.Greeting(new CompanionBond(), day, 6), Does.Contain("早上"));
             Assert.That(book.Greeting(new CompanionBond(), day, 23), Does.Contain("休息"));
             book.Birthday = "0715";
             Assert.That(book.Greeting(new CompanionBond(), day, 6), Does.Contain("生日"));
-            book.Preferences.ActionAt(11).Line = "新的全连";
-            var prefs = CompanionBook.Decode(book.Encode()).Preferences;
+            book.SettingsFor("main/overlay").ActionAt(11).Line = "新的全连";
+            var prefs = CompanionBook.Decode(book.Encode()).SettingsFor("main/overlay");
             Assert.That(prefs.IdleEnabled, Is.True);
             Assert.That(ResultCompanion.Reaction(ClearAward.FullCombo, true, 0, 0, prefs).Line, Is.EqualTo("新的全连"));
             Assert.That(ResultCompanion.Reaction(ClearAward.AllPerfect, true, 0, 0, prefs).Line, Does.Contain("Perfect"));
@@ -103,17 +102,17 @@ namespace OpenSekai.Tests.EditMode
             Directory.CreateDirectory(root);
             try
             {
-                var book = new CompanionBook { Birthday = "0309", Preferences = new CompanionPreferences { Size = 3, Zoned = true } };
+                var book = new CompanionBook { Birthday = "0309", Partners = { ["main/overlay"] = new CompanionPreferences { Size = 3, Zoned = true } } };
                 book.For("a").Sessions = 25;
                 book.Rotation.Mode = CompanionRotation.Schedule.Sessions;
                 book.Rotation.Record();
                 book.Rotation.Pool.Add("a/outfit");
-                book.Preferences.ActionAt(7).Line = "休息一下";
+                book.SettingsFor("main/overlay").ActionAt(7).Line = "休息一下";
                 string path = Path.Combine(root, "settings.zip");
                 CustomizationArchive.ExportSettings(path, book);
                 var settings = CustomizationArchive.ReadSettings(path);
-                Assert.That(settings.Preferences.Size, Is.EqualTo(3));
-                Assert.That(settings.Preferences.ActionAt(7).Line, Is.EqualTo("休息一下"));
+                Assert.That(settings.SettingsFor("main/overlay").Size, Is.EqualTo(3));
+                Assert.That(settings.SettingsFor("main/overlay").ActionAt(7).Line, Is.EqualTo("休息一下"));
                 Assert.That(settings.Rotation.Pool, Is.EqualTo(book.Rotation.Pool));
                 Assert.That(settings.Rotation.Mode, Is.EqualTo(CompanionRotation.Schedule.Sessions));
                 Assert.AreEqual(0, settings.Rotation.Completed);
@@ -314,8 +313,8 @@ namespace OpenSekai.Tests.EditMode
             prefs.ActionAt(prefs.EventAt(.92f)).Line = "hello";
             Assert.That(prefs.EventAt(.33f), Is.EqualTo(5));
             Assert.That(prefs.EventAt(.1f), Is.EqualTo(6));
-            var book = new CompanionBook { Preferences = prefs };
-            var copy = CompanionBook.Decode(book.Encode()).Preferences;
+            var book = new CompanionBook { Partners = { ["main/overlay"] = prefs } };
+            var copy = CompanionBook.Decode(book.Encode()).SettingsFor("main/overlay");
             Assert.That(copy.ActionAt(4).Line, Is.EqualTo("hello"));
             Assert.That(copy.X, Is.EqualTo(.2f));
             copy.ResetLayout();

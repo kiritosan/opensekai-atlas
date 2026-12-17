@@ -5295,7 +5295,7 @@ msgstr "By Time"
 msgid "按局数"
 msgstr "By Plays"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "同角色"
 msgstr "Same Character"
 
@@ -5447,9 +5447,9 @@ msgstr "Outfits rotate when you return home after the interval. Add outfits in t
 msgid "打招呼"
 msgstr "Say Hi"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "换装图鉴"
-msgstr "Outfits"
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "伙伴图鉴"
+msgstr "Companion Gallery"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 #, csharp-format
@@ -5695,10 +5695,6 @@ msgid "请先安装伙伴资源包"
 msgstr "Install a companion Resource Pack first."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "伙伴图鉴"
-msgstr "Companion Gallery"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "搜索角色、服装或包名"
 msgstr "Search character, outfit, or pack"
 
@@ -5713,6 +5709,10 @@ msgstr "Voiced"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "最近"
 msgstr "Recent"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "更换服装"
+msgstr "Outfits"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "移出轮换"
@@ -5916,9 +5916,17 @@ msgid "没有符合条件的服装"
 msgstr "No matching outfits"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-#, csharp-format
 msgid "{0} 套 · {1}/{2} 页 · 点选预览，应用后生效"
 msgstr "Outfits: {0} · Page {1}/{2} · Tap to preview, then apply"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "{0} 位伙伴 · {1}/{2} 页 · 点选角色查看服装"
+msgstr "Buddies: {0} · {1}/{2} · Tap a buddy to see outfits"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "{0} · {1} 套"
+msgstr "{0} · {1} outfits"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "★ 收藏"
@@ -5933,8 +5941,8 @@ msgid "✓ 最近"
 msgstr "✓ Recent"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "✓ 同角色"
-msgstr "✓ Same Character"
+msgid "全部角色"
+msgstr "All buddies"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "服装"
@@ -13468,6 +13476,12 @@ msgstr "Soon"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "The chart contains a loop in its note connections."
+
+#~ msgid "换装图鉴"
+#~ msgstr "Outfits"
+
+#~ msgid "✓ 同角色"
+#~ msgstr "✓ Same Character"
 
 #, csharp-format
 #~ msgid "伙伴语音组无效：{0}"

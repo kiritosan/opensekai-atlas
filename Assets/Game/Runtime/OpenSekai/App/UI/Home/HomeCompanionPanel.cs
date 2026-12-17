@@ -273,7 +273,7 @@ namespace OpenSekai.App.UI
                 SaveRotation();
             }, page: 0);
             Button("Greeting", L.T("打招呼"), 830, 150, 204, () => Play(1), page: 0);
-            Button("Wardrobe", L.T("换装图鉴"), 0, 378, 176, OpenWardrobe, 48);
+            Button("Wardrobe", L.T("伙伴图鉴"), 0, 378, 176, OpenWardrobe, 48);
             _modal.Close();
         }
 
@@ -602,11 +602,6 @@ namespace OpenSekai.App.UI
                 _script = CompanionStage.Script(source);
                 ShowBond(CompanionBook.Identity(source));
                 _preferences = _book.SettingsFor(_identity);
-                if (_book.Partners.Count == 0 && _book.Preferences != null)
-                {
-                    _book.SetSettings(_identity, _preferences);
-                    PlayerProfileStore.Local.SaveCompanions(_book);
-                }
                 if (IsOpen) Refresh();
                 else ApplyLayout();
                 var live = LiveSettingsStore.Shared.Load();

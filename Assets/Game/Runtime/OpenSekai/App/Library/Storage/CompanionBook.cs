@@ -137,7 +137,6 @@ namespace OpenSekai.App.Library
             };
         }
 
-        public CompanionPreferences Preferences { get; set; }
         public Dictionary<string, CompanionPreferences> Partners { get; set; } = new();
 
         public CompanionRotation Rotation { get; set; } = new();
@@ -152,13 +151,12 @@ namespace OpenSekai.App.Library
         internal CompanionPreferences SettingsFor(string key)
         {
             if (Partners.TryGetValue(key, out var prefs)) return prefs;
-            return Partners.Count == 0 && Preferences != null ? Preferences : new CompanionPreferences();
+            return new CompanionPreferences();
         }
 
         internal void SetSettings(string key, CompanionPreferences prefs)
         {
             Partners[key] = prefs;
-            Preferences = null;
         }
 
         public CompanionPreset[] Slots { get; set; } = new CompanionPreset[3];
@@ -185,7 +183,6 @@ namespace OpenSekai.App.Library
                 Rotation = other.Rotation;
             else Rotation.Pool = Rotation.Pool.Union(other.Rotation.Pool).Take(256).ToList();
             Recent = Recent.Concat(other.Recent).Distinct().Take(24).ToList();
-            if (Partners.Count == 0) Preferences ??= other.Preferences;
             foreach (var pair in other.Partners) Partners.TryAdd(pair.Key, pair.Value);
             for (int i = 0; i < Slots.Length; i++) Slots[i] ??= other.Slots[i];
             foreach (var pair in other.Bonds)
@@ -208,7 +205,7 @@ namespace OpenSekai.App.Library
             var book = ProfileBackupArchive.Parse(json).ToObject<CompanionBook>();
             if (book?.Recent == null || book.Rotation?.Valid != true || book.Recent.Count > 24 || book.Recent.Any(k => string.IsNullOrEmpty(k) || k.Length > 260) ||
                 book.Bonds == null || book.Partners == null ||
-                book.Partners.Any(pair => pair.Key.Length is 0 or > 260 || pair.Value?.Valid != true) || !ValidBirthday(book.Birthday) || book.Slots?.Length != 3 || book.Preferences?.Valid == false ||
+                book.Partners.Any(pair => pair.Key.Length is 0 or > 260 || pair.Value?.Valid != true) || !ValidBirthday(book.Birthday) || book.Slots?.Length != 3 ||
                 book.Bonds.Any(x => x.Key.Length is 0 or > 260 || x.Value == null ||
                     (uint)x.Value.Sessions > 100000000 || (uint)x.Value.Masteries > 100000000) ||
                 book.Slots.Any(s => s != null && (s.Preferences?.Valid != true || s.Packs == null ||

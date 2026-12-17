@@ -85,7 +85,6 @@ namespace OpenSekai.App.UI
                     var profile = PlayerProfileStore.Local;
                     var current = profile.ReadCompanions();
                     current.Partners = pending.Partners;
-                    current.Preferences = pending.Preferences;
                     current.Slots = pending.Slots;
                     current.Rotation = pending.Rotation;
                     current.Rotation.Reset(DateTime.Now);

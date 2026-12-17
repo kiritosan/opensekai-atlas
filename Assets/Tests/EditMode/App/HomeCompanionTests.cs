@@ -413,10 +413,10 @@ namespace OpenSekai.Tests.EditMode
                 Assert.IsEmpty(empty.Bonds);
                 Assert.IsTrue(Array.TrueForAll(empty.Slots, slot => slot == null));
                 Assert.IsFalse(from.HasCompanions);
-                var book = new CompanionBook { Preferences = new CompanionPreferences() };
+                var book = new CompanionBook();
                 book.For("pack/a").Record(new DateTime(2026, 12, 1), false, true);
                 book.For("pack/b").Record(new DateTime(2026, 12, 2), true, false);
-                book.Slots[0] = CompanionPreset.Capture(new MaterialPackConfiguration(), book.Preferences, new LiveSettingData());
+                book.Slots[0] = CompanionPreset.Capture(new MaterialPackConfiguration(), book.SettingsFor("pack/a"), new LiveSettingData());
                 from.SaveCompanions(book);
                 string zip = Path.Combine(root, "profile.zip");
                 string history = Path.Combine(OpenSekai.Shared.Packages.SongPackageStorage.ActivePlayerDirectory(
@@ -425,11 +425,12 @@ namespace OpenSekai.Tests.EditMode
                     new AchievementClaims(), new CoinSpending(), new System.Collections.Generic.Dictionary<string, string>());
                 var incoming = ProfileBackupArchive.Unpack(zip, Path.Combine(root, "stage")).Item6;
                 Assert.That(to.HasCompanions, Is.False);
-                var local = new CompanionBook { Preferences = new CompanionPreferences { IdleEnabled = true } };
+                var local = new CompanionBook();
+                local.SetSettings("pack/a", new CompanionPreferences { IdleEnabled = true });
                 Assert.That(local.Merge(incoming), Is.True);
                 to.SaveCompanions(local);
                 var restored = to.ReadCompanions();
-                Assert.That(restored.Preferences.IdleEnabled, Is.True);
+                Assert.That(restored.SettingsFor("pack/a").IdleEnabled, Is.True);
                 Assert.That(restored.Slots[0], Is.Not.Null);
                 Assert.That(restored.Bonds["pack/a"].Experience, Is.EqualTo(1));
                 Assert.That(restored.Bonds["pack/b"].Experience, Is.EqualTo(3));

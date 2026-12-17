@@ -53,7 +53,7 @@ namespace OpenSekai.App.Library
 
         internal static void ExportSettings(string path, CompanionBook book)
         {
-            var settings = new CompanionBook { Preferences = book.Preferences, Partners = book.Partners, Slots = book.Slots,
+            var settings = new CompanionBook { Partners = book.Partners, Slots = book.Slots,
                 Rotation = new CompanionRotation
                 {
                     Mode = book.Rotation.Mode, Scope = book.Rotation.Scope,
@@ -70,7 +70,6 @@ namespace OpenSekai.App.Library
             using var zip = Open(file, CompanionBook.LIMIT * 2);
             if (zip.Entries.Count != 1) throw new InvalidDataException(L.T("请选择伙伴设置备份"));
             var book = CompanionBook.Decode(ProfileBackupArchive.Utf8.GetString(Read(zip, SETTINGS, CompanionBook.LIMIT)));
-            if (book.Preferences == null && book.Partners.Count == 0) book.Preferences = new CompanionPreferences();
             return book;
         }
 
