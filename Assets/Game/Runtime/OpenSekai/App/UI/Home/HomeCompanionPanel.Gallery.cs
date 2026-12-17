@@ -23,6 +23,8 @@ namespace OpenSekai.App.UI
         private LibraryModal _wardrobe;
         private Action<bool> _closeWardrobe;
         private CompanionStage _galleryPreview;
+        private int _galleryStage = -1;
+        private Action _stageChanged;
 
         internal static string SeriesOf(string packId, MaterialPackGroup group) =>
             packId + "/" + group.Sprites[MaterialHudSlots.COMPANION_IDLE].Script.CharacterId;
@@ -134,10 +136,12 @@ namespace OpenSekai.App.UI
                 loading = null;
                 _galleryPreview?.Dispose();
                 _galleryPreview = null;
+                _galleryStage = -1;
             }
             void Close(bool reload)
             {
                 _closeWardrobe = null;
+                _stageChanged = null;
                 ClearArt();
                 StopPreview();
                 _wardrobe.Dispose();
@@ -171,6 +175,7 @@ namespace OpenSekai.App.UI
                 ? saved.FavoriteOutfits.Contains(e.Suit)
                 : _book.Partners.Count == 0 && _book.Preferences?.FavoriteOutfits.Contains(e.Suit) == true;
             string pinnedRole = null, pinnedSeries = null;
+            Button previous = null, next = null, detail = null, favoriteButton = null;
             Button share = null, pool = null;
             Button fav = null, sound = null, last = null, role = null;
             fav = Add(L.T("收藏"), 322, 0, 106, () => { favorite = !favorite; Filter(); });
@@ -192,7 +197,6 @@ namespace OpenSekai.App.UI
                 UpdatePool();
                 info.text = L.N("自选池 · {0} 套，在我的伙伴选择自选池并开启轮换", "自选池 · {0} 套，在我的伙伴选择自选池并开启轮换", ids.Count);
             });
-            Button previous = null, next = null, detail = null;
             var detailRoot = LibraryUi.CreateRect("CharacterDetails", body);
             LibraryWidgets.Place(detailRoot, Vector2.up, Vector2.up, Vector2.zero, new Vector2(668, 386));
             detailRoot.gameObject.SetActive(false);
@@ -217,10 +221,9 @@ namespace OpenSekai.App.UI
             void DescribeDetail()
             {
                 if (!details || selected == null) return;
-                var prefs = _book.SettingsFor(selected.Role);
                 _book.Bonds.TryGetValue(_book.Profile(selected.Role), out var bond);
-                var asset = selected.Art.CompanionAsset;
                 bool staged = selected.Stages > 0;
+                previous.interactable = next.interactable = series.Length > 1;
                 playMode.gameObject.SetActive(staged);
                 startStage.gameObject.SetActive(staged);
                 previousStage.gameObject.SetActive(staged);
@@ -240,20 +243,30 @@ namespace OpenSekai.App.UI
                 string favorites = L.N("已收藏 {0} 个形象", "已收藏 {0} 个形象", series.Count(Star));
                 stats.text = L.T("{0}  ·  {1}  ·  {2}\n初遇 {3}  ·  经验 {4}  ·  {5}",
                     bondTitle, sessions, masteries, first, bond?.Experience ?? 0, favorites);
-                string assetKind = "Live2D";
-                string motions = L.N("{0} 个动作", "{0} 个动作", asset?.Motions?.Count ?? 0);
-                string idleStages = L.N("{0} 个额外待机阶段", "{0} 个额外待机阶段", asset?.IdleStages?.Length ?? 0);
-                assets.text = L.T("{0}  v{1}  ·  {2}\n{3}  ·  {4}  ·  {5}",
-                    selected.Pack.PackId, selected.Pack.Version, selected.Pack.ShortDigest, assetKind, motions, idleStages);
-                _wardrobe.Subtitle.text = L.T("{0}  ·  形象 {1}/{2}  ·  {3} 个角色包",
-                    selected.Series, Array.IndexOf(series, selected) + 1, series.Length,
-                    series.Select(e => e.Pack.PackId).Distinct().Count());
-                var bank = asset.SpeechAt(plan.Start);
-                audition.gameObject.SetActive(bank != null);
-                voices.text = bank == null ? (selected.Voiced ? L.T("随包语音") : L.T("无语音")) :
-                    L.N("随包语音 · {0} 条", "随包语音 · {0} 条", bank.Clips.Length);
+                assets.text = !staged ? L.T("这套服装使用固定待机。") : plan.Mode switch
+                {
+                    CompanionPerformanceMode.Fixed => L.T("整首歌保持起始阶段。"),
+                    CompanionPerformanceMode.Song => L.T("跟随谱面节奏切换阶段，图鉴中按时间预览。"),
+                    _ => L.T("按顺序切换阶段，到最后一段后保持。")
+                };
+                _wardrobe.Subtitle.text = L.T("服装 {0} / {1}", Array.IndexOf(series, selected) + 1, series.Length);
                 hint.text = "";
+                UpdateStage();
             }
+
+            void UpdateStage()
+            {
+                if (!details || selected == null) return;
+                int current = _galleryPreview?.CurrentStage ?? plan.Start;
+                var bank = selected.Art.CompanionAsset.SpeechAt(current);
+                audition.gameObject.SetActive(bank != null);
+                string soundLabel = bank == null ? (selected.Voiced ? L.T("随包语音") : L.T("无语音")) :
+                    L.N("随包语音 · {0} 条", "随包语音 · {0} 条", bank.Clips.Length);
+                voices.text = selected.Stages == 0 ? soundLabel :
+                    L.T("当前阶段 {0}/{1}  ·  {2}", current + 1, selected.Stages + 1, soundLabel);
+            }
+            _stageChanged = UpdateStage;
+
             void Audition()
             {
                 if (_galleryPreview?.ShowingModel != true) return;
@@ -262,7 +275,7 @@ namespace OpenSekai.App.UI
                 clip %= bank.Clips.Length;
                 var voice = bank.Clips[clip++];
                 hint.text = _galleryPreview.TryVoice(voice, LiveCompanionPose.Hello)
-                    ? $"{clip}/{bank.Clips.Length}  {voice.Name}  {CompanionVoices.Subtitle(voice)}" : L.T("请先启用伙伴语音");
+                    ? $"{clip}/{bank.Clips.Length}  {CompanionVoices.Subtitle(voice)}" : L.T("请先启用伙伴语音");
             }
             Button DetailButton(string title, int x, Action action, int top = 278)
             {
@@ -305,6 +318,7 @@ namespace OpenSekai.App.UI
             void Navigate(int direction)
             {
                 if (!details) { page += direction; DrawPage(); return; }
+                if (series.Length < 2) return;
                 var item = series[(Array.IndexOf(series, selected) + direction + series.Length) % series.Length];
                 Choose(item);
                 DescribeDetail();
@@ -316,16 +330,17 @@ namespace OpenSekai.App.UI
                 detailRoot.gameObject.SetActive(details);
                 foreach (var control in new[] { search.gameObject, fav.gameObject, sound.gameObject, last.gameObject, role.gameObject })
                     control.SetActive(!details);
-                Title(detail, details ? L.T("返回图鉴") : L.T("角色详情"));
+                Title(detail, details ? L.T("返回图鉴") : L.T("服装详情"));
                 Title(previous, details ? L.T("上个形象") : L.T("上一页"));
                 Title(next, details ? L.T("下个形象") : L.T("下一页"));
-                _wardrobe.Title.text = details ? L.T("角色详情") : L.T("伙伴图鉴");
+                _wardrobe.Title.text = details ? L.T("服装详情") : L.T("伙伴图鉴");
+                Describe();
                 if (details)
                 {
                     ClearArt();
                     art = null;
                     foreach (var card in cards) card.gameObject.SetActive(false);
-                    series = all.Where(e => e.Series == selected.Series).ToArray();
+                    series = all.Where(e => e.Role == selected.Role).ToArray();
                     DescribeDetail();
                 }
                 else
@@ -336,7 +351,7 @@ namespace OpenSekai.App.UI
                     else DrawPage();
                 }
             }
-            detail = Add(L.T("角色详情"), 962, 0, 142, ToggleDetail);
+            detail = Add(L.T("服装详情"), 962, 0, 142, ToggleDetail);
 
             async UniTaskVoid Thumbnails(Outfit[] entries, CancellationToken token)
             {
@@ -420,13 +435,13 @@ namespace OpenSekai.App.UI
                 if (selected == null) return;
                 _book.Bonds.TryGetValue(_book.Profile(selected.Role), out var bond);
                 bool linkedRole = _book.ProfileLinks.ContainsKey(selected.Role);
-                bool same = all.Any(e => e.Source == active && e.Series == selected.Series && selected.Role != e.Role);
-                string linked = linkedRole ? L.T(" · 共享档案") : same ? L.T(" · 同系列") : "";
-                Title(share, linkedRole ? L.T("解除档案共享") : same ? L.T("关联同系列档案") : L.T("共享档案"));
-                string renderMode = _galleryPreview?.RenderMode ?? L.T("加载中");
+                share.gameObject.SetActive(details && (linkedRole || selected.Role != _identity));
+                Title(share, linkedRole ? L.T("解除档案共享") : L.T("共享档案"));
+                Title(favoriteButton, Star(selected) ? L.T("取消收藏") : L.T("收藏"));
+                string status = previewFailed ? L.T("当前形象不可用，请检查伙伴设置") :
+                    _galleryPreview == null ? L.T("加载中") : selected.Source == active ? L.T("使用中") : L.T("预览中");
                 string sessionsTogether = L.N("同行 {0} 局", "同行 {0} 局", bond?.Sessions ?? 0);
-                info.text = L.T("{0} · v{1} · {2}{3}\n{4} · {5}",
-                    selected.Name, selected.Pack.Version, renderMode, linked, selected.Role, sessionsTogether);
+                info.text = L.T("{0}  ·  {1}\n{2}", selected.Name, status, sessionsTogether);
             }
             void Choose(Outfit item)
             {
@@ -444,7 +459,8 @@ namespace OpenSekai.App.UI
                     plan = _book.SettingsFor(item.Role).ForOutfit(item.Id, item.Stages);
                 }
                 UpdatePool();
-                Title(share, L.T("共享 / 解除档案"));
+                share.gameObject.SetActive(false);
+                favoriteButton.interactable = detail.interactable = pool.interactable = item != null;
                 pose = 0;
                 if (item == null) { info.text = L.T("没有符合条件的服装"); return; }
                 Describe();
@@ -457,7 +473,9 @@ namespace OpenSekai.App.UI
                 art = new CancellationTokenSource();
                 int pages = Math.Max(1, (visible.Length + 5) / 6);
                 page = Math.Clamp(page, 0, pages - 1);
-                _wardrobe.Subtitle.text = L.T("{0} 套 · {1}/{2} 页 · 点选预览，应用后保存为混搭",
+                previous.interactable = page > 0;
+                next.interactable = page < pages - 1;
+                _wardrobe.Subtitle.text = L.T("{0} 套 · {1}/{2} 页 · 点选预览，应用后生效",
                     visible.Length, page + 1, pages);
                 var items = visible.Skip(page * 6).Take(6).ToArray();
                 for (int i = 0; i < 6; i++)
@@ -465,8 +483,7 @@ namespace OpenSekai.App.UI
                     cards[i].gameObject.SetActive(i < items.Length);
                     if (i >= items.Length) continue;
                     var item = items[i];
-                    Title(cards[i], (Star(item) ? "★ " : "") + (item.Source == active ? "● " : "") + item.Name +
-                        " · Live2D");
+                    Title(cards[i], (Star(item) ? "★ " : "") + (item.Source == active ? "● " : "") + item.Name);
                 }
                 Thumbnails(items, art.Token).Forget();
                 Choose(items.Contains(selected) ? selected : items.FirstOrDefault());
@@ -511,7 +528,7 @@ namespace OpenSekai.App.UI
             }
             previous = Add(L.T("上一页"), 0, 398, 138, () => Navigate(-1));
             next = Add(L.T("下一页"), 148, 398, 138, () => Navigate(1));
-            Add(L.T("收藏 / 取消"), 296, 398, 158, () =>
+            favoriteButton = Add(L.T("收藏"), 296, 398, 158, () =>
             {
                 if (selected == null) return;
                 var prefs = _book.SettingsFor(selected.Role);
@@ -523,6 +540,7 @@ namespace OpenSekai.App.UI
                 _book.SetSettings(selected.Role, prefs);
                 if (_book.Profile(selected.Role) == _book.Profile(_identity)) _preferences = prefs;
                 PlayerProfileStore.Local.SaveCompanions(_book);
+                Describe();
                 if (details) DescribeDetail();
                 else if (favorite) Filter();
                 else DrawPage();
@@ -540,18 +558,18 @@ namespace OpenSekai.App.UI
                 }
                 catch (Exception e) { info.text = e.Message; }
             });
-            Add(L.T("动作试听"), 690, 398, 132, () =>
+            Add(L.T("预览互动"), 690, 398, 132, () =>
             {
                 if (_galleryPreview == null || selected == null) return;
                 pose = pose % 10 + 1;
                 int index = new[] { 0, 1, 15, 6, 14, 11, 10, 16, 0, 2, 3 }[pose];
                 var prefs = _book.SettingsFor(selected.Role);
                 var option = prefs.Options(index, selected.Art.Script)[0];
-                if (!_galleryPreview.PlayBank( index, (LiveCompanionPose)pose, out _))
+                if (!_galleryPreview.PlayBank(index, (LiveCompanionPose)pose, out var subtitle))
                     _galleryPreview.ReactEvent(prefs, index, (LiveCompanionPose)pose, option.Voice, option.Clip);
-                info.text = _galleryPreview.Continuous
+                info.text = !string.IsNullOrEmpty(subtitle) ? subtitle : _galleryPreview.Continuous
                     ? selected.Name + L.T(" · 保持当前舞台阶段，仅试听语音")
-                    : selected.Name + " · " + _poses[pose];
+                    : selected.Name + " · " + L.T(_poses[pose]);
             });
             void Apply(bool pin)
             {

@@ -34,6 +34,7 @@ namespace OpenSekai.App.UI
         private readonly Transform _parent;
         private CompanionAlbum _album;
         private string _identity;
+        private string _outfitName;
         private readonly RawImage _screen, _dock;
         private readonly TextMeshProUGUI _pin, _fps;
         private CompanionPerformance _performance;
@@ -44,7 +45,7 @@ namespace OpenSekai.App.UI
         private static readonly int[] _sizes = { 116, 180, 252, 328 };
         private readonly TMP_InputField _line;
         private readonly RectTransform[] _pages = new RectTransform[5];
-        private readonly TextMeshProUGUI _debugEntry, _debugInfo;
+        private readonly TextMeshProUGUI _debugEntry, _debugInfo, _cacheEntry;
         private bool _rehearsing;
         private float _debugAt;
         private int _debugStage;
@@ -157,7 +158,7 @@ namespace OpenSekai.App.UI
             var root = LibraryUi.CreateRect("CompanionRoom", parent);
             LibraryUi.Stretch(root);
             _modal = new LibraryModal(root, new Vector2(1120, 636), L.T("伙伴中心"), Close, withSubtitle: true);
-            string[] names = { L.T("我的伙伴"), L.T("语音互动"), L.T("外观布局"), L.T("显示性能") };
+            string[] names = { L.T("我的伙伴"), L.T("互动"), L.T("布局"), L.T("演出设置") };
             for (int i = 0; i < names.Length; ++i)
             {
                 int page = i;
@@ -235,7 +236,7 @@ namespace OpenSekai.App.UI
             });
             _slot = Button("Slot", "", 390, 222, 204, () => { _number = _number % 3 + 1; Refresh(); }, page: 0);
             Button("Save", L.T("保存预设"), 610, 222, 204, SavePreset, page: 0);
-            Button("Apply", L.T("应用为混搭"), 830, 222, 204, ApplyPreset, page: 0);
+            Button("Apply", L.T("应用预设"), 830, 222, 204, ApplyPreset, page: 0);
             _status = Label("Status", 390, 371, 650, 78, 20);
             _status.richText = false;
             _pin = Button("Pin", "", 390, 150, 204, () =>
@@ -270,7 +271,7 @@ namespace OpenSekai.App.UI
                 if (_stage != null) _stage.FrameLimit = _preferences.PreviewFps;
                 Save();
             }, page: 3);
-            Button("Cache", L.T("清理预览缓存"), 830, 150, 204, () =>
+            _cacheEntry = Button("Cache", L.T("清理预览缓存"), 830, 150, 204, () =>
             {
                 CompanionMediaCache.Clear();
                 _status.text = L.T("已清空预览缓存，当前角色保持显示");
@@ -283,7 +284,7 @@ namespace OpenSekai.App.UI
                 _book.Rotation.Reset(DateTime.Now);
                 Save();
                 _status.text = _book.Rotation.Mode == CompanionRotation.Schedule.Off ? L.T("已关闭自动轮换") :
-                    L.T("下次到期返回首页时切换为混搭 · 在图鉴中加入自选池");
+                    L.T("到期后返回首页时换装。可在图鉴中添加候选服装。");
             }
             _schedule = Button("Schedule", "", 390, 294, 204, () =>
             {
@@ -301,7 +302,7 @@ namespace OpenSekai.App.UI
                 SaveRotation();
             }, page: 0);
             Button("Greeting", L.T("打招呼"), 830, 150, 204, () => Play(1), page: 0);
-            Button("Wardrobe", L.T("图鉴 · 换装"), 0, 378, 176, OpenWardrobe, 48);
+            Button("Wardrobe", L.T("换装图鉴"), 0, 378, 176, OpenWardrobe, 48);
             _modal.Close();
         }
 
@@ -401,7 +402,7 @@ namespace OpenSekai.App.UI
             string sessions = L.N("演奏 {0} 局", "演奏 {0} 局", _bond.Sessions);
             string masteries = L.N("掌握 {0} 次", "掌握 {0} 次", _bond.Masteries);
             _modal.Subtitle.text = L.T("{0}  ·  {1}  ·  Lv.{2}  ·  {3} / 10    {4}  ·  {5}",
-                _bond.Title, key, 1 + xp / 10, xp % 10, sessions, masteries);
+                _bond.Title, _outfitName ?? L.T("我的伙伴"), 1 + xp / 10, xp % 10, sessions, masteries);
         }
 
         private CompanionQueue _queue = new();
@@ -529,6 +530,8 @@ namespace OpenSekai.App.UI
         private void Refresh()
         {
             _debugEntry.transform.parent.gameObject.SetActive(LiveTrace.Enabled);
+            _cacheEntry.transform.parent.gameObject.SetActive(LiveTrace.Enabled);
+            _fps.gameObject.SetActive(LiveTrace.Enabled);
             _confirm = false;
             _variant = Math.Min(_variant, _preferences.Options(_index, _script).Count - 1);
             ApplyLayout();
@@ -545,6 +548,7 @@ namespace OpenSekai.App.UI
             var rotation = _book.Rotation;
             _schedule.text = L.T("轮换 · {0}", L.T(_scheduleNames[(int)rotation.Mode]));
             string scope = L.T(_scopeNames[(int)rotation.Scope]);
+            _scope.transform.parent.gameObject.SetActive(rotation.Mode != CompanionRotation.Schedule.Off);
             _scope.text = rotation.Scope == CompanionRotation.Selection.Pool ? L.T("{0} · {1}", scope, rotation.Pool.Count) : scope;
             _interval.transform.parent.gameObject.SetActive(rotation.Mode == CompanionRotation.Schedule.Sessions);
             _interval.text = L.T("每 {0} 局 · {1}/{2}", rotation.Interval, rotation.Completed, rotation.Interval);
@@ -619,7 +623,11 @@ namespace OpenSekai.App.UI
                 var store = await MaterialPackStore.OpenSharedAsync();
                 token.ThrowIfCancellationRequested();
                 _store = store;
-                var source = store.Bind(store.List().ActiveConfiguration());
+                var state = store.List();
+                var source = store.Bind(state.ActiveConfiguration());
+                var idle = source.Hud.FirstOrDefault(x => x.Slot == MaterialHudSlots.COMPANION_IDLE);
+                _outfitName = idle?.Source != null && state.TryFindGroup(idle.Source, out _, out var outfit)
+                    ? outfit.DisplayName ?? idle.Media?.Script?.CharacterId : null;
                 _script = CompanionStage.Script(source);
                 ShowBond(CompanionBook.Identity(source));
                 _preferences = _book.SettingsFor(_identity);
@@ -652,7 +660,7 @@ namespace OpenSekai.App.UI
                         _performance = new CompanionPerformance();
                         _light = light;
                         pending = null;
-                        _status.text = message + (light ? L.T("  轻量") : L.T("  跟随全局画质"));
+                        _status.text = string.IsNullOrEmpty(message) ? L.T("在图鉴中换装，打开服装详情可调整演出。") : message;
                         Play(0);
                         return;
                     }
@@ -675,7 +683,16 @@ namespace OpenSekai.App.UI
 
         internal void Tick()
         {
-            if (_wardrobe != null) { _galleryPreview?.Tick(); return; }
+            if (_wardrobe != null)
+            {
+                _galleryPreview?.Tick();
+                if (_galleryPreview != null && _galleryStage != _galleryPreview.CurrentStage)
+                {
+                    _galleryStage = _galleryPreview.CurrentStage;
+                    _stageChanged?.Invoke();
+                }
+                return;
+            }
             if (!_rehearsing && _preferences?.IdleEnabled == true && (IsOpen || _stage != null))
             {
                 int index = _idle.Advance(Time.unscaledDeltaTime, !Application.isFocused || _options?.IsOpen == true || _editor?.IsOpen == true || _album?.IsOpen == true ||
@@ -688,7 +705,7 @@ namespace OpenSekai.App.UI
             int next = _queue.Next(Time.unscaledTimeAsDouble);
             if (next >= 0) Play(next);
             if (!_performance.Observe(Time.unscaledDeltaTime, Application.targetFrameRate)) return;
-            if (IsOpen) _fps.text = $"{_performance.Fps:F0} FPS · {1000 / _performance.Fps:F1} ms";
+            if (IsOpen && LiveTrace.Enabled) _fps.text = $"{_performance.Fps:F0} FPS · {1000 / _performance.Fps:F1} ms";
             if (!_performance.Reduced || _light || LiveSettingsStore.Shared.Load().CompanionDisplay != 0) return;
             _reduced = true;
             Debug.Log("[Companion] 自动降级 · " + _performance.Fps.ToString("F1") + " FPS");

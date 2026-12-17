@@ -5325,15 +5325,15 @@ msgid "我的伙伴"
 msgstr "My Companion"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "语音互动"
-msgstr "Voice & Taps"
+msgid "互动"
+msgstr "Interact"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "布局"
+msgstr "Layout"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "外观布局"
-msgstr "Appearance"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "显示性能"
+msgid "演出设置"
 msgstr "Performance"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
@@ -5360,7 +5360,7 @@ msgstr "Training Tips"
 msgid "成长 · 相册"
 msgstr "Growth · Album"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "预览互动"
 msgstr "Preview"
 
@@ -5373,8 +5373,8 @@ msgid "保存预设"
 msgstr "Save Preset"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "应用为混搭"
-msgstr "Apply as Mix & Match"
+msgid "应用预设"
+msgstr "Apply Preset"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "关闭面板后可在首页顶部看到伙伴"
@@ -5449,16 +5449,16 @@ msgid "已关闭自动轮换"
 msgstr "Auto-rotation is off."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "下次到期返回首页时切换为混搭 · 在图鉴中加入自选池"
-msgstr "Mix & Match applies when you return home after rotation is due · Add outfits to \"My Pool\" in the gallery."
+msgid "到期后返回首页时换装。可在图鉴中添加候选服装。"
+msgstr "Outfits rotate when you return home after the interval. Add outfits in the gallery."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "打招呼"
 msgstr "Say Hi"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "图鉴 · 换装"
-msgstr "Gallery · Outfits"
+msgid "换装图鉴"
+msgstr "Outfits"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 #, csharp-format
@@ -5684,12 +5684,8 @@ msgid "正在准备伙伴…"
 msgstr "Getting your companion ready…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "  轻量"
-msgstr "  Lite"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "  跟随全局画质"
-msgstr "  Using global graphics settings"
+msgid "在图鉴中换装，打开服装详情可调整演出。"
+msgstr "Choose an outfit in the gallery. Open Outfit Details to adjust its performance."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "  未找到可用形象。请在图鉴选择可用的角色包。"
@@ -5802,32 +5798,25 @@ msgstr ""
 "First met {3}  ·  XP {4}  ·  {5}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-#, csharp-format
-msgid "{0} 个动作"
-msgid_plural "{0} 个动作"
-msgstr[0] "{0} motion"
-msgstr[1] "{0} motions"
+msgid "这套服装使用固定待机。"
+msgstr "This outfit has one idle stage."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "整首歌保持起始阶段。"
+msgstr "Stay in the starting stage for the entire song."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "跟随谱面节奏切换阶段，图鉴中按时间预览。"
+msgstr "Stages follow the chart during play. Previews use timed changes."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "按顺序切换阶段，到最后一段后保持。"
+msgstr "Advance in order and stay at the final stage."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 #, csharp-format
-msgid "{0} 个额外待机阶段"
-msgid_plural "{0} 个额外待机阶段"
-msgstr[0] "{0} extra idle stage"
-msgstr[1] "{0} extra idle stages"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-#, csharp-format
-msgid ""
-"{0}  v{1}  ·  {2}\n"
-"{3}  ·  {4}  ·  {5}"
-msgstr ""
-"{0}  v{1}  ·  {2}\n"
-"{3}  ·  {4}  ·  {5}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-#, csharp-format
-msgid "{0}  ·  形象 {1}/{2}  ·  {3} 个角色包"
-msgstr "{0}  ·  Outfit {1}/{2}  ·  Character Packs {3}"
+msgid "服装 {0} / {1}"
+msgstr "Outfit {0} / {1}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "随包语音"
@@ -5843,6 +5832,11 @@ msgid "随包语音 · {0} 条"
 msgid_plural "随包语音 · {0} 条"
 msgstr[0] "{0} voice clip included"
 msgstr[1] "{0} voice clips included"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "当前阶段 {0}/{1}  ·  {2}"
+msgstr "Stage {0}/{1}  ·  {2}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "请先启用伙伴语音"
@@ -5890,8 +5884,8 @@ msgid "返回图鉴"
 msgstr "Gallery"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "角色详情"
-msgstr "Details"
+msgid "服装详情"
+msgstr "Outfit Details"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "上个形象"
@@ -5906,41 +5900,37 @@ msgid "当前形象不可用，请检查伙伴设置"
 msgstr "This look is unavailable. Check your companion settings."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid " · 共享档案"
-msgstr " · Shared profile"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid " · 同系列"
-msgstr " · Same series"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "解除档案共享"
 msgstr "Unlink Profile"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "关联同系列档案"
-msgstr "Link Series Profile"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "共享档案"
 msgstr "Share Profile"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
+msgid "取消收藏"
+msgstr "Unfavorite"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "加载中"
 msgstr "Loading…"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
+msgid "使用中"
+msgstr "In Use"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "预览中"
+msgstr "Preview"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 #, csharp-format
 msgid ""
-"{0} · v{1} · {2}{3}\n"
-"{4} · {5}"
+"{0}  ·  {1}\n"
+"{2}"
 msgstr ""
-"{0} · v{1} · {2}{3}\n"
-"{4} · {5}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "共享 / 解除档案"
-msgstr "Link / Unlink Profile"
+"{0}  ·  {1}\n"
+"{2}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "没有符合条件的服装"
@@ -5948,8 +5938,8 @@ msgstr "No matching outfits"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 #, csharp-format
-msgid "{0} 套 · {1}/{2} 页 · 点选预览，应用后保存为混搭"
-msgstr "Outfits: {0} · Page {1}/{2} · Tap to preview, then tap \"Apply\" to save to Mix & Match"
+msgid "{0} 套 · {1}/{2} 页 · 点选预览，应用后生效"
+msgstr "Outfits: {0} · Page {1}/{2} · Tap to preview, then apply"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "★ 收藏"
@@ -5972,16 +5962,12 @@ msgid "服装"
 msgstr "Outfit"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "收藏 / 取消"
-msgstr "Toggle Favorite"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "收藏已满"
 msgstr "Favorites full"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "动作试听"
-msgstr "Preview Pose"
+msgid "共享 / 解除档案"
+msgstr "Link / Unlink Profile"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid " · 保持当前舞台阶段，仅试听语音"
@@ -6452,10 +6438,6 @@ msgstr "Saved. Browse under \"Group → Favorites & Playlists\""
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
 msgid "在曲库的「分组 → 收藏与歌单」中浏览"
 msgstr "In the Library, go to \"Group → Favorites & Playlists\""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
-msgid "取消收藏"
-msgstr "Unfavorite"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
 msgid "取消置顶"
@@ -8077,10 +8059,6 @@ msgstr "Points"
 msgid "连续自动"
 msgstr "Continuous AUTO"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
-msgid "布局"
-msgstr "Layout"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "底板"
 msgstr "Base"
@@ -8948,10 +8926,6 @@ msgstr[1] "{0} bundles"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "其他资源包"
 msgstr "Other Resource Packs"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
-msgid "使用中"
-msgstr "In Use"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "九类都由资源包提供"
@@ -13520,6 +13494,80 @@ msgstr "Soon"
 msgid "谱面音符连接存在循环。"
 msgstr "The chart contains a loop in its note connections."
 
+#~ msgid "语音互动"
+#~ msgstr "Voice & Taps"
+
+#~ msgid "外观布局"
+#~ msgstr "Appearance"
+
+#~ msgid "显示性能"
+#~ msgstr "Performance"
+
+#~ msgid "应用为混搭"
+#~ msgstr "Apply as Mix & Match"
+
+#~ msgid "下次到期返回首页时切换为混搭 · 在图鉴中加入自选池"
+#~ msgstr "Mix & Match applies when you return home after rotation is due · Add outfits to \"My Pool\" in the gallery."
+
+#~ msgid "图鉴 · 换装"
+#~ msgstr "Gallery · Outfits"
+
+#~ msgid "  轻量"
+#~ msgstr "  Lite"
+
+#~ msgid "  跟随全局画质"
+#~ msgstr "  Using global graphics settings"
+
+#, csharp-format
+#~ msgid "{0} 个动作"
+#~ msgid_plural "{0} 个动作"
+#~ msgstr[0] "{0} motion"
+#~ msgstr[1] "{0} motions"
+
+#, csharp-format
+#~ msgid "{0} 个额外待机阶段"
+#~ msgid_plural "{0} 个额外待机阶段"
+#~ msgstr[0] "{0} extra idle stage"
+#~ msgstr[1] "{0} extra idle stages"
+
+#, csharp-format
+#~ msgid ""
+#~ "{0}  v{1}  ·  {2}\n"
+#~ "{3}  ·  {4}  ·  {5}"
+#~ msgstr ""
+#~ "{0}  v{1}  ·  {2}\n"
+#~ "{3}  ·  {4}  ·  {5}"
+
+#, csharp-format
+#~ msgid "{0}  ·  形象 {1}/{2}  ·  {3} 个角色包"
+#~ msgstr "{0}  ·  Outfit {1}/{2}  ·  Character Packs {3}"
+
+#~ msgid "角色详情"
+#~ msgstr "Details"
+
+#~ msgid " · 共享档案"
+#~ msgstr " · Shared profile"
+
+#~ msgid " · 同系列"
+#~ msgstr " · Same series"
+
+#~ msgid "关联同系列档案"
+#~ msgstr "Link Series Profile"
+
+#, csharp-format
+#~ msgid ""
+#~ "{0} · v{1} · {2}{3}\n"
+#~ "{4} · {5}"
+#~ msgstr ""
+#~ "{0} · v{1} · {2}{3}\n"
+#~ "{4} · {5}"
+
+#~ msgid "收藏 / 取消"
+#~ msgstr "Toggle Favorite"
+
+#~ msgid "动作试听"
+#~ msgstr "Preview Pose"
+
 #~ msgid "语音库需要 1 到 255 条语音"
 #~ msgstr "The voice bank must contain 1 to 255 voice lines"
 
@@ -13623,10 +13671,6 @@ msgstr "The chart contains a loop in its note connections."
 #~ msgstr "No clear match yet"
 
 #, csharp-format
-#~ msgid "匹配 {0} 条 · {1}"
-#~ msgstr "Matches: {0} · {1}"
-
-#, csharp-format
 #~ msgid "{0}  ·  应用后保存"
 #~ msgstr "{0}  ·  Tap \"Apply\" to save"
 
@@ -13689,10 +13733,6 @@ msgstr "The chart contains a loop in its note connections."
 #, csharp-format
 #~ msgid "{0}/{1}  {2} v{3}  {4}"
 #~ msgstr "{0}/{1}  {2} v{3}  {4}"
-
-#, csharp-format
-#~ msgid "{0}  ·  {1}/{2} 页"
-#~ msgstr "{0}  ·  Page {1}/{2}"
 
 #~ msgid "点选语音试听"
 #~ msgstr "Tap a voice clip to preview it."
