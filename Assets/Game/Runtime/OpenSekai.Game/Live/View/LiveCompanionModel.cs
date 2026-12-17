@@ -11,6 +11,13 @@ namespace Sekai.Live
 
     public static class CompanionTimeline
     {
+        // Keep short authored entries visible even when the two poses are far apart.
+        public static float BlendSeconds(float distance, float clipLength)
+        {
+            float duration = .12f + .34f * Math.Clamp(distance, 0f, 1f);
+            return clipLength > 0 ? Math.Min(duration, clipLength * .5f) : duration;
+        }
+
         // Pick a nearby phrase without changing the order authored by the model creator.
         public static float[] Build(ChartPatterns chart, int transitions)
         {

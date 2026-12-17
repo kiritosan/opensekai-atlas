@@ -107,6 +107,21 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void BlendDurationRespondsToPoseDistanceAndProtectsShortEntries()
+        {
+            Assert.Greater(CompanionTimeline.BlendSeconds(1, 2), CompanionTimeline.BlendSeconds(0, 2));
+            Assert.AreEqual(.05f, CompanionTimeline.BlendSeconds(1, .1f), .001f);
+            var original = new MaterialCompanionAsset();
+            original.Motions["hello"] = new MaterialCompanionMotion { Entry = "in" };
+            original.Motions["fullCombo"] = new MaterialCompanionMotion { Entry = "out" };
+            var repaired = MaterialAudioPreparation.RepairStagePairs("usagi-saihate-game", original);
+            Assert.AreEqual("in", repaired.Motions["idle"].Entry);
+            Assert.AreEqual("out", repaired.Motions["idle"].Exit);
+            Assert.IsNull(repaired.Motions["idle"].Loop);
+            Assert.IsFalse(original.Motions.ContainsKey("idle"));
+        }
+
+        [Test]
         public void StageClockWaitsForWholeLoopsAndRetainsTheNewSection()
         {
             var clock = new CompanionStageClock();

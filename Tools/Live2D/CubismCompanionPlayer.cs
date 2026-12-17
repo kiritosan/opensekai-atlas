@@ -115,11 +115,37 @@ namespace OpenSekai.LocalLive2D
         public override void ConfigureSong(float[] cues)
         {
             _cues = (float[])cues.Clone();
+            _fromParameters ??= new float[Model.Parameters.Length];
+            _fromParts ??= new float[Model.Parts.Length];
             float earliest = _initial == 0 ? Length(Entry[0]) : 0;
             for (int i = 0; i < _cues.Length; i++)
             {
                 int target = _initial + i;
-                _cues[i] = Mathf.Max(earliest, _cues[i]);
+                var previous = target == 0 ? Loop[0] : _stages[target - 1].Loop;
+                var next = ExitAt(target - 1) ?? _stages[target].Entry ?? _stages[target].Loop;
+                float loopStart = i == 0 ? earliest : earliest - 2f;
+                float at = Mathf.Max(earliest, _cues[i]);
+                // Search five phases once at load, never during a frame or a practice seek.
+                if (Length(previous) > 0 && next != null && at - earliest >= .3f)
+                {
+                    Rest.SampleAnimation(Model.gameObject, 0);
+                    next.SampleAnimation(Model.gameObject, 0);
+                    CapturePose(0);
+                    float best = float.MaxValue;
+                    for (int j = -2; j <= 2; ++j)
+                    {
+                        float candidate = at + j * .15f;
+                        Rest.SampleAnimation(Model.gameObject, 0);
+                        previous.SampleAnimation(Model.gameObject, Mathf.Repeat(candidate - loopStart, previous.length));
+                        float cost = PoseDistance() + Mathf.Abs(j) * .015f;
+                        if (cost >= best) continue;
+                        best = cost;
+                        _cues[i] = candidate;
+                    }
+                    Rest.SampleAnimation(Model.gameObject, 0);
+                    _blendStart = -1;
+                }
+                else _cues[i] = at;
                 earliest = _cues[i] + Length(ExitAt(target - 1)) + Length(_stages[target].Entry) + 2f;
             }
         }
@@ -133,7 +159,7 @@ namespace OpenSekai.LocalLive2D
             {
                 string next = CurrentStage >= _stages.Count ? "末段" :
                     _mode == CompanionPerformanceMode.Fixed ? "固定" : $"下一段 {_clock.Next:F1}s";
-                return $"{_sampled?.name} {_time:F2}s · {next}";
+                return $"{_sampled?.name} {_time:F2}s · blend {_blendDuration:F2}s · {next}";
             }
         }
 
@@ -225,10 +251,30 @@ namespace OpenSekai.LocalLive2D
             _blendStart = time;
         }
 
+        private float _blendDuration;
+
+        private float PoseDistance()
+        {
+            float sum = 0, peak = 0;
+            var parameters = Model.Parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                var p = parameters[i];
+                float range = Mathf.Max(.001f, p.MaximumValue - p.MinimumValue);
+                float delta = Mathf.Clamp01(Mathf.Abs(_fromParameters[i] - p.Value) / range);
+                peak = Mathf.Max(peak, delta);
+                sum += delta * delta;
+            }
+            var parts = Model.Parts;
+            for (int i = 0; i < parts.Length; i++)
+                peak = Mathf.Max(peak, Mathf.Abs(_fromParts[i] - parts[i].Opacity));
+            return .55f * peak + .45f * Mathf.Sqrt(sum / Mathf.Max(1, parameters.Length));
+        }
+
         private void BlendPose(float time)
         {
             if (_blendStart < 0) return;
-            float t = Mathf.SmoothStep(0f, 1f, (time - _blendStart) / .24f);
+            float t = Mathf.SmoothStep(0f, 1f, (time - _blendStart) / _blendDuration);
             if (t >= 1f) { _blendStart = -1f; return; }
             var parameters = Model.Parameters;
             var parts = Model.Parts;
@@ -290,6 +336,8 @@ namespace OpenSekai.LocalLive2D
                 Controller.Opacity = 1f;
                 if (clip != null) clip.SampleAnimation(Model.gameObject, time);
                 _modelAlpha = Controller.Opacity;
+                if (changed && _blendStart >= 0)
+                    _blendDuration = CompanionTimeline.BlendSeconds(PoseDistance(), Length(clip));
                 BlendPose(poseTime);
                 _sampled = clip;
                 _time = time;

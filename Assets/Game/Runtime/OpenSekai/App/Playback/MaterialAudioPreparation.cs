@@ -100,6 +100,20 @@ namespace OpenSekai.App.Playback
         internal static MaterialCompanionAsset RepairStagePairs(string costume, MaterialCompanionAsset model)
         {
             if (model == null || !model.Motions.TryGetValue("fullCombo", out var finish)) return null;
+            // Only the entrance and finale exist in this import. Keep the entrance's last
+            // frame until completion instead of looping a transformation with a visible seam.
+            if (costume == "usagi-saihate-game" && !model.Motions.ContainsKey("idle") &&
+                model.Motions.TryGetValue("hello", out var greeting) && greeting.Entry != null &&
+                finish.Entry != null && greeting.Entry != finish.Entry)
+            {
+                var motions = model.Motions.ToDictionary(pair => pair.Key, pair => pair.Value);
+                motions["idle"] = new MaterialCompanionMotion { Entry = greeting.Entry, Exit = finish.Entry };
+                return new MaterialCompanionAsset
+                {
+                    File = model.File, Files = model.Files, TextureBytes = model.TextureBytes,
+                    Motions = motions, IdleStages = model.IdleStages
+                };
+            }
             var sequence = model.IdleStages;
             MaterialCompanionMotion Pair(string entry, int target) => new() { Entry = entry, Loop = sequence[target].Loop };
             MaterialCompanionMotion[] paired;
@@ -250,8 +264,8 @@ namespace OpenSekai.App.Playback
                             catch (Exception error) { diagnostics.Add(L.T("伙伴演出设置读取失败 · {0}", error.Message)); }
                         }
                     }
-                    Hud.BindCompanionModel(idle, files, crew, performance,
-                        performance ? RepairStagePairs(idle.Script?.CostumeId, model) : null);
+                    var repaired = crew || performance ? RepairStagePairs(idle.Script?.CostumeId, model) : null;
+                    Hud.BindCompanionModel(idle, files, crew, performance || repaired != null, repaired);
                     if (useModel) hudArt = hudArt.Where(b => b.Slot == MaterialHudSlots.COMPANION_IDLE || !MaterialHudSlots.IsCompanion(b.Slot)).ToArray();
                 }
                 await PrepareSpritesAsync(hudArt, Hud, diagnostics, token);
