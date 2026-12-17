@@ -36,6 +36,19 @@ namespace OpenSekai.App.UI
             return packId + "/" + role;
         }
 
+        // Only aliases published by the local LAB exporters. Do not infer identity from a display name.
+        internal static string GalleryKey(string pack, string group)
+        {
+            if (pack is "local.atlas.external.cake" or "local.atlas.external.roro" && pack == "local.atlas.external." + group)
+                return "lab/companion-" + group;
+            if ((pack is "local.atlas.companions" or "local.platina-lab.atlas-companions" or "local.atlas.lab-companions"
+                || pack.StartsWith("local.atlas.lab-companions.part", StringComparison.Ordinal) &&
+                   int.TryParse(pack.Substring("local.atlas.lab-companions.part".Length), out int n) && n >= 1 && n <= 8)
+                && group.StartsWith("companion-", StringComparison.Ordinal) && group != "companion-deepseek-chan")
+                return "lab/" + group;
+            return pack + "/" + group;
+        }
+
         internal static int RevisionRank(MaterialSpriteSlot art, bool current) =>
             (art.CompanionModel != null || art.CompanionAsset != null ? 2 : 0) + (current ? 1 : 0);
 
@@ -58,6 +71,7 @@ namespace OpenSekai.App.UI
             internal MaterialPackGroup Group { get; }
             internal MaterialSpriteSlot Art => Group.Sprites[MaterialHudSlots.COMPANION_IDLE];
             internal string Id => Pack.PackId + "/" + Group.Id;
+            internal string GalleryId => GalleryKey(Pack.PackId, Group.Id);
             internal string Source => Pack.GroupReference(Group.Id);
             internal string Role => Pack.PackId + "/" + (Art.Script?.CharacterId ?? Group.Id);
             internal string Series { get; }
@@ -106,6 +120,15 @@ namespace OpenSekai.App.UI
                 .Select(g => new Outfit(p, g))).ToArray();
 
         private static Outfit[] LatestOutfits(Outfit[] outfits, InstalledMaterialPack currentPack) =>
+            UniqueOutfits(Revisions(outfits, currentPack), currentPack);
+
+        private static Outfit[] UniqueOutfits(System.Collections.Generic.IEnumerable<Outfit> candidates, InstalledMaterialPack currentPack) =>
+            candidates.GroupBy(e => e.GalleryId).Select(group => group
+                .OrderBy(e => RevisionRank(e.Art, e.Pack == currentPack))
+                .ThenBy(e => e.Art.CompanionAsset != null).Last())
+                .OrderBy(e => e.Series).ThenBy(e => e.Role).ThenBy(e => e.Name).ToArray();
+
+        private static Outfit[] Revisions(Outfit[] outfits, InstalledMaterialPack currentPack) =>
             outfits.Where(e => !e.Group.Id.EndsWith(".fixed", StringComparison.Ordinal) ||
                 !outfits.Any(other => other.Pack == e.Pack && other.Stages > 0 && other.Id + ".fixed" == e.Id && other.Suit == e.Suit))
                 .GroupBy(e => e.Id).Select(group =>
@@ -121,7 +144,8 @@ namespace OpenSekai.App.UI
             string active = _store.Bind(state.ActiveConfiguration()).Hud
                 .FirstOrDefault(x => x.Slot == MaterialHudSlots.COMPANION_IDLE)?.Source;
             var activeOutfit = outfits.FirstOrDefault(e => e.Source == active);
-            var all = LatestOutfits(outfits, activeOutfit?.Pack);
+            var revisions = Revisions(outfits, activeOutfit?.Pack);
+            var all = UniqueOutfits(revisions, activeOutfit?.Pack);
             var legacy = all.FirstOrDefault(x => x.Stages > 0 && x.Id + ".fixed" == activeOutfit?.Id);
             if (legacy != null) active = legacy.Source;
             foreach (var item in all.Where(x => x.Stages > 0))
@@ -138,7 +162,7 @@ namespace OpenSekai.App.UI
             var textures = new RenderTexture[6];
             CancellationTokenSource art = null, loading = null;
             Outfit[] visible = all;
-            Outfit selected = legacy ?? all.FirstOrDefault(x => x.Id == activeOutfit?.Id) ?? all[0];
+            Outfit selected = legacy ?? all.FirstOrDefault(x => x.GalleryId == activeOutfit?.GalleryId) ?? all[0];
             int page = Array.IndexOf(all, selected) / cards.Length;
             bool favorite = false, voiced = false, recent = false, pinned = false;
             bool details = false, previewFailed = false;
@@ -444,7 +468,7 @@ namespace OpenSekai.App.UI
                     ClearArt();
                     art = null;
                     foreach (var card in cards) card.gameObject.SetActive(false);
-                    series = all.Where(e => e.Series == selected.Series).ToArray();
+                    series = revisions.Where(e => e.Series == selected.Series || e.GalleryId == selected.GalleryId).ToArray();
                     SelectBank();
                     DescribeDetail();
                 }
@@ -601,11 +625,12 @@ namespace OpenSekai.App.UI
                 }
                 if (!pinned) pinnedRole = null;
                 string query = search.text.Trim();
-                var matches = all.Where(e => (kind == OutfitKind.All || KindOf(e.Art) == kind) &&
+                var matches = revisions.Where(e => (kind == OutfitKind.All || KindOf(e.Art) == kind) &&
                     (!pinned || e.Series == pinnedSeries || _book.Profile(e.Role) == pinnedRole) && (!favorite || Star(e)) &&
                     (!voiced || e.Voiced) && (e.Name + " " + e.Role + " " + e.Suit + " " + e.Series).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (recent) matches = matches.Where(e => _book.Recent.Contains(e.Id)).OrderBy(e => _book.Recent.IndexOf(e.Id));
-                visible = matches.ToArray();
+                visible = recent ? matches.GroupBy(e => e.GalleryId).Select(items => items.First()).ToArray()
+                    : UniqueOutfits(matches, activeOutfit?.Pack);
                 Title(fav, favorite ? L.T("★ 收藏") : L.T("收藏"));
                 Title(sound, voiced ? L.T("✓ 有语音") : L.T("有语音"));
                 Title(last, recent ? L.T("✓ 最近") : L.T("最近"));

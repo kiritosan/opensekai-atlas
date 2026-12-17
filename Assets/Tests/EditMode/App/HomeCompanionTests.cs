@@ -44,6 +44,18 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void GalleryAliasesOnlyKnownLabImportsAndPreservesSeparateCostumes()
+        {
+            string Key(string pack, string group) => HomeCompanionPanel.GalleryKey(pack, group);
+            var cake = Key("local.atlas.external.cake", "cake");
+            Assert.AreEqual(cake, Key("local.atlas.lab-companions.part2", "companion-cake"));
+            Assert.AreEqual(cake, Key("local.atlas.companions", "companion-cake"));
+            Assert.AreNotEqual(cake, Key("custom", "companion-cake"));
+            Assert.AreNotEqual(Key("local.atlas.companions", "companion-airing"),
+                Key("local.atlas.companions", "companion-airing-hoppang"));
+        }
+
+        [Test]
         public void GalleryPrefersModelsThenKeepsTheSelectedModelRevision()
         {
             var sprite = new MaterialSpriteSlot();
