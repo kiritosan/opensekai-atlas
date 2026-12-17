@@ -400,6 +400,7 @@ namespace OpenSekai.App.Playback
                             string alias = cue + "." + stage;
                             Audio.Bind(alias, false, Audio.CreateClip(clip.Name, wave.Frames, wave.Channels, wave.Rate, samples));
                             cues.Add(cue, alias);
+                            Hud.CrewClipIds[alias] = clip.Clip.Substring(0, 12);
                             if (cue == CrewSpeech.COMBO) praise = clip.Clip;
                         }
                         catch (Exception error) when (error is not OperationCanceledException)

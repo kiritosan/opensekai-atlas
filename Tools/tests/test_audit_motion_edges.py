@@ -4,10 +4,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from audit_motion_edges import compare, endpoints, transitions
+from companion_report import report
 from voice_index import classify, translations, CAPTIONS, LIVE
 
 
 class MotionAuditTests(unittest.TestCase):
+    def test_report_only_emits_structured_events(self):
+        prefix = "Unity [CompanionReport] ms=12000 stage=2 cue=crew.combo status="
+        result = report(["private", prefix + "started clip=abcdef mode=Fixed private",
+                         prefix + "cooldown clip=- mode=Fixed"])
+        self.assertIn("已启动 1 次，冷却中 1 次", result)
+        self.assertIn("12.000 | 2", result)
+        self.assertNotIn("private", result)
+        with self.assertRaises(ValueError):
+            report(["unrelated"])
+
     def test_localized_captions(self):
         for label in set(CAPTIONS) | set(LIVE):
             pair = dict(translations({"label": label, "caption_en": "Custom"}))

@@ -24,6 +24,7 @@ namespace Sekai
         public CompanionPerformanceMode PerformanceMode { get; set; }
         public float[] PerformanceCues { get; set; }
         public Dictionary<string, string>[] StageCues { get; set; }
+        public Dictionary<string, string> CrewClipIds { get; } = new();
         public string CompanionSource { get; set; }
         internal static (string Source, int Stage) CompletedStage { get; set; }
 

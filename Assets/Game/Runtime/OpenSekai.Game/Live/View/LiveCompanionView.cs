@@ -1,5 +1,6 @@
 using System;
 using CriWare;
+using OpenSekai.Shared.Diagnostics;
 using OpenSekai.MaterialPacks;
 using Sekai.Core.Live;
 using UnityEngine;
@@ -188,8 +189,15 @@ namespace Sekai.Live
         private readonly LiveHudSkin _skin;
         private readonly CrewSpeech _speech = new();
         private float _chartTime;
+        private int _reportedStage = -1;
+
         internal void SyncSong(float time)
         {
+            if (_reportedStage != CurrentStage && LiveTrace.Enabled && LiveTrace.RoundId != null)
+            {
+                _reportedStage = CurrentStage;
+                Report("stage", _showModel ? "model" : "sprite");
+            }
             if (State.ResultsOnly && !State.Paused && !State.Finished) SpeakCrew(_speech.Start(time));
             if (_songDriven && !State.Paused && !State.Finished && float.IsFinite(time))
                 _chartTime = Mathf.Max(0f, time);
@@ -288,27 +296,53 @@ namespace Sekai.Live
         internal void Complete(LiveResultAnimationType type)
         {
             State.Result(type);
-            if (State.Finished) LiveHudSkin.CompletedStage = (_skin.CompanionSource, CurrentStage);
+            if (!State.Finished) return;
+            LiveHudSkin.CompletedStage = (_skin.CompanionSource, CurrentStage);
+            Report("finish", type.ToString());
         }
 
         private void SpeakCrew(string cue)
         {
+            if (cue == null) return;
+            if (!_settings.CompanionVoiceEnabled || _settings.CompanionVoiceVolume <= 0)
+            {
+                Report(cue, "disabled");
+                return;
+            }
             string playbackCue = cue;
-            if (cue != null && _skin.StageCues != null)
+            if (_skin.StageCues != null)
             {
                 int stage = CurrentStage;
                 if ((uint)stage >= _skin.StageCues.Length || _skin.StageCues[stage] == null ||
-                    !_skin.StageCues[stage].TryGetValue(cue, out playbackCue)) return;
+                    !_skin.StageCues[stage].TryGetValue(cue, out playbackCue))
+                {
+                    Report(cue, "no-match");
+                    return;
+                }
             }
-            if (cue == null || State.Paused || State.Finished || State.Time < _voiceReadyAt ||
-                _voiceAudio == null || !_voiceAudio.Contains(playbackCue) || !Visible ||
-                !_settings.CompanionVoiceEnabled || _settings.CompanionVoiceVolume <= 0 ||
-                _voicePlayback.GetStatus() is CriAtomExPlayback.Status.Prep or CriAtomExPlayback.Status.Playing) return;
+            string reason = State.Paused || State.Finished ? "inactive" :
+                State.Time < _voiceReadyAt ? "cooldown" :
+                _voiceAudio == null || !_voiceAudio.Contains(playbackCue) ? "unavailable" :
+                !Visible ? "hidden" :
+                _voicePlayback.GetStatus() is CriAtomExPlayback.Status.Prep or CriAtomExPlayback.Status.Playing ? "busy" : null;
+            if (reason != null)
+            {
+                Report(cue, reason, playbackCue);
+                return;
+            }
             _voicePlayback = SoundManager.Instance.PlayCompanionVoice(_voiceAudio, playbackCue, _settings.CompanionVoiceVolume);
+            Report(cue, _voicePlayback.id == 0 ? "failed" : "started", playbackCue);
             if (_voicePlayback.id == 0) return;
             _speech.Played(cue);
             LastVoice = cue;
             _voiceReadyAt = State.Time + (_speech.Active ? 8f : 12f);
+        }
+
+        private void Report(string cue, string status, string alias = null)
+        {
+            if (!LiveTrace.Enabled || LiveTrace.RoundId == null) return;
+            string clip = alias != null && _skin.CrewClipIds.TryGetValue(alias, out var id) ? id : "-";
+            LiveTrace.WritePerformance($"[CompanionReport] ms={Mathf.RoundToInt(State.Time * 1000)} stage={CurrentStage + 1} cue={cue} status={status} clip={clip} mode={_skin.PerformanceMode}");
         }
 
         public string LastVoice { get; private set; }
