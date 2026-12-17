@@ -230,6 +230,14 @@ msgid "需要非空 groups 数组"
 msgstr "A nonempty groups array is required"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "语音库配置无效"
+msgstr "Invalid voice bank configuration"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "语音索引无效或 WAV 校验失败"
+msgstr "The voice index is invalid or WAV verification failed"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要资源组对象"
 msgstr "A resource set object is required"
 
@@ -286,16 +294,8 @@ msgid "{0} 的循环采样帧越界"
 msgstr "Loop sample frames for {0} are out of range"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "语音库需要 1 到 255 条语音"
-msgstr "The voice bank must contain 1 to 255 voice lines"
-
-#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
-msgid "语音库配置无效"
-msgstr "Invalid voice bank configuration"
-
-#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "语音索引无效或 WAV 校验失败"
-msgstr "The voice index is invalid or WAV verification failed"
+msgid "请导入包含语音的 Live2D 角色包"
+msgstr "Import a Live2D character pack with voices."
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "伙伴需要待机图"
@@ -331,8 +331,13 @@ msgid "伙伴模型需要待机图和模型对象"
 msgstr "Companion models require an idle image and a model object"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "伙伴模型需要指定内置 ID 或包内 Cubism 文件"
-msgstr "Specify a built-in ID or a Cubism file in the pack for the companion model"
+msgid "角色需要包内 Live2D 模型、角色 ID 和服装 ID"
+msgstr "Include a Live2D model, character ID and outfit ID in the pack."
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+#, csharp-format
+msgid "重复的角色服装：{0}"
+msgstr "Duplicate outfit: {0}"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 #, csharp-format
@@ -680,7 +685,7 @@ msgstr ""
 "You'll end this run and go back.\n"
 "Quit now?"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "自动"
 msgstr "Auto"
 
@@ -1142,14 +1147,6 @@ msgid "伙伴档案格式错误"
 msgstr "Invalid companion profile format"
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
-msgid "需要语音字幕索引"
-msgstr "A voice subtitle index is required"
-
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
-msgid "语音字幕索引格式错误"
-msgstr "Invalid voice subtitle index format"
-
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CustomizationArchive.cs
 msgid "备份条目缺失或超限"
 msgstr "A backup entry is missing or too large"
 
@@ -1383,8 +1380,8 @@ msgid "幽灵分差 {0}"
 msgstr "Gap vs. ghost: {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
-msgid "当前安装包无法加载外置 Live2D 模型。将尝试使用待机图。"
-msgstr "This version can't load external Live2D models. It'll try the idle image instead."
+msgid "当前安装包无法加载外置 Live2D 模型。"
+msgstr "This build cannot load external Live2D models."
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
 #, csharp-format
@@ -2354,7 +2351,7 @@ msgstr "{0} · Upcoming"
 msgid "{0} · 没有打歌"
 msgstr "{0} · No plays"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasFootprintView.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 #, csharp-format
 msgid "{0} · {1}"
 msgstr "{0} · {1}"
@@ -2440,11 +2437,11 @@ msgstr "Training Hub"
 msgid "搜索曲名或作者"
 msgstr "Search title or author"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
 msgid "上一页"
 msgstr "Previous"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
 msgid "下一页"
 msgstr "Next"
 
@@ -2631,7 +2628,7 @@ msgstr "8s peak: {0}"
 msgid "Lv.{0}  ·  {1}  ·  {2}"
 msgstr "Lv.{0}  ·  {1}  ·  {2}"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "试听"
 msgstr "Preview"
 
@@ -3678,8 +3675,8 @@ msgid "轻量"
 msgstr "Lite"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
-msgid "高质量优先使用模型，轻量使用静态图"
-msgstr "\"High\" favors models. \"Lite\" uses a still image."
+msgid "轻量降低预览分辨率，仍使用 Live2D"
+msgstr "Light mode lowers Live2D preview resolution."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
 msgid "场景显示 · 首页由伙伴中心设置常驻"
@@ -3741,10 +3738,6 @@ msgstr "Companion Resource Pack"
 msgid "导出当前伙伴所在的完整资源包，含包内其他素材。导入后需手动启用。"
 msgstr "Exports your companion’s entire resource pack, including other assets. Enable it manually after import."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
-msgid "导入语音字幕"
-msgstr "Import Subtitles"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LocalLogPanel.cs
 msgid "导出"
 msgstr "Export"
@@ -3782,13 +3775,6 @@ msgid "正在校验备份…"
 msgstr "Verifying backup…"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
-#, csharp-format
-msgid "已更新 {0} 条语音标记和字幕，手动绑定优先"
-msgid_plural "已更新 {0} 条语音标记和字幕，手动绑定优先"
-msgstr[0] "Updated tags and subtitles for {0} voice line. Manual links take priority."
-msgstr[1] "Updated tags and subtitles for {0} voice lines. Manual links take priority."
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
 msgid "已校验。再次点「伙伴设置 → 导入」将覆盖全部伙伴布局、互动、轮换和三个预设。关闭或选择其他操作可取消。"
 msgstr "Backup verified. Tap \"Companion Settings → Import\" again to overwrite all companion layouts, interactions, rotation settings, and three presets. Close this window or choose another action to cancel."
 
@@ -3802,10 +3788,6 @@ msgstr[1] "Gallery merged. Saved {0} images. Existing links take priority."
 #: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
 msgid "资源包过大"
 msgstr "Resource pack too large"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
-msgid "资源包没有伙伴待机形象"
-msgstr "This resource pack has no idle image for the companion"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CustomizationPanel.cs
 msgid "伙伴包已安装，请在资源包页启用或应用已有预设。"
@@ -5083,26 +5065,6 @@ msgstr "Pick a goal from today’s training list."
 msgid "有片段已入选错题本 {0} 次，试试自适应练习吧。"
 msgstr "The same segment has appeared in your \"Mistake Log\" {0} times. Try adaptive practice."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "仅有立绘"
-msgstr "Art Only"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
-msgid "轻量立绘"
-msgstr "Lite Mode Art"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
-msgid "内置模型不可用 · 立绘"
-msgstr "Built-in model unavailable · Static art"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
-msgid "外置模型不可用 · 立绘"
-msgstr "External model unavailable · Static art"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
-msgid "未选择独立语音库"
-msgstr "No separate voice bank selected"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionStage.cs
 msgid "无匹配语音或本次未触发"
 msgstr "No matching voice line or no playback this time"
@@ -5306,7 +5268,7 @@ msgstr "Late Night"
 msgid "庆祝"
 msgstr "Celebration"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "断连"
 msgstr "Combo Break"
 
@@ -5329,22 +5291,6 @@ msgstr "Greeting"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "指导"
 msgstr "Coaching"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "静音"
-msgstr "Mute"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "鼓励一"
-msgstr "Cheer 1"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "鼓励二"
-msgstr "Cheer 2"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "安慰"
-msgstr "Comfort"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "每日"
@@ -5395,16 +5341,12 @@ msgid "点击互动"
 msgstr "Tap to Interact"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "在事件中选择上部、中部或下部，分别设置动作、语音和台词。"
-msgstr "Choose \"Top,\" \"Middle,\" or \"Bottom\" under \"Event\" to set the motion, voice, and line for each zone."
+msgid "在事件中选择上部、中部或下部，分别设置动作和台词。"
+msgstr "Select the top, middle or bottom region to set its motion and line."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "已恢复整幅点击"
 msgstr "Taps now work the same across the whole portrait."
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "语音库"
-msgstr "Voice Bank"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "重置首页布局"
@@ -5417,6 +5359,10 @@ msgstr "Training Tips"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "成长 · 相册"
 msgstr "Growth · Album"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "预览互动"
+msgstr "Preview"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "自定义台词，留空恢复默认"
@@ -5466,7 +5412,7 @@ msgstr "Run from Start"
 msgid "50 连击"
 msgstr "50 Combo"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "低生命"
 msgstr "Low Life"
 
@@ -5659,15 +5605,6 @@ msgid "动作 · {0}"
 msgstr "Motion · {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "语音 · 独立 WAV"
-msgstr "Voice · Custom WAV"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-#, csharp-format
-msgid "语音 · {0}"
-msgstr "Voice · {0}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 #, csharp-format
 msgid "轮换 · {0}"
 msgstr "Rotate · {0}"
@@ -5778,18 +5715,6 @@ msgstr "Companion Gallery"
 msgid "搜索角色、服装或包名"
 msgstr "Search character, outfit, or pack"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "外置 Live2D"
-msgstr "External Live2D"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "内置 Live2D"
-msgstr "Built-in Live2D"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "全部类型"
-msgstr "All types"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "收藏"
 msgstr "Bookmark"
@@ -5824,10 +5749,6 @@ msgid "自选池 · {0} 套，在我的伙伴选择自选池并开启轮换"
 msgid_plural "自选池 · {0} 套，在我的伙伴选择自选池并开启轮换"
 msgstr[0] "My Pool · {0} outfit. Select \"My Pool\" in \"My Companion\" and turn on rotation."
 msgstr[1] "My Pool · {0} outfits. Select \"My Pool\" in \"My Companion\" and turn on rotation."
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "语音模式"
-msgstr "Voice Mode"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "固定阶段"
@@ -5881,10 +5802,6 @@ msgstr ""
 "First met {3}  ·  XP {4}  ·  {5}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "立绘"
-msgstr "Static Art"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 #, csharp-format
 msgid "{0} 个动作"
 msgid_plural "{0} 个动作"
@@ -5913,67 +5830,23 @@ msgid "{0}  ·  形象 {1}/{2}  ·  {3} 个角色包"
 msgstr "{0}  ·  Outfit {1}/{2}  ·  Character Packs {3}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-#, csharp-format
-msgid "随包语音  ·  {0} 个可选独立语音库"
-msgid_plural "随包语音  ·  {0} 个可选独立语音库"
-msgstr[0] "Bundled Voice  ·  {0} standalone voice bank available"
-msgstr[1] "Bundled Voice  ·  {0} standalone voice banks available"
+msgid "随包语音"
+msgstr "Included Voices"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "无语音"
+msgstr "No Voices"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 #, csharp-format
-msgid "语音 {0}/{1}  ·  {2}  v{3}  ·  {4} 条"
-msgstr "Voice {0}/{1}  ·  {2}  v{3}  ·  Clips {4}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-#, csharp-format
-msgid "语音 · {0} ›"
-msgstr "Voice · {0} ›"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "所选库未安装 · 使用随包语音，保留绑定"
-msgstr "Selected bank missing · Using bundled voice, keeping link"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "没有唯一匹配的语音库 · 保留随包语音"
-msgstr "No unique voice bank match · Keeping bundled voice"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "暂无明确匹配"
-msgstr "No clear match yet"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-#, csharp-format
-msgid "匹配 {0} 条 · {1}"
-msgstr "Matches: {0} · {1}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-#, csharp-format
-msgid "{0}  ·  应用后保存"
-msgstr "{0}  ·  Tap \"Apply\" to save"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "没有匹配的语音库，可在伙伴面板手动选择"
-msgstr "No matching voice bank. Pick one in the companion panel."
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "请等待角色预览加载完成"
-msgstr "Wait for the character preview to load."
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "随包问候 · 可在右侧轮换试听动作"
-msgstr "Bundled greeting · Cycle through poses on the right to preview them"
+msgid "随包语音 · {0} 条"
+msgid_plural "随包语音 · {0} 条"
+msgstr[0] "{0} voice clip included"
+msgstr[1] "{0} voice clips included"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "请先启用伙伴语音"
 msgstr "Enable companion voices first."
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "上个语音库"
-msgstr "Previous Bank"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "下个语音库"
-msgstr "Next Bank"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "试听下一条"
@@ -6079,10 +5952,6 @@ msgid "{0} 套 · {1}/{2} 页 · 点选预览，应用后保存为混搭"
 msgstr "Outfits: {0} · Page {1}/{2} · Tap to preview, then tap \"Apply\" to save to Mix & Match"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid " · 立绘"
-msgstr " · Static Art"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "★ 收藏"
 msgstr "★ Favorites"
 
@@ -6102,7 +5971,7 @@ msgstr "✓ Same Character"
 msgid "服装"
 msgstr "Outfit"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "收藏 / 取消"
 msgstr "Toggle Favorite"
 
@@ -6119,150 +5988,12 @@ msgid " · 保持当前舞台阶段，仅试听语音"
 msgstr " · Previewing voice only, with the current stage unchanged"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-#, csharp-format
-msgid "{0}。再次点击同一按钮确认使用立绘。"
-msgstr "{0}. Tap the same button again to use static art."
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "应用"
 msgstr "Apply"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "设为首页伙伴"
 msgstr "Set as Home Companion"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "开曲"
-msgstr "Song Start"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "连击"
-msgstr "Combo"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "仅试听"
-msgstr "Preview Only"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "待复核"
-msgstr "Needs Review"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "无声"
-msgstr "Silent"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "智能匹配"
-msgstr "Smart Match"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "按服装记忆"
-msgstr "Per Outfit"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "固定语音库"
-msgstr "Fixed Voice Bank"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "随包默认"
-msgstr "Pack Default"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-#, csharp-format
-msgid "语音库 · {0}"
-msgstr "Voice Bank · {0}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "恢复随包语音"
-msgstr "Use Bundled Voice"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "请从资源包页面安装独立语音包"
-msgstr "Install a standalone voice pack from \"Resource Packs\""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "字幕（可选，最多 80 字）"
-msgstr "Caption (optional, up to 80 characters)"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "推荐"
-msgstr "Recommended"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
-msgid "使用中"
-msgstr "In Use"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-#, csharp-format
-msgid "{0}/{1}  {2} v{3}  {4}"
-msgstr "{0}/{1}  {2} v{3}  {4}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-#, csharp-format
-msgid "{0}  ·  {1}/{2} 页"
-msgstr "{0}  ·  Page {1}/{2}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "点选语音试听"
-msgstr "Tap a voice clip to preview it."
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-#, csharp-format
-msgid "{0} · {1}   音量 {2}%   概率 {3}%   {4}"
-msgstr "{0} · {1}   Volume {2}%   Chance {3}%   {4}"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "已绑定"
-msgstr "Linked"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-#, csharp-format
-msgid "{0} · {1}   音量 {2}%   概率 {3}%"
-msgstr "{0} · {1}   Volume {2}%   Chance {3}%"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "单角色最多自定义 512 条"
-msgstr "Customize up to 512 clips per character."
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "上个包"
-msgstr "Prev Pack"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "下个包"
-msgstr "Next Pack"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "收藏 / 全部"
-msgstr "Favorites / All"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "请启用伙伴和伙伴语音，并检查音量"
-msgstr "Enable your companion and their voice, then check the volume."
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "保存字幕"
-msgstr "Save Caption"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "音量 +25%"
-msgstr "Volume +25%"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "概率 +25%"
-msgstr "Chance +25%"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "启用库"
-msgstr "Use Bank"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "绑定当前事件"
-msgstr "Link to Event"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
-msgid "解除绑定"
-msgstr "Unlink"
 
 #. 多人模式卡片上的功能列表，每行约 16 个汉字宽
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeMultiplayerCard.cs
@@ -9217,6 +8948,10 @@ msgstr[1] "{0} bundles"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "其他资源包"
 msgstr "Other Resource Packs"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
+msgid "使用中"
+msgstr "In Use"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "九类都由资源包提供"
@@ -12441,6 +12176,10 @@ msgid "资源包模式无效。"
 msgstr "The resource pack mode is invalid."
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
+msgid "资源包没有 Live2D 角色"
+msgstr "No Live2D character in this pack."
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/MaterialPackStore.cs
 msgid "角色合集超过 256 MiB。"
 msgstr "The character collection exceeds 256 MiB."
 
@@ -12950,6 +12689,10 @@ msgid "准确度分数"
 msgstr "Accuracy Score"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "连击"
+msgstr "Combo"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "准确度"
 msgstr "Accuracy"
 
@@ -13176,6 +12919,10 @@ msgstr "Newest"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "最早"
 msgstr "Oldest"
+
+#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "推荐"
+msgstr "Recommended"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "人气"
@@ -13772,6 +13519,227 @@ msgstr "Soon"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "The chart contains a loop in its note connections."
+
+#~ msgid "语音库需要 1 到 255 条语音"
+#~ msgstr "The voice bank must contain 1 to 255 voice lines"
+
+#~ msgid "伙伴模型需要指定内置 ID 或包内 Cubism 文件"
+#~ msgstr "Specify a built-in ID or a Cubism file in the pack for the companion model"
+
+#~ msgid "需要语音字幕索引"
+#~ msgstr "A voice subtitle index is required"
+
+#~ msgid "语音字幕索引格式错误"
+#~ msgstr "Invalid voice subtitle index format"
+
+#~ msgid "高质量优先使用模型，轻量使用静态图"
+#~ msgstr "\"High\" favors models. \"Lite\" uses a still image."
+
+#~ msgid "导入语音字幕"
+#~ msgstr "Import Subtitles"
+
+#, csharp-format
+#~ msgid "已更新 {0} 条语音标记和字幕，手动绑定优先"
+#~ msgid_plural "已更新 {0} 条语音标记和字幕，手动绑定优先"
+#~ msgstr[0] "Updated tags and subtitles for {0} voice line. Manual links take priority."
+#~ msgstr[1] "Updated tags and subtitles for {0} voice lines. Manual links take priority."
+
+#~ msgid "资源包没有伙伴待机形象"
+#~ msgstr "This resource pack has no idle image for the companion"
+
+#~ msgid "仅有立绘"
+#~ msgstr "Art Only"
+
+#~ msgid "轻量立绘"
+#~ msgstr "Lite Mode Art"
+
+#~ msgid "内置模型不可用 · 立绘"
+#~ msgstr "Built-in model unavailable · Static art"
+
+#~ msgid "外置模型不可用 · 立绘"
+#~ msgstr "External model unavailable · Static art"
+
+#~ msgid "未选择独立语音库"
+#~ msgstr "No separate voice bank selected"
+
+#~ msgid "静音"
+#~ msgstr "Mute"
+
+#~ msgid "鼓励一"
+#~ msgstr "Cheer 1"
+
+#~ msgid "鼓励二"
+#~ msgstr "Cheer 2"
+
+#~ msgid "安慰"
+#~ msgstr "Comfort"
+
+#~ msgid "语音库"
+#~ msgstr "Voice Bank"
+
+#~ msgid "语音 · 独立 WAV"
+#~ msgstr "Voice · Custom WAV"
+
+#, csharp-format
+#~ msgid "语音 · {0}"
+#~ msgstr "Voice · {0}"
+
+#~ msgid "外置 Live2D"
+#~ msgstr "External Live2D"
+
+#~ msgid "内置 Live2D"
+#~ msgstr "Built-in Live2D"
+
+#~ msgid "全部类型"
+#~ msgstr "All types"
+
+#~ msgid "语音模式"
+#~ msgstr "Voice Mode"
+
+#~ msgid "立绘"
+#~ msgstr "Static Art"
+
+#, csharp-format
+#~ msgid "随包语音  ·  {0} 个可选独立语音库"
+#~ msgid_plural "随包语音  ·  {0} 个可选独立语音库"
+#~ msgstr[0] "Bundled Voice  ·  {0} standalone voice bank available"
+#~ msgstr[1] "Bundled Voice  ·  {0} standalone voice banks available"
+
+#, csharp-format
+#~ msgid "语音 {0}/{1}  ·  {2}  v{3}  ·  {4} 条"
+#~ msgstr "Voice {0}/{1}  ·  {2}  v{3}  ·  Clips {4}"
+
+#, csharp-format
+#~ msgid "语音 · {0} ›"
+#~ msgstr "Voice · {0} ›"
+
+#~ msgid "所选库未安装 · 使用随包语音，保留绑定"
+#~ msgstr "Selected bank missing · Using bundled voice, keeping link"
+
+#~ msgid "没有唯一匹配的语音库 · 保留随包语音"
+#~ msgstr "No unique voice bank match · Keeping bundled voice"
+
+#~ msgid "暂无明确匹配"
+#~ msgstr "No clear match yet"
+
+#, csharp-format
+#~ msgid "匹配 {0} 条 · {1}"
+#~ msgstr "Matches: {0} · {1}"
+
+#, csharp-format
+#~ msgid "{0}  ·  应用后保存"
+#~ msgstr "{0}  ·  Tap \"Apply\" to save"
+
+#~ msgid "没有匹配的语音库，可在伙伴面板手动选择"
+#~ msgstr "No matching voice bank. Pick one in the companion panel."
+
+#~ msgid "请等待角色预览加载完成"
+#~ msgstr "Wait for the character preview to load."
+
+#~ msgid "随包问候 · 可在右侧轮换试听动作"
+#~ msgstr "Bundled greeting · Cycle through poses on the right to preview them"
+
+#~ msgid "上个语音库"
+#~ msgstr "Previous Bank"
+
+#~ msgid "下个语音库"
+#~ msgstr "Next Bank"
+
+#~ msgid " · 立绘"
+#~ msgstr " · Static Art"
+
+#, csharp-format
+#~ msgid "{0}。再次点击同一按钮确认使用立绘。"
+#~ msgstr "{0}. Tap the same button again to use static art."
+
+#~ msgid "开曲"
+#~ msgstr "Song Start"
+
+#~ msgid "仅试听"
+#~ msgstr "Preview Only"
+
+#~ msgid "待复核"
+#~ msgstr "Needs Review"
+
+#~ msgid "无声"
+#~ msgstr "Silent"
+
+#~ msgid "智能匹配"
+#~ msgstr "Smart Match"
+
+#~ msgid "按服装记忆"
+#~ msgstr "Per Outfit"
+
+#~ msgid "固定语音库"
+#~ msgstr "Fixed Voice Bank"
+
+#~ msgid "随包默认"
+#~ msgstr "Pack Default"
+
+#, csharp-format
+#~ msgid "语音库 · {0}"
+#~ msgstr "Voice Bank · {0}"
+
+#~ msgid "请从资源包页面安装独立语音包"
+#~ msgstr "Install a standalone voice pack from \"Resource Packs\""
+
+#~ msgid "字幕（可选，最多 80 字）"
+#~ msgstr "Caption (optional, up to 80 characters)"
+
+#, csharp-format
+#~ msgid "{0}/{1}  {2} v{3}  {4}"
+#~ msgstr "{0}/{1}  {2} v{3}  {4}"
+
+#, csharp-format
+#~ msgid "{0}  ·  {1}/{2} 页"
+#~ msgstr "{0}  ·  Page {1}/{2}"
+
+#~ msgid "点选语音试听"
+#~ msgstr "Tap a voice clip to preview it."
+
+#, csharp-format
+#~ msgid "{0} · {1}   音量 {2}%   概率 {3}%   {4}"
+#~ msgstr "{0} · {1}   Volume {2}%   Chance {3}%   {4}"
+
+#~ msgid "已绑定"
+#~ msgstr "Linked"
+
+#, csharp-format
+#~ msgid "{0} · {1}   音量 {2}%   概率 {3}%"
+#~ msgstr "{0} · {1}   Volume {2}%   Chance {3}%"
+
+#~ msgid "单角色最多自定义 512 条"
+#~ msgstr "Customize up to 512 clips per character."
+
+#~ msgid "上个包"
+#~ msgstr "Prev Pack"
+
+#~ msgid "下个包"
+#~ msgstr "Next Pack"
+
+#~ msgid "收藏 / 全部"
+#~ msgstr "Favorites / All"
+
+#~ msgid "请启用伙伴和伙伴语音，并检查音量"
+#~ msgstr "Enable your companion and their voice, then check the volume."
+
+#~ msgid "保存字幕"
+#~ msgstr "Save Caption"
+
+#~ msgid "音量 +25%"
+#~ msgstr "Volume +25%"
+
+#~ msgid "概率 +25%"
+#~ msgstr "Chance +25%"
+
+#~ msgid "启用库"
+#~ msgstr "Use Bank"
+
+#~ msgid "绑定当前事件"
+#~ msgstr "Link to Event"
+
+#~ msgid "解除绑定"
+#~ msgstr "Unlink"
 
 #~ msgid " · 多阶段"
 #~ msgstr " · Multi-Stage"

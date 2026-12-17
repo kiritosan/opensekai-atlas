@@ -4,6 +4,13 @@ using System.Linq;
 
 namespace OpenSekai.MaterialPacks
 {
+    public sealed class CompanionSpeech
+    {
+        public string Id { get; set; }
+        public string CharacterId { get; set; }
+        public CompanionVoice[] Clips { get; set; }
+    }
+
     public sealed class MaterialCompanionAsset
     {
         internal const int MAX_FILES = 64;
@@ -16,6 +23,13 @@ namespace OpenSekai.MaterialPacks
         public Dictionary<string, MaterialCompanionMotion> Motions { get; set; } = new(StringComparer.Ordinal);
 
         public MaterialCompanionMotion[] IdleStages { get; set; } = Array.Empty<MaterialCompanionMotion>();
+
+        public bool ResultsOnly { get; set; }
+        public bool ContinuousIdle { get; set; }
+        public CompanionSpeech[] Speech { get; set; } = Array.Empty<CompanionSpeech>();
+
+        public CompanionSpeech SpeechAt(int stage) =>
+            (uint)stage > IdleStages.Length || Speech.Length == 0 ? null : Speech[Speech.Length == 1 ? 0 : stage];
 
         internal bool IsValid()
         {
@@ -31,6 +45,9 @@ namespace OpenSekai.MaterialPacks
             }
             if (IdleStages == null || IdleStages.Length > 8 || IdleStages.Any(stage => stage?.Loop == null ||
                 !IsMotion(stage.Exit) || !IsMotion(stage.Entry) || !IsMotion(stage.Loop) || stage.Expression != null)) return false;
+            if (Speech == null || Speech.Length > 1 && Speech.Length != IdleStages.Length + 1 ||
+                Speech.Any(bank => string.IsNullOrWhiteSpace(bank?.Id) || bank.Clips == null ||
+                    bank.Clips.Length is < 1 or > 255 || bank.Clips.Any(c => c?.Valid() != true))) return false;
             return Motions.All(item => MaterialHudSlots.IsCompanion("hud.companion." + item.Key)
                 && item.Value != null && (item.Value.Exit == null || item.Key == "idle" && IsMotion(item.Value.Exit))
                 && IsMotion(item.Value.Entry) && IsMotion(item.Value.Loop)

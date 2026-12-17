@@ -327,7 +327,6 @@ $resourcesAllowlist = @{
     'Assets/Game/Runtime/OpenSekai.Game/Screens/DialogService.cs' = 'dialog prefab named by the caller'
     'Assets/Game/Runtime/OpenSekai.Game/Screens/ScreenBlurController.cs' = 'serialized blur prefab path'
     'Assets/Game/Runtime/OpenSekai.Game/Live/View/LiveViewFactory.cs' = 'view prefab chosen by config'
-    'Assets/Game/Runtime/OpenSekai.Game/Live/View/LiveCompanionModel.cs' = 'installed companion prefab selected by the HUD pack model ID'
     'Assets/Game/Runtime/OpenSekai.Game/Live/View/LiveResultView.cs' = 'result prefab name'
     'Assets/Game/Runtime/OpenSekai.Game/Shared/Localization/LocalizationStartup.cs' = 'translation file named by language'
     'Assets/Game/Runtime/OpenSekai.Game/Rendering/CameraUtility.cs' = 'camera prefab by path'

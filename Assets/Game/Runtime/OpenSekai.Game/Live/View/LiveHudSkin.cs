@@ -14,12 +14,9 @@ namespace Sekai
         private MaterialSpriteSlot _companion;
         private MaterialSpriteSlot Companion => _companion ??
             (TryGetBinding(MaterialHudSlots.COMPANION_IDLE, out var binding) ? binding.slot : null);
-        internal string CompanionModel => Companion?.CompanionModel;
-        private MaterialCompanionAsset _performance;
-        internal MaterialCompanionAsset CompanionAsset => _performance ?? Companion?.CompanionAsset;
+        internal MaterialCompanionAsset CompanionAsset => Companion?.CompanionAsset;
         internal IReadOnlyDictionary<string, byte[]> CompanionFiles { get; private set; }
-        internal bool HasCompanion => Companion != null;
-        internal bool HasCompanionModel => CompanionAsset != null || CompanionModel != null;
+        internal bool HasCompanion => CompanionAsset != null && CompanionFiles != null;
 
         public CompanionPerformanceMode PerformanceMode { get; set; }
         public float[] PerformanceCues { get; set; }
@@ -38,12 +35,10 @@ namespace Sekai
         internal bool ResultsOnly { get; private set; }
         internal bool ContinuousIdle { get; private set; }
 
-        public void BindCompanionModel(MaterialSpriteSlot idle, IReadOnlyDictionary<string, byte[]> files,
-            bool resultsOnly = false, bool continuousIdle = false, MaterialCompanionAsset performance = null)
+        public void BindCompanionModel(MaterialSpriteSlot idle, IReadOnlyDictionary<string, byte[]> files)
         {
-            _performance = performance;
-            ResultsOnly = resultsOnly;
-            ContinuousIdle = continuousIdle;
+            ResultsOnly = idle.CompanionAsset?.ResultsOnly == true;
+            ContinuousIdle = idle.CompanionAsset?.ContinuousIdle == true || idle.CompanionAsset?.IdleStages.Length > 0;
             _companion = idle;
             CompanionFiles = files;
         }

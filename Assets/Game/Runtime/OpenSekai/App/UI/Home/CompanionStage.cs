@@ -54,7 +54,6 @@ namespace OpenSekai.App.UI
 
         internal async Task<bool> Load(MaterialPackBindings source, RawImage screen, bool light, CancellationToken token, bool voice = true, CompanionPreferences preferences = null)
         {
-            await CompanionVoices.LoadIndex();
             token.ThrowIfCancellationRequested();
             var live = LiveSettingsStore.Shared.Load();
             var settings = new LiveSettingData
@@ -62,7 +61,6 @@ namespace OpenSekai.App.UI
                 CompanionScale = LiveSettingData.MAX_COMPANION_SCALE,
                 CompanionPositionX = .5f, CompanionPositionY = .5f,
                 CompanionVoiceEnabled = voice && live.CompanionVoiceEnabled, CompanionVoiceVolume = live.CompanionVoiceVolume,
-                CompanionDisplay = light ? LiveSettingData.CompanionDisplayType.Sprites : live.CompanionDisplay
             };
             _idle = source.Hud.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
             _cacheVoice = SystemInfo.systemMemorySize > 4096;
@@ -105,10 +103,8 @@ namespace OpenSekai.App.UI
             _view = LiveCompanionView.Create(_host.transform, _assets.Hud, _assets.Audio, settings);
             if (_view == null) return false;
             _view.Place(_camera, new Rect(0, 0, size, size));
-            if (!_view.Visible) return false;
-            RenderMode = _view.ShowingModel ? "Live2D" :
-                _idle?.Media?.CompanionAsset == null && _idle?.Media?.CompanionModel == null ? L.T("仅有立绘") :
-                light ? L.T("轻量立绘") : _idle.Media.CompanionModel != null ? L.T("内置模型不可用 · 立绘") : L.T("外置模型不可用 · 立绘");
+            if (!_view.ShowingModel) return false;
+            RenderMode = "Live2D";
             var style = _idle?.Media?.Script;
             if (style?.Backdrop != null && UnityEngine.ColorUtility.TryParseHtmlString(style.Backdrop, out var tint))
                 _camera.backgroundColor = tint;
@@ -178,9 +174,9 @@ namespace OpenSekai.App.UI
         {
             // Generated defaults include track numbers, grades and menu prompts.
             // Preserve explicit local edits and the dedicated manual audition path.
-            if (MaterialAudioPreparation.IsCrew(_idle?.Source) && !prefs.Variants.ContainsKey(index))
+            if (_idle?.Media?.CompanionAsset?.ResultsOnly == true && !prefs.Variants.ContainsKey(index))
             {
-                voice = index == 0 && prefs.Voices.Resolve(_outfitKey, _matchedBank) == null ? 4 : 0;
+                voice = 0;
                 clip = null;
                 pose = ResultPose(index, pose);
             }
@@ -200,72 +196,49 @@ namespace OpenSekai.App.UI
             _ = PlayClipAsync(clip, _request);
         }
 
-        private (string Key, string Root, CompanionVoice[] Clips, string Series)[] _banks;
-        private string _matchedBank;
-        private string _outfitKey;
         private readonly System.Random _random = new();
 
-        internal void BindBanks(MaterialPackStore store)
+        internal string RehearseVoice(string cue)
         {
-            _banks = store.VoiceBanks();
-            var script = _idle?.Media?.Script;
-            _outfitKey = CompanionVoices.OutfitKey(_idle?.Source, script);
-            _matchedBank = CompanionVoices.Match(script, store.VoiceSeries(_idle?.Source), _banks).Key;
-        }
-
-        internal string RehearseVoice(CompanionVoices settings, string cue)
-        {
-            if (!MaterialAudioPreparation.IsCrew(_idle?.Source)) return null;
-            string key = settings.ResolveStage(_outfitKey, _matchedBank, CurrentStage, _banks);
-            if (_banks == null || key == null) return L.T("未选择独立语音库");
-            var bank = Array.Find(_banks, b => b.Key == key);
-            var clip = settings.PickLive(bank.Clips, cue, _random);
+            var clip = CompanionVoices.PickLive(_idle?.Media?.CompanionAsset?.SpeechAt(CurrentStage)?.Clips, cue, _random);
             if (clip == null) return L.T("无匹配语音或本次未触发");
-            var tune = settings.Get(clip.Clip);
-            if (!TryVoice(bank.Root, clip, tune, LiveCompanionPose.Idle)) return L.T("语音未启用");
-            return tune.Caption ?? CompanionVoices.Subtitle(clip);
+            if (!TryVoice(clip, LiveCompanionPose.Idle)) return L.T("语音未启用");
+            return CompanionVoices.Subtitle(clip);
         }
 
-        internal bool PlayBank(CompanionVoices settings, int index, LiveCompanionPose pose, out string subtitle, bool completed = false)
+        internal bool PlayBank(int index, LiveCompanionPose pose, out string subtitle, bool completed = false)
         {
             subtitle = null;
             int stage = completed ? LiveHudSkin.TakeCompletedStage(_idle?.Source) : -1;
-            string key = settings.ResolveStage(_outfitKey, _matchedBank, stage < 0 ? CurrentStage : stage, _banks);
-            if (_banks == null || key == null) return false;
-            var bank = Array.Find(_banks, b => b.Key == key);
-            var clip = settings.PickFor(key, bank.Clips, index, _random);
+            var bank = _idle?.Media?.CompanionAsset?.SpeechAt(stage < 0 ? CurrentStage : stage);
+            var clip = CompanionVoices.PickEvent(bank?.Clips, index, _random);
             if (clip == null) return false;
-            var tune = settings.Get(clip.Clip);
-            subtitle = tune.Caption ?? CompanionVoices.Subtitle(clip);
-            if (MaterialAudioPreparation.IsCrew(_idle?.Source))
-                pose = ResultPose(index, pose);
-            return TryVoice(bank.Root, clip, tune, pose);
+            subtitle = CompanionVoices.Subtitle(clip);
+            return TryVoice(clip, ResultPose(index, pose));
         }
 
-        internal bool TryVoice(string root, CompanionVoice clip, CompanionVoices.Tune tune, LiveCompanionPose pose)
+        internal bool TryVoice(CompanionVoice clip, LiveCompanionPose pose)
         {
             if (!_voiceEnabled || !CompanionScript.IsClip(clip?.Clip)) return false;
             Silence();
             _view.Preview(pose, 0);
             _voiceName = clip.Name;
-            if (tune.Volume > 0) _ = PlayClipAsync(clip.Clip, _request, root, tune.Volume);
+            _ = PlayClipAsync(clip.Clip, _request);
             return true;
         }
 
-        private async Task PlayClipAsync(string id, int request, string root = null, int volume = 100)
+        private async Task PlayClipAsync(string id, int request)
         {
             await _decoder.WaitAsync();
             try
             {
                 if (request != _request) return;
-                string path = Path.Combine(root ?? _idle.PackRoot, CompanionScript.ClipFile(id));
+                string path = Path.Combine(_idle.PackRoot, CompanionScript.ClipFile(id));
                 var (wave, samples) = await Task.Run(() =>
                 {
                     var bytes = _cacheVoice ? CompanionMediaCache.Voice.Read(path, id) : MaterialPackArchive.ReadVerified(path, id);
                     var info = MaterialPackWave.Read(bytes);
                     var pcm = info.Decode(bytes, 0, info.Frames);
-                    if (volume < 100)
-                        for (int i = 0; i < pcm.Length; i++) pcm[i] *= volume * .01f;
                     return (info, pcm);
                 });
                 if (request != _request) return;

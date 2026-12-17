@@ -83,7 +83,7 @@ namespace Sekai
 		public const float DEFAULT_COMPANION_Y = .57f;
 
 		public enum CompanionLayerType { BehindLane, InFrontOfLane }
-		public enum CompanionDisplayType { Pack, Model, Sprites }
+		public enum CompanionDisplayType { Pack, Model, Light }
 
 		private float _companionScale = 1f;
 		private float? _companionPositionX;
@@ -113,7 +113,7 @@ namespace Sekai
 		public bool CompanionResultVisible { get; set; } = true;
 
 		public bool LightCompanion(int memory, int processors) =>
-			CompanionDisplay == CompanionDisplayType.Sprites ||
+			CompanionDisplay == CompanionDisplayType.Light ||
 			(CompanionDisplay == CompanionDisplayType.Pack &&
 				(memory is > 0 and <= 4096 || processors is > 0 and <= 4));
 
@@ -121,7 +121,6 @@ namespace Sekai
 		{
 			if (practice) CompanionLiveVisible = CompanionPracticeVisible;
 			CompanionVoiceEnabled &= CompanionInteraction != InteractionStyle.Quiet && CompanionLiveVisible && (practice ? CompanionPracticeVoice : CompanionLiveVoice);
-			if (LightCompanion(memory, processors)) CompanionDisplay = CompanionDisplayType.Sprites;
 		}
 
 		public bool CompanionVoiceEnabled { get; set; } = true;
@@ -131,11 +130,11 @@ namespace Sekai
 		public CompanionDisplayType CompanionDisplay
 		{
 			get => _companionDisplay;
-			set => _companionDisplay = value is CompanionDisplayType.Model or CompanionDisplayType.Sprites
+			set => _companionDisplay = value is CompanionDisplayType.Model or CompanionDisplayType.Light
 				? value : CompanionDisplayType.Pack;
 		}
 
-		public bool UseCompanionModel(bool packHasModel) => packHasModel && CompanionDisplay != CompanionDisplayType.Sprites;
+
 
 		public float CompanionVoiceVolume
 		{

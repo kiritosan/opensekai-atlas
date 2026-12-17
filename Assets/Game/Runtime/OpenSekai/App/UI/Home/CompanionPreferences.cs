@@ -135,7 +135,6 @@ namespace OpenSekai.App.UI
         }
 
         public bool Pinned { get; set; }
-        public CompanionVoices Voices { get; set; } = new();
         public int PreviewFps { get; set; }
         public List<string> FavoriteOutfits { get; set; } = new();
         public Interaction[] Events { get; set; } =
@@ -148,7 +147,7 @@ namespace OpenSekai.App.UI
 
         internal bool Valid => Performances != null && Performances.Count <= 256 &&
             Performances.All(p => p.Key.Length is > 0 and <= 260 && p.Value != null &&
-                (uint)p.Value.Mode <= 2 && (uint)p.Value.Start <= 8) && Voices?.Valid == true && PreviewFps is 0 or 15 or 30 or 60 &&
+                (uint)p.Value.Mode <= 2 && (uint)p.Value.Start <= 8) && PreviewFps is 0 or 15 or 30 or 60 &&
             FavoriteOutfits != null && FavoriteOutfits.Count <= 256 && FavoriteOutfits.All(id => !string.IsNullOrEmpty(id) && id.Length <= 128) &&
             Variants != null && Variants.All(v => (uint)v.Key < CompanionScript.LIMIT && v.Value?.Count is >= 1 and <= 8 &&
             v.Value.All(ValidAction)) && Events?.Length == 4 &&

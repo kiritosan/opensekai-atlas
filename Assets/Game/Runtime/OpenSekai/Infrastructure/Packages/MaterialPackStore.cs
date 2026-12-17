@@ -476,8 +476,6 @@ namespace OpenSekai.Infrastructure.Packages
                         || group.Layout != null && (group.Category != "combo" || !group.Layout.IsValid())
                         || group.Category != "audio" && group.Slots.Count != 0 || group.Category == "audio" && group.Sprites.Count != 0)
                     throw new InvalidDataException(L.T("资源包类别无效：{0}", group.Id));
-                if (group.VoiceLibrary != null && (group.Category != "audio" || group.VoiceLibrary.Length is < 1 or > 255 ||
-                    group.VoiceLibrary.Any(v => v?.Valid() != true))) throw new InvalidDataException(L.T("语音库配置无效"));
                     foreach (var item in group.Sprites)
                     {
                         var media = item.Value;
@@ -538,7 +536,22 @@ namespace OpenSekai.Infrastructure.Packages
             return result ?? new[] { await ImportAsync(path, token) };
         }
 
-        private InstalledMaterialPack[] ImportCollection(string path, long? free, CancellationToken token)
+        internal async Task ImportCompanionsAsync(string path, CancellationToken token)
+        {
+            lock (_gate) CheckWritable();
+            long? free = SafeZipExtractor.GetAvailableBytes(_root);
+            if (await Task.Run(() => ImportCollection(path, free, token, true), token) != null) return;
+            RequireCompanion(await ValidateAsync(path, token));
+            await ImportAsync(path, token);
+        }
+
+        private static void RequireCompanion(InstalledMaterialPack pack)
+        {
+            if (!pack.Groups.Any(g => g.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle) && idle.CompanionAsset != null))
+                throw new InvalidDataException(L.T("资源包没有 Live2D 角色"));
+        }
+
+        private InstalledMaterialPack[] ImportCollection(string path, long? free, CancellationToken token, bool companionsOnly = false)
         {
             using var file = File.OpenRead(path);
             if (file.Length > MAX_COLLECTION_BYTES) throw new InvalidDataException(L.T("角色合集超过 256 MiB。"));
@@ -584,6 +597,7 @@ namespace OpenSekai.Infrastructure.Packages
                     }
                     string stage = Path.Combine(root, index);
                     var pack = MaterialPackArchive.Unpack(nested, stage, free - entry.Length, token);
+                    if (companionsOnly) RequireCompanion(pack);
                     File.Delete(nested);
                     if (parts.Any(p => p.Pack.PackId == pack.PackId)) throw new InvalidDataException(L.T("合集内资源包 ID 重复。"));
                     VerifyImages(stage, token);
@@ -1263,20 +1277,6 @@ namespace OpenSekai.Infrastructure.Packages
         }
 
         internal void Release() { lock (_gate) _sessions--; }
-
-        internal string VoiceSeries(string source)
-        {
-            lock (_gate)
-                return _state.TryFindGroup(source, out _, out var group) ? group.CompanionSeries : null;
-        }
-
-        internal (string Key, string Root, CompanionVoice[] Clips, string Series)[] VoiceBanks()
-        {
-            lock (_gate)
-                return _state.Installed.SelectMany(pack => pack.Groups
-                    .Where(g => g.VoiceLibrary?.Length > 0)
-                    .Select(g => (pack.GroupReference(g.Id), VersionPath(pack), g.VoiceLibrary, g.CompanionSeries))).ToArray();
-        }
 
         private string InstalledRoot => Path.Combine(_root, "installed");
         internal (string Root, string Digest) ActiveCompanionFiles()

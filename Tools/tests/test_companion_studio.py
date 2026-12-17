@@ -31,6 +31,7 @@ class StudioTests(unittest.TestCase):
         self.root = Path(tmp.name)
         self.out = self.root / "buddy.zip"
         self.project = fixture(self.root)
+        self.model_fixture()
 
     def test_wardrobe_shares_media_and_overrides_events(self):
         base = dict(self.project, script={"events": {"1": [{"line": "base", "pose": 0, "voice": 0}]}})
@@ -42,7 +43,7 @@ class StudioTests(unittest.TestCase):
         scripts = [g["extensions"]["opensekai.companionScript"] for g in groups[::2]]
         self.assertEqual([s["events"]["1"][0]["line"] for s in scripts], ["base", "alt"])
         with ZipFile(self.out) as archive:
-            self.assertEqual(len(archive.namelist()), 3)
+            self.assertEqual(sum(n.endswith(".moc3") for n in archive.namelist()), 1)
         catalog["costumes"].append(catalog["costumes"][0])
         with self.assertRaises(ValueError):
             build(catalog, self.out)
@@ -131,17 +132,12 @@ class StudioTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build(data, self.out)
 
-    def test_standalone_voice_library(self):
-        item = dict(file=self.project["Coach.wav"], events=[1, 7], caption="测试")
-        data = dict(packId="test.voices", version="1", seriesId="author.singer", voiceLibrary=[item, item])
-        group = build(data, self.out)["groups"][0]
-        self.assertEqual(group["extensions"]["opensekai.companionSeries"], "author.singer")
-        self.assertEqual(group["extensions"]["opensekai.voiceLibrary"][0]["events"], [1, 7])
-        with ZipFile(self.out) as z:
-            self.assertEqual(len(z.namelist()), 2)
-        item["events"] = [31]
+    def test_rejects_legacy_voice_and_sprite_packages(self):
         with self.assertRaises(ValueError):
-            build(data, self.out)
+            build({"voiceLibrary": []}, self.out)
+        self.project.pop("model")
+        with self.assertRaises(ValueError):
+            build(self.project, self.out)
 
     def test_idle_sequence_roundtrip(self):
         model, refs = self.model_fixture()
@@ -237,7 +233,8 @@ class StudioTests(unittest.TestCase):
     def test_poses_and_voice(self):
         build(self.project, self.out)
         with ZipFile(self.out) as archive:
-            self.assertEqual(set(archive.namelist()), {"pack.json", "poses/idle.png", "poses/coach.png", "voices/Coach.wav"})
+            self.assertEqual(set(archive.namelist()), {"pack.json", "poses/idle.png", "poses/coach.png", "voices/Coach.wav",
+                                                 "model/actor.moc3", "model/idle.png", "model/role.model3.json"})
             hud, audio = json.loads(archive.read("pack.json"))["groups"]
             self.assertEqual(hud["extensions"]["opensekai.companionModel"]["voiceGroup"], audio["id"])
             self.assertIn("audio.companionCoach", audio["slots"])
@@ -251,7 +248,7 @@ class StudioTests(unittest.TestCase):
         build(json.loads(json.dumps(self.project)), self.out)
         with ZipFile(self.out) as archive:
             hud = json.loads(archive.read("pack.json"))["groups"][0]
-            self.assertEqual(hud["extensions"]["opensekai.companionScript"], script)
+            self.assertEqual(hud["extensions"]["opensekai.companionScript"], dict(script, characterId="buddy", costumeId="default"))
 
     def test_import_and_rebuild_companion(self):
         option = dict(pose=8, voice=4, line="早安", clip=self.project["Coach.wav"])
@@ -353,7 +350,7 @@ class StudioTests(unittest.TestCase):
 
     def test_reject_bad_pack_without_replacing_previous(self):
         self.out.write_bytes(b"previous")
-        for change in ({"idle.png": ""}, {"packId": "Bad!"}, {"hello.loop": "missing"}, {"Coach.wav": self.project["idle.png"]}):
+        for change in ({"idle.png": ""}, {"packId": "Bad!"}, {"hello.loop": str(self.root / "idle.png")}, {"Coach.wav": self.project["idle.png"]}):
             with self.assertRaises(ValueError):
                 build({**self.project, **change}, self.out)
         self.assertEqual(self.out.read_bytes(), b"previous")

@@ -189,8 +189,13 @@ namespace OpenSekai.Tests.EditMode
                                 {
                                     [MaterialHudSlots.COMPANION_IDLE] = new { file = "idle.png" }
                                 },
+                                ["opensekai.companionModel"] = new
+                                {
+                                    file = "role.model3.json", files = new[] { "role.model3.json", "role.moc3", "idle.png" }
+                                },
                                 ["opensekai.companionScript"] = new
                                 {
+                                    characterId = id, costumeId = "default",
                                     events = new Dictionary<string, object> { ["1"] = new[] { new { line = id, voice = 2, pose = 3 } } },
                                     regions = new[] { new { @event = 4, points = new[] { new[] { 0, 0 }, new[] { 1, 0 }, new[] { 0, 1 } } } }
                                 }
@@ -198,6 +203,9 @@ namespace OpenSekai.Tests.EditMode
                     };
                     using (var writer = new StreamWriter(zip.CreateEntry("pack.json").Open()))
                         writer.Write(Newtonsoft.Json.JsonConvert.SerializeObject(manifest));
+                    using (var writer = new StreamWriter(zip.CreateEntry("role.model3.json").Open()))
+                        writer.Write(@"{""FileReferences"":{""Moc"":""role.moc3"",""Textures"":[""idle.png""]}}");
+                    using (var moc = zip.CreateEntry("role.moc3").Open()) moc.Write(new byte[] { 77, 79, 67, 51 }, 0, 4);
                     using var output = zip.CreateEntry("idle.png").Open();
                     byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
                     output.Write(png, 0, png.Length);

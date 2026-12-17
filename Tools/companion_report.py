@@ -8,7 +8,7 @@ EVENT = re.compile(r"\[CompanionReport\] ms=(-?\d+) stage=(\d+) cue=([\w.]+) sta
 STATUS = {"started": "已启动", "failed": "启动失败", "no-match": "无匹配或加载失败",
           "unavailable": "未准备", "inactive": "暂停或结束", "cooldown": "冷却中",
           "busy": "语音占用", "hidden": "伙伴隐藏", "disabled": "语音关闭",
-          "model": "模型", "sprite": "立绘"}
+          "model": "模型", "hidden": "未显示"}
 
 
 def report(lines):

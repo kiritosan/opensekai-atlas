@@ -166,7 +166,8 @@ namespace OpenSekai.App.UI
 
         private float AddCompanionSlot(MaterialPackState state, MaterialGroupSelection selection, float top)
         {
-            List<Candidate> companions = Candidates(state).Where(c => c.Group.Provides(MaterialHudSlots.COMPANION_IDLE)).ToList();
+            List<Candidate> companions = Candidates(state).Where(c => c.Group.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle) &&
+                idle.CompanionAsset != null && idle.Script?.CharacterId != null).ToList();
             bool pinned = selection.Overrides.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out string reference);
             string source = pinned ? reference : selection.Groups.FirstOrDefault(id => companions.Any(c => c.Reference == id));
             string current = source == null ? L.T("不显示") : Screen.DescribeGroup(source);

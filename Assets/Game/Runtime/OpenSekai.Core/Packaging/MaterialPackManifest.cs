@@ -27,10 +27,18 @@ namespace OpenSekai.MaterialPacks
     {
         public string Name { get; set; }
         public string Caption { get; set; }
+        public string En { get; set; }
+        public string Ja { get; set; }
+        public string Cue { get; set; }
+
+        private static bool Safe(string value) => value == null || value.Length <= 80 &&
+            value.All(c => !char.IsControl(c) && c is not ('<' or '>'));
         public string Clip { get; set; }
         public int[] Events { get; set; } = Array.Empty<int>();
         public bool Valid() => CompanionScript.IsClip(Clip) && !string.IsNullOrWhiteSpace(Name) &&
-            Name.Length <= 64 && !(Caption?.Length > 80) && Events != null && Events.Length <= CompanionScript.LIMIT &&
+            Name.Length <= 64 && Safe(Name) && Safe(Caption) && Safe(En) && Safe(Ja) &&
+            Events != null && Events.Length <= CompanionScript.LIMIT &&
+            (Cue == null ? Events.Length > 0 : Events.Length == 0 && Cue is "crew.start" or "crew.combo" or "crew.break" or "crew.low") &&
             Events.All(i => (uint)i < CompanionScript.LIMIT);
     }
 
@@ -38,7 +46,6 @@ namespace OpenSekai.MaterialPacks
     {
         public string Id { get; set; }
         public string CompanionSeries { get; set; }
-        public CompanionVoice[] VoiceLibrary { get; set; }
         public string DisplayName { get; set; }
         public string Category { get; set; } = "audio";
         public MaterialBackgroundScene Background { get; set; }
@@ -124,6 +131,27 @@ namespace OpenSekai.MaterialPacks
             CheckPath(pack.PackId);
             if (root["groups"] is not JArray groups || groups.Count == 0) throw Error(root, L.T("需要非空 groups 数组"));
             var ids = new HashSet<string>(StringComparer.Ordinal);
+            var outfits = new HashSet<string>(StringComparer.Ordinal);
+            var banks = new Dictionary<string, CompanionSpeech>();
+            if (root["extensions"]?["opensekai.speech"] is JToken speech)
+            {
+                if (speech is not JObject sets || sets.Count is < 1 or > 64)
+                    throw Error(speech, L.T("语音库配置无效"));
+                foreach (var property in sets.Properties())
+                {
+                    if (string.IsNullOrWhiteSpace(property.Name) || property.Name.Length > 96 ||
+                        property.Value is not JObject bank || bank["clips"] is not JArray clips || clips.Count is < 1 or > 255)
+                        throw Error(property, L.T("语音库配置无效"));
+                    Fields(bank, "characterId", "clips");
+                    CompanionVoice[] entries;
+                    try { entries = clips.ToObject<CompanionVoice[]>(); }
+                    catch (JsonException) { throw Error(bank, L.T("语音库配置无效")); }
+                    foreach (var voice in entries)
+                        if (voice?.Valid() != true || !media.TryGetValue(CompanionScript.ClipFile(voice.Clip), out var wav) ||
+                            wav.hash != voice.Clip) throw Error(bank, L.T("语音索引无效或 WAV 校验失败"));
+                    banks.Add(property.Name, new CompanionSpeech { Id = property.Name, CharacterId = Id(bank, "characterId"), Clips = entries });
+                }
+            }
             foreach (JToken element in groups)
             {
                 if (element is not JObject group) throw Error(element, L.T("需要资源组对象"));
@@ -193,16 +221,8 @@ namespace OpenSekai.MaterialPacks
                     result.Slots.Add(property.Name, new MaterialAudioSlot { File = name, Hash = info.hash,
                         Channels = info.wave.Channels, Frames = info.wave.Frames, Start = start, End = end });
                 }
-                if (result.Category == "audio" && group["extensions"]?["opensekai.voiceLibrary"] is JToken library)
-                {
-                    if (library is not JArray array || array.Count is < 1 or > 255)
-                        throw Error(library, L.T("语音库需要 1 到 255 条语音"));
-                    try { result.VoiceLibrary = array.ToObject<CompanionVoice[]>(); }
-                    catch (JsonException) { throw Error(library, L.T("语音库配置无效")); }
-                    foreach (var voice in result.VoiceLibrary)
-                        if (voice?.Valid() != true || !media.TryGetValue(CompanionScript.ClipFile(voice.Clip), out var file) ||
-                            file.hash != voice.Clip) throw Error(library, L.T("语音索引无效或 WAV 校验失败"));
-                }
+                if (group["extensions"]?["opensekai.voiceLibrary"] != null)
+                    throw Error(group, L.T("请导入包含语音的 Live2D 角色包"));
                 if (companion != null)
                 {
                     if (companion is not JObject poses || poses[MaterialHudSlots.COMPANION_IDLE] == null)
@@ -238,16 +258,33 @@ namespace OpenSekai.MaterialPacks
                 {
                     if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))
                         throw Error(model, L.T("伙伴模型需要待机图和模型对象"));
-                    Fields(spec, "id", "file", "files", "motions", "voiceGroup", "idleStages");
-                    if (spec["file"] != null)
-                        idle.CompanionAsset = ParseCompanionAsset(spec, cubismFiles, images);
-                    else if (spec["id"] != null)
-                        idle.CompanionModel = Id(spec, "id");
-                    if (spec["file"] == null && (spec["files"] != null || spec["motions"] != null || spec["idleStages"] != null)
-                        || spec["file"] != null && spec["id"] != null
-                        || spec["file"] == null && spec["id"] == null && spec["voiceGroup"] == null)
-                        throw Error(spec, L.T("伙伴模型需要指定内置 ID 或包内 Cubism 文件"));
+                    Fields(spec, "file", "files", "motions", "voiceGroup", "idleStages", "speech", "resultsOnly", "continuousIdle");
+                    idle.CompanionAsset = ParseCompanionAsset(spec, cubismFiles, images);
+                    if (spec["resultsOnly"]?.Type is not (null or JTokenType.Boolean) ||
+                        spec["continuousIdle"]?.Type is not (null or JTokenType.Boolean))
+                        throw Error(spec, L.T("伙伴互动格式无效"));
+                    idle.CompanionAsset.ResultsOnly = (bool?)spec["resultsOnly"] ?? false;
+                    idle.CompanionAsset.ContinuousIdle = (bool?)spec["continuousIdle"] ?? false;
                     if (spec["voiceGroup"] != null) idle.CompanionVoiceGroup = Id(spec, "voiceGroup");
+                    if (spec["speech"] is JToken route)
+                    {
+                        if (route is not JArray keys || keys.Count != 1 && keys.Count != idle.CompanionAsset.IdleStages.Length + 1 ||
+                            idle.CompanionVoiceGroup != null) throw Error(route, L.T("语音库配置无效"));
+                        idle.CompanionAsset.ResultsOnly = true;
+                        idle.CompanionAsset.Speech = keys.Select(key =>
+                        {
+                            if (key.Type != JTokenType.String || !banks.TryGetValue((string)key, out var bank) ||
+                                bank.CharacterId != idle.Script?.CharacterId) throw Error(key, L.T("语音库配置无效"));
+                            return bank;
+                        }).ToArray();
+                    }
+                }
+                if (result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var outfit))
+                {
+                    if (outfit.CompanionAsset == null || outfit.Script?.CharacterId == null || outfit.Script.CostumeId == null)
+                        throw Error(group, L.T("角色需要包内 Live2D 模型、角色 ID 和服装 ID"));
+                    string key = outfit.Script.CharacterId + "/" + outfit.Script.CostumeId;
+                    if (!outfits.Add(key)) throw Error(group, L.T("重复的角色服装：{0}", key));
                 }
                 pack.Groups.Add(result);
             }

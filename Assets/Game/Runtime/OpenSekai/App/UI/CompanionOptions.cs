@@ -234,7 +234,7 @@ namespace OpenSekai.App.UI
                 () => (int)_settings.CompanionDisplay,
                 index => { _settings.CompanionDisplay = (LiveSettingData.CompanionDisplayType)index; SaveSettings(); },
                 segmentWidth: 91f);
-            var displayHint = LibraryWidgets.Label("DisplayHint", content, L.T("高质量优先使用模型，轻量使用静态图"), 18f,
+            var displayHint = LibraryWidgets.Label("DisplayHint", content, L.T("轻量降低预览分辨率，仍使用 Live2D"), 18f,
                 LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.Center);
             float hintTop = 500f + LibrarySettingRows.SectionHeight(1);
             LibraryWidgets.TopStrip(displayHint.rectTransform, RightColumn, 0f, hintTop, 30f);

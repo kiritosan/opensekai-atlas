@@ -5,10 +5,30 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from audit_motion_edges import compare, endpoints, transitions
 from companion_report import report
+from build_character_packs import performance, route
 from voice_index import classify, translations, CAPTIONS, LIVE
 
 
 class MotionAuditTests(unittest.TestCase):
+    def test_stage_routes_are_explicit(self):
+        banks = ["vo035_konoha_before", "vo035_konoha_after"]
+        self.assertEqual(route("konoha", "konoha-kiskil", 1, banks), banks)
+        self.assertEqual(route("konoha", "konoha-kiskil-b", 0, banks), banks[1:])
+        self.assertEqual(route("kanade", "normal", 0, ["a", "b"]), [])
+        with self.assertRaises(ValueError):
+            route("other", "normal", 0, ["a", "b"])
+        with self.assertRaises(ValueError):
+            route("konoha", "konoha-kiskil", 1, banks[:1])
+
+    def test_export_pairs_stage_entries_with_the_next_loop(self):
+        model = {"motions": {"fullCombo": {"entry": "09"}},
+                 "idleStages": [{"entry": "11"}, {"entry": "13"}, {}]}
+        performance(model, "rasis-hexathlon-game")
+        self.assertEqual([s["entry"] for s in model["idleStages"]], ["09", "11", "13"])
+        solo = {"motions": {"hello": {"entry": "in"}, "fullCombo": {"entry": "out"}}}
+        performance(solo, "usagi-saihate-game")
+        self.assertEqual(solo["motions"]["idle"], {"entry": "in", "exit": "out"})
+
     def test_report_only_emits_structured_events(self):
         prefix = "Unity [CompanionReport] ms=12000 stage=2 cue=crew.combo status="
         result = report(["private", prefix + "started clip=abcdef mode=Fixed private",

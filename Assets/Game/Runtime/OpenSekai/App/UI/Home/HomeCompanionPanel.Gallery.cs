@@ -24,46 +24,8 @@ namespace OpenSekai.App.UI
         private Action<bool> _closeWardrobe;
         private CompanionStage _galleryPreview;
 
-        internal static string SeriesOf(string packId, MaterialPackGroup group)
-        {
-            if (!string.IsNullOrEmpty(group.CompanionSeries)) return group.CompanionSeries;
-            string role = group.Sprites[MaterialHudSlots.COMPANION_IDLE].Script?.CharacterId;
-            if (string.IsNullOrEmpty(role)) return packId + "/" + group.Id;
-            // Only collapse numbered supplements within the same publisher and character.
-            int part = packId.LastIndexOf("-part", StringComparison.Ordinal);
-            if (part > 0 && part + 5 < packId.Length && packId.Skip(part + 5).All(c => c >= '0' && c <= '9'))
-                packId = packId.Substring(0, part);
-            return packId + "/" + role;
-        }
-
-        // Only aliases published by the local LAB exporters. Do not infer identity from a display name.
-        internal static string GalleryKey(string pack, string group)
-        {
-            if (pack is "local.atlas.external.cake" or "local.atlas.external.roro" && pack == "local.atlas.external." + group)
-                return "lab/companion-" + group;
-            if ((pack is "local.atlas.companions" or "local.platina-lab.atlas-companions" or "local.atlas.lab-companions"
-                || pack.StartsWith("local.atlas.lab-companions.part", StringComparison.Ordinal) &&
-                   int.TryParse(pack.Substring("local.atlas.lab-companions.part".Length), out int n) && n >= 1 && n <= 8)
-                && group.StartsWith("companion-", StringComparison.Ordinal) && group != "companion-deepseek-chan")
-                return "lab/" + group;
-            return pack + "/" + group;
-        }
-
-        internal static int RevisionRank(MaterialSpriteSlot art, bool current) =>
-            (art.CompanionModel != null || art.CompanionAsset != null ? 2 : 0) + (current ? 1 : 0);
-
-        internal enum OutfitKind { All, External, BuiltIn, Art }
-
-        internal static OutfitKind KindOf(MaterialSpriteSlot art) =>
-            art.CompanionAsset != null ? OutfitKind.External :
-            !string.IsNullOrEmpty(art.CompanionModel) ? OutfitKind.BuiltIn : OutfitKind.Art;
-
-        internal static string OutfitTitle(string name, int stages)
-        {
-            const string SUFFIX = " · 多阶段"; // l10n-ignore: suffix in legacy pack metadata
-            return stages > 0 && name.EndsWith(SUFFIX, StringComparison.Ordinal) && name.Length > SUFFIX.Length
-                ? name.Substring(0, name.Length - SUFFIX.Length) : name;
-        }
+        internal static string SeriesOf(string packId, MaterialPackGroup group) =>
+            packId + "/" + group.Sprites[MaterialHudSlots.COMPANION_IDLE].Script.CharacterId;
 
         private sealed class Outfit
         {
@@ -71,13 +33,12 @@ namespace OpenSekai.App.UI
             internal MaterialPackGroup Group { get; }
             internal MaterialSpriteSlot Art => Group.Sprites[MaterialHudSlots.COMPANION_IDLE];
             internal string Id => Pack.PackId + "/" + Group.Id;
-            internal string GalleryId => GalleryKey(Pack.PackId, Group.Id);
             internal string Source => Pack.GroupReference(Group.Id);
             internal string Role => Pack.PackId + "/" + (Art.Script?.CharacterId ?? Group.Id);
             internal string Series { get; }
             internal string Suit => Art.Script?.CostumeId ?? Group.Id;
             internal int Stages => Art.CompanionAsset?.IdleStages.Length ?? 0;
-            internal string Name => OutfitTitle(Group.DisplayName ?? Group.Id, Stages);
+            internal string Name => Group.DisplayName ?? Group.Id;
             internal bool Voiced { get; }
 
             internal Outfit(InstalledMaterialPack pack, MaterialPackGroup group)
@@ -85,9 +46,8 @@ namespace OpenSekai.App.UI
                 Pack = pack;
                 Group = group;
                 Series = SeriesOf(pack.PackId, group);
-                Voiced = Art.Script?.Events.Values.Any(list => list.Any(o => o.Clip != null)) == true ||
-                    pack.Groups.Any(g => g.Category == "audio" && (g.Id == Art.CompanionVoiceGroup ||
-                        Art.CompanionVoiceGroup == null && Art.Script?.CharacterId == null) &&
+                Voiced = Art.CompanionAsset.Speech.Length > 0 || Art.Script?.Events.Values.Any(list => list.Any(o => o.Clip != null)) == true ||
+                    pack.Groups.Any(g => g.Category == "audio" && g.Id == Art.CompanionVoiceGroup &&
                         MaterialPackAudio.CompanionSlots.Any(g.Provides));
             }
         }
@@ -116,45 +76,25 @@ namespace OpenSekai.App.UI
         }
 
         private static Outfit[] InstalledOutfits(MaterialPackState state) =>
-            state.Installed.SelectMany(p => p.Groups.Where(g => g.Provides(MaterialHudSlots.COMPANION_IDLE))
+            state.Installed.SelectMany(p => p.Groups.Where(g => g.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle) &&
+                idle.CompanionAsset != null && idle.Script?.CharacterId != null && idle.Script.CostumeId != null)
                 .Select(g => new Outfit(p, g))).ToArray();
 
         private static Outfit[] LatestOutfits(Outfit[] outfits, InstalledMaterialPack currentPack) =>
-            UniqueOutfits(Revisions(outfits, currentPack), currentPack);
-
-        private static Outfit[] UniqueOutfits(System.Collections.Generic.IEnumerable<Outfit> candidates, InstalledMaterialPack currentPack) =>
-            candidates.GroupBy(e => e.GalleryId).Select(group => group
-                .OrderBy(e => RevisionRank(e.Art, e.Pack == currentPack))
-                .ThenBy(e => e.Art.CompanionAsset != null).Last())
-                .OrderBy(e => e.Series).ThenBy(e => e.Role).ThenBy(e => e.Name).ToArray();
-
-        private static Outfit[] Revisions(Outfit[] outfits, InstalledMaterialPack currentPack) =>
-            outfits.Where(e => !e.Group.Id.EndsWith(".fixed", StringComparison.Ordinal) ||
-                !outfits.Any(other => other.Pack == e.Pack && other.Stages > 0 && other.Id + ".fixed" == e.Id && other.Suit == e.Suit))
-                .GroupBy(e => e.Id).Select(group =>
-                group.OrderBy(e => RevisionRank(e.Art, e.Pack == currentPack)).Last())
-                .OrderBy(e => e.Series).ThenBy(e => e.Role).ThenBy(e => e.Name).ToArray();
+            outfits.GroupBy(e => (e.Role, e.Suit))
+                .Select(group => group.FirstOrDefault(e => e.Pack == currentPack) ?? group.Last())
+                .OrderBy(e => e.Series).ThenBy(e => e.Name).ToArray();
 
         private void OpenWardrobe()
         {
-            if (_store == null || _wardrobe != null || _closeVoices != null) return;
+            if (_store == null || _wardrobe != null) return;
             var state = _store.List();
             var outfits = InstalledOutfits(state);
             if (outfits.Length == 0) { _status.text = L.T("请先安装伙伴资源包"); return; }
             string active = _store.Bind(state.ActiveConfiguration()).Hud
                 .FirstOrDefault(x => x.Slot == MaterialHudSlots.COMPANION_IDLE)?.Source;
             var activeOutfit = outfits.FirstOrDefault(e => e.Source == active);
-            var revisions = Revisions(outfits, activeOutfit?.Pack);
-            var all = UniqueOutfits(revisions, activeOutfit?.Pack);
-            var legacy = all.FirstOrDefault(x => x.Stages > 0 && x.Id + ".fixed" == activeOutfit?.Id);
-            if (legacy != null) active = legacy.Source;
-            foreach (var item in all.Where(x => x.Stages > 0))
-            {
-                string old = item.Id + ".fixed";
-                if (_book.Rotation.Pool.Remove(old) && !_book.Rotation.Pool.Contains(item.Id))
-                    _book.Rotation.Pool.Add(item.Id);
-                if (_book.Recent.Remove(old) && !_book.Recent.Contains(item.Id)) _book.Recent.Add(item.Id);
-            }
+            var all = LatestOutfits(outfits, activeOutfit?.Pack);
             var root = LibraryUi.CreateRect("Wardrobe", _parent);
             LibraryUi.Stretch(root);
             var cards = new Button[6];
@@ -162,20 +102,14 @@ namespace OpenSekai.App.UI
             var textures = new RenderTexture[6];
             CancellationTokenSource art = null, loading = null;
             Outfit[] visible = all;
-            Outfit selected = legacy ?? all.FirstOrDefault(x => x.GalleryId == activeOutfit?.GalleryId) ?? all[0];
+            Outfit selected = activeOutfit ?? all[0];
             int page = Array.IndexOf(all, selected) / cards.Length;
             bool favorite = false, voiced = false, recent = false, pinned = false;
             bool details = false, previewFailed = false;
-            bool? fallbackPin = null;
             var series = Array.Empty<Outfit>();
-            var banks = _store.VoiceBanks();
-            var choices = Array.Empty<int>();
-            int bank = -1, clip = 0;
-            CompanionVoices draft = null;
+            int clip = 0;
             CompanionPreferences.Performance plan = null;
             Button playMode = null, startStage = null, previousStage = null, nextStage = null;
-            string outfitKey = null;
-            (string Key, int Count) match = default;
             int pose = 0;
             Release();
 
@@ -217,7 +151,7 @@ namespace OpenSekai.App.UI
             var body = _wardrobe.Body;
             var search = LibraryWidgets.TextField("Search", body, 46, L.T("搜索角色、服装或包名"));
             search.richText = false;
-            LibraryWidgets.TopStrip(search.GetComponent<RectTransform>(), 0, 944, 0, 46);
+            LibraryWidgets.TopStrip(search.GetComponent<RectTransform>(), 0, 794, 0, 46);
             var preview = LibraryUi.CreateRect("Preview", body).gameObject.AddComponent<RawImage>();
             LibraryWidgets.Place(preview.rectTransform, Vector2.up, Vector2.up, new Vector2(766, -58), new Vector2(262, 262));
             preview.enabled = false;
@@ -239,21 +173,6 @@ namespace OpenSekai.App.UI
             string pinnedRole = null, pinnedSeries = null;
             Button share = null, pool = null;
             Button fav = null, sound = null, last = null, role = null;
-            var kind = OutfitKind.All;
-            string KindLabel() => kind switch
-            {
-                OutfitKind.External => L.T("外置 Live2D"),
-                OutfitKind.BuiltIn => L.T("内置 Live2D"),
-                OutfitKind.Art => L.T("仅有立绘"),
-                _ => L.T("全部类型")
-            };
-            Button kindButton = null;
-            kindButton = Add(KindLabel(), 172, 0, 142, () =>
-            {
-                kind = (OutfitKind)(((int)kind + 1) % 4);
-                Title(kindButton, KindLabel());
-                Filter();
-            });
             fav = Add(L.T("收藏"), 322, 0, 106, () => { favorite = !favorite; Filter(); });
             sound = Add(L.T("有语音"), 436, 0, 108, () => { voiced = !voiced; Filter(); });
             last = Add(L.T("最近"), 552, 0, 116, () => { recent = !recent; Filter(); });
@@ -294,18 +213,7 @@ namespace OpenSekai.App.UI
             var assets = Line("Resources", 106, 56, 18);
             var voices = Line("VoiceSelection", 164, 50, 18);
             var hint = Line("SelectionHint", 330, 54, 18);
-            Button mode = null;
-            mode = Add(L.T("语音模式"), 442, 0, 222, () =>
-            {
-                draft.Mode = (CompanionVoiceMode)(((int)draft.ActiveMode + 1) % 4);
-                if (draft.ActiveMode == CompanionVoiceMode.Fixed && draft.Bank == null && choices.Length > 0)
-                    draft.ApplyBank(match.Key ?? banks[choices[0]].Key);
-                _galleryPreview?.Silence();
-                SelectBank(false);
-                DescribeDetail();
-            });
-            mode.transform.SetParent(detailRoot, false);
-            string BankKey() => bank < 0 ? null : banks[choices[bank]].Key;
+            Button audition = null;
             void DescribeDetail()
             {
                 if (!details || selected == null) return;
@@ -332,8 +240,7 @@ namespace OpenSekai.App.UI
                 string favorites = L.N("已收藏 {0} 个形象", "已收藏 {0} 个形象", series.Count(Star));
                 stats.text = L.T("{0}  ·  {1}  ·  {2}\n初遇 {3}  ·  经验 {4}  ·  {5}",
                     bondTitle, sessions, masteries, first, bond?.Experience ?? 0, favorites);
-                string assetKind = asset != null ? L.T("外置 Live2D") :
-                    selected.Art.CompanionModel != null ? L.T("内置 Live2D") : L.T("立绘");
+                string assetKind = "Live2D";
                 string motions = L.N("{0} 个动作", "{0} 个动作", asset?.Motions?.Count ?? 0);
                 string idleStages = L.N("{0} 个额外待机阶段", "{0} 个额外待机阶段", asset?.IdleStages?.Length ?? 0);
                 assets.text = L.T("{0}  v{1}  ·  {2}\n{3}  ·  {4}  ·  {5}",
@@ -341,67 +248,21 @@ namespace OpenSekai.App.UI
                 _wardrobe.Subtitle.text = L.T("{0}  ·  形象 {1}/{2}  ·  {3} 个角色包",
                     selected.Series, Array.IndexOf(series, selected) + 1, series.Length,
                     series.Select(e => e.Pack.PackId).Distinct().Count());
-                voices.text = L.N("随包语音  ·  {0} 个可选独立语音库", "随包语音  ·  {0} 个可选独立语音库", choices.Length);
-                if (bank >= 0)
-                {
-                    var b = banks[choices[bank]];
-                    state.TryFindGroup(b.Key, out var pack, out _);
-                    voices.text = L.T("语音 {0}/{1}  ·  {2}  v{3}  ·  {4} 条",
-                        bank + 1, choices.Length, pack?.PackId, pack?.Version, b.Clips.Length);
-                }
-                Title(mode, L.T("语音 · {0} ›", draft.ModeName));
-                string wanted = draft.ResolveStage(outfitKey, match.Key, plan.Start, banks);
-                if (wanted != null && bank < 0)
-                    hint.text = L.T("所选库未安装 · 使用随包语音，保留绑定");
-                else if (draft.ActiveMode == CompanionVoiceMode.Smart && match.Key == null)
-                    hint.text = L.T("没有唯一匹配的语音库 · 保留随包语音");
-                else
-                {
-                    string matchText = match.Key == null ? L.T("暂无明确匹配") :
-                        L.T("匹配 {0} 条 · {1}", match.Count, match.Key.Split('/')[0]);
-                    hint.text = L.T("{0}  ·  应用后保存", matchText);
-                }
-            }
-            void SelectBank(bool reset = true)
-            {
-                if (reset) draft = _book.SettingsFor(selected.Role).Voices.Draft();
-                outfitKey = CompanionVoices.OutfitKey(selected.Source, selected.Art.Script);
-                match = CompanionVoices.Match(selected.Art.Script, selected.Group.CompanionSeries, banks);
-                string current = draft.ResolveStage(outfitKey, match.Key, plan.Start, banks);
-                var scores = VoiceMatches(state, selected.Role);
-                choices = Enumerable.Range(0, banks.Length)
-                    .Where(i => scores.ContainsKey(banks[i].Key) || banks[i].Key == current || banks[i].Key == match.Key)
-                    .OrderByDescending(i => banks[i].Key == match.Key)
-                    .ThenByDescending(i => scores.TryGetValue(banks[i].Key, out int score) ? score : 0).ToArray();
-                bank = Array.FindIndex(choices, i => banks[i].Key == current);
-                clip = 0;
-            }
-            void MoveBank(int delta)
-            {
-                if (choices.Length == 0) { hint.text = L.T("没有匹配的语音库，可在伙伴面板手动选择"); return; }
-                _galleryPreview?.Silence();
-                bank = (bank + 1 + delta + choices.Length + 1) % (choices.Length + 1) - 1;
-                draft.SelectStage(outfitKey, plan.Start, BankKey());
-                clip = 0;
-                DescribeDetail();
+                var bank = asset.SpeechAt(plan.Start);
+                audition.gameObject.SetActive(bank != null);
+                voices.text = bank == null ? (selected.Voiced ? L.T("随包语音") : L.T("无语音")) :
+                    L.N("随包语音 · {0} 条", "随包语音 · {0} 条", bank.Clips.Length);
+                hint.text = "";
             }
             void Audition()
             {
-                if (_galleryPreview == null) { hint.text = L.T("请等待角色预览加载完成"); return; }
-                var prefs = _book.SettingsFor(selected.Role);
-                if (bank < 0)
-                {
-                    var option = prefs.Options(0, selected.Art.Script)[0];
-                    _galleryPreview.React(LiveCompanionPose.Hello, option.Voice, option.Clip);
-                    hint.text = L.T("随包问候 · 可在右侧轮换试听动作");
-                    return;
-                }
-                var b = banks[choices[bank]];
-                var voice = b.Clips[clip];
-                var tune = prefs.Voices.Get(voice.Clip);
-                hint.text = _galleryPreview.TryVoice(b.Root, voice, tune, LiveCompanionPose.Hello)
-                    ? $"{clip + 1}/{b.Clips.Length}  {voice.Name}  {tune.Caption ?? CompanionVoices.Subtitle(voice)}" : L.T("请先启用伙伴语音");
-                clip = (clip + 1) % b.Clips.Length;
+                if (_galleryPreview?.ShowingModel != true) return;
+                var bank = selected.Art.CompanionAsset.SpeechAt(_galleryPreview.CurrentStage);
+                if (bank == null) return;
+                clip %= bank.Clips.Length;
+                var voice = bank.Clips[clip++];
+                hint.text = _galleryPreview.TryVoice(voice, LiveCompanionPose.Hello)
+                    ? $"{clip}/{bank.Clips.Length}  {voice.Name}  {CompanionVoices.Subtitle(voice)}" : L.T("请先启用伙伴语音");
             }
             Button DetailButton(string title, int x, Action action, int top = 278)
             {
@@ -409,9 +270,7 @@ namespace OpenSekai.App.UI
                 button.transform.SetParent(detailRoot, false);
                 return button;
             }
-            DetailButton(L.T("上个语音库"), 0, () => MoveBank(-1));
-            DetailButton(L.T("下个语音库"), 170, () => MoveBank(1));
-            DetailButton(L.T("试听下一条"), 340, Audition);
+            audition = DetailButton(L.T("试听下一条"), 0, Audition);
             playMode = DetailButton(L.T("自动推进"), 0, () =>
             {
                 plan.Mode = (CompanionPerformanceMode)(((int)plan.Mode + 1) % 3);
@@ -421,7 +280,6 @@ namespace OpenSekai.App.UI
             startStage = DetailButton(L.T("起始阶段"), 170, () =>
             {
                 plan.Start = (plan.Start + 1) % (selected.Stages + 1);
-                SelectBank(false);
                 _galleryPreview?.Configure(plan);
                 DescribeDetail();
             }, 222);
@@ -448,9 +306,7 @@ namespace OpenSekai.App.UI
             {
                 if (!details) { page += direction; DrawPage(); return; }
                 var item = series[(Array.IndexOf(series, selected) + direction + series.Length) % series.Length];
-                bool keepVoice = _book.Profile(item.Role) == _book.Profile(selected.Role);
                 Choose(item);
-                SelectBank(!keepVoice);
                 DescribeDetail();
             }
             void ToggleDetail()
@@ -458,7 +314,7 @@ namespace OpenSekai.App.UI
                 if (selected == null) return;
                 details = !details;
                 detailRoot.gameObject.SetActive(details);
-                foreach (var control in new[] { search.gameObject, kindButton.gameObject, fav.gameObject, sound.gameObject, last.gameObject, role.gameObject })
+                foreach (var control in new[] { search.gameObject, fav.gameObject, sound.gameObject, last.gameObject, role.gameObject })
                     control.SetActive(!details);
                 Title(detail, details ? L.T("返回图鉴") : L.T("角色详情"));
                 Title(previous, details ? L.T("上个形象") : L.T("上一页"));
@@ -469,8 +325,7 @@ namespace OpenSekai.App.UI
                     ClearArt();
                     art = null;
                     foreach (var card in cards) card.gameObject.SetActive(false);
-                    series = revisions.Where(e => e.Series == selected.Series || e.GalleryId == selected.GalleryId).ToArray();
-                    SelectBank();
+                    series = all.Where(e => e.Series == selected.Series).ToArray();
                     DescribeDetail();
                 }
                 else
@@ -531,10 +386,7 @@ namespace OpenSekai.App.UI
                     var bindings = _store.Bind(config);
                     var prefs = _book.SettingsFor(outfit.Role);
                     var settings = LiveSettingsStore.Shared.Load();
-                    // Bundled prefabs are available independently of external model support.
-                    bool light = outfit.Art.CompanionModel != null
-                        ? settings.CompanionDisplay == Sekai.LiveSettingData.CompanionDisplayType.Sprites
-                        : settings.LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
+                    bool light = settings.LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                     for (;;)
                     {
                         pending = new CompanionStage { FrameLimit = prefs.PreviewFps };
@@ -555,7 +407,6 @@ namespace OpenSekai.App.UI
                     _galleryPreview = pending;
                     pending = null;
                     if (outfit.Stages > 0) _galleryPreview.Configure(plan);
-                    _galleryPreview.BindBanks(_store);
                     Describe();
                 }
                 catch (OperationCanceledException) { }
@@ -581,11 +432,10 @@ namespace OpenSekai.App.UI
                 StopPreview();
                 selected = item;
                 previewFailed = false;
-                fallbackPin = null;
+                clip = 0;
                 if (item != null)
                 {
                     plan = _book.SettingsFor(item.Role).ForOutfit(item.Id, item.Stages);
-                    if (item == legacy) plan.Mode = CompanionPerformanceMode.Fixed;
                 }
                 UpdatePool();
                 Title(share, L.T("共享 / 解除档案"));
@@ -610,7 +460,7 @@ namespace OpenSekai.App.UI
                     if (i >= items.Length) continue;
                     var item = items[i];
                     Title(cards[i], (Star(item) ? "★ " : "") + (item.Source == active ? "● " : "") + item.Name +
-                        (KindOf(item.Art) == OutfitKind.Art ? L.T(" · 立绘") : " · Live2D"));
+                        " · Live2D");
                 }
                 Thumbnails(items, art.Token).Forget();
                 Choose(items.Contains(selected) ? selected : items.FirstOrDefault());
@@ -626,12 +476,11 @@ namespace OpenSekai.App.UI
                 }
                 if (!pinned) pinnedRole = null;
                 string query = search.text.Trim();
-                var matches = revisions.Where(e => (kind == OutfitKind.All || KindOf(e.Art) == kind) &&
+                var matches = all.Where(e =>
                     (!pinned || e.Series == pinnedSeries || _book.Profile(e.Role) == pinnedRole) && (!favorite || Star(e)) &&
                     (!voiced || e.Voiced) && (e.Name + " " + e.Role + " " + e.Suit + " " + e.Series).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (recent) matches = matches.Where(e => _book.Recent.Contains(e.Id)).OrderBy(e => _book.Recent.IndexOf(e.Id));
-                visible = recent ? matches.GroupBy(e => e.GalleryId).Select(items => items.First()).ToArray()
-                    : UniqueOutfits(matches, activeOutfit?.Pack);
+                visible = matches.ToArray();
                 Title(fav, favorite ? L.T("★ 收藏") : L.T("收藏"));
                 Title(sound, voiced ? L.T("✓ 有语音") : L.T("有语音"));
                 Title(last, recent ? L.T("✓ 最近") : L.T("最近"));
@@ -681,7 +530,7 @@ namespace OpenSekai.App.UI
                     _preferences = _book.SettingsFor(_identity);
                     PlayerProfileStore.Local.SaveCompanions(_book);
                     Describe();
-                    if (details) { SelectBank(); DescribeDetail(); }
+                    if (details) DescribeDetail();
                 }
                 catch (Exception e) { info.text = e.Message; }
             });
@@ -692,8 +541,7 @@ namespace OpenSekai.App.UI
                 int index = new[] { 0, 1, 15, 6, 14, 11, 10, 16, 0, 2, 3 }[pose];
                 var prefs = _book.SettingsFor(selected.Role);
                 var option = prefs.Options(index, selected.Art.Script)[0];
-                var previewVoices = details ? draft : prefs.Voices;
-                if (!_galleryPreview.PlayBank(previewVoices, index, (LiveCompanionPose)pose, out _))
+                if (!_galleryPreview.PlayBank( index, (LiveCompanionPose)pose, out _))
                     _galleryPreview.ReactEvent(prefs, index, (LiveCompanionPose)pose, option.Voice, option.Clip);
                 info.text = _galleryPreview.Continuous
                     ? selected.Name + L.T(" · 保持当前舞台阶段，仅试听语音")
@@ -707,19 +555,13 @@ namespace OpenSekai.App.UI
                     _wardrobe.Subtitle.text = previewFailed ? L.T("当前形象不可用，请检查伙伴设置") : L.T("加载中");
                     return;
                 }
-                if (KindOf(selected.Art) != OutfitKind.Art && !_galleryPreview.ShowingModel && fallbackPin != pin)
-                {
-                    fallbackPin = pin;
-                    _wardrobe.Subtitle.text = L.T("{0}。再次点击同一按钮确认使用立绘。", _galleryPreview.RenderMode);
-                    return;
-                }
+                if (!_galleryPreview.ShowingModel) return;
                 try
                 {
                     var config = state.ActiveConfiguration();
                     config.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = selected.Source;
                     _store.SaveConfiguration(config, state.Revision);
                     var prefs = _book.SettingsFor(selected.Role);
-                    if (details) prefs.Voices = draft;
                     if (selected.Stages > 0) prefs.Performances[selected.Id] = plan.Copy();
                     if (pin) prefs.Pinned = true;
                     _book.SetSettings(selected.Role, prefs);

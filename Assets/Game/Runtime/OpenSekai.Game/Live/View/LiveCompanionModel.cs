@@ -81,8 +81,6 @@ namespace Sekai.Live
     /// <summary>Common playback and placement for bundled or pack-provided companion models.</summary>
     public abstract class LiveCompanionModel : MonoBehaviour
     {
-        private const string RESOURCE_FOLDER = "live/companions/";
-
         public static Func<Transform, MaterialCompanionAsset, IReadOnlyDictionary<string, byte[]>, LiveCompanionModel>
             PackLoader { get; set; }
 
@@ -105,29 +103,13 @@ namespace Sekai.Live
         internal static LiveCompanionModel Create(Transform parent, LiveHudSkin skin)
         {
             LiveCompanionModel model;
-            if (skin.CompanionAsset != null)
+            if (skin.CompanionAsset == null || skin.CompanionFiles == null) return null;
+            try { model = PackLoader?.Invoke(parent, skin.CompanionAsset, skin.CompanionFiles); }
+            catch (Exception error)
             {
-                if (skin.CompanionFiles == null) return null;
-                try { model = PackLoader?.Invoke(parent, skin.CompanionAsset, skin.CompanionFiles); }
-                catch (Exception error)
-                {
-                    Debug.LogWarning("[Companion] Live2D 加载失败：" + error.Message);
-                    return null;
-                }
+                Debug.LogWarning("[Companion] Live2D 加载失败：" + error.Message);
+                return null;
             }
-            else
-            {
-                if (string.IsNullOrEmpty(skin.CompanionModel)) return null;
-                var prefab = Resources.Load<GameObject>(RESOURCE_FOLDER + skin.CompanionModel)?.GetComponent<LiveCompanionModel>();
-                if (prefab == null || !prefab.Supported)
-                {
-                    Debug.LogWarning("[Companion] " + skin.CompanionModel +
-                        (prefab == null ? " · 安装包缺少内置模型" : " · 内置模型或 Cubism 运行库不可用")); // l10n-ignore: diagnostic log only
-                    return null;
-                }
-                model = Instantiate(prefab, parent, false);
-            }
-
             if (model == null) return null;
             foreach (Transform node in model.GetComponentsInChildren<Transform>(true))
                 node.gameObject.layer = parent.gameObject.layer;

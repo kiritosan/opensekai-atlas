@@ -1,0 +1,190 @@
+"""Publish self-contained external Live2D packs from private authoring sources."""
+import argparse
+import hashlib
+import io
+import json
+import math
+import zipfile
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+from voice_index import build
+from companion_models import BUDGET, png_size, texture_copy
+
+# Exact author decisions, never inferred from shared audio, filename fragments or display names.
+ROUTES = {
+    "grace": ("vo004_grace", {
+        "grace-ver7": ["vo033_grace_nabra"],
+        **{"grace-yumebuki-" + suffix: ["vo029_grace_yumebuki"] for suffix in "abcd"}}),
+    "rasis": ("vo001_rasis", {
+        "rasis-bpls5": ["vo015_rasis_bpl"], "rasis-hexathlon-bpl": ["vo015_rasis_bpl"],
+        "rasis-ver7": ["vo032_rasis_nabra"]}),
+    "konoha": ("vo035_konoha_before", {
+        "konoha-kiskil-b": ["vo035_konoha_after"],
+        "konoha-kiskil": ["vo035_konoha_before", "vo035_konoha_after"],
+        "konoha-kiskil-game": ["vo035_konoha_before", "vo035_konoha_after"]}),
+    "kanade": (None, {}),  # one duo model, no confirmed individual speaker
+}
+EVENTS = {"entry01": [0], "entry02": [0], "cus03": [1], "cus05": [1],
+          "comp01": [12, 13, 14], "comp02": [11], "comp03": [11],
+          "comp04": [10], "comp05": [10], "comp07": [15, 16],
+          "result17": [12], "result18": [13, 14], "result19": [15], "result20": [16]}
+
+
+def route(role, suit, stages, banks):
+    if role in ROUTES:
+        default, overrides = ROUTES[role]
+        keys = overrides.get(suit, [default] if default else [])
+    elif len(banks) <= 1:
+        keys = list(banks)
+    else:
+        raise ValueError(f"Define explicit routes for {role}")
+    if len(keys) not in (0, 1, stages + 1) or not set(keys).issubset(banks):
+        raise ValueError(f"Missing stage or bank for {role}/{suit}: {keys}")
+    return keys
+
+
+def speech(path, index, files):
+    clips = []
+    with ZipFile(path) as z:
+        voices = json.loads(z.read("pack.json"))["groups"][0]["extensions"]["opensekai.voiceLibrary"]
+        for voice in voices:
+            digest, name = voice["clip"], voice["name"]
+            tag = index[digest + "/" + name]
+            if not tag.startswith("+"):
+                continue
+            scene, _, caption = tag[1:].partition("|")
+            item = {"clip": digest, "name": name, "caption": caption if scene.startswith("@") else tag[1:],
+                    "en": index[digest + "/@en/" + name][1:], "ja": index[digest + "/@ja/" + name][1:]}
+            if scene.startswith("@"):
+                item["cue"] = "crew." + scene[1:]
+            else:
+                item["events"] = EVENTS[name.split(" / ")[-1]]
+            file = f"voices/custom/{digest}.wav"
+            files[file] = z.read(file)
+            if hashlib.sha256(files[file]).hexdigest() != digest:
+                raise ValueError(file)
+            clips.append(item)
+    if not clips:
+        raise ValueError(path)
+    return clips
+
+
+def write_pack(manifest, files):
+    files["pack.json"] = json.dumps(manifest, ensure_ascii=False, separators=(",", ":")).encode()
+    if len(files) > 256 or sum(map(len, files.values())) > 64 * 1024**2:
+        raise ValueError((manifest["packId"], len(files), sum(map(len, files.values()))))
+    data = io.BytesIO()
+    with ZipFile(data, "w", ZIP_DEFLATED, compresslevel=2) as z:
+        for key, value in sorted(files.items()):
+            z.writestr(key, value)
+    return data.getvalue()
+
+
+def performance(model, suit):
+    model["resultsOnly"] = True
+    motions = model.get("motions", {})
+    seq = model.get("idleStages", [])
+    if suit == "usagi-saihate-game":
+        motions["idle"] = {"entry": motions["hello"]["entry"], "exit": motions["fullCombo"]["entry"]}
+        model["continuousIdle"] = True
+    elif suit in ("rasis-hexathlon-game", "rasis-hexathlon-bpl") and len(seq) == 3 and "entry" not in seq[2]:
+        entries = [motions["fullCombo"]["entry"], seq[0]["entry"], seq[1]["entry"]]
+        for item, entry in zip(seq, entries):
+            item["entry"] = entry
+    elif suit in ("left-right-hexathlon-game", "left-right-hexathlon-bpl") and len(seq) == 8 and "entry" not in seq[0]:
+        # Interleaved performers. Missing transitions use the player's blend.
+        entries = [motions["celebrate"]["entry"], None, None, seq[2]["entry"],
+                   None, None, seq[4]["entry"], seq[5]["entry"]]
+        for item, entry in zip(seq, entries):
+            item.pop("entry", None)
+            if entry:
+                item["entry"] = entry
+
+
+def fit_textures(z, model, files):
+    textures = {name: png_size(files[name]) for name in model["files"] if name.endswith(".png")}
+    decoded = sum(w * h * 4 for w, h in textures.values())
+    if decoded <= BUDGET:
+        return
+    scale = math.sqrt(BUDGET / decoded)
+    for name, (width, height) in textures.items():
+        size = max(1, int(width * scale)), max(1, int(height * scale))
+        files[name] = texture_copy(zipfile.Path(z, name), size)
+    if sum(math.prod(png_size(files[name])) * 4 for name in textures) > BUDGET:
+        raise ValueError("Model exceeds texture budget")
+
+
+def convert(z, banks, index, audit, external=False):
+    m = json.loads(z.read("pack.json"))
+    m["version"] = "5.0.0"
+    files = {n: z.read(n) for n in z.namelist() if n != "pack.json" and
+             (external or not n.endswith(".wav")) and not n.endswith("/")}
+    groups, sets = [], {}
+    for g in m["groups"]:
+        if g["category"] != "hud":
+            if external:
+                groups.append(g)
+            continue
+        ext = g["extensions"]
+        model = ext["opensekai.companionModel"]
+        if not model.get("file"):
+            raise ValueError(g["id"])
+        if g["id"].endswith(".fixed"):
+            continue
+        fit_textures(z, model, files)
+        script = ext.setdefault("opensekai.companionScript", {})
+        if external:
+            script.update(characterId=g["id"].removeprefix("companion-"), costumeId="default")
+        else:
+            model.pop("voiceGroup", None)
+            script.pop("events", None)
+            performance(model, script["costumeId"])
+        role, suit = script["characterId"], script["costumeId"]
+        key = m["packId"] + "/" + role + "/" + suit
+        if key in audit:
+            raise ValueError(key)
+        stages = len(model.get("idleStages", []))
+        keys = route(role, suit, stages, banks) if not external else []
+        if keys:
+            model["speech"] = keys
+            for bank in keys:
+                if bank not in sets:
+                    sets[bank] = {"characterId": role, "clips": speech(banks[bank], index, files)}
+        if stages:
+            g["displayName"] = g["displayName"].removesuffix(" · 多阶段")
+        audit[key] = keys or ([model["voiceGroup"]] if "voiceGroup" in model else [])
+        groups.append(g)
+    m["groups"] = groups
+    if sets:
+        m.setdefault("extensions", {})["opensekai.speech"] = sets
+    return write_pack(m, files)
+
+
+def publish(source, lab, guest, output):
+    output.mkdir(exist_ok=True, parents=True)
+    overlay = io.BytesIO()
+    build(source.parent / "voice-transcripts.csv", source, overlay, multilingual=True)
+    with ZipFile(overlay) as archive:
+        index = json.loads(archive.read("voice-index.json"))
+    audit = {}
+    for path in sorted(source.glob("*/Characters/*.zip")):
+        banks = {p.stem: p for p in (path.parent.parent / "Voices").glob("*.zip")}
+        with ZipFile(path) as z:
+            data = convert(z, banks, index, audit)
+        (output / path.name).write_bytes(data)
+    with ZipFile(guest) as z:
+        (output / "deepseek.zip").write_bytes(convert(z, {}, {}, audit, True))
+    with ZipFile(lab) as src, ZipFile(output / "platina-lab.zip", "w") as dest:
+        for i, name in enumerate(sorted(src.namelist())):
+            with ZipFile(io.BytesIO(src.read(name))) as z:
+                data = convert(z, {}, {}, audit, True)
+            dest.writestr(f"atlas-v1/{i:02}-{hashlib.sha256(data).hexdigest()}.zip", data)
+    (output / "routes.json").write_text(json.dumps(audit, indent=2), encoding="utf8")
+    print(len(audit), "outfits", sum(bool(v) for v in audit.values()), "voiced")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("source", "lab", "guest", "output"):
+        parser.add_argument(name, type=Path)
+    publish(**vars(parser.parse_args()))

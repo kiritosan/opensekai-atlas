@@ -65,215 +65,18 @@ namespace OpenSekai.Tests.PlayMode
             Assert.That(state.Pose, Is.EqualTo(LiveCompanionPose.Idle));
         }
 
-        [UnityTest]
-        public IEnumerator IndependentCompanionUsesSelectedDisplayAndKeepsItsIdlePose() => UniTask.ToCoroutine(async () =>
+        [Test]
+        public void MissingModelCannotFallBackToAnIdleSprite()
         {
-            string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(root);
-            var store = new MaterialPackStore(root);
-            var boot = new FreeLiveBootData(1, "master", 0);
-            var view = Object.Instantiate(Resources.Load<GameObject>("live/view/FrontUIView")).GetComponent<LiveFrontView>();
+            var root = new GameObject("Missing model");
             try
             {
-                var mainHud = await store.ImportAsync(Generate(root));
-                var companionPack = await store.ImportAsync(Generate(root, companion: true));
-                var selection = new MaterialGroupSelection
-                {
-                    Groups = { mainHud.GroupReference(mainHud.Groups.Single().Id) },
-                    Overrides = { [MaterialHudSlots.COMPANION_IDLE] = companionPack.GroupReference(companionPack.Groups.Single().Id) }
-                };
-                store.SaveHudSelection(selection, store.List().Revision);
-                var prep = new MaterialAudioPreparation(new MaterialPackStore(root));
-                boot.HudSkin = prep.Hud;
-                boot.MaterialAudio = prep.Audio;
-                var diagnostics = new List<string>();
-                var spriteSettings = new LiveSettingData { CompanionDisplay = LiveSettingData.CompanionDisplayType.Sprites };
-                await prep.PrepareAsync(diagnostics, CancellationToken.None, spriteSettings);
-                Assert.That(diagnostics, Is.Empty);
-                Assert.That(boot.HudSkin.CompanionModel, Is.EqualTo("missing-local-model"));
-
-                const BindingFlags INSTANCE_FIELD = BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public;
-                var field = typeof(LiveFrontView).GetField("_companion", INSTANCE_FIELD);
-                var liveRoot = view.transform.Find("LiveUI");
-                var companion = LiveCompanionView.Create(liveRoot, boot.HudSkin, settings: spriteSettings);
-                field.SetValue(view, companion);
-                var renderer = view.transform.Find("LiveUI/Live companion").GetComponent<SpriteRenderer>();
-                var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", INSTANCE_FIELD).GetValue(view);
-                var area = camera.pixelRect;
-                companion.Place(camera, area);
-                Assert.That(renderer.enabled, Is.True);
-                Assert.That(camera.WorldToViewportPoint(renderer.bounds.center).x, Is.GreaterThan(.75f));
-                Assert.That(camera.WorldToScreenPoint(renderer.bounds.min).x, Is.GreaterThan(area.xMin));
-                Assert.That(camera.WorldToScreenPoint(renderer.bounds.max).x, Is.LessThan(area.xMax));
-
-                view.SetupScore(new LiveScore { combo = 49, life = 1000 });
-                view.UpdateCombo(new LiveScore { combo = 50 });
-                companion.Draw(0f);
-                Assert.That(renderer.sprite.name, Is.EqualTo(MaterialHudSlots.COMPANION_CELEBRATE));
-                view.UpdateCombo(new LiveScore { combo = 0 });
-                companion.Draw(0f);
-                Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Break));
-                Assert.That(renderer.sprite.name, Is.EqualTo(MaterialHudSlots.COMPANION_IDLE));
-
-                view.ClearPracticeFrame();
-                companion.Draw(0f);
-                Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Idle));
-                companion.State.Result(LiveResultAnimationType.FullCombo);
-                companion.Draw(0f);
-                Assert.That(renderer.sprite.name, Is.EqualTo(MaterialHudSlots.COMPANION_CLEAR));
-                Assert.That(renderer.sortingOrder, Is.EqualTo(short.MinValue));
-                var settings = new LiveSettingData
-                {
-                    CompanionPositionX = 0f,
-                    CompanionPositionY = 1f,
-                    CompanionDisplay = LiveSettingData.CompanionDisplayType.Sprites,
-                    CompanionLayer = LiveSettingData.CompanionLayerType.InFrontOfLane
-                };
-                using (var foreground = LiveCompanionView.Create(view.transform.Find("LiveUI"), boot.HudSkin, settings: settings))
-                {
-                    foreground.Place(camera, area);
-                    var sprite = view.transform.Find("LiveUI").GetComponentsInChildren<SpriteRenderer>()
-                        .Single(part => part.sortingOrder == short.MaxValue);
-                    Assert.That(sprite.enabled, Is.True);
-                    Assert.That(camera.WorldToViewportPoint(sprite.bounds.center).x, Is.LessThan(.5f));
-                    Assert.That(camera.WorldToViewportPoint(sprite.bounds.center).y, Is.GreaterThan(.5f));
-                }
-                using (var modelOnly = LiveCompanionView.Create(liveRoot, boot.HudSkin,
-                    settings: new LiveSettingData { CompanionDisplay = LiveSettingData.CompanionDisplayType.Model }))
-                {
-                    modelOnly.Place(camera, area);
-                    modelOnly.Draw(.1f);
-                    Assert.That(liveRoot.GetComponentsInChildren<SpriteRenderer>()
-                        .Where(part => part.gameObject.name == "Live companion" && part != renderer)
-                        .Any(part => part.enabled && part.sprite != null), Is.True);
-                }
-                view.SetupHud(null, null);
-                Assert.That(field.GetValue(view), Is.Null);
+                var skin = new LiveHudSkin();
+                skin.BindCompanionModel(new MaterialSpriteSlot(), null);
+                Assert.IsNull(LiveCompanionView.Create(root.transform, skin));
             }
-            finally
-            {
-                Object.Destroy(view.gameObject);
-                boot.ReleaseMaterialAudio();
-                Directory.Delete(root, true);
-            }
-        });
-
-        [UnityTest]
-        public IEnumerator LocalCakeModelRendersAndReactsThroughTheLiveHud() => UniTask.ToCoroutine(async () =>
-        {
-            string zip = Environment.GetEnvironmentVariable("ATLAS_CAKE_LIVE2D_ZIP");
-            if (string.IsNullOrEmpty(zip) || !File.Exists(zip)) Assert.Ignore("The Cake model and pack are local fixtures.");
-
-            string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(root);
-            var store = new MaterialPackStore(root);
-            var boot = new FreeLiveBootData(1, "master", 0);
-            var view = Object.Instantiate(Resources.Load<GameObject>("live/view/FrontUIView")).GetComponent<LiveFrontView>();
-            var target = new RenderTexture(720, 480, 24, RenderTextureFormat.ARGB32);
-            try
-            {
-                var pack = await store.ImportAsync(zip);
-                store.ApplyPreset(pack.PackId, pack.Digest, store.List().Revision);
-                var prep = new MaterialAudioPreparation(new MaterialPackStore(root));
-                boot.HudSkin = prep.Hud;
-                boot.MaterialAudio = prep.Audio;
-                var diagnostics = new List<string>();
-                await prep.PrepareAsync(diagnostics, CancellationToken.None);
-                Assert.That(diagnostics, Is.Empty);
-                Assert.That(boot.HudSkin.CompanionModel, Is.EqualTo("cake-sweet"));
-
-                const BindingFlags FIELDS = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-                view.enabled = false;
-                view.SetupHud(boot.HudSkin, null, boot.MaterialAudio);
-                var companion = (LiveCompanionView)typeof(LiveFrontView).GetField("_companion", FIELDS).GetValue(view);
-                var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", FIELDS).GetValue(view);
-                camera.targetTexture = target;
-                camera.aspect = (float)target.width / target.height;
-                companion.Place(camera, new Rect(0, 0, target.width, target.height));
-                var model = view.GetComponentInChildren<LiveCompanionModel>();
-                Assert.That(model, Is.Not.Null);
-                Assert.That(model.transform.parent.GetComponent<SpriteRenderer>().enabled, Is.False);
-                Assert.That(model.gameObject.layer, Is.EqualTo(view.transform.Find("LiveUI").gameObject.layer));
-                Vector3 placement = camera.WorldToViewportPoint(model.transform.position);
-                Assert.That(placement.x, Is.InRange(.80f, .92f), "Cake sits inside the right HUD area on a 3:2 display");
-                Assert.That(placement.y, Is.InRange(.48f, .75f));
-                bool hasVoices = boot.MaterialAudio.Contains(MaterialPackAudio.Cue(MaterialPackAudio.COMPANION_COMBO));
-                var voiceField = typeof(LiveCompanionView).GetField("_voicePlayback", FIELDS);
-                CriAtomExPlayback Voice() => (CriAtomExPlayback)voiceField.GetValue(companion);
-
-                string idleCapture = Environment.GetEnvironmentVariable("ATLAS_CAKE_LIVE2D_IDLE_CAPTURE");
-                if (!string.IsNullOrEmpty(idleCapture))
-                {
-                    await UniTask.DelayFrame(2);
-                    CaptureCompanion(camera, target, idleCapture);
-                }
-
-                view.SetupScore(new LiveScore { combo = 49, life = 1000 });
-                view.UpdateCombo(new LiveScore { combo = 50 });
-                var comboVoice = Voice();
-                if (hasVoices) Assert.That(comboVoice.id, Is.Not.Zero, "The Cake pack supplies a real combo voice");
-                companion.Draw(0f);
-                companion.Draw(.8f);
-                companion.SetAlpha(0f);
-                companion.Draw(0f);
-                await UniTask.DelayFrame(2);
-                var transparent = CaptureCompanion(camera, target);
-                companion.SetAlpha(1f);
-                companion.Draw(0f);
-                await UniTask.DelayFrame(2);
-                Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Celebrate));
-                var celebrate = CaptureCompanion(camera, target,
-                    Environment.GetEnvironmentVariable("ATLAS_CAKE_LIVE2D_CAPTURE"));
-                Assert.That(ChangedPixels(transparent, celebrate), Is.GreaterThan(100));
-                int[] visibleRows = Enumerable.Range(0, target.height).Where(row =>
-                    Enumerable.Range((int)(target.width * .72f), target.width - (int)(target.width * .72f))
-                        .Any(x => PixelChanged(transparent[row * target.width + x], celebrate[row * target.width + x])))
-                    .ToArray();
-                Assert.That(visibleRows, Is.Not.Empty);
-                Assert.That(visibleRows.Last() - visibleRows.First() + 1, Is.GreaterThan(target.height * .25f),
-                    "Cake should occupy more than a quarter of the screen height on a 3:2 display");
-
-                // This fixed camera and motion frame put the eyelids and mouth inside this patch of the face.
-                // The skin layer alone is light and almost uniform when drawn over the features.
-                int facialPixels = 0;
-                for (int y = 176; y < 188; y++)
-                for (int x = 643; x < 659; x++)
-                {
-                    Color32 pixel = celebrate[(target.height - 1 - y) * target.width + x];
-                    if (pixel.r is > 30 and < 144 && pixel.g is > 20 and < 135 && pixel.r - pixel.g > 7 && pixel.b > 40)
-                        facialPixels++;
-                }
-                Assert.That(facialPixels, Is.GreaterThan(8), "The HUD must draw Cake's expression above the face base");
-
-                view.UpdateCombo(new LiveScore { combo = 0 });
-                if (hasVoices) Assert.That(Voice().id, Is.EqualTo(comboVoice.id), "A voice already playing is not interrupted");
-                companion.Draw(0f);
-                companion.Draw(.5f);
-                await UniTask.DelayFrame(2);
-                Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Break));
-                Assert.That(ChangedPixels(celebrate, CaptureCompanion(camera, target)), Is.GreaterThan(50));
-
-                view.ClearPracticeFrame();
-                companion.Draw(0f);
-                Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Idle));
-                Assert.That(Voice().id, Is.Zero);
-                if (hasVoices)
-                {
-                    Assert.That(comboVoice.GetStatus(), Is.EqualTo(CriAtomExPlayback.Status.Stop));
-                    view.SetupScore(new LiveScore { combo = 20, life = 1000 });
-                    view.UpdateCombo(new LiveScore { combo = 0 });
-                    Assert.That(Voice().id, Is.Not.Zero, "A new take can play the original break voice");
-                }
-                camera.targetTexture = null;
-            }
-            finally
-            {
-                Object.Destroy(target);
-                Object.Destroy(view.gameObject);
-                boot.ReleaseMaterialAudio();
-                Directory.Delete(root, true);
-            }
-        });
+            finally { Object.DestroyImmediate(root); }
+        }
 
         [UnityTest]
         public IEnumerator ExternalCubismPacksSwapModelsAndVoiceGroups() => UniTask.ToCoroutine(async () =>
@@ -281,7 +84,7 @@ namespace OpenSekai.Tests.PlayMode
             string directory = Environment.GetEnvironmentVariable("ATLAS_EXTERNAL_COMPANION_DIR");
             if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
                 Assert.Ignore("External Cubism models are local fixtures.");
-            var archives = Directory.GetFiles(directory, "*-Atlas-External-Live2D-v2.0.zip");
+            var archives = Directory.GetFiles(directory, "*.zip");
             Assert.That(archives.Length, Is.GreaterThanOrEqualTo(2));
             string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
@@ -296,10 +99,10 @@ namespace OpenSekai.Tests.PlayMode
                 view.enabled = false;
                 camera.targetTexture = target;
                 var imported = new List<InstalledMaterialPack>();
-                foreach (string path in archives) imported.Add(await store.ImportAsync(path));
+                foreach (string path in archives) imported.AddRange(await store.ImportSelectionAsync(path, CancellationToken.None));
                 foreach (var pack in imported)
+                foreach (var group in pack.Groups.Where(g => g.Provides(MaterialHudSlots.COMPANION_IDLE)))
                 {
-                    var group = pack.Groups.Single(g => g.Provides(MaterialHudSlots.COMPANION_IDLE));
                     var selection = new MaterialPackConfiguration();
                     selection.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = pack.GroupReference(group.Id);
                     var bindings = store.Bind(selection);
@@ -309,7 +112,7 @@ namespace OpenSekai.Tests.PlayMode
                         var diagnostics = new List<string>();
                         await prep.PrepareAsync(diagnostics, CancellationToken.None);
                         Assert.That(diagnostics, Is.Empty, group.Id);
-                        Assert.That(prep.Hud.CompanionModel, Is.Null);
+                        Assert.That(prep.Hud.CompanionAsset, Is.Not.Null);
                         Assert.That(prep.Hud.CompanionFiles, Is.Not.Empty);
                         view.SetupHud(prep.Hud, null, prep.Audio);
                         var companion = (LiveCompanionView)companionField.GetValue(view);
@@ -325,7 +128,7 @@ namespace OpenSekai.Tests.PlayMode
                         companion.Draw(0f);
                         companion.Draw(Mathf.Min(.65f, model.ReactionDuration(LiveCompanionPose.Celebrate) * .5f));
                         await UniTask.DelayFrame(2);
-                        bool crew = MaterialAudioPreparation.IsCrew(pack.GroupReference(group.Id));
+                        bool crew = prep.Hud.CompanionAsset.ResultsOnly;
                         Assert.That(companion.State.Pose, Is.EqualTo(crew ? LiveCompanionPose.Idle : LiveCompanionPose.Celebrate));
                         Assert.That(ChangedPixels(idle, CaptureCompanion(camera, target)), Is.GreaterThan(8), group.Id);
                         string voice = group.Sprites[MaterialHudSlots.COMPANION_IDLE].CompanionVoiceGroup;
@@ -336,88 +139,6 @@ namespace OpenSekai.Tests.PlayMode
                             Assert.That(prep.Audio.Contains(MaterialPackAudio.Cue(MaterialPackAudio.COMPANION_COMBO)), Is.EqualTo(!crew));
                         }
                         Debug.Log("ATLAS_EXTERNAL_COMPANION_VERIFIED " + group.Id);
-                    }
-                    finally
-                    {
-                        view.SetupHud(null, null);
-                        prep.Hud?.Dispose();
-                        prep.Audio.Dispose();
-                    }
-                    await UniTask.NextFrame();
-                }
-            }
-            finally
-            {
-                camera.targetTexture = null;
-                Object.Destroy(target);
-                Object.Destroy(view.gameObject);
-                Directory.Delete(root, true);
-            }
-        });
-
-        [UnityTest]
-        public IEnumerator LocalCollectionBindsEachCharactersModelMotionAndVoice() => UniTask.ToCoroutine(async () =>
-        {
-            string zip = Environment.GetEnvironmentVariable("ATLAS_COMPANION_COLLECTION_ZIP");
-            if (string.IsNullOrEmpty(zip) || !File.Exists(zip)) Assert.Ignore("The LAB collection is a local fixture.");
-            string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(root);
-            var store = new MaterialPackStore(root);
-            var view = Object.Instantiate(Resources.Load<GameObject>("live/view/FrontUIView")).GetComponent<LiveFrontView>();
-            var target = new RenderTexture(360, 240, 24, RenderTextureFormat.ARGB32);
-            const BindingFlags FIELDS = BindingFlags.Instance | BindingFlags.NonPublic;
-            var camera = (Camera)typeof(LiveFrontView).GetField("frontViewCamera", FIELDS).GetValue(view);
-            var companionField = typeof(LiveFrontView).GetField("_companion", FIELDS);
-            var voiceField = typeof(LiveCompanionView).GetField("_voicePlayback", FIELDS);
-            try
-            {
-                var pack = await store.ImportAsync(zip);
-                var groups = pack.Groups.Where(g => g.Provides(MaterialHudSlots.COMPANION_IDLE)).ToArray();
-                Assert.That(groups, Has.Length.EqualTo(16));
-                view.enabled = false;
-                camera.targetTexture = target;
-                camera.aspect = (float)target.width / target.height;
-                foreach (var group in groups)
-                {
-                    string id = group.Id.Substring("companion-".Length);
-                    var selection = new MaterialPackConfiguration();
-                    selection.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = pack.GroupReference(group.Id);
-                    var bindings = store.Bind(selection);
-                    var voices = bindings.Audio.Where(b => b.Source != null).ToArray();
-                    Assert.That(voices, Has.Length.EqualTo(3), id);
-                    Assert.That(voices.Select(b => b.Source), Has.All.EqualTo(pack.GroupReference("voice-" + id)), id);
-                    var prep = new MaterialAudioPreparation(bindings, null);
-                    try
-                    {
-                        var diagnostics = new List<string>();
-                        await prep.PrepareAsync(diagnostics, CancellationToken.None);
-                        Assert.That(diagnostics, Is.Empty, id);
-                        Assert.That(prep.Hud.CompanionModel, Is.EqualTo(id));
-                        view.SetupHud(prep.Hud, null, prep.Audio);
-                        var companion = (LiveCompanionView)companionField.GetValue(view);
-                        companion.Place(camera, new Rect(0f, 0f, target.width, target.height));
-                        var model = view.GetComponentInChildren<LiveCompanionModel>();
-                        Assert.That(model, Is.Not.Null, id);
-                        Assert.That(model.ReactionDuration(LiveCompanionPose.Celebrate), Is.GreaterThan(0f), id);
-                        Assert.That(model.ReactionDuration(LiveCompanionPose.Break), Is.GreaterThan(0f), id);
-                        companion.Draw(.15f);
-                        await UniTask.DelayFrame(2);
-                        var idle = CaptureCompanion(camera, target);
-
-                        view.SetupScore(new LiveScore { combo = 49, life = 1000 });
-                        view.UpdateCombo(new LiveScore { combo = 50, life = 1000 });
-                        Assert.That(((CriAtomExPlayback)voiceField.GetValue(companion)).id, Is.Not.Zero, id);
-                        companion.Draw(0f);
-                        companion.Draw(Mathf.Min(.55f, model.ReactionDuration(LiveCompanionPose.Celebrate) * .5f));
-                        await UniTask.DelayFrame(2);
-                        Assert.That(companion.State.Pose, Is.EqualTo(LiveCompanionPose.Celebrate), id);
-                        Assert.That(ChangedPixels(idle, CaptureCompanion(camera, target)), Is.GreaterThan(8), id);
-
-                        view.ClearPracticeFrame();
-                        view.SetupScore(new LiveScore { combo = 20, life = 1000 });
-                        view.UpdateCombo(new LiveScore { life = 1000 });
-                        Assert.That(((CriAtomExPlayback)voiceField.GetValue(companion)).id, Is.Not.Zero, id + " break voice");
-                        Debug.Log("ATLAS_COLLECTION_VERIFIED " + id);
                     }
                     finally
                     {
@@ -553,7 +274,7 @@ namespace OpenSekai.Tests.PlayMode
             }
         });
 
-        private static string Generate(string root, bool companion = false)
+        private static string Generate(string root)
         {
             var texture = new Texture2D(4, 4);
             var png = texture.EncodeToPNG();
@@ -569,22 +290,8 @@ namespace OpenSekai.Tests.PlayMode
                 ["hud.countdown.3.ring"] = new { file = "hud.png", scale = new[] { 2, 3 } }
             };
             var group = new Dictionary<string, object> { ["id"] = "overlay", ["category"] = "hud", ["slots"] = slots };
-            if (companion)
-            {
-                var pose = new { file = "hud.png", size = new[] { 180, 240 } };
-                group["extensions"] = new Dictionary<string, object>
-                {
-                    ["opensekai.companion"] = new Dictionary<string, object>
-                    {
-                        [MaterialHudSlots.COMPANION_IDLE] = pose,
-                        [MaterialHudSlots.COMPANION_CELEBRATE] = pose,
-                        [MaterialHudSlots.COMPANION_CLEAR] = pose
-                    },
-                    ["opensekai.companionModel"] = new { id = "missing-local-model" }
-                };
-            }
             var manifest = new { schemaVersion = 1, packId = "test.hud", version = "1", groups = new[] { group } };
-            string path = Path.Combine(root, companion ? "companion.zip" : "hud.zip");
+            string path = Path.Combine(root, "hud.zip");
             using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
             using (var writer = new StreamWriter(zip.CreateEntry("pack.json").Open())) writer.Write(JsonConvert.SerializeObject(manifest));
             using var stream = zip.CreateEntry("hud.png").Open();

@@ -19,56 +19,15 @@ namespace OpenSekai.Tests.EditMode
     public sealed class HomeCompanionTests
     {
         [Test]
-        public void NumberedStageRepairKeepsTheOriginalManifestAndDoesNotMixPerformers()
+        public void CharacterIdentityUsesExplicitPackAndRoleOnly()
         {
-            var model = new MaterialCompanionAsset();
-            model.Motions["fullCombo"] = new MaterialCompanionMotion { Entry = "09" };
-            model.IdleStages = new MaterialCompanionMotion[]
+            var group = new MaterialPackGroup { Id = "skin" };
+            group.Sprites[MaterialHudSlots.COMPANION_IDLE] = new MaterialSpriteSlot
             {
-                new() { Entry = "11", Loop = "10" }, new() { Entry = "13", Loop = "12" }, new() { Loop = "14" }
+                Script = new CompanionScript { CharacterId = "singer", CostumeId = "blue" }
             };
-            var fixedStages = MaterialAudioPreparation.RepairStagePairs("rasis-hexathlon-game", model).IdleStages;
-            CollectionAssert.AreEqual(new[] { "09", "11", "13" }, fixedStages.Select(x => x.Entry));
-            Assert.AreEqual("11", model.IdleStages[0].Entry);
-            Assert.IsNull(MaterialAudioPreparation.RepairStagePairs("other", model));
-            model.Motions["fullCombo"].Loop = "R04";
-            model.Motions["celebrate"] = new MaterialCompanionMotion { Entry = "R03" };
-            model.IdleStages = new MaterialCompanionMotion[]
-            {
-                new() { Loop = "R04" }, new() { Entry = "R07", Loop = "R06" }, new() { Entry = "L07", Loop = "L06" },
-                new() { Entry = "L09", Loop = "L08" }, new() { Entry = "R13", Loop = "R12" },
-                new() { Entry = "L13", Loop = "L12" }, new() { Loop = "R14" }, new() { Loop = "L14" }
-            };
-            var duo = MaterialAudioPreparation.RepairStagePairs("left-right-hexathlon-game", model).IdleStages;
-            CollectionAssert.AreEqual(new[] { "R03", null, null, "L07", null, null, "R13", "L13" }, duo.Select(x => x.Entry));
-        }
-
-        [Test]
-        public void GalleryAliasesOnlyKnownLabImportsAndPreservesSeparateCostumes()
-        {
-            string Key(string pack, string group) => HomeCompanionPanel.GalleryKey(pack, group);
-            var cake = Key("local.atlas.external.cake", "cake");
-            Assert.AreEqual(cake, Key("local.atlas.lab-companions.part2", "companion-cake"));
-            Assert.AreEqual(cake, Key("local.atlas.companions", "companion-cake"));
-            Assert.AreNotEqual(cake, Key("custom", "companion-cake"));
-            Assert.AreNotEqual(Key("local.atlas.companions", "companion-airing"),
-                Key("local.atlas.companions", "companion-airing-hoppang"));
-        }
-
-        [Test]
-        public void GalleryPrefersModelsThenKeepsTheSelectedModelRevision()
-        {
-            var sprite = new MaterialSpriteSlot();
-            var builtin = new MaterialSpriteSlot { CompanionModel = "hero" };
-            var external = new MaterialSpriteSlot { CompanionAsset = new MaterialCompanionAsset() };
-            Assert.AreEqual(HomeCompanionPanel.OutfitKind.Art, HomeCompanionPanel.KindOf(sprite));
-            Assert.AreEqual(HomeCompanionPanel.OutfitKind.BuiltIn, HomeCompanionPanel.KindOf(builtin));
-            Assert.AreEqual(HomeCompanionPanel.OutfitKind.External, HomeCompanionPanel.KindOf(external));
-            Assert.AreEqual("K", HomeCompanionPanel.OutfitTitle("K · 多阶段", 2));
-            Assert.AreEqual("K · 多阶段", HomeCompanionPanel.OutfitTitle("K · 多阶段", 0));
-            Assert.AreEqual("K · 多阶段 B", HomeCompanionPanel.OutfitTitle("K · 多阶段 B", 2));
-            Assert.Greater(HomeCompanionPanel.RevisionRank(builtin, false), HomeCompanionPanel.RevisionRank(sprite, true));
-            Assert.Greater(HomeCompanionPanel.RevisionRank(external, true), HomeCompanionPanel.RevisionRank(builtin, false));
+            Assert.AreEqual("demo/singer", HomeCompanionPanel.SeriesOf("demo", group));
+            Assert.AreEqual("demo-part2/singer", HomeCompanionPanel.SeriesOf("demo-part2", group));
         }
 
         [Test]
@@ -100,28 +59,21 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void VoiceStatusUsesTheSameLabelForLegacyAndStableKeys()
+        public void VoiceStageRoutingSharesOneBankOrUsesExactStage()
         {
-            foreach (var pair in new[] { ("-silent", "-静音"), ("-needs_review", "-待复核"), ("-preview_only", "-仅试听") })
+            var before = new CompanionSpeech { Id = "a" };
+            var after = new CompanionSpeech { Id = "b" };
+            var asset = new MaterialCompanionAsset
             {
-                Assert.AreEqual(CompanionVoices.StatusLabel(pair.Item1), CompanionVoices.StatusLabel(pair.Item2));
-                Assert.IsFalse(CompanionVoices.Eligible(11, "comp / comp03", pair.Item1));
-            }
-            Assert.AreEqual("custom", CompanionVoices.StatusLabel("-custom"));
-        }
-
-        [Test]
-        public void VoiceIndexFiltersUncertainClipsWithoutChangingResultSemantics()
-        {
-            Assert.IsFalse(CompanionVoices.Eligible(11, "comp / comp03", "-待复核"));
-            Assert.IsFalse(CompanionVoices.Eligible(14, "comp / comp03", "+全连"));
-            Assert.IsTrue(CompanionVoices.Eligible(11, "comp / comp03", "+全连"));
-            Assert.IsTrue(CompanionVoices.Eligible(16, "result / result20", "+继续练习"));
-            Assert.IsFalse(CompanionVoices.Eligible(0, "result / result20", "+继续练习"));
-            Assert.Throws<InvalidDataException>(() => CustomizationArchive.DecodeVoiceIndex("{}"));
-            var key = new string('a', 64) + "/comp / comp03";
-            var data = JsonConvert.SerializeObject(new System.Collections.Generic.Dictionary<string, string> { [key] = "+全连" });
-            Assert.AreEqual("+全连", CustomizationArchive.DecodeVoiceIndex(data)[key]);
+                IdleStages = new[] { new MaterialCompanionMotion() },
+                Speech = new[] { before }
+            };
+            Assert.AreSame(before, asset.SpeechAt(1));
+            asset.Speech = new[] { before, after };
+            Assert.AreSame(before, asset.SpeechAt(0));
+            Assert.AreSame(after, asset.SpeechAt(1));
+            Assert.IsNull(asset.SpeechAt(2));
+            Assert.IsNull(asset.SpeechAt(-1));
         }
 
         [Test]
@@ -129,14 +81,6 @@ namespace OpenSekai.Tests.EditMode
         {
             Assert.Greater(CompanionTimeline.BlendSeconds(1, 2), CompanionTimeline.BlendSeconds(0, 2));
             Assert.AreEqual(.05f, CompanionTimeline.BlendSeconds(1, .1f), .001f);
-            var original = new MaterialCompanionAsset();
-            original.Motions["hello"] = new MaterialCompanionMotion { Entry = "in" };
-            original.Motions["fullCombo"] = new MaterialCompanionMotion { Entry = "out" };
-            var repaired = MaterialAudioPreparation.RepairStagePairs("usagi-saihate-game", original);
-            Assert.AreEqual("in", repaired.Motions["idle"].Entry);
-            Assert.AreEqual("out", repaired.Motions["idle"].Exit);
-            Assert.IsNull(repaired.Motions["idle"].Loop);
-            Assert.IsFalse(original.Motions.ContainsKey("idle"));
         }
 
         [Test]
@@ -191,10 +135,6 @@ namespace OpenSekai.Tests.EditMode
         [Test]
         public void LiveCrewCuesRequireSceneEvidenceAndDoNotRepeatAnnouncements()
         {
-            Assert.IsNull(CompanionVoices.Scene("comp / comp03", "+@combo|UC"));
-            Assert.IsNull(CompanionVoices.Scene("result / result18", "+不错"));
-            Assert.IsNull(CompanionVoices.Scene("result / result18", "-待复核"));
-            Assert.AreEqual(CrewSpeech.COMBO, CompanionVoices.Scene("result / result18", "+@combo|不错"));
             var speech = new CrewSpeech();
             Assert.IsNull(speech.Start(-1));
             Assert.AreEqual(CrewSpeech.START, speech.Start(.01f));
@@ -212,42 +152,19 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void CrewAnnouncementsAreReservedForMatchingResults()
+        public void ResultAndGameplayVoicesHaveDisjointEligibility()
         {
-            const string SOURCE = "local.sdvx.example/digest/group";
-            Assert.IsFalse(MaterialAudioPreparation.IncludeVoice(SOURCE, MaterialPackAudio.COMPANION_COMBO, false));
-            Assert.IsFalse(MaterialAudioPreparation.IncludeVoice(SOURCE, MaterialPackAudio.COMPANION_COMBO_ALT, true));
-            Assert.IsTrue(MaterialAudioPreparation.IncludeVoice("other", MaterialPackAudio.COMPANION_COMBO, false));
-            var prefs = new CompanionVoices { Bank = "local.voice.vo000-demo/digest/voice" };
-            CompanionVoice Clip(string name, char id) => new() { Name = name, Clip = new string(id, 64), Events = new[] { 14 } };
-            var clips = new[] { Clip("comp / comp01", 'a'), Clip("comp / comp03", 'b'),
-                Clip("comp / comp05", 'c'), Clip("comp / comp07", 'd'), Clip("result / result02", 'e') };
+            var result = new CompanionVoice { Clip = new string('a', 64), Name = "UC", Events = new[] { 11 } };
+            var praise = new CompanionVoice { Clip = new string('b', 64), Name = "Praise", Cue = CrewSpeech.COMBO };
+            var clips = new[] { result, praise };
             var random = new System.Random(2);
-            foreach (int index in new[] { 12, 13, 14 }) Assert.AreSame(clips[0], prefs.Pick(clips, index, random));
-            Assert.AreSame(clips[1], prefs.Pick(clips, 11, random));
-            Assert.AreSame(clips[2], prefs.Pick(clips, 10, random));
-            Assert.AreSame(clips[3], prefs.Pick(clips, 16, random));
-            Assert.IsNull(prefs.Pick(clips, 1, random));
-            prefs.Overrides[14] = clips[4].Clip;
-            Assert.AreSame(clips[4], prefs.Pick(clips, 14, random));
-        }
-
-        [Test]
-        public void StageBanksFollowSmartPairsAndRespectFixedOverrides()
-        {
-            const string BEFORE = "local.voice.vo035-konoha-before/hash/voice";
-            const string AFTER = "local.voice.vo035-konoha-after/hash/voice";
-            const string OUTFIT = "local.sdvx.konoha/konoha/konoha-kiskil";
-            var banks = new[] { (AFTER, "", Array.Empty<CompanionVoice>(), "") };
-            var settings = new CompanionVoices { Mode = CompanionVoiceMode.Smart };
-            Assert.AreEqual(BEFORE, settings.ResolveStage(OUTFIT, BEFORE, 0, banks));
-            Assert.AreEqual(AFTER, settings.ResolveStage(OUTFIT, BEFORE, 1, banks));
-            settings.Mode = CompanionVoiceMode.Outfit;
-            settings.SelectStage(OUTFIT, 1, AFTER);
-            Assert.AreEqual(AFTER, settings.Draft().ResolveStage(OUTFIT, null, 1, banks));
-            settings.Mode = CompanionVoiceMode.Fixed;
-            settings.Bank = BEFORE;
-            Assert.AreEqual(BEFORE, settings.ResolveStage(OUTFIT, BEFORE, 1, banks));
+            Assert.AreSame(result, CompanionVoices.PickEvent(clips, 11, random));
+            Assert.IsNull(CompanionVoices.PickEvent(clips, 10, random));
+            Assert.AreSame(praise, CompanionVoices.PickLive(clips, CrewSpeech.COMBO, random));
+            Assert.IsNull(CompanionVoices.PickLive(clips, CrewSpeech.COMBO, random, praise.Clip));
+            Assert.IsNull(CompanionVoices.PickLive(clips, CrewSpeech.BREAK, random));
+            result.Cue = CrewSpeech.COMBO;
+            Assert.IsFalse(result.Valid());
         }
 
         [Test]
@@ -329,102 +246,6 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void DetailVoicePreviewPreservesBindingsUntilApplied()
-        {
-            var prefs = new CompanionVoices { Bank = "first" };
-            prefs.Overrides[0] = "greeting";
-            var staged = prefs.Draft();
-            staged.ApplyBank("second");
-            Assert.AreEqual("second", staged.Bank);
-            Assert.IsEmpty(staged.Overrides);
-            Assert.AreEqual("first", prefs.Bank);
-            prefs.ApplyBank("first");
-            Assert.AreEqual("greeting", prefs.Overrides[0]);
-            prefs.ApplyBank(staged.Bank);
-            Assert.AreEqual("second", prefs.Bank);
-            Assert.IsEmpty(prefs.Overrides);
-            prefs.ApplyBank(null);
-            Assert.IsNull(prefs.Bank);
-        }
-
-        [Test]
-        public void LegacyVoiceChoicesAndBankBindingsRoundTrip()
-        {
-            string a = "a/digest/voice", b = "b/digest/voice";
-            var prefs = JsonConvert.DeserializeObject<CompanionVoices>("{\"Bank\":\"a/digest/voice\"}");
-            Assert.AreEqual(CompanionVoiceMode.Fixed, prefs.ActiveMode);
-            Assert.AreEqual(CompanionVoiceMode.Bundled, new CompanionVoices().ActiveMode);
-            prefs.Overrides[1] = new string('a', 64);
-            prefs.ApplyBank(b);
-            prefs.Overrides[1] = new string('b', 64);
-            prefs.Mode = CompanionVoiceMode.Outfit;
-            prefs.Select("demo/hero/red", a);
-            prefs.Select("demo/hero/blue", b);
-            var book = new CompanionBook();
-            book.SetSettings("demo/hero", new CompanionPreferences { Voices = prefs });
-            var restored = CompanionBook.Decode(book.Encode()).SettingsFor("demo/hero").Voices;
-            Assert.AreEqual(a, restored.Resolve("demo/hero/red", b));
-            Assert.AreEqual(b, restored.Resolve("demo/hero/blue", a));
-            Assert.IsNull(restored.Resolve("demo/hero/green", a));
-            restored.ApplyBank(a);
-            Assert.AreEqual(new string('a', 64), restored.Overrides[1]);
-            Assert.AreEqual(new string('b', 64), restored.Bindings(b)[1]);
-            Assert.AreEqual(a, restored.Resolve("demo/hero/blue", b));
-            restored.Mode = CompanionVoiceMode.Bundled;
-            Assert.IsNull(restored.Resolve("demo/hero/red", a));
-            restored.Mode = CompanionVoiceMode.Smart;
-            Assert.AreEqual(b, restored.Resolve("demo/hero/red", b));
-            Assert.IsNull(restored.Resolve("demo/hero/red", null));
-            restored.SavedBindings[b][0] = "bad";
-            Assert.IsFalse(restored.Valid);
-        }
-
-        [Test]
-        public void OutfitMatchingUsesOnlyDistinctCurrentClipsAndRejectsTies()
-        {
-            var script = new CompanionScript { CharacterId = "hero", CostumeId = "red" };
-            script.Events[0] = new CompanionScript.Option[] { new() { Clip = "a" }, new() { Clip = "b" } };
-            var pair = new[] { new CompanionVoice { Clip = "a" }, new CompanionVoice { Clip = "b" } };
-            var single = new[] { pair[0], pair[0] };
-            var banks = new[] { ("a", "", pair, "hero"), ("b", "", single, "hero"), ("c", "", pair, "other") };
-            Assert.AreEqual(("a", 2), CompanionVoices.Match(script, "hero", banks));
-            banks[1] = ("b", "", pair, "hero");
-            Assert.IsNull(CompanionVoices.Match(script, "hero", banks).Key);
-            Assert.IsNull(CompanionVoices.Match(null, "hero", banks).Key);
-            Assert.AreEqual(CompanionVoices.OutfitKey("demo/old/normal", script),
-                CompanionVoices.OutfitKey("demo/new/fixed", script));
-            var settings = new CompanionVoices { Bank = "a" };
-            settings.Bindings("b", true)[1] = "b";
-            Assert.AreEqual(pair[1], settings.PickFor("b", pair, 1, new System.Random(0)));
-            Assert.AreEqual("a", settings.Bank);
-        }
-
-        [Test]
-        public void SeriesMatchesNumberedPartsAndRanksExplicitOrSharedVoiceClips()
-        {
-            var state = new MaterialPackState();
-            var main = new InstalledMaterialPack { PackId = "demo.singer", Digest = new string('a', 64) };
-            var outfit = new MaterialPackGroup { Category = "hud", Id = "red" };
-            var script = new CompanionScript { CharacterId = "singer" };
-            script.Events[0] = new CompanionScript.Option[] { new() { Clip = "a" }, new() { Clip = "b" } };
-            outfit.Sprites[MaterialHudSlots.COMPANION_IDLE] = new MaterialSpriteSlot { Script = script };
-            main.Groups.Add(outfit);
-            state.Installed.Add(main);
-            string key = HomeCompanionPanel.SeriesOf(main.PackId, outfit);
-            Assert.AreEqual(key, HomeCompanionPanel.SeriesOf("demo.singer-part2", outfit));
-            Assert.AreNotEqual(key, HomeCompanionPanel.SeriesOf("other.singer-part2", outfit));
-            var bank = new MaterialPackGroup { Id = "voice", VoiceLibrary = new[] {
-                new CompanionVoice { Clip = "a" }, new CompanionVoice { Clip = "b" } } };
-            main.Groups.Add(bank);
-            string identity = "demo.singer/singer";
-            Assert.AreEqual(2, HomeCompanionPanel.VoiceMatches(state, identity).Values.Single());
-            bank.CompanionSeries = "author.singer";
-            Assert.IsEmpty(HomeCompanionPanel.VoiceMatches(state, identity));
-            outfit.CompanionSeries = bank.CompanionSeries;
-            Assert.AreEqual(1000, HomeCompanionPanel.VoiceMatches(state, identity).Values.Single());
-        }
-
-        [Test]
         public void SwitchRevisionRetainsOrderAndRejectsMissingOutfit()
         {
             var source = new InstalledMaterialPack { PackId = "my.pack", Digest = new string('a', 64) };
@@ -464,25 +285,6 @@ namespace OpenSekai.Tests.EditMode
             Assert.AreEqual(2, copy.For("b/role").Sessions);
             Assert.AreEqual(24, copy.Recent.Count);
             Assert.AreEqual("a/20", copy.Recent[0]);
-        }
-
-        [Test]
-        public void VoiceBindingsRespectEventOverridesAndProbability()
-        {
-            var a = new CompanionVoice { Name = "first", Clip = new string('a', 64), Events = new[] { 1 } };
-            var b = new CompanionVoice { Name = "second", Clip = new string('b', 64) };
-            var voices = new CompanionVoices();
-            var clips = new[] { a, b };
-            var random = new System.Random(5);
-            Assert.AreSame(a, voices.Pick(clips, 1, random));
-            Assert.IsNull(voices.Pick(clips, 3, random));
-            voices.Overrides[1] = b.Clip;
-            Assert.AreSame(b, voices.Pick(clips, 1, random));
-            voices.Settings[b.Clip] = new CompanionVoices.Tune { Chance = 0 };
-            Assert.IsNull(voices.Pick(clips, 1, random));
-            Assert.IsTrue(voices.Valid);
-            voices.Settings[b.Clip].Volume = 101;
-            Assert.IsFalse(voices.Valid);
         }
 
         [Test]
@@ -677,7 +479,7 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(live.LightCompanion(8192, 8), Is.False);
             live.CompanionDisplay = LiveSettingData.CompanionDisplayType.Model;
             Assert.That(live.LightCompanion(2048, 4), Is.False);
-            live.CompanionDisplay = LiveSettingData.CompanionDisplayType.Sprites;
+            live.CompanionDisplay = LiveSettingData.CompanionDisplayType.Light;
             Assert.That(live.LightCompanion(8192, 8), Is.True);
             prefs.Events[2].Pose = (LiveCompanionPose)999;
             Assert.That(prefs.Valid, Is.False);

@@ -92,7 +92,10 @@ def wardrobe(catalog, out):
         for item, scheme in motion_variants(catalog["costumes"]):
             role, suit = item["characterId"], item["costumeId"]
             require(all(re.fullmatch("[a-z][a-z0-9-]{0,39}", x) for x in (role, suit)), "角色、服装 ID 无效")
-            key = role + "." + suit + ("." + scheme if scheme else "")
+            if scheme:
+                suit += "-" + scheme
+                require(len(suit) <= 40, "带动作方案的服装 ID 超过 40 字符")
+            key = role + "." + suit
             require(key not in seen, "重复的服装 " + key)
             seen.add(key)
             shared = catalog.get("shared", {}).get(role, {})
@@ -134,43 +137,8 @@ def wardrobe(catalog, out):
     return write_pack(catalog["packId"].strip(), catalog["version"].strip(), groups, files, total, out)
 
 
-def voice_library(project, out):
-    pack_id = project["packId"]
-    version = project["version"]
-    require(re.fullmatch("[a-z][a-z0-9.-]{0,127}", pack_id) and valid_path(pack_id)
-            and isinstance(version, str) and 0 < len(version) <= 128, "无效的语音包标识")
-    files, entries, total = {}, [], 0
-    for item in project["voiceLibrary"]:
-        source = Path(item["file"])
-        require(source.suffix.lower() == ".wav" and source.stat().st_size <= 8 * MB, "需要 8 MiB 以内 WAV")
-        data = source.read_bytes()
-        with wave.open(io.BytesIO(data), "rb") as sound:
-            require(sound.getframerate() in (44100, 48000) and sound.getsampwidth() == 2
-                    and sound.getnchannels() in (1, 2) and sound.getnframes() > 0, "需要 44.1/48 kHz PCM16 WAV")
-        key = hashlib.sha256(data).hexdigest()
-        path = f"voices/custom/{key}.wav"
-        if path not in files:
-            total += len(data)
-            require(total < 64 * MB, "语音包超过 64 MiB，请拆分")
-            files[path] = data
-        name = item.get("name", source.stem)
-        caption = item.get("caption", "")
-        events = item.get("events", [])
-        require(isinstance(events, list) and len(events) <= 31 and all(type(i) is int and 0 <= i < 31 for i in events)
-                and name.strip() and len(name.encode("utf-16-le")) <= 128 and len(caption.encode("utf-16-le")) <= 160
-                and len(entries) < 255, "语音名称、字幕、事件或条目数无效")
-        entries.append(dict(clip=key, name=name, caption=caption, events=events))
-    require(entries, "语音库为空")
-    group = dict(id="voice-library", category="audio",
-                 slots={"audio.companionHello": {"file": next(iter(files))}},
-                 extensions={"opensekai.voiceLibrary": entries})
-    set_series(group, project.get("seriesId"))
-    return write_pack(pack_id, version, [group], files, total, Path(out))
-
-
 def build(project, out):
-    if "voiceLibrary" in project:
-        return voice_library(project, out)
+    require("voiceLibrary" not in project, "请将录音和字幕放进角色包")
     if "costumes" in project:
         return wardrobe(project, Path(out))
     out = Path(out)
@@ -289,9 +257,9 @@ def build(project, out):
         require(len(deps) <= 64, "模型及动作合计最多 64 个文件")
         model.update(file=main, files=deps, motions=motions)
     else:
-        require(not motion_keys and not project.get("idleStages"), "绑定动作前请先选择 model3.json")
-    if model:
-        ext["opensekai.companionModel"] = model
+        raise ValueError("请选择外置 Live2D model3.json")
+    ext["opensekai.companionModel"] = model
+    ext.setdefault("opensekai.companionScript", {}).update(characterId="buddy", costumeId="default")
     for group in groups:
         if group["category"] == "hud":
             set_series(group, project.get("seriesId"))
@@ -384,6 +352,9 @@ def import_pack(path, destination):
                     project[key + ".wav"] = media(slot["file"])
         if "opensekai.companionScript" in ext:
             script = ext["opensekai.companionScript"]
+            require(not manifest.get("extensions", {}).get("opensekai.speech"), "含分阶段语音的角色包请从原工程重新制作")
+            require((script.pop("characterId", None), script.pop("costumeId", None)) == ("buddy", "default"),
+                    "请使用原衣柜工程编辑自定义角色和服装 ID")
             if "ornament" in script:
                 digest = script.pop("ornament")
                 project["ornament"] = media(f"decor/{digest}.png")
@@ -1080,21 +1051,6 @@ def studio():
     def run(action):
         try:
             project.update(packId=pack_id.get(), version=version.get())
-            if action == "语音包":
-                folder = dialog.askdirectory(title="选择 WAV 目录，可在保存的 JSON 中添加字幕和事件")
-                if not folder:
-                    return
-                folder = Path(folder)
-                library = dict(packId=pack_id.get(), version=version.get(),
-                               voiceLibrary=[dict(file=str(wav)) for wav in sorted(folder.rglob("*.wav"))])
-                archive = dialog.asksaveasfilename(defaultextension=".zip", filetypes=[("语音包", "*.zip")])
-                if archive:
-                    config = Path(archive).with_suffix(".voices.json")
-                    require(not config.exists(), "同名语音工程已存在，请另存")
-                    build(library, archive)
-                    config.write_text(json.dumps(library, indent=2, ensure_ascii=False), encoding="utf-8")
-                    messagebox.showinfo(action, "已生成语音包和可编辑工程")
-                return
             if action == "外观":
                 from tkinter import colorchooser
                 if messagebox.askyesno("背景", "选择背景色？选否恢复透明。"):
@@ -1154,7 +1110,7 @@ def studio():
     footer = ttk.Frame(body)
     footer.grid(row=10, column=0, columnspan=2, pady=12)
     ttk.Button(footer, text="互动与热区", command=lambda: interactions(app, project)).pack(side="left", padx=6)
-    for action in ("语音包", "外观", "衣柜", "试听", "打开工程", "导入 ZIP", "保存工程", "导出 ZIP"):
+    for action in ("外观", "衣柜", "试听", "打开工程", "导入 ZIP", "保存工程", "导出 ZIP"):
         ttk.Button(footer, text=action, command=lambda a=action: run(a)).pack(side="left", padx=6)
     ttk.Label(body, text="姿态图即时预览  ·  仅待机 PNG 必填  ·  Live2D 动作请在游戏内检查").grid(row=11, columnspan=2)
     refresh()

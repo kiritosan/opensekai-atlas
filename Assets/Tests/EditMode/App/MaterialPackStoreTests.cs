@@ -151,7 +151,7 @@ namespace OpenSekai.Tests.EditMode
             MaterialSpriteBinding Hud(string slot) => bindings.Hud.Single(x => x.Slot == slot);
             string Audio(string slot) => bindings.Audio.Single(x => x.Slot == slot).Source;
             Assert.That(Hud("hud.life.pause").Source, Is.EqualTo(mainHud));
-            Assert.That(Hud(MaterialHudSlots.COMPANION_IDLE).Media.CompanionModel, Is.EqualTo("guest"));
+            Assert.That(Hud(MaterialHudSlots.COMPANION_IDLE).Media.Script.CharacterId, Is.EqualTo("guest"));
             Assert.That(Hud(MaterialHudSlots.COMPANION_CELEBRATE).Source, Is.EqualTo(guestHud));
             Assert.That(Hud(MaterialHudSlots.COMPANION_BREAK).Source, Is.Null);
             Assert.That(Audio("audio.tap"), Is.EqualTo(mainAudio));
@@ -179,7 +179,7 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(Audio(MaterialPackAudio.COMPANION_BREAK), Is.EqualTo(mainAudio));
         }
 
-        private string CompanionPack(string id, string pose, string voice) => MixedPack(edit: manifest =>
+        private string CompanionPack(string id, string pose, string voice) => MixedPack("external", edit: manifest =>
         {
             manifest["packId"] = id;
             var groups = (JArray)manifest["groups"];
@@ -192,11 +192,16 @@ namespace OpenSekai.Tests.EditMode
                     [MaterialHudSlots.COMPANION_IDLE] = new JObject { ["file"] = "glyph.png" },
                     [pose] = new JObject { ["file"] = "glyph.png" }
                 },
-                ["opensekai.companionModel"] = new JObject { ["id"] = id }
+                ["opensekai.companionScript"] = new JObject { ["characterId"] = id, ["costumeId"] = "default" },
+                ["opensekai.companionModel"] = new JObject
+                {
+                    ["file"] = "role.model3.json", ["files"] = new JArray("role.model3.json", "role.moc3", "glyph.png")
+                }
             };
             var voiceClip = new JObject { ["file"] = "sound/click.wav" };
             var defaultAudio = groups.First(group => (string)group["id"] == "clicks")["slots"];
             defaultAudio[voice] = voiceClip;
+            hud["extensions"]["opensekai.companionModel"]["voiceGroup"] = "clicks";
             if (id == "guest")
             {
                 defaultAudio[MaterialPackAudio.COMPANION_BREAK] = voiceClip.DeepClone();
@@ -242,7 +247,7 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public async Task CompanionPoseAndModelTexturesAreAlternativeCosts()
+        public async Task GalleryThumbnailDoesNotIncreaseModelTextureBudget()
         {
             Directory.CreateDirectory(_root);
             var pack = await _store.ImportAsync(ExternalCompanionPack(modelTextures: 1, poseSize: 2048));
@@ -252,7 +257,7 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public async Task CompanionPoseSharesHudTextureCacheInSpriteMode()
+        public async Task GalleryThumbnailCanAlsoServeAsAHudImage()
         {
             Directory.CreateDirectory(_root);
             var pack = await _store.ImportAsync(ExternalCompanionPack(modelTextures: 1, poseSize: 2048, modelSize: 1024));
@@ -280,7 +285,7 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public async Task TotalTextureBudgetUsesTheSameAlternativeCompanionCost()
+        public async Task TotalTextureBudgetIncludesModelButNotGalleryThumbnail()
         {
             Directory.CreateDirectory(_root);
             var mixed = await _store.ImportAsync(MixedPack());
@@ -384,6 +389,7 @@ namespace OpenSekai.Tests.EditMode
                         {
                             [MaterialHudSlots.COMPANION_IDLE] = new JObject { ["file"] = "pose.png" }
                         },
+                        ["opensekai.companionScript"] = new JObject { ["characterId"] = "role", ["costumeId"] = "default" },
                         ["opensekai.companionModel"] = new JObject
                         {
                             ["file"] = "model/role.model3.json",
@@ -821,6 +827,12 @@ namespace OpenSekai.Tests.EditMode
             if (fault == "oversized") bytes[16] = 127;
             if (fault == "truncated") Array.Resize(ref bytes, 33);
             using var zip = ZipFile.Open(path, ZipArchiveMode.Update);
+            if (fault == "external")
+            {
+                using (var writer = new StreamWriter(zip.CreateEntry("role.model3.json").Open()))
+                    writer.Write(@"{""FileReferences"":{""Moc"":""role.moc3"",""Textures"":[""glyph.png""]}}");
+                using (var moc = zip.CreateEntry("role.moc3").Open()) moc.Write(new byte[] { 77, 79, 67, 51 }, 0, 4);
+            }
             using var output = zip.CreateEntry("glyph.png").Open();
             output.Write(bytes, 0, bytes.Length);
             return path;

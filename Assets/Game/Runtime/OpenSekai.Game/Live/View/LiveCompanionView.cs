@@ -175,13 +175,10 @@ namespace Sekai.Live
     public sealed class LiveCompanionView : IDisposable
     {
         private const float VOICE_INTERVAL = 5f;
-        private readonly SpriteRenderer _renderer;
+        private readonly Transform _host;
         private readonly LiveCompanionModel _model;
         private readonly LiveMaterialAudio _voiceAudio;
         private readonly LiveSettingData _settings;
-        private readonly MaterialGlyph[] _poses;
-        private readonly float _maxWidth;
-        private readonly float _maxHeight;
         private Vector3 _anchor;
         private float _scale;
         private float _poseAt;
@@ -196,14 +193,13 @@ namespace Sekai.Live
             if (_reportedStage != CurrentStage && LiveTrace.Enabled && LiveTrace.RoundId != null)
             {
                 _reportedStage = CurrentStage;
-                Report("stage", _showModel ? "model" : "sprite");
+                Report("stage", _showModel ? "model" : "hidden");
             }
             if (State.ResultsOnly && !State.Paused && !State.Finished) SpeakCrew(_speech.Start(time));
             if (_songDriven && !State.Paused && !State.Finished && float.IsFinite(time))
                 _chartTime = Mathf.Max(0f, time);
         }
         private float _alpha = 1f;
-        private readonly bool _packModel;
         private bool _showModel;
         private LiveCompanionPose? _shown;
         private CriAtomExPlayback _voicePlayback;
@@ -213,45 +209,22 @@ namespace Sekai.Live
 
         internal LiveCompanionState State { get; }
 
-        private LiveCompanionView(Transform root, MaterialGlyph[] poses, LiveHudSkin skin, bool useModel,
+        private LiveCompanionView(Transform host, LiveCompanionModel model, LiveHudSkin skin,
             LiveMaterialAudio audio, LiveSettingData settings)
         {
             _settings = settings ?? new LiveSettingData();
             _skin = skin;
             _speech.Active = _settings.CompanionInteraction == LiveSettingData.InteractionStyle.Active;
             _voiceAudio = audio;
-            _poses = poses;
-            _packModel = skin.CompanionAsset != null;
-            if (poses != null)
-            {
-                foreach (var pose in poses)
-                {
-                    if (pose == null) continue;
-                    _maxWidth = Mathf.Max(_maxWidth, pose.Size.x);
-                    _maxHeight = Mathf.Max(_maxHeight, pose.Size.y);
-                }
-            }
-            var host = new GameObject("Live companion") { layer = root.gameObject.layer };
-            host.transform.SetParent(root, false);
-            _renderer = host.AddComponent<SpriteRenderer>();
+            _host = host;
+            _model = model;
             SetAlpha(1f);
-            _renderer.drawMode = SpriteDrawMode.Sliced;
-            _renderer.enabled = false;
-            _model = useModel ? LiveCompanionModel.Create(host.transform, skin) : null;
-            if (_model != null)
-            {
-                _model.ConfigureStages(skin.PerformanceMode, skin.InitialStage);
-                _songDriven = skin.PerformanceMode == CompanionPerformanceMode.Song && skin.PerformanceCues is { Length: > 0 };
-                if (_songDriven) _model.ConfigureSong(skin.PerformanceCues);
-                State = new LiveCompanionState(_model.ReactionDuration(LiveCompanionPose.Break),
-                    _model.ReactionDuration(LiveCompanionPose.Celebrate));
-                _model.gameObject.SetActive(false);
-            }
-            else
-            {
-                State = new LiveCompanionState();
-                if (useModel) Debug.LogWarning("[Companion] Live2D 不可用。将尝试使用待机图。");
-            }
+            _model.ConfigureStages(skin.PerformanceMode, skin.InitialStage);
+            _songDriven = skin.PerformanceMode == CompanionPerformanceMode.Song && skin.PerformanceCues is { Length: > 0 };
+            if (_songDriven) _model.ConfigureSong(skin.PerformanceCues);
+            State = new LiveCompanionState(_model.ReactionDuration(LiveCompanionPose.Break),
+                _model.ReactionDuration(LiveCompanionPose.Celebrate));
+            _model.gameObject.SetActive(false);
             State.ResultsOnly = skin.ResultsOnly;
             State.ContinuousIdle = skin.ContinuousIdle;
             Draw(0f);
@@ -260,25 +233,13 @@ namespace Sekai.Live
         public static LiveCompanionView Create(Transform root, LiveHudSkin skin, LiveMaterialAudio audio = null,
             LiveSettingData settings = null)
         {
-            if (root == null || skin == null) return null;
-            settings ??= new LiveSettingData();
-            bool useModel = settings.UseCompanionModel(skin.HasCompanionModel);
-            var idle = skin.Resolve(MaterialHudSlots.COMPANION_IDLE, null);
-            if (!useModel && idle == null) return null;
-            return new LiveCompanionView(root, new[]
-            {
-                idle,
-                skin.Resolve(MaterialHudSlots.COMPANION_CELEBRATE, null),
-                skin.Resolve(MaterialHudSlots.COMPANION_BREAK, null),
-                skin.Resolve(MaterialHudSlots.COMPANION_LOW_LIFE, null),
-                skin.Resolve(MaterialHudSlots.COMPANION_CLEAR, null),
-                skin.Resolve(MaterialHudSlots.COMPANION_FULL_COMBO, null),
-                skin.Resolve(MaterialHudSlots.COMPANION_ALL_PERFECT, null),
-                skin.Resolve(MaterialHudSlots.COMPANION_FAILURE, null),
-                skin.Resolve(MaterialHudSlots.COMPANION_HELLO, null),
-                skin.Resolve(MaterialHudSlots.COMPANION_COACH, null),
-                skin.Resolve(MaterialHudSlots.COMPANION_MEMORY, null)
-            }, skin, useModel, audio, settings);
+            if (root == null || skin?.CompanionAsset == null || skin.CompanionFiles == null) return null;
+            var host = new GameObject("Live companion") { layer = root.gameObject.layer };
+            host.transform.SetParent(root, false);
+            var model = LiveCompanionModel.Create(host.transform, skin);
+            if (model != null && model.Supported) return new LiveCompanionView(host.transform, model, skin, audio, settings);
+            UnityEngine.Object.Destroy(host);
+            return null;
         }
 
         internal void Combo(int value)
@@ -367,14 +328,11 @@ namespace Sekai.Live
         public bool PreviewNextStage() => _showModel && State.ContinuousIdle &&
             _model.PreviewNextStage(State.Time - _poseAt);
         public bool ShowingModel => _showModel;
-        public bool Visible => _showModel || _renderer.enabled;
+        public bool Visible => _showModel;
 
         public void Preview(LiveCompanionPose pose, int voice)
         {
             if ((uint)pose > (uint)LiveCompanionPose.Memory) return;
-            // Bundled prefabs predate home events and have eight animation entries.
-            if (_showModel && !_packModel && pose > LiveCompanionPose.Failure)
-                pose = pose == LiveCompanionPose.Hello ? LiveCompanionPose.Idle : LiveCompanionPose.Celebrate;
             if (!State.ContinuousIdle)
             {
                 _shown = null;
@@ -389,7 +347,7 @@ namespace Sekai.Live
         private void Speak(LiveCompanionPose? reaction, int voice = 0)
         {
             if (reaction == null || _voiceAudio == null || !_settings.CompanionVoiceEnabled || _settings.CompanionVoiceVolume <= 0f
-                || (!_showModel && !_renderer.enabled) || State.Time < _voiceReadyAt
+                || !_showModel || State.Time < _voiceReadyAt
                 || _voicePlayback.GetStatus() is CriAtomExPlayback.Status.Prep or CriAtomExPlayback.Status.Playing) return;
 
             string slot = reaction == LiveCompanionPose.Break ? MaterialPackAudio.COMPANION_BREAK
@@ -458,15 +416,10 @@ namespace Sekai.Live
             if (safeArea.width <= 0 || safeArea.height <= 0) return;
 
             // Draw on the same plane as the other HUD sprites.
-            float z = camera.WorldToScreenPoint(_renderer.transform.parent.position).z;
-            bool hadModel = _showModel;
+            float z = camera.WorldToScreenPoint(_host.parent.position).z;
             bool foreground = _settings.CompanionLayer == LiveSettingData.CompanionLayerType.InFrontOfLane;
             _showModel = _model != null && PlaceModel(camera, safeArea, z) && _model.AttachCamera(camera, foreground);
-            _renderer.sortingOrder = foreground ? short.MaxValue : short.MinValue;
-            if (hadModel && !_showModel) _renderer.sprite = null;
-            if (_showModel && !hadModel) _renderer.transform.localRotation = Quaternion.identity;
-            if (_model != null) _model.gameObject.SetActive(_showModel);
-            _renderer.enabled = !_showModel && _poses[0] != null && PlaceSprite(camera, safeArea, z);
+            _model.gameObject.SetActive(_showModel);
             Draw(0f);
         }
 
@@ -474,17 +427,8 @@ namespace Sekai.Live
         {
             Vector2 size = _model.FramingSize;
             if (size.x <= 0f || size.y <= 0f)
-                size = new Vector2(_maxWidth, _maxHeight);
+                return false;
 
-            return ApplyFrame(camera, safeArea, z, size);
-        }
-
-        private bool PlaceSprite(Camera camera, Rect safeArea, float z)
-        {
-            // Reserve the lean and pulse so a sprite can animate at the edge of the screen.
-            float turn = Mathf.Sin(8f * Mathf.Deg2Rad);
-            var size = new Vector2(_maxWidth + _maxHeight * turn, _maxHeight + _maxWidth * turn) * 1.15f;
-            size.y += .47f;
             return ApplyFrame(camera, safeArea, z, size);
         }
 
@@ -499,23 +443,15 @@ namespace Sekai.Live
             return true;
         }
 
-        // Only used on preview clicks. Undo the sprite's animated translation, lean and scale.
         public Vector2 PreviewPoint(Camera camera, Vector2 uv)
         {
+            if (!_showModel || _scale <= 0) return uv;
             float z = camera.WorldToViewportPoint(_anchor).z;
             var world = camera.ViewportToWorldPoint(new Vector3(uv.x, uv.y, z));
-            if (_showModel)
-            {
-                var size = _model.FramingSize;
-                if (size.x <= 0 || size.y <= 0) size = new Vector2(_maxWidth, _maxHeight);
-                var delta = (world - _anchor) / _scale;
-                return new Vector2(.5f + delta.x / size.x, .5f - delta.y / size.y);
-            }
-            var sprite = _renderer.sprite;
-            if (!sprite) return new Vector2(-1, -1);
-            var point = _renderer.transform.InverseTransformPoint(world);
-            return new Vector2(point.x / _renderer.size.x + sprite.pivot.x / sprite.rect.width,
-                1 - point.y / _renderer.size.y - sprite.pivot.y / sprite.rect.height);
+            var size = _model.FramingSize;
+            if (size.x <= 0 || size.y <= 0) return uv;
+            var delta = (world - _anchor) / _scale;
+            return new Vector2(.5f + delta.x / size.x, .5f - delta.y / size.y);
         }
 
         private Vector3 Direction => _settings.CompanionMirror ? new Vector3(-1f, 1f, 1f) : Vector3.one;
@@ -533,8 +469,8 @@ namespace Sekai.Live
             float elapsed = State.Time - _poseAt;
             if (_showModel)
             {
-                _renderer.transform.position = _anchor;
-                _renderer.transform.localScale = Direction * _scale;
+                _host.position = _anchor;
+                _host.localScale = Direction * _scale;
                 if (_model.gameObject.activeInHierarchy)
                 {
                     if (_songDriven)
@@ -548,38 +484,19 @@ namespace Sekai.Live
                 }
                 return;
             }
-            if (!_renderer.enabled) return;
-            if (entered || _renderer.sprite == null)
-            {
-                var art = _poses[(int)pose];
-                if (art == null && pose is LiveCompanionPose.FullCombo or LiveCompanionPose.AllPerfect)
-                    art = _poses[(int)LiveCompanionPose.Clear];
-                art ??= _poses[0];
-                _renderer.sprite = art.Sprite;
-                _renderer.size = art.Size;
-            }
-            bool upbeat = pose is LiveCompanionPose.Celebrate or LiveCompanionPose.Clear or LiveCompanionPose.FullCombo or LiveCompanionPose.AllPerfect;
-            float pulse = Mathf.Sin(Mathf.Clamp01(elapsed / .42f) * Mathf.PI);
-            float bob = upbeat ? .20f * pulse : 0f;
-            float lean = pose is LiveCompanionPose.Break or LiveCompanionPose.Failure ? -8f * pulse : 0f;
-            _renderer.transform.position = _anchor + Vector3.up * (bob * _scale);
-            _renderer.transform.localRotation = Quaternion.Euler(0f, 0f, lean);
-            _renderer.transform.localScale = Direction * (_scale * (1f + (upbeat ? .15f * pulse : 0f)));
         }
 
         internal void SetAlpha(float alpha)
         {
             alpha *= _settings.CompanionOpacity;
             _alpha = alpha;
-            _renderer.color = new Color(1f, 1f, 1f, alpha);
         }
 
         public void Dispose()
         {
             StopVoice();
-            _renderer.enabled = false;
             if (_model != null) _model.gameObject.SetActive(false);
-            UnityEngine.Object.Destroy(_renderer.gameObject);
+            UnityEngine.Object.Destroy(_host.gameObject);
         }
     }
 }

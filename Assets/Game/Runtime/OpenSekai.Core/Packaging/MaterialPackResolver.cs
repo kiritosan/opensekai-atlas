@@ -134,7 +134,7 @@ namespace OpenSekai.MaterialPacks
                 var pack = packs.FirstOrDefault(p => p.PackId == packId && p.Digest == digest);
                 string voiceGroup = companion.Media?.CompanionVoiceGroup;
                 var voices = pack?.Groups.Where(g => g.Category == MaterialCategories.AUDIO
-                    && (voiceGroup == null ? companion.Media?.Script?.CharacterId == null : g.Id == voiceGroup)).ToArray();
+                    && g.Id == voiceGroup).ToArray();
                 selection = MaterialGroupSelection.CopyAs<MaterialAudioSelection>(selection);
                 foreach (string slot in MaterialPackAudio.CompanionSlots)
                 {
@@ -158,7 +158,7 @@ namespace OpenSekai.MaterialPacks
         }
 
         internal static bool UsesCompanionVoice(MaterialSpriteBinding companion) =>
-            companion?.Reason == MaterialSlotState.REASON_OVERRIDE || companion?.Media?.CompanionVoiceGroup != null;
+            companion?.Source != null || companion?.Reason == MaterialSlotState.REASON_OVERRIDE;
 
         public static List<MaterialSpriteBinding> ResolveCombo(IEnumerable<InstalledMaterialPack> packs, MaterialGroupSelection selection, string installedRoot)
         {
@@ -191,8 +191,8 @@ namespace OpenSekai.MaterialPacks
                 MaterialCategories.HUD, MaterialHudSlots.Slots, group => group.Sprites,
                 slot => MaterialHudSlots.IsCompanion(slot) ? MaterialHudSlots.COMPANION_IDLE : slot);
             var costs = HudTextureCosts(bindings);
-            if (costs.SpriteMode > MAX_DECODED_BYTES)
-                throw new InvalidDataException(L.T("{0} 纹理需要 {1} 字节，预算 {2} 字节。", MaterialCategories.HUD, costs.SpriteMode, MAX_DECODED_BYTES));
+            if (costs.Hud > MAX_DECODED_BYTES)
+                throw new InvalidDataException(L.T("{0} 纹理需要 {1} 字节，预算 {2} 字节。", MaterialCategories.HUD, costs.Hud, MAX_DECODED_BYTES));
             if (costs.Model > MAX_COMPANION_TEXTURE_BYTES)
                 throw new InvalidDataException(L.T("伙伴 Live2D 纹理需要 {0} 字节，预算 {1} 字节。", costs.Model, MAX_COMPANION_TEXTURE_BYTES));
             return bindings;
@@ -226,25 +226,18 @@ namespace OpenSekai.MaterialPacks
             if (bytes > MAX_DECODED_BYTES) throw new InvalidDataException(L.T("{0} 所选图片解码后共 {1}，上限 {2}。", category, Megabytes(bytes), Megabytes(MAX_DECODED_BYTES)));
         }
 
-        /// <summary>
-        /// HUD bytes with the companion counted as the worse of its two exclusive display modes:
-        /// pose sprites, or the decoded textures of a pack-provided Live2D model. Bundled models are
-        /// baseline assets and have no portable manifest size, so they do not replace the pose cost here.
-        /// </summary>
         private static long HudTextureBytes(IEnumerable<MaterialSpriteBinding> bindings)
         {
             var costs = HudTextureCosts(bindings);
-            if (costs.Model <= 0) return costs.SpriteMode;
-            return Math.Max(costs.SpriteMode, costs.WithoutCompanion + costs.Model);
+            return costs.Hud + costs.Model;
         }
 
-        private static (long SpriteMode, long WithoutCompanion, long Model) HudTextureCosts(IEnumerable<MaterialSpriteBinding> bindings)
+        private static (long Hud, long Model) HudTextureCosts(IEnumerable<MaterialSpriteBinding> bindings)
         {
             var selected = bindings.Where(b => b.Source != null).ToArray();
-            long spriteMode = TextureBytes(selected.SelectMany(b => b.Images()));
-            long withoutCompanion = TextureBytes(selected.Where(b => !MaterialHudSlots.IsCompanion(b.Slot)).SelectMany(b => b.Images()));
+            long hud = TextureBytes(selected.Where(b => !MaterialHudSlots.IsCompanion(b.Slot)).SelectMany(b => b.Images()));
             long model = selected.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE)?.Media?.CompanionAsset?.TextureBytes ?? 0;
-            return (spriteMode, withoutCompanion, model);
+            return (hud, model);
         }
 
         /// <summary>RGBA32 bytes of the distinct images among <paramref name="images"/>, as one category decodes them.</summary>

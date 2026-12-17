@@ -47,8 +47,6 @@ namespace OpenSekai.MaterialPacks
         public float? Opacity { get; set; }
         public float? Advance { get; set; }
 
-        /// <summary>Optional app-local model for the companion's idle slot.</summary>
-        public string CompanionModel { get; set; }
         public CompanionScript Script { get; set; }
 
         public MaterialCompanionAsset CompanionAsset { get; set; }
@@ -64,9 +62,9 @@ namespace OpenSekai.MaterialPacks
         internal bool IsValid(string slot)
         {
             if (Script != null && (slot != MaterialHudSlots.COMPANION_IDLE || !Script.Valid())) return false;
-            if ((CompanionVoiceGroup != null || CompanionModel != null || CompanionAsset != null)
+            if ((CompanionVoiceGroup != null || CompanionAsset != null)
                 && slot != MaterialHudSlots.COMPANION_IDLE) return false;
-            if (CompanionAsset != null && (CompanionModel != null || !CompanionAsset.IsValid())) return false;
+            if (CompanionAsset != null && (!CompanionAsset.IsValid() || CompanionAsset.Speech.Any(b => b.CharacterId != Script?.CharacterId))) return false;
             if (DrawMode != null && (!MaterialHudSlots.HasSlot(slot) || MaterialHudSlots.IsLayout(slot) || MaterialHudSlots.IsRing(slot) || DrawMode is not ("stretch" or "tile"))) return false;
             if (IsLayout(slot))
                 return (Position != null || Scale != null) && PairInRange(Position, -8192, 8192) && PositivePair(Scale, 64)

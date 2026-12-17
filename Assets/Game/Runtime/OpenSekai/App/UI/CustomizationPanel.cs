@@ -17,7 +17,7 @@ namespace OpenSekai.App.UI
 {
     internal sealed class CustomizationPanel : IDisposable
     {
-        private enum Section { Gallery, Settings, Partner, Subtitles }
+        private enum Section { Gallery, Settings, Partner }
         private readonly LibraryModal _modal;
         private readonly FileTaskPanel _progress;
         private readonly TextMeshProUGUI _notice;
@@ -36,10 +36,6 @@ namespace OpenSekai.App.UI
             Row(Section.Gallery, 0, L.T("图库与绑定"), L.T("合并图片、主页壁纸与打歌背景，本机已有设置优先。"));
             Row(Section.Settings, 104, L.T("伙伴设置"), L.T("包含布局、互动台词和三个预设。恢复时替换，不影响生日与成长。"));
             Row(Section.Partner, 208, L.T("伙伴资源包"), L.T("导出当前伙伴所在的完整资源包，含包内其他素材。导入后需手动启用。"));
-            var subtitles = LibraryWidgets.PillButton("Subtitles", _modal.Body, L.T("导入语音字幕"), () =>
-                Run(Section.Subtitles, true).Forget(), 208, 54, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 21);
-            LibraryWidgets.Place((RectTransform)subtitles.transform, Vector2.up, Vector2.up,
-                new Vector2(672, -316), new Vector2(208, 54));
             _notice = LibraryWidgets.Label("Status", _modal.Body, "", 21, LibraryTheme.Colors.TextPrimary);
             _notice.richText = false;
             _notice.textWrappingMode = TextWrappingModes.Normal;
@@ -107,20 +103,7 @@ namespace OpenSekai.App.UI
                     token.ThrowIfCancellationRequested();
                     if (string.IsNullOrEmpty(picked)) throw new OperationCanceledException();
                     _progress.SetStatus(L.T("正在校验备份…"));
-                    if (section == Section.Subtitles)
-                    {
-                        var path = CompanionVoices.IndexPath;
-                        var entries = await Task.Run(() =>
-                        {
-                            var data = CustomizationArchive.ReadVoiceIndex(picked);
-                            token.ThrowIfCancellationRequested();
-                            AtomicFile.WriteAllText(path, Newtonsoft.Json.JsonConvert.SerializeObject(data));
-                            return data;
-                        }, token);
-                        CompanionVoices.SetIndex(entries);
-                        if (!_disposed) _notice.text = L.N("已更新 {0} 条语音标记和字幕，手动绑定优先", "已更新 {0} 条语音标记和字幕，手动绑定优先", entries.Count);
-                    }
-                    else if (section == Section.Settings)
+                    if (section == Section.Settings)
                     {
                         var settings = await Task.Run(() => CustomizationArchive.ReadSettings(picked), token);
                         token.ThrowIfCancellationRequested();
@@ -138,13 +121,10 @@ namespace OpenSekai.App.UI
                         var store = await MaterialPackStore.OpenSharedAsync();
                         await Task.Run(() =>
                         {
-                            if (new FileInfo(picked).Length > MaterialPackArchive.MAX_ZIP_BYTES) throw new InvalidDataException(L.T("资源包过大"));
+                            if (new FileInfo(picked).Length > MaterialPackStore.MAX_COLLECTION_BYTES) throw new InvalidDataException(L.T("资源包过大"));
                             File.Copy(picked, temp);
                         }, token);
-                        var pack = await store.ValidateAsync(temp, token);
-                        if (!pack.Groups.Any(g => g.Sprites.ContainsKey(MaterialHudSlots.COMPANION_IDLE)))
-                            throw new InvalidDataException(L.T("资源包没有伙伴待机形象"));
-                        await store.ImportAsync(temp, token);
+                        await store.ImportCompanionsAsync(temp, token);
                         if (!_disposed) _notice.text = L.T("伙伴包已安装，请在资源包页启用或应用已有预设。");
                     }
                     return;
@@ -191,7 +171,7 @@ namespace OpenSekai.App.UI
             return UnityEditor.EditorUtility.OpenFilePanel(L.T("选择对应的资源备份"), "", "zip");
 #elif UNITY_ANDROID
             long limit = section == Section.Gallery ? CustomizationArchive.MAX_ZIP :
-                section == Section.Partner ? MaterialPackArchive.MAX_ZIP_BYTES : CompanionBook.LIMIT * 2;
+                section == Section.Partner ? MaterialPackStore.MAX_COLLECTION_BYTES : CompanionBook.LIMIT * 2;
             return await AndroidDocumentPicker.OpenCustomizationAsync(limit, token);
 #elif UNITY_IOS
             return await IosDocumentPicker.OpenZipAsync(token);

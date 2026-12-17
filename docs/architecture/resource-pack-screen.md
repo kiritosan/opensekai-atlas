@@ -95,37 +95,13 @@
 
 ### 陪伴角色与外置 Live2D
 
-在资源包的「陪伴角色」槽位选择角色。设置里的「陪伴角色 → 显示方式」在下次开局生效。
+角色只能由包内 Cubism 模型渲染。待机 PNG 是图鉴缩略图，局内不加载它。模型缺失、解析失败或挂接相机失败时不显示角色。HUD 贴图预算和角色模型纹理预算单独检查，总预算计入两者。
 
-- 「随包」按清单决定显示 Live2D 或姿态图。
-- 「Live2D」只显示模型。模型缺失或加载失败时隐藏角色，可以手动切到姿态图。
-- 「姿态图」只使用包内图片。未提供某种姿态时沿用该角色的待机图。
-
-在 HUD 组保留 `opensekai.companion` 的待机图和可选姿态图。外置模型使用组的 `opensekai.companionModel`：
-
-```json
-{
-  "file": "model/role.model3.json",
-  "files": [
-    "model/role.model3.json",
-    "model/role.moc3",
-    "model/texture.png",
-    "model/idle.motion3.json",
-    "model/cheer.motion3.json"
-  ],
-  "motions": {
-    "idle": { "loop": "model/idle.motion3.json" },
-    "celebrate": { "entry": "model/cheer.motion3.json" }
-  },
-  "voiceGroup": "role-voice"
-}
-```
-
-`file`、`files`、`motions` 中的路径相对 ZIP 根目录。`model3.json` 自己的文件引用相对其所在目录。把模型引用的 moc3、贴图、物理等文件列入 `files`。`motions` 支持 `idle`、`celebrate`、`break`、`lowLife`、`clear`、`fullCombo`、`allPerfect`、`failure`。`entry` 播放一次，`loop` 循环。没有匹配动作的状态沿用模型的待机循环。`voiceGroup` 可选，指向同一 ZIP 中提供陪伴语音槽位的音频组。
-
-原先用 `id` 指向内置模型的格式仍可用。提供 Cubism SDK for Unity URP 运行库的 Unity 工程，在首次构建支持外置模型的 APK 前运行 `pwsh -File Tools/install-companion-cubism.ps1`，把适配器安装到本机项目的 `Assets/LocalLive2D`。之后更换同格式角色包只需在游戏里导入 ZIP。
-
-陪伴角色的两种显示方式互斥。保存选择时，HUD PNG 计入 HUD 类别的 32 MiB 预算，外置模型引用的解码贴图单独计入陪伴角色 Live2D 的 32 MiB 预算；计算所有图像类别合计的 192 MiB 总预算时，按「姿态图模式」和「Live2D 模式」中较高的一组成本计算：前者是该模式实际会解码的全部 HUD PNG，后者是其他 HUD PNG 加模型贴图。旧索引缺少模型贴图成本时，打开资源包存储会读取模型清单，只按其中引用的已安装 PNG 回填；这次迁移和其他索引迁移一样，在下一次写入状态时落盘。
+- HUD 组提供 `opensekai.companion` 中的 `hud.companion.idle` 缩略图和 `opensekai.companionScript` 中明确的 `characterId`、`costumeId`。同一包内的角色和服装组合不能重复。换修订时保留组 ID，避免已有槽位引用失效。
+- `opensekai.companionModel` 指定 `file`、`files`、`motions` 和可选的 `idleStages`。用 `resultsOnly` 限制演奏中的成绩动作，用 `continuousIdle` 保持连续待机。动作过渡顺序由清单决定。
+- 简单互动音效使用同包的 `voiceGroup`。需要分阶段或带字幕的录音使用 `speech`，两种声明互斥。顶层 `extensions.opensekai.speech` 为组名到对象的映射，各组必须声明对应的 `characterId` 和 1 到 255 个 `clips`。模型的 `speech` 数组给出一个共享组名，或按初始阶段和后续阶段依次给出每个组名。不同角色不能互引。
+- 每条录音的 `clip` 为小写 SHA-256，对应 `voices/custom/<hash>.wav`。提供 `name` 和可选的 `caption`、`en`、`ja` 字幕。事件使用非空 `events` 数组或单独的局内 `cue`，二者互斥。局内接受 `crew.start`、`crew.combo`、`crew.break`、`crew.low`。原始语音和字幕留在私人包内。
+- 游戏不搜索独立语音包，不读取全局字幕索引。模型组不能仅提供旧版内置 ID 或立绘。
 
 ## 示例
 

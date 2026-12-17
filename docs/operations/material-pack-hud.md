@@ -61,42 +61,7 @@
 
 ## 陪玩角色
 
-在「资源包 → 混搭 → 界面（HUD）→ 陪伴角色」点「更换」，可以从所有已安装且提供角色的包中选用。单独指定会一起切换该角色的动作图、模型和同一包版本自带的反应语音。选「跟随 HUD」按已启用的 HUD 顺序取角色，选「不显示」关闭角色和语音。
-
-在已有 `hud` 组的 `slots` 旁加入以下扩展。只提供角色的 `hud` 组可以省略 `slots`。加载待机图后，角色会出现在打歌画面，默认位置在右侧。
-
-```json
-"extensions": {
-  "opensekai.companion": {
-    "hud.companion.idle": { "file": "poses.png", "rect": [0, 0, 256, 320], "size": [208, 260] },
-    "hud.companion.celebrate": { "file": "poses.png", "rect": [256, 0, 256, 320], "size": [208, 260] }
-  }
-}
-```
-
-| 槽位后缀 | 显示时机 |
-| --- | --- |
-| `idle` | 待机，必填 |
-| `celebrate` | 每跨过 50 连击的里程碑 |
-| `break` | 断连，优先于连击庆祝 |
-| `lowLife` | 生命低于或等于 25%，回到 32% 以上时结束 |
-| `clear`、`fullCombo`、`allPerfect`、`failure` | 打歌结束时的通关、全连、全完美或失败 |
-
-各状态用尺寸一致、轴心居中的透明 PNG 或同一图集切片即可。角色的朝向和屏幕位置由游戏控制。缺图时使用同一 HUD 组的待机图，全连和全完美会先尝试通关图。暂停时表情和动作停住，重试或练习回跳时重新开始。
-
-纹理预算按 PNG 解码后的整张 RGBA32 图计算，`rect` 只切显示区域，不会减少源图占用；多个姿态应尽量切自同一图集，避免几张独立大图重复占预算。普通 HUD 与姿态图一起计入 HUD 的 32 MiB 预算。姿态图和 Live2D 互斥显示：提供外置模型时，模型引用的贴图单独计入陪伴角色 Live2D 的 32 MiB 预算，不再与普通 HUD 相加；计算 192 MiB 总纹理预算时，按「姿态图模式的全部 HUD 纹理」和「其他 HUD 纹理加模型贴图」两者的较高值计入，不会把姿态图和模型贴图同时相加。内置 ID 模型属于应用自带基线，包内新增的预算仍按姿态图估算。
-
-需要 Live2D 的整合包可在同一个 `extensions` 对象里填写 `"opensekai.companionModel": { "id": "cake-sweet" }`。这个 ID 选择应用内 `Resources/live/companions/cake-sweet.prefab` 的本地模型，仍需配置 `hud.companion.idle`。模型及其 SDK 由本机构建提供。没有相应预制体或平台运行库时，Atlas 显示资源包里的 PNG 角色。
-
-同一包有多个角色时，可以在每个 `opensekai.companionModel` 对象中填写 `voiceGroup`。该字段指向同包提供陪伴语音槽的音效组。无论在混搭中单独指定角色，还是按 HUD 顺序选择，连击和断连语音都从指定组读取。
-
-在「设置 → 陪玩」可以拖动预览中的角色，分别调大小和横纵位置。横向 0% 到 100% 对应左侧到右侧，纵向对应底部到顶部。应用会将完整角色留在相机可见的屏幕安全区内。PNG 角色和 Live2D 共用这套排版。模型可用 `FramingSize` 声明包含动作的本地尺寸。
-
-「谱面后 / 谱面前」控制角色与轨道、音符的绘制顺序。Live2D 适配器通过 `AttachCamera(Camera, bool)` 接收层级选择，分别在相机绘制透明物件前后提交模型渲染。
-
-本地 Cubism 适配器接入打歌相机时，把 `CubismRenderController.SortingMode` 设为 `CubismSortingMode.BackToFrontOrder`。这样按模型自带的网格顺序绘制，避免相机深度排序让脸底盖住五官。
-
-从 1.1.4 起，URP 渲染器自动决定是否分配中间颜色纹理。本地 Cubism 适配器需要为谱面前和谱面后的两个绘制通道设定 `requiresIntermediateTexture = true`，它们只在对应的陪伴相机上提交。
+角色使用包内 Live2D 模型。图鉴预览、局内和结算共用同一套模型与语音声明。详见[角色清单和预算](../architecture/resource-pack-screen.md#陪伴角色与外置-live2d)和[安装与排查](../guides/play-a-chart.md#伙伴资源和演出排查)。
 
 ## 本地上游样包与对照
 

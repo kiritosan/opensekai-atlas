@@ -86,62 +86,14 @@ namespace OpenSekai.App.Playback
         private readonly IReadOnlyList<MaterialSpriteBinding> _sprites;
         internal LiveMaterialAudio Audio { get; }
         // Legacy imports assigned track-complete announcements to combo/break cues.
-        internal static bool IsCrew(string source) => source?.StartsWith("local.sdvx.", StringComparison.Ordinal) == true;
-
-        internal static bool IncludeVoice(string source, string slot, bool preview)
+        private static bool IncludeVoice(bool resultsOnly, string slot, bool preview)
         {
             if (slot is MaterialPackAudio.COMPANION_COMBO or MaterialPackAudio.COMPANION_COMBO_ALT or MaterialPackAudio.COMPANION_BREAK)
-                return !IsCrew(source);
+                return !resultsOnly;
             return preview || slot is not (MaterialPackAudio.COMPANION_HELLO or MaterialPackAudio.COMPANION_COACH or MaterialPackAudio.COMPANION_MEMORY);
         }
 
-        // In the early numbered imports a change was bound to the preceding loop.
-        // Correct only the two known layouts. Never edit cached or installed manifests.
-        internal static MaterialCompanionAsset RepairStagePairs(string costume, MaterialCompanionAsset model)
-        {
-            if (model == null || !model.Motions.TryGetValue("fullCombo", out var finish)) return null;
-            // Only the entrance and finale exist in this import. Keep the entrance's last
-            // frame until completion instead of looping a transformation with a visible seam.
-            if (costume == "usagi-saihate-game" && !model.Motions.ContainsKey("idle") &&
-                model.Motions.TryGetValue("hello", out var greeting) && greeting.Entry != null &&
-                finish.Entry != null && greeting.Entry != finish.Entry)
-            {
-                var motions = model.Motions.ToDictionary(pair => pair.Key, pair => pair.Value);
-                motions["idle"] = new MaterialCompanionMotion { Entry = greeting.Entry, Exit = finish.Entry };
-                return new MaterialCompanionAsset
-                {
-                    File = model.File, Files = model.Files, TextureBytes = model.TextureBytes,
-                    Motions = motions, IdleStages = model.IdleStages
-                };
-            }
-            var sequence = model.IdleStages;
-            MaterialCompanionMotion Pair(string entry, int target) => new() { Entry = entry, Loop = sequence[target].Loop };
-            MaterialCompanionMotion[] paired;
-            if (costume is "rasis-hexathlon-game" or "rasis-hexathlon-bpl" &&
-                sequence.Length == 3 && sequence[2].Entry == null && finish.Entry != null)
-            {
-                // 09 → 10, 11 → 12, 13 → 14.
-                paired = new[] { Pair(finish.Entry, 0), Pair(sequence[0].Entry, 1), Pair(sequence[1].Entry, 2) };
-            }
-            else if (costume is "left-right-hexathlon-game" or "left-right-hexathlon-bpl" &&
-                sequence.Length == 8 && sequence[0].Entry == null && sequence[0].Loop == finish.Loop &&
-                sequence[6].Entry == null && sequence[7].Entry == null &&
-                model.Motions.TryGetValue("celebrate", out var first))
-            {
-                // Interleaved right/left tracks. Never join a change to the other performer's loop.
-                // The missing 05 and 11 transitions use the player's blend instead.
-                paired = new[] { Pair(first.Entry, 0), Pair(null, 1), Pair(null, 2), Pair(sequence[2].Entry, 3),
-                    Pair(null, 4), Pair(null, 5), Pair(sequence[4].Entry, 6), Pair(sequence[5].Entry, 7) };
-            }
-            else return null;
-            return new MaterialCompanionAsset
-            {
-                File = model.File, Files = model.Files, Motions = model.Motions,
-                TextureBytes = model.TextureBytes, IdleStages = paired
-            };
-        }
-
-        private readonly MaterialPackStore _voiceStore;
+        private readonly bool _live;
         private readonly bool _homePreview;
         internal string PerformanceKey { get; private set; }
         internal int StageCount { get; private set; }
@@ -168,7 +120,7 @@ namespace OpenSekai.App.Playback
         /// <summary>A live's preparation: holds the store until the live's audio is released.</summary>
         internal MaterialAudioPreparation(MaterialPackStore store) : this(store.Capture(), store.Release)
         {
-            _voiceStore = store;
+            _live = true;
             LiveHudSkin.TakeCompletedStage(null);
         }
 
@@ -181,7 +133,8 @@ namespace OpenSekai.App.Playback
             CompanionKey = OpenSekai.App.Library.CompanionBook.Identity(bindings);
             _homePreview = homePreview;
             _cachePreview = homePreview && SystemInfo.systemMemorySize > 4096;
-            _bindings = bindings.Audio.Where(x => IncludeVoice(x.Source, x.Slot, homePreview)).ToArray();
+            bool resultsOnly = bindings.Hud.FirstOrDefault(x => x.Slot == MaterialHudSlots.COMPANION_IDLE)?.Media?.CompanionAsset?.ResultsOnly == true;
+            _bindings = bindings.Audio.Where(x => IncludeVoice(resultsOnly, x.Slot, homePreview)).ToArray();
             _sprites = bindings.Combo;
             var layout = bindings.ComboLayout;
             _judgmentSprites = bindings.Judgment;
@@ -222,12 +175,11 @@ namespace OpenSekai.App.Playback
                             : MaterialPackArchive.ReadVerified(Path.Combine(companion.PackRoot, path), hash);
                     var idle = companion.Media;
                     var model = idle.CompanionAsset;
-                    bool useModel = (settings ?? new LiveSettingData()).UseCompanionModel(model != null || idle.CompanionModel != null);
                     IReadOnlyDictionary<string, byte[]> files = null;
-                    if (useModel && model != null)
+                    if (model != null)
                     {
                         if (LiveCompanionModel.PackLoader == null)
-                            diagnostics.Add(L.T("当前安装包无法加载外置 Live2D 模型。将尝试使用待机图。"));
+                            diagnostics.Add(L.T("当前安装包无法加载外置 Live2D 模型。"));
                         else
                         {
                             try
@@ -244,8 +196,6 @@ namespace OpenSekai.App.Playback
                             }
                         }
                     }
-                    bool crew = IsCrew(companion.Source);
-                    bool performance = model?.IdleStages.Length > 0 || crew && companion.Source.EndsWith(".fixed", StringComparison.Ordinal);
                     if (model?.IdleStages.Length > 0 &&
                         InstalledMaterialPack.TryParseReference(companion.Source, out var packId, out _, out var group))
                     {
@@ -264,11 +214,10 @@ namespace OpenSekai.App.Playback
                         }
                     }
                     Hud.CompanionSource = companion.Source;
-                    if (crew && _voiceStore != null && settings?.CompanionVoiceEnabled == true && settings.CompanionVoiceVolume > 0)
-                        await PrepareCrewAsync(companion.Source, idle.Script, settings.CompanionInteraction == LiveSettingData.InteractionStyle.Active, diagnostics, token);
-                    var repaired = crew || performance ? RepairStagePairs(idle.Script?.CostumeId, model) : null;
-                    Hud.BindCompanionModel(idle, files, crew, performance || repaired != null, repaired);
-                    if (useModel) hudArt = hudArt.Where(b => b.Slot == MaterialHudSlots.COMPANION_IDLE || !MaterialHudSlots.IsCompanion(b.Slot)).ToArray();
+                    if (model?.Speech.Length > 0 && _live && settings?.CompanionVoiceEnabled == true && settings.CompanionVoiceVolume > 0)
+                        await PrepareCrewAsync(companion.PackRoot, model, settings.CompanionInteraction == LiveSettingData.InteractionStyle.Active, diagnostics, token);
+                    Hud.BindCompanionModel(idle, files);
+                    hudArt = hudArt.Where(b => !MaterialHudSlots.IsCompanion(b.Slot)).ToArray();
                 }
                 await PrepareSpritesAsync(hudArt, Hud, diagnostics, token);
             }
@@ -344,29 +293,22 @@ namespace OpenSekai.App.Playback
             }
         }
 
-        private async Task PrepareCrewAsync(string source, CompanionScript script, bool active, List<string> diagnostics, CancellationToken token)
+        private async Task PrepareCrewAsync(string packRoot, MaterialCompanionAsset model, bool active, List<string> diagnostics, CancellationToken token)
         {
             try
             {
-                var prefs = Library.PlayerProfileStore.Local.ReadCompanions().SettingsFor(CompanionKey).Voices;
-                if (prefs.ActiveMode == CompanionVoiceMode.Bundled) return;
-                var banks = _voiceStore.VoiceBanks();
-                string match = CompanionVoices.Match(script, _voiceStore.VoiceSeries(source), banks).Key;
-                string outfit = CompanionVoices.OutfitKey(source, script);
-                await CompanionVoices.LoadIndex();
                 var random = new System.Random();
                 var prepared = new Dictionary<string, Dictionary<string, string>>();
                 Hud.StageCues = new Dictionary<string, string>[StageCount + 1];
                 for (int stage = 0; stage <= StageCount; stage++)
                 {
-                    string key = prefs.ResolveStage(outfit, match, stage, banks);
-                    if (key == null) continue;
+                    var bank = model.SpeechAt(stage);
+                    if (bank == null) continue;
+                    string key = bank.Id;
                     if (!prepared.TryGetValue(key, out var cues))
                     {
-                        var bank = Array.Find(banks, b => b.Key == key);
-                        if (bank.Clips == null) continue;
                         prepared[key] = cues = new Dictionary<string, string>();
-                        await LoadBank(bank.Root, bank.Clips, cues, stage);
+                        await LoadBank(packRoot, bank.Clips, cues, stage);
                     }
                     Hud.StageCues[stage] = cues;
                 }
@@ -379,10 +321,9 @@ namespace OpenSekai.App.Playback
                         token.ThrowIfCancellationRequested();
                         if (cue == CrewSpeech.ENCORE && (!active || praise == null)) continue;
                         var clip = cue == CrewSpeech.ENCORE
-                            ? prefs.PickLive(clips, CrewSpeech.COMBO, random, praise)
-                            : prefs.PickLive(clips, cue, random);
+                            ? CompanionVoices.PickLive(clips, CrewSpeech.COMBO, random, praise)
+                            : CompanionVoices.PickLive(clips, cue, random);
                         if (clip == null) continue;
-                        int volume = prefs.Get(clip.Clip).Volume;
                         string path = Path.Combine(root, CompanionScript.ClipFile(clip.Clip));
                         try
                         {
@@ -392,8 +333,6 @@ namespace OpenSekai.App.Playback
                                 var info = MaterialPackWave.Read(data);
                                 if (info.Frames > 6L * info.Rate) throw new InvalidDataException(L.T("局内语音过长"));
                                 var pcm = info.Decode(data, 0, info.Frames);
-                                if (volume < 100)
-                                    for (int i = 0; i < pcm.Length; ++i) pcm[i] *= volume * .01f;
                                 return (info, pcm);
                             }, token);
                             token.ThrowIfCancellationRequested();
