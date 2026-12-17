@@ -46,8 +46,8 @@ namespace OpenSekai.Tests.EditMode
             {
                 Script = new CompanionScript { CharacterId = "singer", CostumeId = "blue" }
             };
-            Assert.AreEqual("demo/singer", HomeCompanionPanel.SeriesOf("demo", group));
-            Assert.AreEqual("demo-part2/singer", HomeCompanionPanel.SeriesOf("demo-part2", group));
+            Assert.AreEqual("demo/singer", HomeCompanionPanel.RoleOf("demo", group));
+            Assert.AreEqual("demo-part2/singer", HomeCompanionPanel.RoleOf("demo-part2", group));
         }
 
         [Test]
@@ -287,22 +287,20 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void LinkedProfilesRedirectActivityAndRestoreOriginalState()
+        public void DistinctCharactersKeepIndependentRecordsAndSettings()
         {
             var book = new CompanionBook();
             book.For("a/role").Sessions = 4;
             book.For("b/role").Sessions = 2;
-            book.Link("b/role", "a/role");
             book.For("b/role").Sessions++;
             book.SetSettings("b/role", new CompanionPreferences { Pinned = true });
-            Assert.IsTrue(book.SettingsFor("a/role").Pinned);
+            Assert.IsFalse(book.SettingsFor("a/role").Pinned);
             for (int i = 0; i < 30; i++) book.Remember("a/" + i);
             book.Remember("a/20");
             var copy = CompanionBook.Decode(book.Encode());
-            Assert.AreEqual(5, copy.For("b/role").Sessions);
-            Assert.Throws<InvalidOperationException>(() => copy.Link("a/role", "b/role"));
-            copy.Link("b/role", "a/role");
-            Assert.AreEqual(2, copy.For("b/role").Sessions);
+            Assert.AreEqual(4, copy.For("a/role").Sessions);
+            Assert.AreEqual(3, copy.For("b/role").Sessions);
+            Assert.IsTrue(copy.SettingsFor("b/role").Pinned);
             Assert.AreEqual(24, copy.Recent.Count);
             Assert.AreEqual("a/20", copy.Recent[0]);
         }

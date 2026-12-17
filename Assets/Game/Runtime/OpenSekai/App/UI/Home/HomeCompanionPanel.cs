@@ -52,7 +52,7 @@ namespace OpenSekai.App.UI
         private readonly TextMeshProUGUI[] _tabs = new TextMeshProUGUI[4];
         private readonly TextMeshProUGUI _limit, _schedule, _scope, _interval;
         private static readonly string[] _scheduleNames = { L.Mark("关闭"), L.Mark("每日"), L.Mark("按时段"), L.Mark("按局数") };
-        private static readonly string[] _scopeNames = { L.Mark("同系列"), L.Mark("全部收藏"), L.Mark("自选池") };
+        private static readonly string[] _scopeNames = { L.Mark("同角色"), L.Mark("全部收藏"), L.Mark("自选池") };
         private CompanionOptions _options;
 
         private void SelectPage(int selected)
@@ -173,7 +173,7 @@ namespace OpenSekai.App.UI
             Button("Milestone", L.T("成长 · 相册"), 184, 378, 176, () =>
             {
                 Play(3);
-                (_album ??= new CompanionAlbum(_parent)).Open(_book, _book.Profile(_identity));
+                (_album ??= new CompanionAlbum(_parent)).Open(_book, _identity);
             });
             _tier = Button("Tier", "", 390, 150, 204, () =>
             {
@@ -367,7 +367,7 @@ namespace OpenSekai.App.UI
         private void ShowBond(string key)
         {
             _identity = key;
-            _bond = _book.Bonds.TryGetValue(_book.Profile(key), out var bond) ? bond : new CompanionBond();
+            _bond = _book.Bonds.TryGetValue(key, out var bond) ? bond : new CompanionBond();
             int xp = _bond.Experience;
             _modal.Subtitle.richText = false;
             string sessions = L.N("演奏 {0} 局", "演奏 {0} 局", _bond.Sessions);

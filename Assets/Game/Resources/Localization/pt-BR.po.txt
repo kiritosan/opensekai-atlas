@@ -1135,10 +1135,6 @@ msgid "这么晚还在练习呀，别忘了休息。"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
-msgid "请选择不同的服装档案，已有其他服装引用的主档不能改绑"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
 msgid "伙伴档案超出容量"
 msgstr ""
 
@@ -5299,8 +5295,8 @@ msgstr ""
 msgid "按局数"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "同系列"
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "同角色"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
@@ -5717,10 +5713,6 @@ msgid "最近"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "同角色"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "移出轮换"
 msgstr ""
 
@@ -5890,14 +5882,6 @@ msgstr ""
 msgid "当前形象不可用，请检查伙伴设置"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "解除档案共享"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "共享档案"
-msgstr ""
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
 msgid "取消收藏"
 msgstr ""
@@ -5952,10 +5936,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "收藏已满"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "共享 / 解除档案"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs

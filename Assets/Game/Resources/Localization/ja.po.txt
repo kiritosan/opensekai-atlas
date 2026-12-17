@@ -1132,10 +1132,6 @@ msgid "这么晚还在练习呀，别忘了休息。"
 msgstr "こんなに遅くまで練習しているんですね。休憩も忘れずに。"
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
-msgid "请选择不同的服装档案，已有其他服装引用的主档不能改绑"
-msgstr "別の衣装のプロフィールを選んでください。他の衣装が参照しているメインプロフィールは紐付けを変更できません"
-
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
 msgid "伙伴档案超出容量"
 msgstr "相棒のプロフィールが容量の上限を超えています"
 
@@ -5227,9 +5223,9 @@ msgstr "時間帯別"
 msgid "按局数"
 msgstr "回数別"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "同系列"
-msgstr "同系列"
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "同角色"
+msgstr "同キャラ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "全部收藏"
@@ -5645,10 +5641,6 @@ msgid "最近"
 msgstr "最近"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "同角色"
-msgstr "同キャラ"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "移出轮换"
 msgstr "ローテ除外"
 
@@ -5815,14 +5807,6 @@ msgstr "次のスタイル"
 msgid "当前形象不可用，请检查伙伴设置"
 msgstr "このスタイルは使えません。相棒の設定をご確認ください"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "解除档案共享"
-msgstr "プロフ共有を解除"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "共享档案"
-msgstr "プロフ共有"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
 msgid "取消收藏"
 msgstr "★を外す"
@@ -5880,10 +5864,6 @@ msgstr "衣装"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "收藏已满"
 msgstr "お気に入りが上限に達しました"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "共享 / 解除档案"
-msgstr "プロフ共有 / 解除"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid " · 保持当前舞台阶段，仅试听语音"
@@ -13320,6 +13300,21 @@ msgstr "まもなく"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "譜面内のノーツの接続がループしています。"
+
+#~ msgid "请选择不同的服装档案，已有其他服装引用的主档不能改绑"
+#~ msgstr "別の衣装のプロフィールを選んでください。他の衣装が参照しているメインプロフィールは紐付けを変更できません"
+
+#~ msgid "同系列"
+#~ msgstr "同系列"
+
+#~ msgid "解除档案共享"
+#~ msgstr "プロフ共有を解除"
+
+#~ msgid "共享档案"
+#~ msgstr "プロフ共有"
+
+#~ msgid "共享 / 解除档案"
+#~ msgstr "プロフ共有 / 解除"
 
 #~ msgid "语音互动"
 #~ msgstr "ボイス・反応"

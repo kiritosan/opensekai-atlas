@@ -1135,10 +1135,6 @@ msgid "这么晚还在练习呀，别忘了休息。"
 msgstr "Still practicing this late? Remember to take a break."
 
 #: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
-msgid "请选择不同的服装档案，已有其他服装引用的主档不能改绑"
-msgstr "Choose a different outfit profile. You can't relink a main profile that other outfits use."
-
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/CompanionBook.cs
 msgid "伙伴档案超出容量"
 msgstr "Companion profile exceeds the size limit"
 
@@ -5304,9 +5300,9 @@ msgstr "By Time"
 msgid "按局数"
 msgstr "By Plays"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "同系列"
-msgstr "Same Series"
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "同角色"
+msgstr "Same Character"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "全部收藏"
@@ -5724,10 +5720,6 @@ msgid "最近"
 msgstr "Recent"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "同角色"
-msgstr "Same Character"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "移出轮换"
 msgstr "Remove"
 
@@ -5899,14 +5891,6 @@ msgstr "Next Look"
 msgid "当前形象不可用，请检查伙伴设置"
 msgstr "This look is unavailable. Check your companion settings."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "解除档案共享"
-msgstr "Unlink Profile"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "共享档案"
-msgstr "Share Profile"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
 msgid "取消收藏"
 msgstr "Unfavorite"
@@ -5964,10 +5948,6 @@ msgstr "Outfit"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "收藏已满"
 msgstr "Favorites full"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "共享 / 解除档案"
-msgstr "Link / Unlink Profile"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid " · 保持当前舞台阶段，仅试听语音"
@@ -13493,6 +13473,21 @@ msgstr "Soon"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "The chart contains a loop in its note connections."
+
+#~ msgid "请选择不同的服装档案，已有其他服装引用的主档不能改绑"
+#~ msgstr "Choose a different outfit profile. You can't relink a main profile that other outfits use."
+
+#~ msgid "同系列"
+#~ msgstr "Same Series"
+
+#~ msgid "解除档案共享"
+#~ msgstr "Unlink Profile"
+
+#~ msgid "共享档案"
+#~ msgstr "Share Profile"
+
+#~ msgid "共享 / 解除档案"
+#~ msgstr "Link / Unlink Profile"
 
 #~ msgid "语音互动"
 #~ msgstr "Voice & Taps"

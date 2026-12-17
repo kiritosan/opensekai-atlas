@@ -26,7 +26,7 @@ namespace OpenSekai.App.UI
         private int _galleryStage = -1;
         private Action _stageChanged;
 
-        internal static string SeriesOf(string packId, MaterialPackGroup group) =>
+        internal static string RoleOf(string packId, MaterialPackGroup group) =>
             packId + "/" + group.Sprites[MaterialHudSlots.COMPANION_IDLE].Script.CharacterId;
 
         private sealed class Outfit
@@ -36,8 +36,7 @@ namespace OpenSekai.App.UI
             internal MaterialSpriteSlot Art => Group.Sprites[MaterialHudSlots.COMPANION_IDLE];
             internal string Id => Pack.PackId + "/" + Group.Id;
             internal string Source => Pack.GroupReference(Group.Id);
-            internal string Role => Pack.PackId + "/" + (Art.Script?.CharacterId ?? Group.Id);
-            internal string Series { get; }
+            internal string Role { get; }
             internal string Suit => Art.Script?.CostumeId ?? Group.Id;
             internal int Stages => Art.CompanionAsset?.IdleStages.Length ?? 0;
             internal string Name => Group.DisplayName ?? Group.Id;
@@ -47,7 +46,7 @@ namespace OpenSekai.App.UI
             {
                 Pack = pack;
                 Group = group;
-                Series = SeriesOf(pack.PackId, group);
+                Role = RoleOf(pack.PackId, group);
                 Voiced = Art.CompanionAsset.Speech.Length > 0 || Art.Script?.Events.Values.Any(list => list.Any(o => o.Clip != null)) == true ||
                     pack.Groups.Any(g => g.Category == "audio" && g.Id == Art.CompanionVoiceGroup &&
                         MaterialPackAudio.CompanionSlots.Any(g.Provides));
@@ -64,9 +63,9 @@ namespace OpenSekai.App.UI
             var installed = InstalledOutfits(state);
             var current = installed.FirstOrDefault(e => e.Source == active);
             var choices = LatestOutfits(installed, current?.Pack)
-                .Where(e => rotation.Includes(e.Id, e.Series == current?.Series,
+                .Where(e => rotation.Includes(e.Id, e.Role == current?.Role,
                     book.SettingsFor(e.Role).FavoriteOutfits.Contains(e.Suit)))
-                .Where(e => e.Series != current?.Series || e.Suit != current.Suit).ToArray();
+                .Where(e => e.Role != current?.Role || e.Suit != current.Suit).ToArray();
             string next = CompanionRotation.Pick(choices.Select(e => e.Id), current?.Id, new System.Random());
             if (next == null) return;
             var selected = choices.First(e => e.Id == next);
@@ -85,7 +84,7 @@ namespace OpenSekai.App.UI
         private static Outfit[] LatestOutfits(Outfit[] outfits, InstalledMaterialPack currentPack) =>
             outfits.GroupBy(e => (e.Role, e.Suit))
                 .Select(group => group.FirstOrDefault(e => e.Pack == currentPack) ?? group.Last())
-                .OrderBy(e => e.Series).ThenBy(e => e.Name).ToArray();
+                .OrderBy(e => e.Role).ThenBy(e => e.Name).ToArray();
 
         private void OpenWardrobe()
         {
@@ -171,12 +170,12 @@ namespace OpenSekai.App.UI
             Button Add(string title, int x, int y, int width, Action onClick) =>
                 PanelButton(_wardrobe, title, x, y, width, onClick, 44, 18);
             void Title(Button button, string value) => button.GetComponentInChildren<TextMeshProUGUI>().text = value;
-            bool Star(Outfit e) => _book.Partners.TryGetValue(_book.Profile(e.Role), out var saved)
+            bool Star(Outfit e) => _book.Partners.TryGetValue(e.Role, out var saved)
                 ? saved.FavoriteOutfits.Contains(e.Suit)
                 : _book.Partners.Count == 0 && _book.Preferences?.FavoriteOutfits.Contains(e.Suit) == true;
-            string pinnedRole = null, pinnedSeries = null;
+            string pinnedRole = null;
             Button previous = null, next = null, detail = null, favoriteButton = null;
-            Button share = null, pool = null;
+            Button pool = null;
             Button fav = null, sound = null, last = null, role = null;
             fav = Add(L.T("收藏"), 322, 0, 106, () => { favorite = !favorite; Filter(); });
             sound = Add(L.T("有语音"), 436, 0, 108, () => { voiced = !voiced; Filter(); });
@@ -221,7 +220,7 @@ namespace OpenSekai.App.UI
             void DescribeDetail()
             {
                 if (!details || selected == null) return;
-                _book.Bonds.TryGetValue(_book.Profile(selected.Role), out var bond);
+                _book.Bonds.TryGetValue(selected.Role, out var bond);
                 bool staged = selected.Stages > 0;
                 previous.interactable = next.interactable = series.Length > 1;
                 playMode.gameObject.SetActive(staged);
@@ -433,10 +432,7 @@ namespace OpenSekai.App.UI
             void Describe()
             {
                 if (selected == null) return;
-                _book.Bonds.TryGetValue(_book.Profile(selected.Role), out var bond);
-                bool linkedRole = _book.ProfileLinks.ContainsKey(selected.Role);
-                share.gameObject.SetActive(details && (linkedRole || selected.Role != _identity));
-                Title(share, linkedRole ? L.T("解除档案共享") : L.T("共享档案"));
+                _book.Bonds.TryGetValue(selected.Role, out var bond);
                 Title(favoriteButton, Star(selected) ? L.T("取消收藏") : L.T("收藏"));
                 string status = previewFailed ? L.T("当前形象不可用，请检查伙伴设置") :
                     _galleryPreview == null ? L.T("加载中") : selected.Source == active ? L.T("使用中") : L.T("预览中");
@@ -459,7 +455,6 @@ namespace OpenSekai.App.UI
                     plan = _book.SettingsFor(item.Role).ForOutfit(item.Id, item.Stages);
                 }
                 UpdatePool();
-                share.gameObject.SetActive(false);
                 favoriteButton.interactable = detail.interactable = pool.interactable = item != null;
                 pose = 0;
                 if (item == null) { info.text = L.T("没有符合条件的服装"); return; }
@@ -494,14 +489,13 @@ namespace OpenSekai.App.UI
                 if (details) return;
                 if (pinned && pinnedRole == null)
                 {
-                    pinnedRole = _book.Profile(selected?.Role ?? _identity);
-                    pinnedSeries = selected?.Series;
+                    pinnedRole = selected?.Role ?? _identity;
                 }
                 if (!pinned) pinnedRole = null;
                 string query = search.text.Trim();
                 var matches = all.Where(e =>
-                    (!pinned || e.Series == pinnedSeries || _book.Profile(e.Role) == pinnedRole) && (!favorite || Star(e)) &&
-                    (!voiced || e.Voiced) && (e.Name + " " + e.Role + " " + e.Suit + " " + e.Series).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                    (!pinned || e.Role == pinnedRole) && (!favorite || Star(e)) &&
+                    (!voiced || e.Voiced) && (e.Name + " " + e.Role + " " + e.Suit).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (recent) matches = matches.Where(e => _book.Recent.Contains(e.Id)).OrderBy(e => _book.Recent.IndexOf(e.Id));
                 visible = matches.ToArray();
                 Title(fav, favorite ? L.T("★ 收藏") : L.T("收藏"));
@@ -538,25 +532,12 @@ namespace OpenSekai.App.UI
                     prefs.FavoriteOutfits.Add(selected.Suit);
                 }
                 _book.SetSettings(selected.Role, prefs);
-                if (_book.Profile(selected.Role) == _book.Profile(_identity)) _preferences = prefs;
+                if (selected.Role == _identity) _preferences = prefs;
                 PlayerProfileStore.Local.SaveCompanions(_book);
                 Describe();
                 if (details) DescribeDetail();
                 else if (favorite) Filter();
                 else DrawPage();
-            });
-            share = Add(L.T("共享 / 解除档案"), 464, 398, 204, () =>
-            {
-                if (selected == null) return;
-                try
-                {
-                    _book.Link(selected.Role, _identity);
-                    _preferences = _book.SettingsFor(_identity);
-                    PlayerProfileStore.Local.SaveCompanions(_book);
-                    Describe();
-                    if (details) DescribeDetail();
-                }
-                catch (Exception e) { info.text = e.Message; }
             });
             Add(L.T("预览互动"), 690, 398, 132, () =>
             {
