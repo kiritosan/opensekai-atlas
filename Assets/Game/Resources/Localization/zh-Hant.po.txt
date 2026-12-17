@@ -6019,6 +6019,11 @@ msgid " · 保持当前舞台阶段，仅试听语音"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "{0}。再次点击同一按钮确认使用立绘。"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "应用"
 msgstr ""
 

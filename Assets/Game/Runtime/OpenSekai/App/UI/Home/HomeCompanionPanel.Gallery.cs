@@ -141,7 +141,8 @@ namespace OpenSekai.App.UI
             Outfit selected = legacy ?? all.FirstOrDefault(x => x.Id == activeOutfit?.Id) ?? all[0];
             int page = Array.IndexOf(all, selected) / cards.Length;
             bool favorite = false, voiced = false, recent = false, pinned = false;
-            bool details = false;
+            bool details = false, previewFailed = false;
+            bool? fallbackPin = null;
             var series = Array.Empty<Outfit>();
             var banks = _store.VoiceBanks();
             var choices = Array.Empty<int>();
@@ -521,7 +522,7 @@ namespace OpenSekai.App.UI
                         }
                         token.ThrowIfCancellationRequested();
                         if (ready) break;
-                        if (light) { info.text = L.T("当前形象不可用，请检查伙伴设置"); return; }
+                        if (light) { previewFailed = true; info.text = L.T("当前形象不可用，请检查伙伴设置"); return; }
                         pending.Dispose();
                         pending = null;
                         light = true;
@@ -533,7 +534,7 @@ namespace OpenSekai.App.UI
                     Describe();
                 }
                 catch (OperationCanceledException) { }
-                catch (Exception ex) { if (!token.IsCancellationRequested) info.text = ex.Message; }
+                catch (Exception ex) { if (!token.IsCancellationRequested) { previewFailed = true; info.text = ex.Message; } }
                 finally { pending?.Dispose(); }
             }
 
@@ -554,6 +555,8 @@ namespace OpenSekai.App.UI
             {
                 StopPreview();
                 selected = item;
+                previewFailed = false;
+                fallbackPin = null;
                 if (item != null)
                 {
                     plan = _book.SettingsFor(item.Role).ForOutfit(item.Id, item.Stages);
@@ -673,6 +676,17 @@ namespace OpenSekai.App.UI
             void Apply(bool pin)
             {
                 if (selected == null) return;
+                if (_galleryPreview == null)
+                {
+                    _wardrobe.Subtitle.text = previewFailed ? L.T("当前形象不可用，请检查伙伴设置") : L.T("加载中");
+                    return;
+                }
+                if (KindOf(selected.Art) != OutfitKind.Art && !_galleryPreview.ShowingModel && fallbackPin != pin)
+                {
+                    fallbackPin = pin;
+                    _wardrobe.Subtitle.text = L.T("{0}。再次点击同一按钮确认使用立绘。", _galleryPreview.RenderMode);
+                    return;
+                }
                 try
                 {
                     var config = state.ActiveConfiguration();

@@ -6119,6 +6119,11 @@ msgid " · 保持当前舞台阶段，仅试听语音"
 msgstr " · Previewing voice only, with the current stage unchanged"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#, csharp-format
+msgid "{0}。再次点击同一按钮确认使用立绘。"
+msgstr "{0}. Tap the same button again to use static art."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "应用"
 msgstr "Apply"
 
