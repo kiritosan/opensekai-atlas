@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.Charts
 {
@@ -32,19 +33,19 @@ namespace OpenSekai.Charts
         public static NextRushChart Parse(string json)
         {
             if (json == null || json.Length > MAX_JSON_CHARACTERS)
-                throw new InvalidDataException("NextRUSH+ 谱面为空或超过大小限制。");
+                throw new InvalidDataException(L.T("NextRUSH+ 谱面为空或超过大小限制。"));
             using var input = new StringReader(json);
             using var reader = new JsonTextReader(input) { MaxDepth = 32, DateParseHandling = DateParseHandling.None };
             var root = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Replace });
-            if (reader.Read()) throw new InvalidDataException("NextRUSH+ 谱面包含多余的 JSON 内容。");
+            if (reader.Read()) throw new InvalidDataException(L.T("NextRUSH+ 谱面包含多余的 JSON 内容。"));
             double offset = root["bgmOffset"] == null ? 0 : NextRushEntity.ReadNumber(root["bgmOffset"], "bgmOffset");
             if (!(root["entities"] is JArray array) || array.Count > MAX_ENTITIES)
-                throw new InvalidDataException("NextRUSH+ entities 无效或数量超过限制。");
+                throw new InvalidDataException(L.T("NextRUSH+ entities 无效或数量超过限制。"));
             var entities = new List<NextRushEntity>(array.Count);
             var named = new Dictionary<string, NextRushEntity>(StringComparer.Ordinal);
             foreach (var token in array)
             {
-                if (!(token is JObject entity)) throw new InvalidDataException("NextRUSH+ 实体必须为对象。");
+                if (!(token is JObject entity)) throw new InvalidDataException(L.T("NextRUSH+ 实体必须为对象。"));
                 var parsed = new NextRushEntity(entity);
                 entities.Add(parsed);
                 if (parsed.Name != null) named[parsed.Name] = parsed;
@@ -78,7 +79,7 @@ namespace OpenSekai.Charts
         internal NextRushEntity(JObject entity)
         {
             if (entity["archetype"]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)entity["archetype"]))
-                throw new InvalidDataException("NextRUSH+ 实体缺少 archetype。");
+                throw new InvalidDataException(L.T("NextRUSH+ 实体缺少 archetype。"));
             Archetype = (string)entity["archetype"];
             // Upstream keys entities by any string name; anything else leaves the entity unnamed.
             Name = entity["name"]?.Type == JTokenType.String ? (string)entity["name"] : null;
@@ -158,9 +159,9 @@ namespace OpenSekai.Charts
         {
             if (token?.Type == JTokenType.Boolean) return (bool)token ? 1 : 0;
             if (token == null || (token.Type != JTokenType.Integer && token.Type != JTokenType.Float))
-                throw new InvalidDataException("NextRUSH+ 字段需要数值：" + field);
+                throw new InvalidDataException(L.T("NextRUSH+ 字段需要数值：{0}", field));
             double result = (double)token;
-            if (double.IsNaN(result) || double.IsInfinity(result)) throw new InvalidDataException("NextRUSH+ 数值必须有限：" + field);
+            if (double.IsNaN(result) || double.IsInfinity(result)) throw new InvalidDataException(L.T("NextRUSH+ 数值必须有限：{0}", field));
             return result;
         }
     }

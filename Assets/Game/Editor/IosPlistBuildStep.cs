@@ -1,5 +1,6 @@
 #if UNITY_IOS
 using System.IO;
+using OpenSekai.Shared.Localization;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -8,8 +9,8 @@ using UnityEditor.iOS.Xcode;
 namespace OpenSekai.EditorTools
 {
     /// <summary>
-    /// Fills in the exported Xcode project's Info.plist: 120 Hz on ProMotion iPhones, and the .oskp
-    /// type so the document picker lets a song package be selected. Compiled only with the iOS
+    /// Fills in the exported Xcode project's Info.plist: 120 Hz on ProMotion iPhones, the .oskp type so
+    /// the document picker lets a song package be selected, and the interface languages. Compiled only with the iOS
     /// module, which provides <c>UnityEditor.iOS.Xcode</c>.
     /// </summary>
     public sealed class IosPlistBuildStep : IPostprocessBuildWithReport
@@ -47,6 +48,14 @@ namespace OpenSekai.EditorTools
         {
             // Without it iPhones cap the app at 60 Hz even when targetFrameRate asks for 120.
             root.SetBoolean("CADisableMinimumFrameDurationOnPhone", true);
+
+            // The languages a player can pick. iOS lists them under the app's own Language setting and reports
+            // the one chosen there as the system language; one still being translated would show English.
+            PlistElementArray localizations = root.CreateArray("CFBundleLocalizations");
+            foreach (LanguageInfo language in Languages.Offered(false))
+            {
+                localizations.AddString(language.Code);
+            }
 
             PlistElementArray imported = root["UTImportedTypeDeclarations"] as PlistElementArray
                 ?? root.CreateArray("UTImportedTypeDeclarations");

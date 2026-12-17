@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Scripting;
 using SekaiSceneManager = Sekai.SceneManager;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Settings;
 using CriWare;
 using OpenSekai.App.Playback;
@@ -38,7 +39,8 @@ namespace OpenSekai.App.Bootstrap
             OpenSekai.App.Library.PlayerProfileStore.Local.Preload();
 
             LiveSettingData settings = LiveSettingsStore.Shared.Load();
-            // Before anything is built: pages read the theme's colors and shapes while they build.
+            // Before anything is built: pages read their text, and the theme's colors and shapes, while they build.
+            LocalizationStartup.Apply(settings.LanguageId);
             UiThemeCatalog.ApplySaved(settings.UiThemeId);
             FramerateUtility.ApplyFrameRateLimit(settings.FrameRateLimit);
         }
@@ -59,6 +61,8 @@ namespace OpenSekai.App.Bootstrap
             ScreenManager screens = ScreenManager.Instance;
             screens.CreateEmptyBaseCamera();
             bool returningFromTransition = _sceneManager.PrevScene == SekaiSceneManager.Scene.TransitionBlank;
+            // A restart for a new language comes through the transition too, but opens the home page as a launch does.
+            bool restarted = LibraryRestart.Take();
             if (returningFromTransition)
             {
                 screens.SetScreenCoverDirect(Color.black);
@@ -76,8 +80,8 @@ namespace OpenSekai.App.Bootstrap
             PlayService playback = context.Playback;
             MenuMusic.Attach(gameObject, () => playback.IsStarting, ResourceCatalog.MenuMusic.Load());
             MenuIdleFramerate.Attach(gameObject, () => playback.IsStarting);
-            bool coldStart = !returningFromTransition;
-            HomeScreen.Create(context, coldStart, settings.PlayStartupAnimation);
+            bool coldStart = restarted || !returningFromTransition;
+            HomeScreen.Create(context, coldStart, !restarted && settings.PlayStartupAnimation);
             Debug.Log("[Library] Player library started (" + (coldStart ? "home page" : "library after a live") + ").");
         }
 

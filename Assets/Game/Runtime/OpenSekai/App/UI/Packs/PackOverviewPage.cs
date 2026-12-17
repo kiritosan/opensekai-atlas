@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -47,10 +48,10 @@ namespace OpenSekai.App.UI
         internal IEnumerable<object> Build()
         {
             var screen = Screen;
-            RectTransform bar = ServerWidgets.TopBar(Root, "资源包", screen.Back, screen.OpenSettings, out _, out _subtitle, out float rightInset);
+            RectTransform bar = ServerWidgets.TopBar(Root, L.T("资源包"), screen.Back, screen.OpenSettings, out _, out _subtitle, out float rightInset);
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             const float IMPORT_WIDTH = 220f;
-            Button import = ServerWidgets.LabelledButton(bar, "Import", "导入资源包", LibraryIcon.Add, screen.Import, IMPORT_WIDTH, height,
+            Button import = ServerWidgets.LabelledButton(bar, "Import", L.T("导入资源包"), LibraryIcon.Add, screen.Import, IMPORT_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)import.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f),
                 new Vector2(IMPORT_WIDTH, height));
@@ -173,15 +174,15 @@ namespace OpenSekai.App.UI
                 if (Screen.IndexUnreadable)
                 {
                     // Neither index generation reads: retrying cannot help, and imports are blocked too.
-                    _status.ShowError((Screen.LoadError ?? "无法读取资源包。")
-                        + "\n重置会把损坏的索引和已安装的文件移到一旁保存，然后以空索引重新开始，资源包需要重新导入。", () =>
+                    _status.ShowError((Screen.LoadError ?? L.T("无法读取资源包。"))
+                        + "\n" + L.T("重置会把损坏的索引和已安装的文件移到一旁保存，然后以空索引重新开始，资源包需要重新导入。"), () =>
                     {
                         Screen.ResetIndex();
                         Refresh();
-                    }, "重置索引");
+                    }, L.T("重置索引"));
                     return;
                 }
-                _status.ShowError(Screen.LoadError ?? "无法读取资源包。", () =>
+                _status.ShowError(Screen.LoadError ?? L.T("无法读取资源包。"), () =>
                 {
                     Screen.Reload();
                     Refresh();
@@ -194,11 +195,12 @@ namespace OpenSekai.App.UI
             bool preset = state.IsPresetMode;
             MaterialPackConfiguration active = SafeActive(state);
             int external = MaterialCategories.All.Count(c => active.Get(c).Groups.Count > 0);
-            _subtitle.text = (preset ? "当前：预设「" + Screen.ActiveName + "」" : "当前：混搭")
-                + "  ·  " + external + " / 9 类使用资源包  ·  下一次开局生效";
+            _subtitle.text = (preset ? L.T("当前：预设「{0}」", Screen.ActiveName) : L.T("当前：混搭"))
+                // L10N: {0} is how many of the nine categories take something from a resource pack.
+                + "  ·  " + L.T("{0} / 9 类使用资源包", external) + "  ·  " + L.T("下一次开局生效");
             _hint.text = preset
-                ? "点整合包即可使用。点整合包右侧的箭头，可选择各类别使用的资源组。"
-                : "点左侧整合包可一键套用它的配置作为起点，再点右侧类别启用、停用资源组或调整顺序。";
+                ? L.T("点整合包即可使用。点整合包右侧的箭头，可选择各类别使用的资源组。")
+                : L.T("点左侧整合包可一键套用它的配置作为起点，再点右侧类别启用、停用资源组或调整顺序。");
             _mode.Refresh(state, active, external);
             _grid.gameObject.SetActive(!preset);
             _demo.Root.gameObject.SetActive(preset);
@@ -230,9 +232,9 @@ namespace OpenSekai.App.UI
                 .Select(c => MaterialSlotCatalog.Category(c).Title).ToList();
             string sets = string.Join(" / ", MaterialCategories.All.Where(MaterialCategories.HasBuiltinSets)
                 .Select(c => MaterialSlotCatalog.BuiltinLabel(c, configuration.Builtin)));
-            string from = external.Count == 0 ? "全部使用游戏内置资源" : external.Count == 9
-                ? "九类都来自资源包" : "来自资源包：" + string.Join("、", external) + "，其余使用游戏内置";
-            return from + "  ·  内置套装：" + sets;
+            string from = external.Count == 0 ? L.T("全部使用游戏内置资源") : external.Count == 9
+                ? L.T("九类都来自资源包") : L.T("来自资源包：{0}，其余使用游戏内置", UiText.List(external));
+            return from + "  ·  " + L.T("内置套装：{0}", sets);
         }
 
         private void ClearRows()
@@ -244,7 +246,7 @@ namespace OpenSekai.App.UI
         private void RebuildBundles(MaterialPackState state, MaterialPackConfiguration active)
         {
             ClearRows();
-            _listCaption.text = "选择整合包";
+            _listCaption.text = L.T("选择整合包");
             var builtin = MaterialPresetChoice.Builtin(state.Preset.GetBuiltinSets());
             AddBundle(builtin, null, state.IsPresetMode ? state.Preset.IsBuiltin : active.SameChoicesAs(state.BundleConfiguration(builtin)));
 
@@ -256,13 +258,13 @@ namespace OpenSekai.App.UI
                 AddBundle(choice, pack, selected);
                 count++;
             }
-            _listCount.text = count + " 个整合包";
+            _listCount.text = L.N("{0} 个整合包", "{0} 个整合包", count);
 
             if (state.IsPresetMode) return;
             var standalone = state.Installed.Where(p => p.Preset == null).ToList();
             if (standalone.Count == 0) return;
             RectTransform heading = ServerWidgets.ListItem(_list, "OtherPacks", LibraryTheme.Layout.SECTION_CAPTION_HEIGHT);
-            PackWidgets.Caption(heading, "其他资源包", 0f, 0f, 0f);
+            PackWidgets.Caption(heading, L.T("其他资源包"), 0f, 0f, 0f);
             _rows.Add(heading.gameObject);
             var used = new HashSet<string>(MaterialCategories.All.SelectMany(c => active.Get(c).Groups.Concat(active.Get(c).Overrides.Values)));
             foreach (InstalledMaterialPack pack in standalone)
@@ -304,22 +306,22 @@ namespace OpenSekai.App.UI
 
             if (selected)
             {
-                RectTransform tag = PackWidgets.Tag(row, "使用中", HomeTheme.Colors.Rose, out float width, 32f, filled: true);
+                RectTransform tag = PackWidgets.Tag(row, L.T("使用中"), HomeTheme.Colors.Rose, out float width, 32f, filled: true);
                 LibraryWidgets.Place(tag, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-right, -18f), tag.sizeDelta);
                 right += width + 12f;
             }
 
-            string title = pack == null ? PackScreen.BUILTIN_BUNDLE_NAME : PackWidgets.PackName(pack);
+            string title = pack == null ? PackScreen.BuiltinBundleName : PackWidgets.PackName(pack);
             TextMeshProUGUI name = PackWidgets.UserLabel("Name", row, title, 25f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(name.rectTransform, 116f, right, 14f, 34f);
-            string meta = pack == null ? "游戏自带资源" : pack.Preset.Name + "  " + PackWidgets.Revision(pack);
+            string meta = pack == null ? L.T("游戏自带资源") : pack.Preset.Name + "  " + PackWidgets.Revision(pack);
             TextMeshProUGUI metaLabel = PackWidgets.UserLabel("Meta", row, meta, 17f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(metaLabel.rectTransform, 116f, 80f, 50f, 24f);
             string holds;
             if (pack == null)
             {
                 var sets = choice.GetBuiltinSets();
-                holds = string.Join(" · ", MaterialCategories.All.Where(MaterialCategories.HasBuiltinSets)
+                holds = string.Join(L.T(" · "), MaterialCategories.All.Where(MaterialCategories.HasBuiltinSets)
                     .Select(c => MaterialSlotCatalog.BuiltinLabel(c, sets)));
             }
             else
@@ -327,8 +329,8 @@ namespace OpenSekai.App.UI
                 var categories = MaterialCategories.All
                     .Where(c => pack.Preset.Categories.TryGetValue(c, out MaterialPresetCategory value) && value.Groups.Count > 0)
                     .Select(c => MaterialSlotCatalog.Category(c).Title).ToList();
-                holds = categories.Count == 9 ? "九类都由资源包提供"
-                    : categories.Count == 0 ? "使用游戏内置资源" : string.Join(" · ", categories);
+                holds = categories.Count == 9 ? L.T("九类都由资源包提供")
+                    : categories.Count == 0 ? L.T("使用游戏内置资源") : string.Join(" · ", categories);
             }
 
             TextMeshProUGUI summary = PackWidgets.UserLabel("Holds", row, holds, 17f, LibraryTheme.Colors.TextSecondary);
@@ -375,7 +377,7 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(glow.rectTransform, new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-110f, -100f), new Vector2(620f, 620f));
 
                 float pad = HomeTheme.Layout.CARD_PADDING;
-                _eyebrow = PackWidgets.Eyebrow(content, "PRESET", HomeTheme.Colors.Rose, 20f, 26f);
+                _eyebrow = PackWidgets.Eyebrow(content, L.Eyebrow("PRESET", "整套使用"), HomeTheme.Colors.Rose, 20f, 26f);
                 LibraryWidgets.TopStrip(_eyebrow.rectTransform, pad, 200f, pad - 4f, 28f);
                 _name = PackWidgets.UserLabel("Name", content, string.Empty, 52f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
                 LibraryWidgets.TopStrip(_name.rectTransform, pad - 2f, 200f, pad + 28f, 70f);
@@ -386,7 +388,7 @@ namespace OpenSekai.App.UI
                 LibraryUi.UseCondensedFont(_external);
                 _external.richText = true;
                 LibraryWidgets.Place(_external.rectTransform, Vector2.zero, Vector2.zero, new Vector2(pad, pad + 12f), new Vector2(170f, 54f));
-                TextMeshProUGUI caption = LibraryWidgets.Label("ExternalCaption", content, "类使用资源包", 17f, LibraryTheme.Colors.TextMuted);
+                TextMeshProUGUI caption = LibraryWidgets.Label("ExternalCaption", content, L.T("类使用资源包"), 17f, LibraryTheme.Colors.TextMuted);
                 LibraryWidgets.Place(caption.rectTransform, Vector2.zero, Vector2.zero, new Vector2(pad, pad - 14f), new Vector2(180f, 26f));
 
                 // The switch: the current mode filled, the other one a tap away.
@@ -394,7 +396,7 @@ namespace OpenSekai.App.UI
                 track.raycastTarget = false;
                 LibraryWidgets.Place(track.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-pad, pad - 10f),
                     new Vector2(SWITCH_WIDTH, SWITCH_HEIGHT));
-                string[] labels = { "预设", "混搭" };
+                string[] labels = { L.T("预设"), L.T("混搭") };
                 for (int i = 0; i < 2; i++)
                 {
                     Image segment = LibraryWidgets.Panel("Segment" + i, track.transform, LibraryTheme.Radius.Pill(SWITCH_HEIGHT - 8f), HomeTheme.Colors.Rose);
@@ -434,12 +436,12 @@ namespace OpenSekai.App.UI
                 bool preset = state.IsPresetMode;
                 _mixIcon.gameObject.SetActive(!preset);
                 _presetIcon.gameObject.SetActive(preset);
-                _eyebrow.text = preset ? "PRESET" : "MIX";
-                _name.text = preset ? "预设" : "混搭";
+                _eyebrow.text = preset ? L.Eyebrow("PRESET", "整套使用") : L.Eyebrow("MIX", "按类别挑选");
+                _name.text = preset ? L.T("预设") : L.T("混搭");
                 InstalledMaterialPack source = preset ? state.PresetPack : null;
                 _source.text = preset
-                    ? "「" + _screen.PresetName(state.Preset) + "」" + (source != null ? "  ·  " + PackWidgets.PackName(source) : string.Empty)
-                    : "按类别启用资源组并排列顺序";
+                    ? L.T("「{0}」", _screen.PresetName(state.Preset)) + (source != null ? "  ·  " + PackWidgets.PackName(source) : string.Empty)
+                    : L.T("按类别启用资源组并排列顺序");
                 _external.text = external + "<size=60%><color=#9AA6B5> / 9</color></size>";
                 for (int i = 0; i < MaterialCategories.All.Count; i++)
                 {
@@ -483,7 +485,7 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(chevron.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-22f, 0f), new Vector2(24f, 24f));
                 if (inUse)
                 {
-                    RectTransform tag = PackWidgets.Tag(Root, "混搭使用中", HomeTheme.Colors.Periwinkle, out float width, 32f);
+                    RectTransform tag = PackWidgets.Tag(Root, L.T("混搭使用中"), HomeTheme.Colors.Periwinkle, out float width, 32f);
                     LibraryWidgets.Place(tag, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-56f, -18f), tag.sizeDelta);
                     right = width + 70f;
                 }
@@ -493,7 +495,7 @@ namespace OpenSekai.App.UI
                 string id = string.IsNullOrWhiteSpace(pack.DisplayName) ? string.Empty : "  ·  " + pack.PackId;
                 TextMeshProUGUI meta = PackWidgets.UserLabel("Meta", Root, PackWidgets.Revision(pack) + id, 17f, LibraryTheme.Colors.TextMuted);
                 LibraryWidgets.TopStrip(meta.rectTransform, 116f, 60f, 50f, 24f);
-                string holds = string.Join("  ·  ", pack.Groups.GroupBy(g => g.Category)
+                string holds = string.Join(L.T("  ·  "), pack.Groups.GroupBy(g => g.Category)
                     .OrderBy(g => IndexOf(g.Key))
                     .Select(g => MaterialSlotCatalog.Category(g.Key).Title + (g.Count() > 1 ? " ×" + g.Count() : string.Empty)));
                 TextMeshProUGUI summary = PackWidgets.UserLabel("Holds", Root, holds, 17f, LibraryTheme.Colors.TextSecondary);
@@ -554,7 +556,7 @@ namespace OpenSekai.App.UI
                 _detail.rectTransform.offsetMin = new Vector2(PAD, 64f);
                 _detail.rectTransform.offsetMax = new Vector2(-PAD, 90f);
 
-                _tag = PackWidgets.Tag(content, "内置", LibraryTheme.Colors.TextMuted, out _, 34f);
+                _tag = PackWidgets.Tag(content, L.T("内置"), LibraryTheme.Colors.TextMuted, out _, 34f);
                 LibraryWidgets.Place(_tag, Vector2.zero, Vector2.zero, new Vector2(PAD, 22f), _tag.sizeDelta);
                 Image chevron = LibraryWidgets.Icon(content, LibraryIcon.ChevronRight, LibraryTheme.Colors.TextMuted, 24f);
                 LibraryWidgets.Place(chevron.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-PAD + 4f, 28f), new Vector2(24f, 24f));
@@ -572,21 +574,21 @@ namespace OpenSekai.App.UI
                 {
                     _source.text = screen.DescribeGroup(selection.Groups[0]);
                     var parts = new List<string>();
-                    if (selection.Groups.Count > 1) parts.Add("共启用 " + selection.Groups.Count + " 个");
-                    parts.Add("缺项用" + (hasBuiltinSets ? "内置" + builtin : "游戏默认"));
-                    _detail.text = string.Join("  ·  ", parts);
-                    PackWidgets.SetTag(_tag, "资源包", MaterialSlotCatalog.Category(_category).Tint, filled: true);
+                    if (selection.Groups.Count > 1) parts.Add(L.N("共启用 {0} 个", "共启用 {0} 个", selection.Groups.Count));
+                    parts.Add(hasBuiltinSets ? L.T("缺项用内置{0}", builtin) : L.T("缺项用游戏默认"));
+                    _detail.text = string.Join(L.T("  ·  "), parts);
+                    PackWidgets.SetTag(_tag, L.T("资源包"), MaterialSlotCatalog.Category(_category).Tint, filled: true);
                 }
                 else
                 {
-                    _source.text = hasBuiltinSets ? "内置 · " + builtin : "游戏默认";
-                    _detail.text = "未选用资源包";
-                    PackWidgets.SetTag(_tag, "内置", LibraryTheme.Colors.TextMuted);
+                    _source.text = hasBuiltinSets ? L.T("内置 · {0}", builtin) : L.T("游戏默认");
+                    _detail.text = L.T("未选用资源包");
+                    PackWidgets.SetTag(_tag, L.T("内置"), LibraryTheme.Colors.TextMuted);
                 }
                 if (_category == MaterialCategories.HUD && selection.Overrides.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out string companion))
                 {
-                    _detail.text = companion == null ? "陪伴角色 · 不显示" : "陪伴角色 · 已单独指定";
-                    if (companion != null) PackWidgets.SetTag(_tag, "资源包", MaterialSlotCatalog.Category(_category).Tint, filled: true);
+                    _detail.text = companion == null ? L.T("伙伴 · 不显示") : L.T("伙伴 · 已单独指定");
+                    if (companion != null) PackWidgets.SetTag(_tag, L.T("资源包"), MaterialSlotCatalog.Category(_category).Tint, filled: true);
                 }
             }
         }

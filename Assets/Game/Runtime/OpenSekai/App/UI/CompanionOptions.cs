@@ -10,6 +10,7 @@ using Sekai.Live;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -31,7 +32,7 @@ namespace OpenSekai.App.UI
             _settings = LiveSettingsStore.Shared.Load();
             _root = LibraryUi.CreateRect("CompanionSettings", parent);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(1360, 760), "伙伴设置", Close);
+            _modal = new LibraryModal(_root, new Vector2(1360, 760), L.T("伙伴设置"), Close);
             var content = LibrarySettingsPanel.ScrollBody(_modal.Body, out _);
             BuildCompanionPage(content);
             _modal.Close();
@@ -130,31 +131,31 @@ namespace OpenSekai.App.UI
 
         private void BuildCompanionPage(RectTransform content)
         {
-            var voice = _rows.AddSection(content, "伙伴语音", 2, 0f, RightColumn, 0f);
-            _rows.AddSwitch(voice, "播放语音", () => _settings.CompanionVoiceEnabled,
+            var voice = _rows.AddSection(content, L.T("伙伴语音"), 2, 0f, RightColumn, 0f);
+            _rows.AddSwitch(voice, L.T("播放语音"), () => _settings.CompanionVoiceEnabled,
                 value => { _settings.CompanionVoiceEnabled = value; SaveSettings(); });
-            _rows.AddStepper(voice, "语音音量", () => _settings.CompanionVoiceVolume,
+            _rows.AddStepper(voice, L.T("语音音量"), () => _settings.CompanionVoiceVolume,
                 value => { _settings.CompanionVoiceVolume = value; SaveSettings(); },
                 0f, 1f, .1f, "0.0", Percent);
 
             float layoutTop = LibrarySettingRows.SectionHeight(2) + LibraryTheme.Layout.SECTION_GAP;
-            var layout = _rows.AddSection(content, "角色布局", 6, 0f, RightColumn, layoutTop);
-            _rows.AddStepper(layout, "大小", () => _settings.CompanionScale,
+            var layout = _rows.AddSection(content, L.T("角色布局"), 6, 0f, RightColumn, layoutTop);
+            _rows.AddStepper(layout, L.T("大小"), () => _settings.CompanionScale,
                 value => { _settings.CompanionScale = value; SaveSettings(); RefreshCompanionPreview(); },
                 LiveSettingData.MIN_COMPANION_SCALE, LiveSettingData.MAX_COMPANION_SCALE, .1f, "0.0", Percent);
-            _rows.AddStepper(layout, "左右位置", () => _settings.CompanionPositionX,
+            _rows.AddStepper(layout, L.T("左右位置"), () => _settings.CompanionPositionX,
                 value => { _settings.CompanionPositionX = value; SaveSettings(); RefreshCompanionPreview(); },
                 0f, 1f, .05f, "0.00", Percent);
-            _rows.AddStepper(layout, "上下位置", () => _settings.CompanionPositionY,
+            _rows.AddStepper(layout, L.T("上下位置"), () => _settings.CompanionPositionY,
                 value => { _settings.CompanionPositionY = value; SaveSettings(); RefreshCompanionPreview(); },
                 0f, 1f, .05f, "0.00", Percent);
-            _rows.AddSegmented(layout, "显示层级", new[] { "谱面后", "谱面前" }, () => (int)_settings.CompanionLayer,
+            _rows.AddSegmented(layout, L.T("显示层级"), new[] { L.T("谱面后"), L.T("谱面前") }, () => (int)_settings.CompanionLayer,
                 index => { _settings.CompanionLayer = (LiveSettingData.CompanionLayerType)index; SaveSettings(); RefreshCompanionPreview(); },
                 segmentWidth: 112f);
 
-            _rows.AddSwitch(layout, "左右镜像", () => _settings.CompanionMirror,
+            _rows.AddSwitch(layout, L.T("左右镜像"), () => _settings.CompanionMirror,
                 value => { _settings.CompanionMirror = value; SaveSettings(); RefreshCompanionPreview(); });
-            _rows.AddStepper(layout, "不透明度", () => _settings.CompanionOpacity,
+            _rows.AddStepper(layout, L.T("不透明度"), () => _settings.CompanionOpacity,
                 value => { _settings.CompanionOpacity = value; SaveSettings(); RefreshCompanionPreview(); },
                 .1f, 1f, .1f, "0.0", Percent);
             var safe = Screen.safeArea;
@@ -163,7 +164,7 @@ namespace OpenSekai.App.UI
             _companionPreviewFrame = new Rect(0, 0, width, width / ratio);
             Vector2 judge = new(width * .76f, width / ratio * .27f);
             Vector2 laneTop = new(width * .5f, width / ratio * .87f);
-            var preview = _rows.AddSection(content, "布局示意 · 设备安全区", 0, RightColumn, 0f, 0f);
+            var preview = _rows.AddSection(content, L.T("布局示意 · 设备安全区"), 0, RightColumn, 0f, 0f);
             RectTransform block = preview.AddBlock("CompanionPreview", 350f);
             Image screen = LibraryWidgets.Panel("Screen", block, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Ground);
             LibraryWidgets.Place(screen.rectTransform, new Vector2(.5f, .5f), new Vector2(.5f, .5f),
@@ -182,7 +183,7 @@ namespace OpenSekai.App.UI
                 new Vector2(_companionPreviewFrame.center.x, _companionPreviewFrame.center.y), new Vector2(64f, 12f));
             Image marker = LibraryWidgets.Panel("CompanionMarker", screen.transform, LibraryTheme.Radius.ROW, LibraryTheme.Colors.ControlActive);
             _companionPreviewMarker = marker.rectTransform;
-            var label = LibraryWidgets.Label("Label", marker.transform, "角色", 19f, LibraryTheme.Colors.TextPrimary,
+            var label = LibraryWidgets.Label("Label", marker.transform, L.T("角色"), 19f, LibraryTheme.Colors.TextPrimary,
                 FontStyles.Bold, TextAlignmentOptions.Center);
             LibraryUi.Stretch(label.rectTransform);
             label.raycastTarget = false;
@@ -204,7 +205,7 @@ namespace OpenSekai.App.UI
             _hint = LibraryWidgets.Label("DragHint", content, "", 19f,
                 LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.Center);
             LibraryWidgets.TopStrip(_hint.rectTransform, RightColumn, 0f, 397f, 32f);
-            string[] positions = { "靠左", "居中", "靠右", "重置布局" };
+            string[] positions = { L.T("靠左"), L.T("居中"), L.T("靠右"), L.T("重置布局") };
             for (int i = 0; i < positions.Length; ++i)
             {
                 int index = i;
@@ -213,25 +214,25 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place((RectTransform)button.transform, Vector2.up, Vector2.up,
                     new Vector2(RightColumn + 24 + 136 * i, -440), new Vector2(122, 44));
             }
-            var display = _rows.AddSection(content, "角色显示 · 下次开局生效", 1, RightColumn, 0f, 500f);
-            _rows.AddSegmented(display, "画质", new[] { "自动", "高质量", "轻量" },
+            var display = _rows.AddSection(content, L.T("角色显示 · 下次开局生效"), 1, RightColumn, 0f, 500f);
+            _rows.AddSegmented(display, L.T("画质"), new[] { L.T("自动"), L.T("高质量"), L.T("轻量") },
                 () => (int)_settings.CompanionDisplay,
                 index => { _settings.CompanionDisplay = (LiveSettingData.CompanionDisplayType)index; SaveSettings(); },
                 segmentWidth: 91f);
-            var displayHint = LibraryWidgets.Label("DisplayHint", content, "高质量优先使用模型，轻量使用静态图", 18f,
+            var displayHint = LibraryWidgets.Label("DisplayHint", content, L.T("高质量优先使用模型，轻量使用静态图"), 18f,
                 LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.Center);
             float hintTop = 500f + LibrarySettingRows.SectionHeight(1);
             LibraryWidgets.TopStrip(displayHint.rectTransform, RightColumn, 0f, hintTop, 30f);
             float top = Mathf.Max(hintTop + 40f, layoutTop + LibrarySettingRows.SectionHeight(6));
-            var scenes = _rows.AddSection(content, "场景显示 · 首页由伙伴中心设置常驻", 3, 0f, RightColumn, top);
-            var sound = _rows.AddSection(content, "场景语音 · 受总开关控制", 4, RightColumn, 0f, top);
-            _rows.AddSwitch(scenes, "局内", () => _settings.CompanionLiveVisible, value => { _settings.CompanionLiveVisible = value; SaveSettings(); });
-            _rows.AddSwitch(scenes, "练习", () => _settings.CompanionPracticeVisible, value => { _settings.CompanionPracticeVisible = value; SaveSettings(); });
-            _rows.AddSwitch(scenes, "结算", () => _settings.CompanionResultVisible, value => { _settings.CompanionResultVisible = value; SaveSettings(); });
-            _rows.AddSwitch(sound, "首页", () => _settings.CompanionHomeVoice, value => { _settings.CompanionHomeVoice = value; SaveSettings(); });
-            _rows.AddSwitch(sound, "局内", () => _settings.CompanionLiveVoice, value => { _settings.CompanionLiveVoice = value; SaveSettings(); });
-            _rows.AddSwitch(sound, "练习", () => _settings.CompanionPracticeVoice, value => { _settings.CompanionPracticeVoice = value; SaveSettings(); });
-            _rows.AddSwitch(sound, "结算", () => _settings.CompanionResultVoice, value => { _settings.CompanionResultVoice = value; SaveSettings(); });
+            var scenes = _rows.AddSection(content, L.T("场景显示 · 首页由伙伴中心设置常驻"), 3, 0f, RightColumn, top);
+            var sound = _rows.AddSection(content, L.T("场景语音 · 受总开关控制"), 4, RightColumn, 0f, top);
+            _rows.AddSwitch(scenes, L.T("局内"), () => _settings.CompanionLiveVisible, value => { _settings.CompanionLiveVisible = value; SaveSettings(); });
+            _rows.AddSwitch(scenes, L.T("练习"), () => _settings.CompanionPracticeVisible, value => { _settings.CompanionPracticeVisible = value; SaveSettings(); });
+            _rows.AddSwitch(scenes, L.T("结算"), () => _settings.CompanionResultVisible, value => { _settings.CompanionResultVisible = value; SaveSettings(); });
+            _rows.AddSwitch(sound, L.T("首页"), () => _settings.CompanionHomeVoice, value => { _settings.CompanionHomeVoice = value; SaveSettings(); });
+            _rows.AddSwitch(sound, L.T("局内"), () => _settings.CompanionLiveVoice, value => { _settings.CompanionLiveVoice = value; SaveSettings(); });
+            _rows.AddSwitch(sound, L.T("练习"), () => _settings.CompanionPracticeVoice, value => { _settings.CompanionPracticeVoice = value; SaveSettings(); });
+            _rows.AddSwitch(sound, L.T("结算"), () => _settings.CompanionResultVoice, value => { _settings.CompanionResultVoice = value; SaveSettings(); });
             content.sizeDelta = new Vector2(0f, top + LibrarySettingRows.SectionHeight(4) + 8f);
         }
 
@@ -261,7 +262,7 @@ namespace OpenSekai.App.UI
             var judgeZone = new Rect(_companionPreviewFrame.width * .24f, _companionPreviewFrame.height * .22f,
                 _companionPreviewFrame.width * .52f, _companionPreviewFrame.height * .1f);
             _hint.text = frame.Overlaps(judgeZone) && _settings.CompanionLayer == LiveSettingData.CompanionLayerType.InFrontOfLane
-                ? "可能遮挡判定线，可移向两侧或切到谱面后" : "单指拖动位置 · 双指调整大小";
+                ? L.T("可能遮挡判定线，可移向两侧或切到谱面后") : L.T("单指拖动位置 · 双指调整大小");
             LibraryWidgets.Place(_companionPreviewMarker, Vector2.zero, Vector2.zero, frame.position, frame.size);
             if (_settings.CompanionLayer == LiveSettingData.CompanionLayerType.InFrontOfLane)
                 _companionPreviewMarker.SetAsLastSibling();

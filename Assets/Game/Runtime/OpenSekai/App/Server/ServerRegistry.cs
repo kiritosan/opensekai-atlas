@@ -7,6 +7,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace OpenSekai.App.Server
@@ -171,7 +172,7 @@ namespace OpenSekai.App.Server
             error = null;
             if (index < 0 || string.IsNullOrWhiteSpace(name))
             {
-                error = index < 0 ? "服务器已不在列表中。" : "请输入服务器名称。";
+                error = index < 0 ? L.T("服务器已不在列表中。") : L.T("请输入服务器名称。");
                 return false;
             }
 
@@ -205,7 +206,7 @@ namespace OpenSekai.App.Server
             int index = _servers.IndexOf(entry);
             if (index < 0)
             {
-                error = "服务器已不在列表中。";
+                error = L.T("服务器已不在列表中。");
                 return false;
             }
 
@@ -248,7 +249,7 @@ namespace OpenSekai.App.Server
             int index = _servers.IndexOf(entry);
             if (index < 0)
             {
-                error = "服务器已不在列表中。";
+                error = L.T("服务器已不在列表中。");
                 return false;
             }
 
@@ -273,7 +274,7 @@ namespace OpenSekai.App.Server
             error = null;
             if (order.Count != _servers.Count || !new HashSet<ServerEntry>(order).SetEquals(_servers))
             {
-                error = "服务器列表已经变化，请重新排序。";
+                error = L.T("服务器列表已经变化，请重新排序。");
                 return false;
             }
 
@@ -299,7 +300,7 @@ namespace OpenSekai.App.Server
         {
             if (!_servers.Contains(entry))
             {
-                error = "服务器已不在列表中。";
+                error = L.T("服务器已不在列表中。");
                 return false;
             }
 
@@ -406,7 +407,7 @@ namespace OpenSekai.App.Server
             string text = (address ?? string.Empty).Trim();
             if (text.Length == 0)
             {
-                error = "请输入网址。";
+                error = L.T("请输入网址。");
                 return null;
             }
 
@@ -417,19 +418,19 @@ namespace OpenSekai.App.Server
 
             if (!Uri.TryCreate(text, UriKind.Absolute, out Uri uri) || string.IsNullOrEmpty(uri.Host))
             {
-                error = "网址无效。";
+                error = L.T("网址无效。");
                 return null;
             }
 
             if (uri.Scheme != Uri.UriSchemeHttps)
             {
-                error = "网页服务器仅支持 HTTPS。";
+                error = L.T("网页服务器仅支持 HTTPS。");
                 return null;
             }
 
             if (!string.IsNullOrEmpty(uri.UserInfo))
             {
-                error = "网址不能包含账号信息。";
+                error = L.T("网址不能包含账号信息。");
                 return null;
             }
 
@@ -463,7 +464,7 @@ namespace OpenSekai.App.Server
             {
                 if (existing != self && existing.Kind == kind && SameAddress(existing.Address, normalized))
                 {
-                    error = "已经添加过这个服务器：" + existing.Name;
+                    error = L.T("已经添加过这个服务器：{0}", existing.Name);
                     return null;
                 }
             }
@@ -622,7 +623,7 @@ namespace OpenSekai.App.Server
             catch (Exception exception)
             {
                 Debug.LogWarning("[Servers] Could not save the server list: " + exception.Message);
-                error = "无法保存服务器列表，请检查应用存储后重试。";
+                error = L.T("无法保存服务器列表，请检查应用存储后重试。");
                 return false;
             }
         }

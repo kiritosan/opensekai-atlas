@@ -46,6 +46,7 @@
 | `-Finish` | 最后一个音符判完后的秒数，可多个（拍收尾演出） | — |
 | `-FinishAnimation` | 收尾演出：`allperfect` / `fullcombo` / `clear` / `finish` / `none` | `allperfect` |
 | `-PlainAuto` | 打歌画面显示原始自动游玩（AUTO、不计连击），不加时显示 PERFECT + 连击 | 关 |
+| `-Language` | 所有截图用哪种界面语言：`en` / `ja` / `zh-Hant` / `ko` / `es` / `pt-BR` / `fr` / `de` / `it` / `ru` / `id` / `vi` / `pseudo`。语言还没开放也能用，用来提前检查字体和排版。只在本次运行里生效，不读也不改本机保存的语言 | 简体中文 |
 | `-Theme` | 所有截图用哪套界面主题：`sakura` / `mint` / `amber` / `abyss` / `dusk` / `crimson` / `graphite` / `midnight` / `facet` / `block` / `ticket` / `leaf`。只在本次运行里生效，不读也不改本机保存的主题 | 默认外观 |
 | `-Library` | 拍曲库页 | 关 |
 | `-Settings` | 拍设置页的六个标签页：`settings.png`（游玩）和 `settings-timing` / `-display` / `-sound` / `-developer` / `-logs` | 关 |
@@ -109,7 +110,7 @@ pwsh -NoProfile -File Tools/capture-screens.ps1 -Clip tier-upgrade,dan-award,ach
 | 开屏 `intro` | 开屏时间线的秒数 | 时间线与背景漂移同时定格，同一时间点画面相同；`home` 即最后一帧 |
 | 交接 `handoff` | 无时间 | 曲库卡放大到 0.35 与 0.70 各一帧，然后走真实的「点曲库卡 → 曲库」「返回 → 首页」各拍一张 |
 | 关于 `about` | 无时间 | 首页的「关于」卡，以及点「资源包」后弹出的提示条（`-soon`） |
-| 服务器 `server` | 无时间 | 服务器卡放大到 0.35 与 0.70，然后走真实的进入、浏览、返回；Sonolus 画面取自线上服务器，内容随时间变化 |
+| 服务器 `server` | 无时间 | 服务器卡放大到 0.35 与 0.70，列表、添加服务器卡和粘贴谱面链接卡（剪贴板换成示例链接），然后走真实的进入、浏览、返回；Sonolus 画面取自线上服务器，内容随时间变化 |
 
 ### 打歌画面是怎么「像真打一样」的
 
@@ -277,7 +278,7 @@ unity command script eval --project-path . --result-only -- --file Temp/OpenSeka
 
 | 内容 | 来源 |
 | --- | --- |
-| 22 首虚构曲目和封面 | `SampleLibrary.cs` 里的曲目表；封面在 `ArtSource/SampleCovers/`，由 `ArtSource/Tools/SampleCovers/render_covers.js` 画出 |
+| 22 首虚构曲目和封面 | `SampleLibrary.cs` 里的曲目表；封面在 `ArtSource/SampleCovers/`，ChatGPT 生图后手动调整 |
 | 音频 | 装入时生成的两音长音，只为有时长和试听，录片时自行换音乐 |
 | 成绩、Ranked 状态、资料 | 装入时生成；已有游玩记录时不再添加 |
 | 示例服务器 | `SampleServer.cs`。对 `https://charts.example.com` 的请求由本地文件应答，不发到网络 |

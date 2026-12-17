@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -37,14 +38,14 @@ namespace OpenSekai.App.UI
         {
             _onDelete = delete;
             int attempts = record.Attempts.Count;
-            _modal.Title.text = "删除「" + record.Definition.Label + "」";
-            _modal.Subtitle.text = DanCopy.Shape(record.Definition) + "  ·  挑战 " + attempts + " 次";
+            _modal.Title.text = L.T("删除「{0}」", record.Definition.Label);
+            _modal.Subtitle.text = DanCopy.Shape(record.Definition) + "  ·  " + L.N("挑战 {0} 次", "挑战 {0} 次", attempts);
             string body;
-            if (record.Equipped) body = "正在佩戴：段位牌会卸下，连同 " + attempts + " 次挑战记录一起删除";
-            else if (record.Earned) body = "已取得的段位牌和 " + attempts + " 次挑战记录会一起删除";
-            else if (attempts > 0) body = attempts + " 次挑战记录会一起删除";
-            else body = "从本机移除；以后粘贴同一段分享文本即可找回";
-            _delete.SetText("删除这个段位", body, "再点一次确认删除", attempts > 0 ? "此操作无法撤销，只能从备份恢复" : "此操作无法撤销");
+            if (record.Equipped) body = L.N("正在佩戴：段位牌会卸下，连同 {0} 次挑战记录一起删除", "正在佩戴：段位牌会卸下，连同 {0} 次挑战记录一起删除", attempts);
+            else if (record.Earned) body = L.N("已取得的段位牌和 {0} 次挑战记录会一起删除", "已取得的段位牌和 {0} 次挑战记录会一起删除", attempts);
+            else if (attempts > 0) body = L.N("{0} 次挑战记录会一起删除", "{0} 次挑战记录会一起删除", attempts);
+            else body = L.T("从本机移除；以后粘贴同一段分享文本即可找回");
+            _delete.SetText(L.T("删除这个段位"), body, L.T("再点一次确认删除"), attempts > 0 ? L.T("此操作无法撤销，只能从备份恢复") : L.T("此操作无法撤销"));
             _delete.SetArmed(false, false);
             _modal.Open(UiCue.Open);
         }

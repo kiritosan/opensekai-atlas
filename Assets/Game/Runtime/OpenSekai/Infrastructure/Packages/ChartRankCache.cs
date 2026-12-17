@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
 
@@ -118,8 +119,8 @@ namespace OpenSekai.Infrastructure.Packages
         /// </summary>
         internal static string StaffRating(SonolusTag tag) =>
             tag == null ? null
-            : tag.Icon == "trophy" && (string.IsNullOrEmpty(tag.Title) || string.Equals(tag.Title, "Staff Pick", StringComparison.OrdinalIgnoreCase)) ? "精选"
-            : tag.Icon == "award" && (string.IsNullOrEmpty(tag.Title) || string.Equals(tag.Title, "Spotlight", StringComparison.OrdinalIgnoreCase)) ? "聚光推荐"
+            : tag.Icon == "trophy" && (string.IsNullOrEmpty(tag.Title) || string.Equals(tag.Title, "Staff Pick", StringComparison.OrdinalIgnoreCase)) ? L.T("精选") // L10N: UntitledCharts 的 Staff Pick 评级，译文写原文 Staff Pick
+            : tag.Icon == "award" && (string.IsNullOrEmpty(tag.Title) || string.Equals(tag.Title, "Spotlight", StringComparison.OrdinalIgnoreCase)) ? L.T("聚光推荐") // L10N: UntitledCharts 的 Spotlight 评级，译文写原文 Spotlight
             : null;
 
         internal static Verdict FromLevel(SonolusServerAddress server, SonolusLevel level, string scoreKey)

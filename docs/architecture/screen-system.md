@@ -48,13 +48,26 @@ PushUIScreen(type)  →  screenMap 查不到 → LogError("Not Found ScreenLayer
 开局前检查曲库是否就绪的是 `LegacyPlayPorts.IsLibraryReady`：首页正显示服务器页或剪辑页时直接算就绪；否则看 `LibraryPageRegistry.Current` 的 `IsReady`，为空才回退到旧的
 `IsActiveScreen(MenuScreenType.MusicScoreMakerTop)`（该页面已删除，回退分支实际不会命中）。
 
-### 曲库末尾的「随机」
+### 曲库里的「随机」
 
-列表里只要有能演奏的歌，最后就多一项「随机」（`LibraryModel.Random`，没有曲包的占位条目），信息全是问号，不计入曲数。曲库页通过 `LibraryViewState.OffersRandom` 打开它，剪辑和段位的选曲卡没有。
+列表里只要有能演奏的歌，就多一项「随机」（`LibraryModel.Random`，没有曲包的占位条目），信息全是问号，不计入曲数。它默认排在列表末尾，玩家可以在设置「画面 → 曲库 → 随机选曲的位置」改到开头（曲库上千首时不用拉到底）或不显示（`ApplicationLocalSettings.LibraryRandomPosition`，默认 `Bottom`）。曲库页通过 `LibraryViewState.OffersRandom` 和 `RandomAtBottom` 摆放它，剪辑和段位的选曲卡没有。在曲库页打开设置改了这一项，关上卡片前列表就已重排（`LibraryPresenter.OnSettingsChanged`）。
 
 - 选中它点「开始演奏」：`LibraryPresenter` 从当前列表抽一首能演奏的歌（搜索和分组会缩小范围），`LibraryBrowser.SpinTo` 让列表接着往下滚，停在抽中的歌上，右侧显示它的信息 0.8 秒后开局。当前开着的模式照常生效。
 - 滚动时列表首尾相接，索引超出曲数就从头取，所以只有几首歌也能滚。滚动距离固定，与曲库大小无关，中途在滚得最快时跳到抽中的歌附近。只飞过去的封面不解码。
 - 滚动期间整页不接受点击，返回键取消并回到「随机」。曲库在滚动中重新载入也会取消。
+
+### 刷新与响度分析
+
+曲库顶栏的「刷新」先弹确认卡（`LibraryRefreshPanel`），确认后才重新读取全部曲包文件夹和游玩记录（`LibraryPresenter.Resync`）。卡上的「重新分析全部响度」每次打开都是关的：
+
+- 关着（快速刷新）：音频文件名和文件戳都没变的歌保留已测的响度，只测新加的和音频改过的（`SongPackageManager.RescanItems(keepLoudness: true)`）。
+- 打开：丢掉全部测量结果，每首重测。这是测量结果出错时的兜底，曲库大时要很久。
+
+读文件夹和测响度都在进度卡（`FileTaskPanel`）下进行，卡片盖住整页。读文件夹时进度条来回走；测响度时按「已测 / 总数」填满，可以取消。取消后已测的保存，剩下的在下次曲库重新载入时由 `LibraryLoudnessScanner` 在后台补上。导入新曲包后的补测不弹卡，照旧在后台进行，只在状态栏显示进度。
+
+### 快速滚动条
+
+曲库列表（曲库页和剪辑、段位的选曲卡）内容超过 4 屏时，右侧有一个可拖动的滑块（`ListFastScroller`，挂在列表的 `ScrollRect` 上）。玩家拖动、甩动列表或滚鼠标滚轮时它出现，停下 1.2 秒后淡出；随机滚动、重新渲染等程序滚动不会让它出现。拖住滑块时列表的位置跟着滑块在轨道上的位置走，期间不加载封面，松手后再给屏幕上的格子补上。只有滑块本身接受点击，轨道旁边的行照常能点。
 
 ### 首页与开屏也不在页面系统里
 

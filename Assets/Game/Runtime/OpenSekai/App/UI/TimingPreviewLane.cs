@@ -1,6 +1,7 @@
 using System;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Shared.Live.Simulation;
+using OpenSekai.Shared.Localization;
 using Sekai;
 using Sekai.Live;
 using TMPro;
@@ -291,7 +292,7 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < MARKERS; i++) _markers[i] = Marker.Create(moving, i);
 
             // At the top, where the notes are still small: under the line they pass at full size.
-            TextMeshProUGUI hint = LibraryWidgets.Label("Hint", mask.transform, "跟着节拍点击轨道", LibraryTheme.FontSize.CAPTION,
+            TextMeshProUGUI hint = LibraryWidgets.Label("Hint", mask.transform, L.T("跟着节拍点击轨道"), LibraryTheme.FontSize.CAPTION,
                 LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.Center);
             LibraryWidgets.TopStrip(hint.rectTransform, 12f, 12f, 8f, 28f);
             hint.raycastTarget = false;

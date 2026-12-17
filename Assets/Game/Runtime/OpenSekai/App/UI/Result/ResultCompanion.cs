@@ -10,6 +10,7 @@ using Sekai.Live;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -72,13 +73,13 @@ namespace OpenSekai.App.UI
         internal static (string Caption, string Line) Message(int index, bool record = false, int failures = 2, int breaks = 1) =>
             index switch
             {
-                16 => ("缓一缓吧", $"这首连续 {failures} 次没通过了。休息一下，再从难点前几秒开始吧。"),
-                15 => ("再试一次", "先把断连的片段放慢，找到节奏后再回到原速。"),
-                10 => ("全 Perfect！", "每一个判定都拿到了 Perfect！今天这一局值得纪念。"),
-                11 => (record ? "全连 · 积分新高" : "全连达成", "从头到尾没有断连！看看偏移统计，下一步试试冲 AP。"),
-                12 => ("单谱积分新高", "这首的最高积分又提升了，保持这个节奏！"),
-                13 => ("就差一点", $"只有 {breaks} 个断连判定了，去错题本复习一下吧。"),
-                14 => ("演奏完成", "辛苦了！看看今天的训练报告，或者挑首喜欢的歌放松一下。"),
+                16 => (L.T("缓一缓吧"), L.N("这首连续 {0} 次没通过了。休息一下，再从难点前几秒开始吧。", "这首连续 {0} 次没通过了。休息一下，再从难点前几秒开始吧。", failures)),
+                15 => (L.T("再试一次"), L.T("先把断连的片段放慢，找到节奏后再回到原速。")),
+                10 => (L.T("全 Perfect！"), L.T("每一个判定都拿到了 Perfect！今天这一局值得纪念。")),
+                11 => (record ? L.T("全连 · 积分新高") : L.T("全连达成"), L.T("从头到尾没有断连！看看偏移统计，下一步试试冲 AP。")),
+                12 => (L.T("单谱积分新高"), L.T("这首的最高积分又提升了，保持这个节奏！")),
+                13 => (L.T("就差一点"), L.N("只有 {0} 个断连判定了，去错题本复习一下吧。", "只有 {0} 个断连判定了，去错题本复习一下吧。", breaks)),
+                14 => (L.T("演奏完成"), L.T("辛苦了！看看今天的训练报告，或者挑首喜欢的歌放松一下。")),
                 _ => throw new ArgumentOutOfRangeException(nameof(index))
             };
 
@@ -115,7 +116,7 @@ namespace OpenSekai.App.UI
             int breaks = result.Good + result.Bad + result.Miss;
             _eventIndex = EventIndex(result.Award, record, _failures, breaks);
             _reaction = Reaction(result.Award, record, _failures, breaks);
-            _caption.text = "伙伴 · " + _reaction.Caption;
+            _caption.text = L.T("伙伴 · {0}", _reaction.Caption);
         }
 
         private static CompanionPreferences ReadPreferences(string identity)
@@ -128,7 +129,7 @@ namespace OpenSekai.App.UI
         {
             if (_panel.gameObject.activeSelf) { Close(); return; }
             _panel.gameObject.SetActive(true);
-            _caption.text = "收起 · 查看封面";
+            _caption.text = L.T("收起 · 查看封面");
             _line.text = _reaction.Line;
             _loading = new CancellationTokenSource();
             Load(_loading.Token).Forget();
@@ -187,7 +188,7 @@ namespace OpenSekai.App.UI
             if (_panel == null) return;
             _image.enabled = false;
             _panel.gameObject.SetActive(false);
-            _caption.text = "伙伴 · " + _reaction.Caption;
+            _caption.text = L.T("伙伴 · {0}", _reaction.Caption);
             LibraryWidgets.TopStrip(_line.rectTransform, 14, 14, 274, 72);
         }
     }

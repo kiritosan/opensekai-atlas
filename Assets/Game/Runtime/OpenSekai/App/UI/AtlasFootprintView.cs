@@ -7,6 +7,7 @@ using OpenSekai.Shared.Scoring;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -27,7 +28,7 @@ namespace OpenSekai.App.UI
         private const float REVEAL = 0.62f;
         private const float SPREAD = 0.55f;
         private static readonly float[] _levelMix = { 0f, 0.34f, 0.58f, 0.8f, 1f };
-        private static readonly string[] _weekdays = { "周一", "周二", "周三", "周四", "周五", "周六", "周日" };
+        private static readonly string[] _weekdays = { L.Mark("周一"), L.Mark("周二"), L.Mark("周三"), L.Mark("周四"), L.Mark("周五"), L.Mark("周六"), L.Mark("周日") };
 
         private readonly RectTransform _root;
         private readonly Image[] _cells = new Image[PlayCalendar.DAYS];
@@ -74,19 +75,19 @@ namespace OpenSekai.App.UI
             float legendRight = LEFT + PlayCalendar.WEEKS * PITCH - (PITCH - CELL);
             _day = LibraryWidgets.Label("Day", _root, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
             PlaceTopLeft(_day.rectTransform, LEFT, TOP + 7 * PITCH + 8f, 520f, 30f);
-            var more = LibraryWidgets.Label("More", _root, "多", 17f, LibraryTheme.Colors.TextMuted);
-            PlaceTopLeft(more.rectTransform, legendRight - 20f, TOP + 7 * PITCH + 10f, 24f, 26f);
+            var more = LibraryWidgets.Label("More", _root, L.T("多"), 17f, LibraryTheme.Colors.TextMuted);
+            PlaceTopLeft(more.rectTransform, legendRight - 20f, TOP + 7 * PITCH + 10f, 44f, 26f);
             for (int level = 0; level < _legend.Length; level++)
             {
                 _legend[level] = LibraryWidgets.Panel("Legend" + level, _root, LibraryTheme.Radius.Frame(4f), LibraryTheme.Colors.Control);
                 PlaceTopLeft(_legend[level].rectTransform, legendRight - 28f - (_legend.Length - level) * 22f,
                     TOP + 7 * PITCH + 13f, 18f, 18f);
             }
-            var less = LibraryWidgets.Label("Less", _root, "少", 17f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
+            var less = LibraryWidgets.Label("Less", _root, L.T("少"), 17f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Right);
-            PlaceTopLeft(less.rectTransform, legendRight - 28f - _legend.Length * 22f - 34f, TOP + 7 * PITCH + 10f, 28f, 26f);
+            PlaceTopLeft(less.rectTransform, legendRight - 28f - _legend.Length * 22f - 48f, TOP + 7 * PITCH + 10f, 42f, 26f);
 
-            string[] captions = { "当前连续", "最长连续", "活跃天数", $"近 {PlayCalendar.WEEKS} 周局数" };
+            string[] captions = { L.T("当前连续"), L.T("最长连续"), L.T("活跃天数"), L.T("近 {0} 周局数", PlayCalendar.WEEKS) };
             for (int i = 0; i < _figures.Length; i++)
             {
                 Image tile = LibraryWidgets.Panel("Figure" + i, _root, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Surface);
@@ -99,7 +100,7 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.TopStrip(_figures[i].rectTransform, 22f, 22f, 48f, 62f);
             }
 
-            var revisit = LibraryWidgets.Label("Revisit", _root, "久违重温", 24f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            var revisit = LibraryWidgets.Label("Revisit", _root, L.T("久违重温"), 24f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             PlaceTopLeft(revisit.rectTransform, 36f, TOP + 7 * PITCH + 56f, 400f, 34f);
             _root.gameObject.SetActive(false);
         }
@@ -122,14 +123,14 @@ namespace OpenSekai.App.UI
             {
                 DateTime day = calendar.DayAt(week * 7 + 6);
                 bool label = day.Month != lastMonth && (week > 0 || day.Day <= 7);
-                _months[week].text = label ? day.Month + "月" : string.Empty;
+                _months[week].text = label ? day.ToString(L.T("M月"), CultureInfo.InvariantCulture) : string.Empty;
                 lastMonth = day.Month;
             }
 
-            _figures[0].text = Figure(calendar.CurrentStreak, "天");
-            _figures[1].text = Figure(calendar.LongestStreak, "天");
-            _figures[2].text = Figure(calendar.ActiveDays, "天");
-            _figures[3].text = Figure(calendar.Plays, "局");
+            _figures[0].text = Figure(calendar.CurrentStreak, L.T("天"));
+            _figures[1].text = Figure(calendar.LongestStreak, L.T("天"));
+            _figures[2].text = Figure(calendar.ActiveDays, L.T("天"));
+            _figures[3].text = Figure(calendar.Plays, L.T("局"));
             _figures[0].color = calendar.CurrentStreak > 0 ? accent : (Color)LibraryTheme.Colors.TextPrimary;
             _dailyMark.transform.SetParent(_cells[calendar.TodayIndex].transform, false);
             LibraryWidgets.Place(_dailyMark.rectTransform, Vector2.one, Vector2.one, new Vector2(-3f, -3f), new Vector2(8f, 8f));
@@ -179,10 +180,13 @@ namespace OpenSekai.App.UI
             _ring.SetAsLastSibling();
             int count = _calendar.CountAt(index);
             DateTime day = _calendar.DayAt(index);
-            string date = day.ToString("M月d日", CultureInfo.InvariantCulture) + " " + _weekdays[PlayCalendar.Weekday(day)];
-            if (index == _calendar.TodayIndex) date = "今天 · " + date;
-            _day.text = count < 0 ? date + " · 尚未到来" : count == 0 ? date + " · 没有打歌" : $"{date} · {count} 局";
-            if (index == _calendar.TodayIndex && _dailyMark.gameObject.activeSelf) _day.text += " · 每日一谱已完成";
+            string date = day.ToString(L.T("M月d日"), CultureInfo.InvariantCulture) + " " + L.T(_weekdays[PlayCalendar.Weekday(day)]);
+            if (index == _calendar.TodayIndex) date = L.T("今天 · {0}", date);
+            string plays = L.N("{0} 局", "{0} 局", count);
+            _day.text = count < 0 ? L.T("{0} · 尚未到来", date) :
+                count == 0 ? L.T("{0} · 没有打歌", date) : L.T("{0} · {1}", date, plays);
+            if (index == _calendar.TodayIndex && _dailyMark.gameObject.activeSelf)
+                _day.text = L.T("{0} · 每日一谱已完成", _day.text);
         }
 
         private static Color Tint(int level, Color accent) => level <= 0

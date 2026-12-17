@@ -6,6 +6,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
 using TMPro;
@@ -66,7 +67,8 @@ namespace OpenSekai.App.UI
         private LibraryLoadingOverlay _loadingOverlay;
         private LibraryCollectionPanel _collections;
         private LibraryActionsPanel _actionsPanel;
-        private FileTaskPanel _importPanel;
+        private FileTaskPanel _taskPanel;
+        private LibraryRefreshPanel _refreshPanel;
         private LibraryChartInfoPanel _chartInfo;
         private AtlasModesPanel _atlasModes;
         private readonly HashSet<SongPackageItem> _checking = new HashSet<SongPackageItem>();
@@ -343,7 +345,7 @@ namespace OpenSekai.App.UI
 
             if (_resultPage == null)
             {
-                _resultPage = ResultPage.Create(_page.transform, _presenter.OnResultRetry, "返回曲库",
+                _resultPage = ResultPage.Create(_page.transform, _presenter.OnResultRetry, L.T("返回曲库"),
                     _presenter.OnResultPractice, ShowRelatedPractice);
                 _resultPage.OnClose = ResumePreview;
             }
@@ -365,7 +367,7 @@ namespace OpenSekai.App.UI
             if (_loadingOverlay == null)
                 _loadingOverlay = LibraryLoadingOverlay.Create(_page.transform, _presenter.OnCancelPlayback);
 
-            _loadingOverlay.Show(title, "正在准备…", null, Accent);
+            _loadingOverlay.Show(title, L.T("正在准备…"), null, Accent);
             LoadPanelArtwork(packageDirectory, _loadingOverlay.SetArtwork);
         }
 
@@ -611,7 +613,13 @@ namespace OpenSekai.App.UI
         internal bool TryHandleBack()
         {
             if (_collections?.IsOpen == true) { _collections.Close(); return true; }
-            if (_importPanel?.TryCancel() == true) return true;
+            if (_taskPanel?.TryCancel() == true) return true;
+            if (_refreshPanel?.IsOpen == true)
+            {
+                _refreshPanel.Close();
+                UiSound.Play(UiCue.Close);
+                return true;
+            }
             if (_drawing)
             {
                 _presenter.OnCancelPlayback();
@@ -695,11 +703,27 @@ namespace OpenSekai.App.UI
 
         public void ShowImport(string status, Action cancel)
         {
-            _importPanel ??= new FileTaskPanel((RectTransform)_page.transform);
-            _importPanel.Show("导入曲包", "支持 .zip 与 .oskp 文件", status, cancel);
+            _taskPanel ??= new FileTaskPanel((RectTransform)_page.transform);
+            _taskPanel.Show(L.T("导入曲包"), L.T("支持 .zip 与 .oskp 文件"), status, cancel);
         }
 
-        public void HideImport() => _importPanel?.Hide();
+        public void HideImport() => _taskPanel?.Hide();
+
+        public void ShowRefresh(string status, float? progress, Action cancel)
+        {
+            _taskPanel ??= new FileTaskPanel((RectTransform)_page.transform);
+            _taskPanel.Show(L.T("刷新曲库"), L.T("读取曲包文件夹，再分析还没测过的响度"), status, cancel);
+            _taskPanel.SetProgress(progress);
+        }
+
+        public void HideRefresh() => _taskPanel?.Hide();
+
+        /// <summary>The 刷新 button: asks first, and whether to measure every song's loudness again.</summary>
+        private void ConfirmRefresh()
+        {
+            _refreshPanel ??= new LibraryRefreshPanel((RectTransform)_page.transform);
+            _refreshPanel.Show(remeasure => _presenter.Resync(remeasure));
+        }
 
         public void ShowActions(SongPackageItem item, Action export, Action delete)
         {
@@ -756,11 +780,11 @@ namespace OpenSekai.App.UI
                     break;
                 case ChartInfoAccess.Checking:
                     UiSound.Play(UiCue.Blocked);
-                    _detail.ShowHint("正在核验 Ranked 状态…");
+                    _detail.ShowHint(L.T("正在核验 Ranked 状态…"));
                     break;
                 default:
                     UiSound.Play(UiCue.Blocked);
-                    _detail.ShowHint("未记录来源链接，没有可查看的详情");
+                    _detail.ShowHint(L.T("未记录来源链接，没有可查看的详情"));
                     break;
             }
         }
@@ -784,7 +808,7 @@ namespace OpenSekai.App.UI
             if (_detail != null && item == _selected)
             {
                 _detail.ShowHint(result.Outcome == RankCheckOutcome.Known
-                    ? "已确认：" + ChartRankLookup.CachedLabel(item)
+                    ? L.T("已确认：{0}", LibraryModel.GroupName(ChartRankLookup.CachedLabel(item)))
                     : result.Reason);
             }
         }
@@ -805,7 +829,7 @@ namespace OpenSekai.App.UI
             string charter = item.Entry?.Manifest?.userName;
             if (!string.IsNullOrWhiteSpace(charter))
             {
-                text += "  ·  谱面作者 " + charter.Trim();
+                text += "  ·  " + L.T("谱面作者 {0}", charter.Trim());
             }
             return text;
         }
@@ -834,7 +858,8 @@ namespace OpenSekai.App.UI
             _glowMotion = default;
             _browser?.Release();
             _modes?.Dispose();
-            _importPanel?.Dispose();
+            _taskPanel?.Dispose();
+            _refreshPanel?.Dispose();
             _detail?.Dispose();
             _detail = null;
             _chartInfo?.Dispose();
@@ -889,22 +914,37 @@ namespace OpenSekai.App.UI
 
             // Right-aligned actions, laid out from the edge inward.
             float right = AddSettingsButton(bar, _presenter.OpenSettings);
-            right = AddBarButton(bar, "Refresh", LibraryIcon.Refresh, _presenter.Resync, right);
+            right = AddBarButton(bar, "Refresh", LibraryIcon.Refresh, ConfirmRefresh, right, UiCue.None);
 
-            const float IMPORT_WIDTH = 140f;
+            // The + and the label are centered together, and the button grows with the label, so a longer
+            // word than 导入 neither runs under the + nor gets cut.
+            const float IMPORT_MIN_WIDTH = 140f;
+            const float IMPORT_MAX_WIDTH = 220f;
+            const float IMPORT_ICON = 26f;
+            const float IMPORT_ICON_GAP = 6f;
+            const float IMPORT_PADDING = 24f;
             bool canPickFolder = LibraryImport.SupportsFolderPick;
-            Button import = LibraryWidgets.PillButton("Import", bar, "导入",
-                canPickFolder ? null : _presenter.ImportZip, IMPORT_WIDTH, height,
+            Button import = LibraryWidgets.PillButton("Import", bar, L.T("导入"),
+                canPickFolder ? null : _presenter.ImportZip, IMPORT_MIN_WIDTH, height,
                 LibraryTheme.Colors.Overlay(26), LibraryTheme.Colors.TextPrimary,
                 sound: canPickFolder ? UiCue.None : UiCue.Press);
+            TextMeshProUGUI importLabel = import.GetComponentInChildren<TextMeshProUGUI>();
+            float importLabelWidth = Mathf.Ceil(importLabel.GetPreferredValues(importLabel.text).x);
+            float importWidth = Mathf.Clamp(
+                IMPORT_PADDING * 2f + IMPORT_ICON + IMPORT_ICON_GAP + importLabelWidth, IMPORT_MIN_WIDTH, IMPORT_MAX_WIDTH);
+            importLabelWidth = Mathf.Min(importLabelWidth, importWidth - IMPORT_PADDING * 2f - IMPORT_ICON - IMPORT_ICON_GAP);
             LibraryWidgets.Place((RectTransform)import.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-right, 0f), new Vector2(IMPORT_WIDTH, height));
-            LibraryWidgets.Inset(import.GetComponentInChildren<TextMeshProUGUI>().rectTransform, 32f, 0f, 0f, 0f);
-            Image add = LibraryWidgets.Icon(import.transform, LibraryIcon.Add, LibraryTheme.Colors.TextPrimary, 26f);
-            add.rectTransform.anchoredPosition = new Vector2(-30f, 0f);
+                new Vector2(-right, 0f), new Vector2(importWidth, height));
+            float importLeft = (importWidth - IMPORT_ICON - IMPORT_ICON_GAP - importLabelWidth) * 0.5f;
+            Vector2 importAnchor = new Vector2(0f, 0.5f);
+            LibraryWidgets.Place(importLabel.rectTransform, importAnchor, importAnchor,
+                new Vector2(importLeft + IMPORT_ICON + IMPORT_ICON_GAP, 0f), new Vector2(importLabelWidth, height));
+            Image add = LibraryWidgets.Icon(import.transform, LibraryIcon.Add, LibraryTheme.Colors.TextPrimary, IMPORT_ICON);
+            LibraryWidgets.Place(add.rectTransform, importAnchor, importAnchor,
+                new Vector2(importLeft, 0f), new Vector2(IMPORT_ICON, IMPORT_ICON));
             if (canPickFolder)
             {
-                LibraryDropdown.AttachActions(import, overlay, new[] { "导入 ZIP / OSKP", "导入文件夹" }, index =>
+                LibraryDropdown.AttachActions(import, overlay, new[] { L.T("导入 ZIP / OSKP"), L.T("导入文件夹") }, index =>
                 {
                     if (index == 0)
                     {
@@ -917,9 +957,9 @@ namespace OpenSekai.App.UI
                 });
             }
 
-            right += IMPORT_WIDTH + 16f;
+            right += importWidth + 16f;
             const float ATLAS_WIDTH = 168f;
-            Button atlas = LibraryWidgets.PillButton("OpenAtlasModes", bar, "玩法与找谱", () => ShowAtlasModes(false),
+            Button atlas = LibraryWidgets.PillButton("OpenAtlasModes", bar, L.T("玩法与找谱"), () => ShowAtlasModes(false),
                 ATLAS_WIDTH, height, LibraryTheme.Colors.Overlay(26), LibraryTheme.Colors.TextPrimary);
             LibraryWidgets.Place((RectTransform)atlas.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 new Vector2(-right, 0f), new Vector2(ATLAS_WIDTH, height));

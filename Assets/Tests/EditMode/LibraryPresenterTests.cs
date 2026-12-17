@@ -16,6 +16,7 @@ using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
 using UnityEngine.TestTools;
+using ApplicationLocalSettings = Sekai.ApplicationLocalSettings;
 
 namespace OpenSekai.Tests.EditMode
 {
@@ -36,8 +37,10 @@ namespace OpenSekai.Tests.EditMode
             _view = new View();
             _request = null;
             _status = PlayStartStatus.Started;
-            _presenter = new LibraryPresenter(_view, _packages, StartPlayback);
+            _presenter = new LibraryPresenter(_view, _packages, StartPlayback, cardDrawn: CardDrawn);
         }
+
+        private static UniTask CardDrawn(CancellationToken token) => UniTask.CompletedTask;
 
         [TearDown]
         public void TearDown()
@@ -469,7 +472,7 @@ namespace OpenSekai.Tests.EditMode
             AddPackage("alpha", "Alpha", 1);
             int reloads = 0;
             var presenter = new LibraryPresenter(_view, _packages, StartPlayback,
-                () => new Dictionary<string, CustomMusicScorePlayHistorySummary>(), () => reloads++);
+                () => new Dictionary<string, CustomMusicScorePlayHistorySummary>(), () => reloads++, cardDrawn: CardDrawn);
             try
             {
                 presenter.Refresh();
@@ -482,6 +485,9 @@ namespace OpenSekai.Tests.EditMode
                 presenter.Resync();
                 Assert.That(_view.Items, Has.Count.EqualTo(2));
                 Assert.That(reloads, Is.EqualTo(1));
+                Assert.That(_view.RefreshCards, Is.EqualTo(1), "the page is covered while the folders are read");
+                Assert.That(_view.RefreshStatus, Is.Null, "nothing left to measure: the card is gone");
+                Assert.That(presenter.IsResyncing, Is.False);
             }
             finally
             {
@@ -505,7 +511,33 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void RandomEndsTheListOnlyWhileASongInItCanBePlayed()
+        public void TheFirstListingStartsOnTheSongPlayedLastAndLaterOnesKeepTheSelection()
+        {
+            // Different charts, so the packages get different score keys.
+            File.WriteAllText(Path.Combine(AddPackage("alpha", "Alpha", 1), "score.json"), "{\"chart\":\"alpha\"}");
+            File.WriteAllText(Path.Combine(AddPackage("beta", "Beta", 2), "score.json"), "{\"chart\":\"beta\"}");
+            File.WriteAllText(Path.Combine(AddPackage("zeta", "Zeta", 9), "score.json"), "{\"chart\":\"zeta\"}");
+            IReadOnlyList<SongPackageItem> items = _packages.LoadItems();
+            string KeyOf(string id) => items.Single(item => item.Entry.Manifest.id == id).ScoreKey;
+            var history = new Dictionary<string, CustomMusicScorePlayHistorySummary>(StringComparer.Ordinal)
+            {
+                [KeyOf("alpha")] = new CustomMusicScorePlayHistorySummary(
+                    new CustomMusicScorePlayHistoryRecord { TotalScore = 100 }, "2026-12-01T00:00:00Z", 1),
+                [KeyOf("beta")] = new CustomMusicScorePlayHistorySummary(
+                    new CustomMusicScorePlayHistoryRecord { TotalScore = 100 }, "2026-12-03T00:00:00Z", 1),
+            };
+            using var presenter = new LibraryPresenter(_view, _packages, StartPlayback, () => history);
+
+            presenter.Refresh();
+            Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("beta"), "the song played last, not the first row");
+
+            presenter.Select(_view.Items.Single(item => item.Entry.Manifest.id == "zeta"));
+            presenter.Refresh();
+            Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("zeta"), "a later listing keeps the player's choice");
+        }
+
+        [Test]
+        public void RandomStartsTheListOnlyWhileASongInItCanBePlayed()
         {
             AddPackage("alpha", "Alpha", 1);
             _presenter.Refresh();
@@ -523,6 +555,29 @@ namespace OpenSekai.Tests.EditMode
             _presenter.SetSort(LibrarySortKey.Title);
             Assert.That(_view.State.OffersRandom, Is.False);
             Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("alpha"));
+        }
+
+        [Test]
+        public void RandomGoesWhereTheSettingPutsIt()
+        {
+            AddPlayablePackage("beta", "Beta");
+            var position = ApplicationLocalSettings.RandomEntryPosition.Bottom;
+            using var presenter = new LibraryPresenter(_view, _packages, StartPlayback, randomPosition: () => position);
+            presenter.Refresh();
+            Assert.That(_view.State.OffersRandom, Is.True);
+            Assert.That(_view.State.RandomAtBottom, Is.True);
+
+            presenter.Select(LibraryModel.Random);
+            position = ApplicationLocalSettings.RandomEntryPosition.Top;
+            presenter.OnSettingsChanged();
+            Assert.That(_view.State.OffersRandom, Is.True, "saving the setting redraws the list behind the card");
+            Assert.That(_view.State.RandomAtBottom, Is.False);
+            Assert.That(_view.Selected, Is.SameAs(LibraryModel.Random), "moving it keeps it selected");
+
+            position = ApplicationLocalSettings.RandomEntryPosition.Hidden;
+            presenter.OnSettingsChanged();
+            Assert.That(_view.State.OffersRandom, Is.False);
+            Assert.That(_view.Selected.Entry.Manifest.id, Is.EqualTo("beta"), "hiding it moves the selection to a song");
         }
 
         [Test]
@@ -644,6 +699,16 @@ namespace OpenSekai.Tests.EditMode
             internal string ImportStatus { get; private set; }
             public void ShowImport(string status, Action cancel) => ImportStatus = status;
             public void HideImport() => ImportStatus = null;
+            internal string RefreshStatus { get; private set; }
+            internal int RefreshCards { get; private set; }
+
+            public void ShowRefresh(string status, float? progress, Action cancel)
+            {
+                if (RefreshStatus == null) RefreshCards++;
+                RefreshStatus = status;
+            }
+
+            public void HideRefresh() => RefreshStatus = null;
             public void ShowActions(SongPackageItem item, Action export, Action delete) { }
             internal List<string> RefreshedScores { get; } = new List<string>();
             public void RefreshScore(string scoreKey) => RefreshedScores.Add(scoreKey);

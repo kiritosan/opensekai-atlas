@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -16,6 +17,7 @@ using Sekai.Live;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -27,7 +29,7 @@ namespace OpenSekai.App.UI
         private const int FOOTPRINT = 3;
         private const int TRAINING = 4;
         private const int PAGE_ROWS = 4;
-        private static readonly string[] _patternNames = { "最密片段", "三键以上同押", "长条接划", "后段爆发", "纵连", "高速交互", "大跨度", "持续耐力", "左侧密集", "右侧密集", "多指占用", "尾杀" };
+        private static readonly string[] _patternNames = { L.Mark("最密片段"), L.Mark("三键以上同押"), L.Mark("长条接划"), L.Mark("后段爆发"), L.Mark("纵连"), L.Mark("高速交互"), L.Mark("大跨度"), L.Mark("持续耐力"), L.Mark("左侧密集"), L.Mark("右侧密集"), L.Mark("多指占用"), L.Mark("尾杀") };
 
         private readonly RectTransform _root;
         private readonly HomePageTabs _tabs;
@@ -79,16 +81,16 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(card.rectTransform, 100f, 55f, 100f, 55f);
             LibraryWidgets.Outline(card, LibraryTheme.Radius.PANEL);
             RectTransform body = card.rectTransform;
-            var title = LibraryWidgets.Label("Title", body, "玩法与找谱", 38f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            var title = LibraryWidgets.Label("Title", body, L.T("玩法与找谱"), 38f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(title.rectTransform, 36f, 250f, 18f, 60f);
-            Button close = LibraryWidgets.PillButton("Close", body, "返回曲库", Close, 170, 53,
+            Button close = LibraryWidgets.PillButton("Close", body, L.T("返回曲库"), Close, 170, 53,
                 LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary, sound: UiCue.Back);
             PlaceTopRight((RectTransform)close.transform, 30, 24, 170, 53);
             _closeLabel = close.GetComponentInChildren<TextMeshProUGUI>();
-            _tabs = new HomePageTabs(body, new[] { "谱面远征", "异步幽灵", "按手法找谱", "打歌足迹", "训练中心" }, SetTab, 148f, 52f, 22f);
+            _tabs = new HomePageTabs(body, new[] { L.T("谱面远征"), L.T("异步幽灵"), L.T("按手法找谱"), L.T("打歌足迹"), L.T("训练中心") }, SetTab, 148f, 52f, 22f);
             LibraryWidgets.Place(_tabs.Root, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(36f, -89f), _tabs.Root.sizeDelta);
-            _search = LibraryWidgets.TextField("Filter", body, 54f, "搜索曲名或作者", LibraryIcon.Search);
+            _search = LibraryWidgets.TextField("Filter", body, 54f, L.T("搜索曲名或作者"), LibraryIcon.Search);
             PlaceTopRight((RectTransform)_search.transform, 32, 88, 310, 54);
             _search.onValueChanged.AddListener(value => { _searchText = value.Trim(); _page = 0; Refresh(); });
             _info = LibraryWidgets.Label("Info", body, string.Empty, 23f, LibraryTheme.Colors.TextSecondary);
@@ -107,9 +109,9 @@ namespace OpenSekai.App.UI
                 _revisitRows[i] = new AtlasRow(body, AtlasFootprintView.RevisitTop + i * 84f);
             _message = LibraryWidgets.Label("Message", body, string.Empty, 22f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.BottomStrip(_message.rectTransform, 36, 325, 14, 57);
-            _previous = LibraryWidgets.PillButton("Previous", body, "上一页", () => { _page--; Refresh(); }, 136, 48,
+            _previous = LibraryWidgets.PillButton("Previous", body, L.T("上一页"), () => { _page--; Refresh(); }, 136, 48,
                 LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
-            _next = LibraryWidgets.PillButton("Next", body, "下一页", () => { _page++; Refresh(); }, 136, 48,
+            _next = LibraryWidgets.PillButton("Next", body, L.T("下一页"), () => { _page++; Refresh(); }, 136, 48,
                 LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
             Vector2 bottomRight = new Vector2(1f, 0f);
             LibraryWidgets.Place((RectTransform)_previous.transform, bottomRight, bottomRight, new Vector2(-176, 16), new Vector2(136, 48));
@@ -126,7 +128,7 @@ namespace OpenSekai.App.UI
             _page = 0;
             _message.text = string.Empty;
             _specialty = specialty;
-            _closeLabel.text = specialty.HasValue ? "返回结算" : "返回曲库";
+            _closeLabel.text = specialty.HasValue ? L.T("返回结算") : L.T("返回曲库");
             if (specialty.HasValue)
             {
                 _tab = PATTERNS;
@@ -220,14 +222,14 @@ namespace OpenSekai.App.UI
         private void BindExpedition()
         {
             var run = ExpeditionRun.Current;
-            _commands[0].Bind("生成本周路线", () => BeginExpedition(false));
-            _commands[1].Bind("粘贴路线", () => BeginExpedition(true));
-            _commands[2].Bind("复制路线", run == null ? null : () => Copy(run.Route.Share(), "远征路线已复制。"));
-            _commands[3].Bind("复制战报", run is { Finished: true } ? () => Copy(ExpeditionSummary(run) + "\n"
-                + run.RouteTaken + "\n" + run.Route.Share(), "远征战报已复制。") : null);
+            _commands[0].Bind(L.T("生成本周路线"), () => BeginExpedition(false));
+            _commands[1].Bind(L.T("粘贴路线"), () => BeginExpedition(true));
+            _commands[2].Bind(L.T("复制路线"), run == null ? null : () => Copy(run.Route.Share(), L.T("远征路线已复制。")));
+            _commands[3].Bind(L.T("复制战报"), run is { Finished: true } ? () => Copy(ExpeditionSummary(run) + "\n"
+                + run.RouteTaken + "\n" + run.Route.Share(), L.T("远征战报已复制。")) : null);
             if (run == null)
             {
-                _info.text = _scan != null ? "正在检查曲库…" : "三站连打。后两站各有一条回血路线。";
+                _info.text = _scan != null ? L.T("正在检查曲库…") : L.T("三站连打。后两站各有一条回血路线。");
                 return;
             }
             _info.text = ExpeditionSummary(run);
@@ -237,20 +239,25 @@ namespace OpenSekai.App.UI
                 {
                     int option = choice;
                     var song = run.Route.GetSong(run.Stage, choice);
-                    string summary = choice == 0 ? "继承当前生命" : $"通关回复 {ExpeditionRun.RECOVERY} 生命";
+                    string summary = choice == 0 ? L.T("继承当前生命") : L.T("通关回复 {0} 生命", ExpeditionRun.RECOVERY);
                     var item = _items.FirstOrDefault(value => value.ScoreKey == song.ScoreKey);
-                    if (item?.Entry != null) summary = $"Lv.{item.Entry.Manifest.playLevel}  ·  " + summary;
-                    _rows[choice].Bind(song.Title, summary, "开打", () => Launch((token, status) => run.PlayAsync(option, token, status)), null, null);
+                    if (item?.Entry != null) summary = L.T("Lv.{0}  ·  {1}", item.Entry.Manifest.playLevel, summary);
+                    _rows[choice].Bind(song.Title, summary, L.T("开打"), () => Launch((token, status) => run.PlayAsync(option, token, status)), null, null);
                 }
             }
             if (!string.IsNullOrEmpty(run.LastResult))
-                _rows[3].Bind("上一站", run.LastResult, null, null, null, null);
-            if (run.Finished) _rows[0].Bind("走过的路线", run.RouteTaken, null, null, null, null);
+                _rows[3].Bind(L.T("上一站"), run.LastResult, null, null, null, null);
+            if (run.Finished) _rows[0].Bind(L.T("走过的路线"), run.RouteTaken, null, null, null, null);
         }
 
-        private static string ExpeditionSummary(ExpeditionRun run) =>
-            $"{run.Route.Week} 周路线  ·  {(run.Finished ? run.Cleared ? "远征通关" : "远征结束" : $"第 {run.Stage + 1} / {ExpeditionRoute.STAGES} 站")}"
-            + $"  ·  生命 {run.Life}  ·  总分 {run.TotalScore:N0}";
+        private static string ExpeditionSummary(ExpeditionRun run)
+        {
+            string stage = run.Finished
+                ? run.Cleared ? L.T("远征通关") : L.T("远征结束")
+                : L.T("第 {0} / {1} 站", run.Stage + 1, ExpeditionRoute.STAGES);
+            return L.T("{0} 周路线  ·  {1}  ·  生命 {2}  ·  总分 {3}",
+                run.Route.Week, stage, run.Life, run.TotalScore.ToString("N0", CultureInfo.InvariantCulture));
+        }
 
         private async void BeginExpedition(bool import)
         {
@@ -262,11 +269,11 @@ namespace OpenSekai.App.UI
                 if (import) ExpeditionRun.Begin(ExpeditionRoute.Parse(GUIUtility.systemCopyBuffer));
                 else
                 {
-                    if (_scan != null) { _message.text = "曲库仍在检查，请稍候。"; return; }
+                    if (_scan != null) { _message.text = L.T("曲库仍在检查，请稍候。"); return; }
                     if (!_indexed) await Scan();
                     if (!_indexed || source.IsCancellationRequested || !IsOpen) return;
                     var items = _charts.Select(chart => chart.Item).ToArray();
-                    _message.text = "正在固定路线所用的谱面版本…";
+                    _message.text = L.T("正在固定路线所用的谱面版本…");
                     var route = await Task.Run(() => ExpeditionRoute.Generate(items, DateTime.UtcNow), source.Token);
                     if (!IsOpen || source.IsCancellationRequested) return;
                     ExpeditionRun.Begin(route);
@@ -315,31 +322,32 @@ namespace OpenSekai.App.UI
         private void BindGhosts()
         {
             var last = GhostReplayStore.LastChallenge;
-            _commands[0].Bind("粘贴好友幽灵", ImportGhost);
+            _commands[0].Bind(L.T("粘贴好友幽灵"), ImportGhost);
             if (last?.GhostReplay != null)
-                _commands[1].Bind("复制对战记录", () => Copy(GhostReplayStore.Export(last.GhostReplay), "本局幽灵已复制。"));
+                _commands[1].Bind(L.T("复制对战记录"), () => Copy(GhostReplayStore.Export(last.GhostReplay), L.T("本局幽灵已复制。")));
             if (_ghosts == null)
             {
-                _info.text = _ghostScan != null ? "正在读取本机幽灵…" : "暂时无法读取本机幽灵。";
+                _info.text = _ghostScan != null ? L.T("正在读取本机幽灵…") : L.T("暂时无法读取本机幽灵。");
                 return;
             }
             if (_ghosts.Count == 0)
             {
-                _info.text = "还没有可用幽灵。回曲库用普通模式手动打完一局，即可保存个人最佳幽灵。";
+                _info.text = L.T("还没有可用幽灵。回曲库用普通模式手动打完一局，即可保存个人最佳幽灵。");
                 return;
             }
             var items = _items.Where(DanLibrarySong.IsCandidate).Where(item => _ghosts.ContainsKey(item.ScoreKey) && Matches(item)).ToArray();
-            _info.text = items.Length == 0 ? "没有符合搜索条件的幽灵。"
-                : last?.GhostReplay == null ? $"{items.Length} 张谱面有个人最佳幽灵。"
+            _info.text = items.Length == 0 ? L.T("没有符合搜索条件的幽灵。")
+                : last?.GhostReplay == null ? L.N("{0} 张谱面有个人最佳幽灵。", "{0} 张谱面有个人最佳幽灵。", items.Length)
                 : last.Title + "  ·  " + GhostReplayStore.DescribeChallenge(last, "  ·  ");
             BindPages(items.Length);
             for (int row = 0; row < _rows.Length && _page * PAGE_ROWS + row < items.Length; row++)
             {
                 var item = items[_page * PAGE_ROWS + row];
                 var replay = _ghosts[item.ScoreKey];
-                _rows[row].Bind(LibraryModel.BuildTitle(item), $"Lv.{item.Entry.Manifest.playLevel}  ·  最佳 {replay.FinalScore:N0}",
-                    "挑战自己", () => PlayGhost(item, replay),
-                    "复制最佳", () => Copy(GhostReplayStore.Export(replay), "个人最佳幽灵已复制。"));
+                _rows[row].Bind(LibraryModel.BuildTitle(item), L.T("Lv.{0}  ·  最佳 {1}",
+                    item.Entry.Manifest.playLevel, replay.FinalScore.ToString("N0", CultureInfo.InvariantCulture)),
+                    L.T("挑战自己"), () => PlayGhost(item, replay),
+                    L.T("复制最佳"), () => Copy(GhostReplayStore.Export(replay), L.T("个人最佳幽灵已复制。")));
             }
         }
 
@@ -362,9 +370,9 @@ namespace OpenSekai.App.UI
             try
             {
                 var replay = GhostReplayStore.Import(GUIUtility.systemCopyBuffer);
-                if (replay.RulesVersion != PlaySessionContext.RULES_VERSION) throw new FormatException("幽灵使用了不同的计分规则。");
+                if (replay.RulesVersion != PlaySessionContext.RULES_VERSION) throw new FormatException(L.T("幽灵使用了不同的计分规则。"));
                 var item = _items.FirstOrDefault(value => DanLibrarySong.IsCandidate(value) && replay.Matches(value.ScoreKey, PlaySessionContext.RULES_VERSION));
-                if (item == null) throw new FormatException("请先导入这份幽灵对应的谱面版本。");
+                if (item == null) throw new FormatException(L.T("请先导入这份幽灵对应的谱面版本。"));
                 PlayGhost(item, replay);
             }
             catch (Exception error) { ShowError(error); }
@@ -376,7 +384,7 @@ namespace OpenSekai.App.UI
         private void BindPatternButtons()
         {
             int offset = (int)_pattern / 4 * 4;
-            _commands[4].Bind(offset == 0 ? "进阶手法" : offset == 4 ? "分区与尾杀" : "基础手法", () =>
+            _commands[4].Bind(offset == 0 ? L.T("进阶手法") : offset == 4 ? L.T("分区与尾杀") : L.T("基础手法"), () =>
             {
                 _pattern = (ChartPattern)((offset + 4) % _patternNames.Length);
                 _page = 0;
@@ -385,7 +393,7 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < 4; i++)
             {
                 ChartPattern filter = (ChartPattern)(offset + i);
-                _commands[i].Bind(_patternNames[offset + i], () =>
+                _commands[i].Bind(L.T(_patternNames[offset + i]), () =>
                 {
                     _pattern = filter;
                     _page = 0;
@@ -401,7 +409,7 @@ namespace OpenSekai.App.UI
                 BindRelatedPractice(specialty.Result, specialty.Section);
                 return;
             }
-            _info.text = _scan == null ? "按谱面结构排序。每遍练习在过场后留出约 1.5 秒准备时间。" : "正在分析已安装谱面…";
+            _info.text = _scan == null ? L.T("按谱面结构排序。每遍练习在过场后留出约 1.5 秒准备时间。") : L.T("正在分析已安装谱面…");
             BindPatternButtons();
             var charts = _charts.Where(chart => Matches(chart.Item) && chart.Patterns.PracticeClip(_pattern).HasValue)
                 .OrderByDescending(chart => chart.Patterns.Rank(_pattern))
@@ -413,34 +421,37 @@ namespace OpenSekai.App.UI
                 ChartPatterns stats = chart.Patterns;
                 var range = stats.PracticeClip(_pattern).Value;
                 string name = _patternNames[(int)_pattern];
-                string summary = $"Lv.{chart.Item.Entry.Manifest.playLevel}  ·  {PracticeForm.Range(range.Start, range.End)}"
-                    + (_pattern is >= ChartPattern.Jacks and <= ChartPattern.Endurance ? $"  ·  连续 {stats.Rank(_pattern):0} 键" : $"  ·  8 秒峰值 {stats.Rank(_pattern):0}");
-                _rows[row].Bind(LibraryModel.BuildTitle(chart.Item), summary, "试听", () => _preview(chart.Item,
-                    range.Start + chart.AudioOffset, range.End + chart.AudioOffset), "练这段",
-                    () => PracticeSegment(chart, range, name), "存剪辑", () => SaveSegment(chart, range, name));
+                string rank = _pattern is >= ChartPattern.Jacks and <= ChartPattern.Endurance
+                    ? L.T("连续 {0} 键", stats.Rank(_pattern).ToString("0", CultureInfo.InvariantCulture))
+                    : L.T("8 秒峰值 {0}", stats.Rank(_pattern).ToString("0", CultureInfo.InvariantCulture));
+                string summary = L.T("Lv.{0}  ·  {1}  ·  {2}",
+                    chart.Item.Entry.Manifest.playLevel, PracticeForm.Range(range.Start, range.End), rank);
+                _rows[row].Bind(LibraryModel.BuildTitle(chart.Item), summary, L.T("试听"), () => _preview(chart.Item,
+                    range.Start + chart.AudioOffset, range.End + chart.AudioOffset), L.T("练这段"),
+                    () => PracticeSegment(chart, range, name), L.T("存剪辑"), () => SaveSegment(chart, range, name));
             }
-            if (_scan == null && charts.Length == 0) _info.text = "当前曲库没有符合筛选的可分析谱面。";
+            if (_scan == null && charts.Length == 0) _info.text = L.T("当前曲库没有符合筛选的可分析谱面。");
         }
 
         private void BindRelatedPractice(PlayResult original, MistakeSection section)
         {
             BindPatternButtons();
-            _info.text = _scan != null ? "跨曲专项练习 · 正在分析曲库…" : "跨曲专项练习 · 选择手法";
+            _info.text = _scan != null ? L.T("跨曲专项练习 · 正在分析曲库…") : L.T("跨曲专项练习 · 选择手法");
             string originRange = PracticeForm.Range(section.Start, section.End);
-            _rows[0].Bind(original.Title, "原难段  ·  " + originRange, "练原段",
+            _rows[0].Bind(original.Title, L.T("原难段  ·  ") + originRange, L.T("练原段"),
                 () => Launch((token, status) => StartReviewedPractice(original.PackageDirectory, original.ConstantScroll,
                     LibraryModes.MistakePractice(original, section), token, status)), null, null);
             if (AtlasChartIndex.FindPracticeMatch(_charts, original, _pattern) is not { } match)
             {
-                if (_scan == null) _info.text = "曲库中暂时没有另一张符合所选手法的谱面。";
+                if (_scan == null) _info.text = L.T("曲库中暂时没有另一张符合所选手法的谱面。");
                 return;
             }
             var item = match.Chart.Item;
             string title = LibraryModel.BuildTitle(item);
             _rows[1].Bind(title,
-                $"同类片段  ·  Lv.{item.Entry.Manifest.playLevel}  ·  {PracticeForm.Range(match.From, match.To)}",
-                "试听", () => _preview?.Invoke(item, match.From + match.Chart.AudioOffset, match.To + match.Chart.AudioOffset),
-                "练同类段", () => Launch((token, status) => StartReviewedPractice(item.Entry.RootDirectory, original.ConstantScroll,
+                L.T("同类片段  ·  Lv.{0}  ·  {1}", item.Entry.Manifest.playLevel, PracticeForm.Range(match.From, match.To)),
+                L.T("试听"), () => _preview?.Invoke(item, match.From + match.Chart.AudioOffset, match.To + match.Chart.AudioOffset),
+                L.T("练同类段"), () => Launch((token, status) => StartReviewedPractice(item.Entry.RootDirectory, original.ConstantScroll,
                     LibraryModes.RelatedPractice(original, section, item.ScoreKey, title, match.From, match.To), token, status)));
         }
 
@@ -469,31 +480,36 @@ namespace OpenSekai.App.UI
             _footprints.Show(calendar, _dailyCompleted);
             if (_dailyChart != null)
             {
-                string title = "每日一谱 · " + LibraryModel.BuildTitle(_dailyChart);
-                string status = _dailyCompleted ? "今日已完成" : "今日待打";
-                _dailyRow.Bind(title, $"Lv.{_dailyChart.Entry.Manifest.playLevel}  ·  {status}",
-                    null, null, null, null, _dailyCompleted ? "再打一次" : "打今日谱", PlayDailyChart);
+                string title = L.T("每日一谱 · {0}", LibraryModel.BuildTitle(_dailyChart));
+                string status = _dailyCompleted ? L.T("今日已完成") : L.T("今日待打");
+                _dailyRow.Bind(title, L.T("Lv.{0}  ·  {1}", _dailyChart.Entry.Manifest.playLevel, status),
+                    null, null, null, null, _dailyCompleted ? L.T("再打一次") : L.T("打今日谱"), PlayDailyChart);
             }
             bool playedToday = calendar.CountAt(calendar.TodayIndex) > 0;
-            _info.text = calendar.CurrentStreak == 0 ? "打一局就点亮今天的格子。"
-                : $"已连续打歌 {calendar.CurrentStreak} 天" + (playedToday ? "，今天也来过了。" : "，今天再打一局就能延续。");
-            _commands[0].Bind("复制足迹", () => Copy(calendar.Share(), "打歌足迹已复制。"));
+            if (calendar.CurrentStreak == 0) _info.text = L.T("打一局就点亮今天的格子。");
+            else
+            {
+                string streak = L.N("已连续打歌 {0} 天", "已连续打歌 {0} 天", calendar.CurrentStreak);
+                _info.text = playedToday ? L.T("{0}，今天也来过了。", streak) : L.T("{0}，今天再打一局就能延续。", streak);
+            }
+            _commands[0].Bind(L.T("复制足迹"), () => Copy(calendar.Share(), L.T("打歌足迹已复制。")));
             for (int row = 0; row < _revisitRows.Length && row < _revisit.Count; row++)
             {
                 RevisitPick pick = _revisit[row];
                 var item = _items.FirstOrDefault(value => value.ScoreKey == pick.ScoreKey);
                 if (item?.Entry == null) continue;
-                string level = $"Lv.{item.Entry.Manifest.playLevel}  ·  ";
+                string level = L.T("Lv.{0}  ·  ", item.Entry.Manifest.playLevel);
                 if (pick.DaysAway is int days)
-                    _revisitRows[row].Bind(LibraryModel.BuildTitle(item), level + $"{days} 天没打  ·  最佳 {pick.BestScore:N0}",
-                        "开打", () => Launch((token, status) => StartChart(item, token, status)),
-                        "挑战旧我", () => ChallengeOldSelf(item));
+                    _revisitRows[row].Bind(LibraryModel.BuildTitle(item), level + L.N("{0} 天没打", "{0} 天没打", days) +
+                        L.T("  ·  最佳 {0}", pick.BestScore.ToString("N0", CultureInfo.InvariantCulture)),
+                        L.T("开打"), () => Launch((token, status) => StartChart(item, token, status)),
+                        L.T("挑战旧我"), () => ChallengeOldSelf(item));
                 else
-                    _revisitRows[row].Bind(LibraryModel.BuildTitle(item), level + "还没打过",
-                        "开打", () => Launch((token, status) => StartChart(item, token, status)), null, null);
+                    _revisitRows[row].Bind(LibraryModel.BuildTitle(item), level + L.T("还没打过"),
+                        L.T("开打"), () => Launch((token, status) => StartChart(item, token, status)), null, null);
             }
             if (_revisit.Count == 0)
-                _message.text = _items.Any(DanLibrarySong.IsCandidate) ? "曲库里的谱面最近都打过了。" : "曲库里还没有可游玩的谱面。";
+                _message.text = _items.Any(DanLibrarySong.IsCandidate) ? L.T("曲库里的谱面最近都打过了。") : L.T("曲库里还没有可游玩的谱面。");
         }
 
         private void LoadFootprints(DateTime today)
@@ -514,7 +530,7 @@ namespace OpenSekai.App.UI
             if (_calendar.Today != AtlasFootprintView.GameToday)
             {
                 Refresh();
-                _message.text = "每日一谱已刷新。";
+                _message.text = L.T("每日一谱已刷新。");
                 return;
             }
             var item = _dailyChart;
@@ -543,7 +559,7 @@ namespace OpenSekai.App.UI
                     Template = SegmentTemplate(name),
                     UseClipLeadIn = true
                 });
-                _message.text = "片段已保存到「剪辑」。";
+                _message.text = L.T("片段已保存到「剪辑」。");
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
             {
@@ -592,7 +608,7 @@ namespace OpenSekai.App.UI
 
         private void ShowError(Exception error) =>
             _message.text = error is JsonException or ArgumentException or OverflowException
-                ? "剪贴板中的记录格式无效。" : error.Message;
+                ? L.T("剪贴板中的记录格式无效。") : error.Message;
 
         private void Copy(string text, string notice)
         {

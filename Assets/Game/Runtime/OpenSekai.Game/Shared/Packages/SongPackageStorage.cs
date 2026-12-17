@@ -5,6 +5,7 @@ using System.Linq;
 using CP;
 using Newtonsoft.Json;
 
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using OpenSekai.Shared.Packages;
 
@@ -164,7 +165,7 @@ namespace OpenSekai.Shared.Packages
 				|| value.EndsWith(" ", StringComparison.Ordinal) || value.Any(IsInvalidFileNameChar)
 				|| IsReservedDeviceName(value))
 			{
-				throw new InvalidDataException("曲包路径字段必须是单个有效的文件名：" + field);
+				throw new InvalidDataException(L.T("曲包路径字段必须是单个有效的文件名：{0}", field));
 			}
 		}
 
@@ -187,7 +188,7 @@ namespace OpenSekai.Shared.Packages
 				if (fullPath.Length > Path.GetPathRoot(fullPath).Length)
 					fullPath = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 				if ((File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0)
-					throw new InvalidDataException("曲包路径不支持符号链接或目录联接。");
+					throw new InvalidDataException(L.T("曲包路径不支持符号链接或目录联接。"));
 			}
 			catch (FileNotFoundException) { }
 			catch (DirectoryNotFoundException) { }

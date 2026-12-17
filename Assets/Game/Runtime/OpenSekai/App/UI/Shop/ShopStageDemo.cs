@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Live.Conversion;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Settings;
 using Sekai;
 using Sekai.Core.Live;
@@ -29,7 +30,7 @@ namespace OpenSekai.App.UI
         /// <summary>Lets the card spring in before the live's views are built.</summary>
         private const int SETTLE_MILLISECONDS = 280;
 
-        private const string TITLE = "动态背景预览";
+        private static string Title => L.T("动态背景预览");
 
         private readonly Transform _parent;
         private RenderTexture _texture;
@@ -119,7 +120,7 @@ namespace OpenSekai.App.UI
                 LiveSettingData settings = LiveSettingsStore.Shared.CaptureSnapshot().ToLegacyData();
                 settings.LiveBackgroundId = stageId;
                 settings.LiveBackgroundMotion = true;
-                FreeLiveBootData boot = PackDemo.CreateBoot(settings, score, TITLE, null);
+                FreeLiveBootData boot = PackDemo.CreateBoot(settings, score, Title, null);
                 EnsureTexture();
                 // The demo owns the boot from here on, and releases it even when it fails to start. Built over
                 // several frames, as the resource pack page's demo is, so opening the card does not hold one.

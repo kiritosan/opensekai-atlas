@@ -13,6 +13,7 @@ using OpenSekai.App.Playback;
 using OpenSekai.Charts;
 using OpenSekai.Infrastructure.Charts;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 using Sekai;
 using Sekai.Live;
@@ -135,19 +136,19 @@ namespace OpenSekai.Infrastructure.Sonolus
             reason = null;
             if (level == null)
             {
-                reason = "谱面信息缺失。";
+                reason = L.T("谱面信息缺失。");
                 return false;
             }
 
             if (level.EngineName != SUPPORTED_ENGINE && level.EngineName != "next-rush" && !IsNextSekaiEngine(level.EngineName))
             {
-                reason = "暂不支持 " + (level.EngineTitle ?? level.EngineName ?? "未知") + " 引擎的谱面。可读取 Next SEKAI、Next RUSH 和 NextRUSH+ 谱面。";
+                reason = L.T("暂不支持 {0} 引擎的谱面。可读取 Next SEKAI、Next RUSH 和 NextRUSH+ 谱面。", level.EngineTitle ?? level.EngineName ?? L.T("未知"));
                 return false;
             }
 
             if (level.Data == null || level.Bgm == null)
             {
-                reason = "服务器没有提供谱面数据或音乐。";
+                reason = L.T("服务器没有提供谱面数据或音乐。");
                 return false;
             }
 
@@ -291,7 +292,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             if (current != null)
             {
                 await ObserveRankAsync(server, level, cancellationToken);
-                progress?.Invoke(1f, "曲包已在曲库中");
+                progress?.Invoke(1f, L.T("曲包已在曲库中"));
                 return current;
             }
 
@@ -333,17 +334,17 @@ namespace OpenSekai.Infrastructure.Sonolus
             try
             {
                 // Weights roughly follow typical sizes: the music dominates.
-                progress?.Invoke(0f, "正在下载谱面…");
-                KeptOrDownloaded chart = await KeepOrDownloadAsync(client, level.Data, MAX_DATA_BYTES, keptChart, chartDeclared, "谱面",
-                    value => progress?.Invoke(0.1f * Known(value), "正在下载谱面…"), confirmMismatch, cancellationToken);
+                progress?.Invoke(0f, L.T("正在下载谱面…"));
+                KeptOrDownloaded chart = await KeepOrDownloadAsync(client, level.Data, MAX_DATA_BYTES, keptChart, chartDeclared, L.T("谱面"),
+                    value => progress?.Invoke(0.1f * Known(value), L.T("正在下载谱面…")), confirmMismatch, cancellationToken);
                 byte[] data = chart.Bytes;
                 await ReadDownloadedChartAsync(data, level, cancellationToken);
 
-                progress?.Invoke(0.1f, "正在下载音乐…");
+                progress?.Invoke(0.1f, L.T("正在下载音乐…"));
                 music = await KeepOrDownloadMusicAsync(client, level.Bgm, keptAudio, musicDeclared, NewDownloadPath(),
-                    value => progress?.Invoke(0.1f + 0.75f * Known(value), "正在下载音乐…"), confirmMismatch, cancellationToken);
+                    value => progress?.Invoke(0.1f + 0.75f * Known(value), L.T("正在下载音乐…")), confirmMismatch, cancellationToken);
                 if (await UniTask.RunOnThreadPool(() => music.File.Extension, cancellationToken: cancellationToken) == null)
-                    throw new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。");
+                    throw new SonolusException(L.T("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。"));
 
                 // The cover is optional: a kept mismatch is the player's choice and never asks for a repair.
                 string previousJacket = JacketPathOf(previousPackage);
@@ -460,7 +461,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                     return new KeptMusic(downloaded, false, true);
                 }
 
-                bool verified = await VerifyHashAsync(actual, expected, "音乐", false, confirmMismatch, token);
+                bool verified = await VerifyHashAsync(actual, expected, L.T("音乐"), false, confirmMismatch, token);
                 return new KeptMusic(downloaded, verified, verified);
             }
             catch
@@ -626,8 +627,8 @@ namespace OpenSekai.Infrastructure.Sonolus
                 byte[] cover = await UniTask.RunOnThreadPool(() => ReadCachedCover(cacheDirectory, client.Address, level.Cover)
                         ?? ReadVerifiedImage(installedJacket, level.Cover), cancellationToken: token)
                     ?? await client.DownloadAsync(level.Cover, MAX_COVER_BYTES,
-                        value => progress?.Invoke(0.85f + 0.1f * Known(value), "正在下载封面…"), token);
-                bool verified = await VerifyAsync(cover, level.Cover.Sha1, "封面", true, confirmMismatch, token);
+                        value => progress?.Invoke(0.85f + 0.1f * Known(value), L.T("正在下载封面…")), token);
+                bool verified = await VerifyAsync(cover, level.Cover.Sha1, L.T("封面"), true, confirmMismatch, token);
                 return (ImageExtension(cover) != null ? cover : null, verified);
             }
             catch (SonolusException exception)
@@ -688,7 +689,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         {
             string audioExtension = await UniTask.RunOnThreadPool(() => audio.Extension, cancellationToken: token);
             string coverExtension = cover == null ? null : ImageExtension(cover);
-            progress?.Invoke(0.95f, "正在保存曲包…");
+            progress?.Invoke(0.95f, L.T("正在保存曲包…"));
             string manifestJson = BuildManifest(details, audioExtension, coverExtension);
             string sourceJson = BuildSource(server, details);
             var installed = await StageAndPublishAsync(server, details.Level, staging =>
@@ -759,18 +760,18 @@ namespace OpenSekai.Infrastructure.Sonolus
                 return cached;
             }
 
-            progress?.Invoke(0f, "正在加载谱面…");
+            progress?.Invoke(0f, L.T("正在加载谱面…"));
             byte[] data = await client.DownloadAsync(level.Data, MAX_DATA_BYTES,
-                value => progress?.Invoke(0.2f * Known(value), "正在加载谱面…"), token);
-            bool chartVerified = await VerifyAsync(data, level.Data.Sha1, "谱面", false, confirmMismatch, token);
+                value => progress?.Invoke(0.2f * Known(value), L.T("正在加载谱面…")), token);
+            bool chartVerified = await VerifyAsync(data, level.Data.Sha1, L.T("谱面"), false, confirmMismatch, token);
             var chart = await ReadDownloadedChartAsync(data, level, token);
 
-            progress?.Invoke(0.2f, "正在加载音乐…");
+            progress?.Invoke(0.2f, L.T("正在加载音乐…"));
             var audio = await client.DownloadAudioAsync(level.Bgm, NewDownloadPath(), MAX_AUDIO_BYTES,
-                value => progress?.Invoke(0.2f + 0.65f * Known(value), "正在加载音乐…"), token);
+                value => progress?.Invoke(0.2f + 0.65f * Known(value), L.T("正在加载音乐…")), token);
             try
             {
-                bool audioVerified = await VerifyAsync(audio.Data, level.Bgm.Sha1, "音乐", false, confirmMismatch, token);
+                bool audioVerified = await VerifyAsync(audio.Data, level.Bgm.Sha1, L.T("音乐"), false, confirmMismatch, token);
                 (byte[] cover, _) = await DownloadCoverAsync(client, level, null, progress, confirmMismatch, token);
                 token.ThrowIfCancellationRequested();
                 string extension = AudioExtension(audio.Data);
@@ -824,7 +825,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                         }
 
                         if (!compiled.HasPlayableNotes && compiled.Score?.HasVisualNotes != true)
-                            throw new SonolusException("这张谱面没有可游玩的音符。");
+                            throw new SonolusException(L.T("这张谱面没有可游玩的音符。"));
                     }
                     return chart;
                 }
@@ -869,14 +870,14 @@ namespace OpenSekai.Infrastructure.Sonolus
                 }
                 catch (Exception exception) when (!(exception is OperationCanceledException) && !(exception is SonolusException))
                 {
-                    throw new SonolusException("谱面数据无效：" + exception.Message);
+                    throw new SonolusException(L.T("谱面数据无效：{0}", exception.Message));
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                progress?.Invoke(0.98f, "正在将曲包加入曲库…");
+                progress?.Invoke(0.98f, L.T("正在将曲包加入曲库…"));
                 cancellationToken.ThrowIfCancellationRequested();
                 SongPackage installed = FindCurrentPackage(server, level)
                     ?? PublishPackage(staging, server, level, ownsDownloadStage: true, needsRepair: needsRepair);
-                progress?.Invoke(1f, "曲包已加入曲库");
+                progress?.Invoke(1f, L.T("曲包已加入曲库"));
                 return installed;
             }
             finally
@@ -903,7 +904,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             catch (Exception exception)
             {
                 TryRecoverPublication();
-                throw new SonolusException("无法保存下载记录：" + exception.Message);
+                throw new SonolusException(L.T("无法保存下载记录：{0}", exception.Message));
             }
 
             TryRecoverPublication();
@@ -928,7 +929,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 SaveIndex(remaining);
                 _index = remaining;
             }
-            SongPackage planned = _packages.PlanFolderImport(staging) ?? throw new SonolusException("无法加入曲库。");
+            SongPackage planned = _packages.PlanFolderImport(staging) ?? throw new SonolusException(L.T("无法加入曲库。"));
             Guid operation = Guid.NewGuid();
             var pending = new Publication
             {
@@ -984,7 +985,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
-                throw new SonolusException("无法完成上次更新的清理：" + exception.Message);
+                throw new SonolusException(L.T("无法完成上次更新的清理：{0}", exception.Message));
             }
             catch (Exception exception) when (exception is JsonException || exception is InvalidDataException
                 || exception is InvalidOperationException || exception is ArgumentException || exception is NotSupportedException)
@@ -1002,7 +1003,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
             {
-                throw new SonolusException("无法完成上次更新的清理：" + exception.Message);
+                throw new SonolusException(L.T("无法完成上次更新的清理：{0}", exception.Message));
             }
 
             Publication pending = null;
@@ -1030,7 +1031,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             string stage = Path.Combine(_stagingRoot, pending.DownloadStage);
             try
             {
-                if (!Guid.TryParseExact(pending.DownloadStage, "N", out _)) throw new InvalidDataException("无效的暂存目录。");
+                if (!Guid.TryParseExact(pending.DownloadStage, "N", out _)) throw new InvalidDataException(L.T("无效的暂存目录。"));
                 SongPackageStorage.RejectReparsePoint(_stagingRoot);
                 SongPackageManager.DeleteOwnedTree(stage);
             }
@@ -1047,12 +1048,12 @@ namespace OpenSekai.Infrastructure.Sonolus
             string incoming = pending.Incoming;
             try
             {
-                if (!Guid.TryParseExact(pending.Id, "N", out Guid operation)) throw new InvalidDataException("更新记录无效。");
+                if (!Guid.TryParseExact(pending.Id, "N", out Guid operation)) throw new InvalidDataException(L.T("更新记录无效。"));
                 incoming = PackagePath(pending.Incoming);
-                if (!HasStamp(incoming, pending.Id)) throw new InvalidDataException("目录没有本次更新的标记。");
+                if (!HasStamp(incoming, pending.Id)) throw new InvalidDataException(L.T("目录没有本次更新的标记。"));
                 foreach (var record in ReadIndexFile().Values)
                 {
-                    if (_packages.PathsEqual(record.Directory, incoming)) throw new InvalidDataException("下载索引仍在使用它。");
+                    if (_packages.PathsEqual(record.Directory, incoming)) throw new InvalidDataException(L.T("下载索引仍在使用它。"));
                 }
 
                 string retired = _packages.ImportStagingPath(operation);
@@ -1077,11 +1078,11 @@ namespace OpenSekai.Infrastructure.Sonolus
             if (!File.Exists(PendingPath)) return;
             var pending = JsonConvert.DeserializeObject<Publication>(File.ReadAllText(PendingPath));
             if (pending == null || !Guid.TryParseExact(pending.Id, "N", out Guid operation) || string.IsNullOrEmpty(pending.Key))
-                throw new InvalidDataException("更新记录无效。");
+                throw new InvalidDataException(L.T("更新记录无效。"));
             string incoming = PackagePath(pending.Incoming);
             string previous = pending.Previous == null ? null : PackagePath(pending.Previous);
             if (previous != null && _packages.PathsEqual(previous, incoming))
-                throw new InvalidDataException("更新记录中的曲包目录重复。");
+                throw new InvalidDataException(L.T("更新记录中的曲包目录重复。"));
 
             // Read strictly from disk. A corrupt or unavailable index cannot authorize deletion.
             var index = ReadIndexFile();
@@ -1089,11 +1090,11 @@ namespace OpenSekai.Infrastructure.Sonolus
             bool committed = active != null && _packages.PathsEqual(active, incoming);
             bool previousSelected = active == null ? previous == null : previous != null && _packages.PathsEqual(active, previous);
             if (!committed && !previousSelected)
-                throw new InvalidDataException("下载索引与更新记录不一致。");
+                throw new InvalidDataException(L.T("下载索引与更新记录不一致。"));
             string keep = committed ? incoming : previous;
             string discard = committed ? previous : incoming;
             if (keep != null && SongPackageStorage.LoadEntry(keep) == null)
-                throw new InvalidDataException("索引指向的曲包无法读取。");
+                throw new InvalidDataException(L.T("索引指向的曲包无法读取。"));
 
             string retired = _packages.ImportStagingPath(operation);
             if (discard != null && HasStamp(discard, pending.Id))
@@ -1101,7 +1102,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 foreach (var record in index.Values)
                 {
                     if (_packages.PathsEqual(record.Directory, discard))
-                        throw new InvalidDataException("待清理曲包仍被下载索引引用。");
+                        throw new InvalidDataException(L.T("待清理曲包仍被下载索引引用。"));
                 }
                 // Rename first so interruption during recursive cleanup never loses ownership evidence.
                 Directory.Move(discard, retired);
@@ -1112,7 +1113,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             if (HasStamp(keep, pending.Id)) File.Delete(Path.Combine(keep, UPDATE_MARKER_PREFIX + pending.Id));
             if (pending.DownloadStage != null)
             {
-                if (!Guid.TryParseExact(pending.DownloadStage, "N", out _)) throw new InvalidDataException("无效的暂存目录。");
+                if (!Guid.TryParseExact(pending.DownloadStage, "N", out _)) throw new InvalidDataException(L.T("无效的暂存目录。"));
                 SongPackageStorage.RejectReparsePoint(_stagingRoot);
                 SongPackageManager.DeleteOwnedTree(Path.Combine(_stagingRoot, pending.DownloadStage));
             }
@@ -1299,7 +1300,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 return true;
             }
 
-            var failure = new SonolusException(what + "校验失败（SHA-1 不一致），请重试。");
+            var failure = new SonolusException(L.T("{0}校验失败（SHA-1 不一致），请重试。", what));
             if (confirmMismatch == null || !await confirmMismatch(new SonolusHashMismatch(what, expected, actual, optional), cancellationToken))
             {
                 throw failure;
@@ -1413,7 +1414,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             {
                 if (pair.Value is not JObject value || string.IsNullOrEmpty(Json.String(value, "directory")))
                 {
-                    if (!repair) throw new InvalidDataException("下载索引包含无效的曲包记录。");
+                    if (!repair) throw new InvalidDataException(L.T("下载索引包含无效的曲包记录。"));
                     damaged = true;
                     continue;
                 }

@@ -238,8 +238,8 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(Text(page, "Points"), Is.EqualTo("326"));
             Assert.That(Text(page, "Total"), Is.EqualTo("7,810"));
             Assert.That(ChipText(page, "Delta"), Is.EqualTo("+70"));
-            Assert.That(ChipText(page, "Record"), Is.EqualTo(ResultCopy.NEW_RECORD));
-            Assert.That(ChipText(page, "TierUp"), Is.EqualTo(ResultCopy.TIER_UP));
+            Assert.That(ChipText(page, "Record"), Is.EqualTo(ResultCopy.NewRecord));
+            Assert.That(ChipText(page, "TierUp"), Is.EqualTo(ResultCopy.TierUp));
             Assert.That(Text(page, "TierName"), Is.EqualTo(RankingTiers.Name(played.Settlement.After.TierId)));
             Assert.That(Text(page, "Mark"), Does.Contain("<color="), "ALL PERFECT runs through its own colors");
         }
@@ -268,7 +268,7 @@ namespace OpenSekai.Tests.EditMode
             page.Show(SettlementSamples.Create(SettlementExample.SaveFailed), null, _accent);
             page.Skip();
 
-            Assert.That(Text(page, "Status"), Is.EqualTo(ResultCopy.NOT_SAVED));
+            Assert.That(Text(page, "Status"), Is.EqualTo(ResultCopy.NotSaved));
             Assert.That(Text(page, "Total"), Is.EqualTo("285"));
             Assert.That(Find<Button>(page, "SaveRetry").gameObject.activeSelf, Is.True);
             Assert.That(Find<RectTransform>(page, "Delta").gameObject.activeSelf, Is.False, "no gain is shown until it is saved");
@@ -453,8 +453,8 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(page.Page, Is.EqualTo(ResultPage.SUMMARY_PAGE));
         }
 
-        [TestCase(12.4f, 40, "整体偏晚 12 ms，可在设置 → 判定 → 详细设置中调大判定延迟")]
-        [TestCase(-9.6f, 40, "整体偏早 10 ms，可在设置 → 判定 → 详细设置中调小判定延迟")]
+        [TestCase(12.4f, 40, "整体偏晚 12 ms，可在设置 → 判定 →「通过预览进行详细设置」里调大判定延迟")]
+        [TestCase(-9.6f, 40, "整体偏早 10 ms，可在设置 → 判定 →「通过预览进行详细设置」里调小判定延迟")]
         [TestCase(3f, 40, "整体准时，判定延迟不用调整")]
         [TestCase(20f, 10, "命中较少，还看不出偏向")]
         [TestCase(20f, 0, "")]

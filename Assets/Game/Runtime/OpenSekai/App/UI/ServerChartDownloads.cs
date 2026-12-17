@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 using UnityEngine;
 
@@ -66,7 +67,7 @@ namespace OpenSekai.App.UI
             Current._lastStatus = null;
             if (string.IsNullOrEmpty(url))
             {
-                Current.Report("没有要打开的网址。");
+                Current.Report(L.T("没有要打开的网址。"));
                 return;
             }
 
@@ -76,10 +77,10 @@ namespace OpenSekai.App.UI
                 Current._attempted.Clear(); // Retained archives can be retried by opening Server again.
                 NativeOpen(url, title ?? string.Empty);
             }
-            catch (Exception e) { Current.Report("无法打开谱面服务器：" + e.Message); }
+            catch (Exception e) { Current.Report(L.T("无法打开谱面服务器：{0}", e.Message)); }
 #else
             Application.OpenURL(url);
-            Current.Report("已在系统浏览器中打开。下载曲包后，请在曲库点「导入」。");
+            Current.Report(L.T("已在系统浏览器中打开。下载曲包后，请在曲库点「导入」。"));
 #endif
         }
 
@@ -89,7 +90,7 @@ namespace OpenSekai.App.UI
             {
 #if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
                 try { Poll(); }
-                catch (Exception e) { Report("无法查询曲包下载状态：" + e.Message); }
+                catch (Exception e) { Report(L.T("无法查询曲包下载状态：{0}", e.Message)); }
 #endif
                 yield return new WaitForSecondsRealtime(1f);
             }
@@ -143,7 +144,7 @@ namespace OpenSekai.App.UI
             bool importing = _import != null && !_import.IsCompleted;
             if (importing)
             {
-                Report("正在解压并导入曲包 " + Mathf.RoundToInt(Volatile.Read(ref _progress) * 100) + "%");
+                Report(L.T("正在解压并导入曲包 {0}%", Mathf.RoundToInt(Volatile.Read(ref _progress) * 100)));
             }
             foreach (JObject item in JArray.Parse(NativeQuery()))
             {
@@ -154,7 +155,7 @@ namespace OpenSekai.App.UI
                 if (bytes > SafeZipExtractor.MAX_TOTAL_BYTES || total > SafeZipExtractor.MAX_TOTAL_BYTES)
                 {
                     NativeCancel(id);
-                    Report("曲包下载超过 2 GiB，已取消。");
+                    Report(L.T("曲包下载超过 2 GiB，已取消。"));
                     continue;
                 }
                 if (!importing && status == 8 && !_attempted.Contains(id))
@@ -170,12 +171,12 @@ namespace OpenSekai.App.UI
                 }
                 if (status == 16 && _attempted.Add(id))
                 {
-                    Report("曲包下载失败（" + item["reason"] + "），请在服务器中重新下载。");
+                    Report(L.T("曲包下载失败（{0}），请在服务器中重新下载。", item["reason"]));
                     NativeCancel(id);
                 }
-                else if (!importing && status == 4) Report("曲包下载已暂停，等待网络恢复（" + item["reason"] + "）");
+                else if (!importing && status == 4) Report(L.T("曲包下载已暂停，等待网络恢复（{0}）", item["reason"]));
                 else if (!importing && (status == 1 || status == 2))
-                    Report(total > 0 ? $"曲包下载中 {bytes * 100 / total}%" : $"曲包下载中 {bytes / 1024} KiB");
+                    Report(total > 0 ? L.T("曲包下载中 {0}%", bytes * 100 / total) : L.T("曲包下载中 {0} KiB", bytes / 1024));
             }
         }
 
@@ -187,7 +188,7 @@ namespace OpenSekai.App.UI
             {
                 string downloads = Path.GetFullPath(Path.Combine(Application.persistentDataPath, "Downloads")) + Path.DirectorySeparatorChar;
                 if (!Path.GetFullPath(path).StartsWith(downloads, StringComparison.Ordinal))
-                    throw new InvalidDataException("曲包文件位于应用下载目录之外。");
+                    throw new InvalidDataException(L.T("曲包文件位于应用下载目录之外。"));
                 // Resolve Shared on Unity's thread before starting work (its paths use Unity APIs).
                 manager = SongPackageManager.Shared;
                 package = await manager.ImportDownloadedZipAsync(path, id, value => Volatile.Write(ref _progress, value), source);
@@ -201,11 +202,11 @@ namespace OpenSekai.App.UI
                 if (e is InvalidDataException)
                 {
                     NativeCancel(id);
-                    Report("曲包自动导入失败：" + e.Message + "。请在服务器中重新下载。");
+                    Report(L.T("曲包自动导入失败：{0}。请在服务器中重新下载。", e.Message));
                     return;
                 }
 #endif
-                Report("曲包自动导入失败：" + e.Message + "。重新打开服务器可重试。");
+                Report(L.T("曲包自动导入失败：{0}。重新打开服务器可重试。", e.Message));
                 return;
             }
 
@@ -228,7 +229,7 @@ namespace OpenSekai.App.UI
             // would vanish: failures are logged. When neither the acknowledgement nor a cancel takes the record
             // away, the file stays too, so the record does not point at nothing and fail every time the server opens
             // (a later session imports it again instead).
-            if (Settle(id, NativeAcknowledge, "确认") || Settle(id, NativeCancel, "取消"))
+            if (Settle(id, NativeAcknowledge, "确认") || Settle(id, NativeCancel, "取消")) // l10n-ignore: words for the log
             {
                 try
                 {
@@ -241,7 +242,7 @@ namespace OpenSekai.App.UI
             }
 
             RaiseImported();
-            Report("曲包已自动导入曲库");
+            Report(L.T("曲包已自动导入曲库"));
         }
 
         /// <summary>

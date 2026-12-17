@@ -1,9 +1,11 @@
 using System;
+using System.Globalization;
 using Newtonsoft.Json;
 using OpenSekai.App.Library;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
 using UnityEngine;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.Playback
 {
@@ -73,9 +75,14 @@ namespace OpenSekai.App.Playback
 
         internal static void Finish(TrainingProgress.Problem problem, AdaptivePractice session)
         {
-            string comparison = session.LastAccuracy.HasValue && session.LastRate == 1
-                ? $"  ·  原局 {problem.Accuracy:P1} → 末遍 {session.LastAccuracy:P1}" : "";
-            _returnMessage = $"已练 {session.Passes} 遍  ·  " + (session.Mastered ? "已掌握" : "可继续复习") + comparison;
+            string passes = L.N("已练 {0} 遍", "已练 {0} 遍", session.Passes);
+            string state = session.Mastered ? L.T("已掌握") : L.T("可继续复习");
+            string done = L.T("{0}  ·  {1}", passes, state);
+            _returnMessage = session.LastAccuracy.HasValue && session.LastRate == 1
+                ? L.T("{0}  ·  原局 {1} → 末遍 {2}", done,
+                    problem.Accuracy.ToString("P1", CultureInfo.InvariantCulture),
+                    session.LastAccuracy.Value.ToString("P1", CultureInfo.InvariantCulture))
+                : done;
             if (!session.Mastered) return;
             if (!problem.Mastered)
             {

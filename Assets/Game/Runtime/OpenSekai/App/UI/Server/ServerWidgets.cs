@@ -1,5 +1,6 @@
 using System;
 using LitMotion;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -82,8 +83,8 @@ namespace OpenSekai.App.UI
             Button button = LibraryWidgets.PillButton(name, parent, label, onClick, width, height, background, foreground,
                 fontSize, FontStyles.Bold, sound);
             TextMeshProUGUI text = button.GetComponentInChildren<TextMeshProUGUI>();
-            float textWidth = Mathf.Ceil(text.GetPreferredValues(label).x);
             float iconSize = height * 0.36f;
+            float textWidth = LabelWidth(text, label, width - iconSize - 10f, height);
             float total = iconSize + 10f + textWidth;
             Image glyph = LibraryWidgets.Icon(button.transform, icon, foreground, iconSize);
             glyph.name = "Glyph";
@@ -107,17 +108,40 @@ namespace OpenSekai.App.UI
         internal static Button CopyLinkButton(RectTransform bar, ServerScreen screen, Func<string> link, float rightInset)
         {
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
-            Button button = LabelledButton(bar, "CopyLink", "复制链接", LibraryIcon.Export, () =>
+            Button button = LabelledButton(bar, "CopyLink", L.T("复制链接"), LibraryIcon.Export, () =>
                 {
                     string url = link();
                     if (string.IsNullOrEmpty(url)) return;
                     ClipboardImport.Copy(url);
-                    screen.ShowToast("已复制链接");
+                    screen.ShowToast(L.T("已复制链接"));
                 }, COPY_LINK_WIDTH, height, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Success);
             LibraryWidgets.Outline((Image)button.targetGraphic, height * 0.5f);
             Vector2 right = new Vector2(1f, 0.5f);
             LibraryWidgets.Place((RectTransform)button.transform, right, right, new Vector2(-rightInset, 0f), new Vector2(COPY_LINK_WIDTH, height));
             return button;
+        }
+
+        /// <summary>
+        /// The label's natural width, capped to what the pill leaves it: a longer one (a translation) shrinks into
+        /// that room (<see cref="LibraryUi.FitWidth"/>) instead of running past the pill's ends.
+        /// </summary>
+        private static float LabelWidth(TextMeshProUGUI text, string label, float room, float height) =>
+            Mathf.Min(Mathf.Ceil(text.GetPreferredValues(label).x), room - height * 0.6f);
+
+        /// <summary>
+        /// Resizes a <see cref="LabelledButton"/> to its icon and label at full size, between
+        /// <paramref name="min"/> and <paramref name="max"/>, and returns the width.
+        /// </summary>
+        internal static float FitLabelledButton(Button button, LibraryIcon icon, float min, float max)
+        {
+            var rect = (RectTransform)button.transform;
+            TextMeshProUGUI text = button.GetComponentInChildren<TextMeshProUGUI>();
+            float height = rect.sizeDelta.y;
+            float needed = Mathf.Ceil(text.GetPreferredValues(text.text).x) + height * 0.36f + 10f + height * 0.6f + 4f;
+            float width = Mathf.Clamp(needed, min, max);
+            rect.sizeDelta = new Vector2(width, height);
+            SetLabelledButton(button, text.text, icon, ((Image)button.targetGraphic).color, text.color);
+            return width;
         }
 
         /// <summary>Recolors and relabels a <see cref="LabelledButton"/>.</summary>
@@ -135,9 +159,11 @@ namespace OpenSekai.App.UI
                 height = ((RectTransform)button.transform).sizeDelta.y;
             }
 
-            float textWidth = Mathf.Ceil(text.GetPreferredValues(label).x);
             float iconSize = height * 0.36f;
             bool hasIcon = glyph != null && icon.HasValue;
+            float width = ((RectTransform)button.transform).rect.width;
+            if (width <= 0f) width = ((RectTransform)button.transform).sizeDelta.x;
+            float textWidth = LabelWidth(text, label, hasIcon ? width - iconSize - 10f : width, height);
             if (glyph != null)
             {
                 glyph.enabled = hasIcon;
@@ -361,7 +387,7 @@ namespace OpenSekai.App.UI
             // Messages can carry a server's name or words (P3-23); none of the local ones use tags.
             _text.richText = false;
             LibraryWidgets.Place(_text.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 30f), new Vector2(1100f, 120f));
-            _retry = LibraryWidgets.PillButton("Retry", _root, "重试", () => _onRetry?.Invoke(), 180f, 64f,
+            _retry = LibraryWidgets.PillButton("Retry", _root, L.T("重试"), () => _onRetry?.Invoke(), 180f, 64f,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Retry);
             _retryLabel = _retry.GetComponentInChildren<TextMeshProUGUI>(true);
             LibraryWidgets.Outline((Image)_retry.targetGraphic, 32f);
@@ -371,8 +397,9 @@ namespace OpenSekai.App.UI
 
         internal bool IsVisible => _root.gameObject.activeSelf;
 
-        internal void ShowLoading(string message = "正在加载…")
+        internal void ShowLoading(string message = null)
         {
+            message ??= L.T("正在加载…");
             Show(message, null);
             _loading = true;
             UpdateAnimation();
@@ -400,7 +427,7 @@ namespace OpenSekai.App.UI
         internal void ShowError(string message, Action retry, string action = null)
         {
             Show(message, retry);
-            if (_retryLabel != null) _retryLabel.text = action ?? "重试";
+            if (_retryLabel != null) _retryLabel.text = action ?? L.T("重试");
         }
 
         internal void Hide()

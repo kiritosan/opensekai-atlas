@@ -6,6 +6,7 @@ using System.Text;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -54,7 +55,7 @@ namespace OpenSekai.App.UI
 
             RectTransform info = LibraryUi.CreateRect("Info", _modal.Body);
             LibraryWidgets.TopStrip(info, 0f, 0f, 0f, 44f);
-            _sourceTag = PackWidgets.Tag(info, "来自此资源包", PackWidgets.Accent, out float tagWidth, 36f, filled: true);
+            _sourceTag = PackWidgets.Tag(info, L.T("来自此资源包"), PackWidgets.Accent, out float tagWidth, 36f, filled: true);
             LibraryWidgets.Place(_sourceTag, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, _sourceTag.sizeDelta);
             _coverage = PackWidgets.UserLabel("Coverage", info, string.Empty, 18f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.Inset(_coverage.rectTransform, 220f, 0f, 0f, 0f);
@@ -95,17 +96,19 @@ namespace OpenSekai.App.UI
             catch (Exception e) when (e is InvalidDataException or IOException)
             {
                 UiSound.Play(UiCue.Error);
-                string action = group.Category == MaterialCategories.AUDIO ? "试听" : "预览";
-                _screen.ShowToast("无法" + action + "：" + e.Message);
+                _screen.ShowToast(group.Category == MaterialCategories.AUDIO
+                    ? L.T("无法试听：{0}", e.Message)
+                    : L.T("无法预览：{0}", e.Message));
                 return;
             }
 
             MaterialSlotCatalog.CategoryInfo info = MaterialSlotCatalog.Category(group.Category);
             string coverage = group.Category == MaterialCategories.BACKGROUND
-                ? "背景按整组替换：选用此组会一次替换全部 " + preview.Items.Count + " 个图层"
-                : "此组提供 " + preview.ProvidedSlots + " / " + preview.TotalSlots + " 个槽位，其余部分由排在下方的启用组或内置整合包补上";
+                ? L.N("背景按整组替换：选用此组会一次替换全部 {0} 个图层", "背景按整组替换：选用此组会一次替换全部 {0} 个图层", preview.Items.Count)
+                : L.N("此组提供 {1} / {0} 个槽位，其余部分由排在下方的启用组或内置整合包补上",
+                    "此组提供 {1} / {0} 个槽位，其余部分由排在下方的启用组或内置整合包补上", preview.TotalSlots, preview.ProvidedSlots);
             Begin(PackWidgets.GroupName(group), PackWidgets.PackName(pack) + "  ·  " + PackWidgets.Revision(pack) + "  ·  " + info.Title,
-                "来自此资源包", PackWidgets.Accent, coverage, group.Category);
+                L.T("来自此资源包"), PackWidgets.Accent, coverage, group.Category);
             Show(preview.Items);
         }
 
@@ -113,10 +116,10 @@ namespace OpenSekai.App.UI
         internal void OpenBuiltin(string category, int set, string onlySlot = null)
         {
             MaterialSlotCatalog.CategoryInfo info = MaterialSlotCatalog.Category(category);
-            string label = MaterialCategories.HasBuiltinSets(category) ? MaterialSlotCatalog.BuiltinLabel(category, set) : "游戏默认";
-            string title = onlySlot != null ? MaterialSlotCatalog.Slot(category, onlySlot).Name + " · 内置" : info.Title + " · " + label;
-            Begin(title, "游戏内置资源，无需安装资源包  ·  " + info.Title, "游戏内置", HomeTheme.Colors.Periwinkle,
-                "未被资源包替换的槽位使用这些内置资源", category);
+            string label = MaterialCategories.HasBuiltinSets(category) ? MaterialSlotCatalog.BuiltinLabel(category, set) : L.T("游戏默认");
+            string title = onlySlot != null ? L.T("{0} · 内置", MaterialSlotCatalog.Slot(category, onlySlot).Name) : info.Title + " · " + label;
+            Begin(title, L.T("游戏内置资源，无需安装资源包  ·  {0}", info.Title), L.T("游戏内置"), HomeTheme.Colors.Periwinkle,
+                L.T("未被资源包替换的槽位使用这些内置资源"), category);
             IEnumerable<string> slots = onlySlot != null ? new[] { onlySlot } : MaterialCategories.Slots(category);
             if (category == MaterialCategories.NOTES)
             {
@@ -131,7 +134,7 @@ namespace OpenSekai.App.UI
                     tile.SetSprite(sprite);
                 }
 
-                if (_items.Count == 0) ShowNothing("内置" + info.Title + "暂时无法预览，打歌时照常使用。");
+                if (_items.Count == 0) ShowNothing(L.T("内置{0}暂时无法预览，打歌时照常使用。", info.Title));
                 return;
             }
 
@@ -141,13 +144,13 @@ namespace OpenSekai.App.UI
                 foreach (string slot in slots)
                 {
                     string key = "builtin/" + set + "/" + slot;
-                    AddBuiltinAudioRow(slot, "内置 · " + label, key);
+                    AddBuiltinAudioRow(slot, L.T("内置 · {0}", label), key);
                 }
 
                 return;
             }
 
-            ShowNothing("内置" + info.Title + "是打歌画面中的动态演出与界面元素，此处没有可单独预览的图片。\n未被资源包替换的部分会照常使用它们。");
+            ShowNothing(L.T("内置{0}是打歌画面中的动态演出与界面元素，此处没有可单独预览的图片。\n未被资源包替换的部分会照常使用它们。", info.Title));
         }
 
         private void AddBuiltinAudioRow(string slot, string detail, string key)
@@ -156,7 +159,7 @@ namespace OpenSekai.App.UI
             {
                 if (_screen.Media.ToggleBuiltin(key, slot)) return;
                 UiSound.Play(UiCue.Error);
-                _screen.ShowToast("这个内置音效暂时无法试听，打歌时照常使用。");
+                _screen.ShowToast(L.T("这个内置音效暂时无法试听，打歌时照常使用。"));
             });
         }
 
@@ -201,7 +204,7 @@ namespace OpenSekai.App.UI
         {
             if (items.Count == 0)
             {
-                ShowNothing(_category == MaterialCategories.AUDIO ? "此资源组没有可试听的音效。" : "此资源组没有可预览的内容。");
+                ShowNothing(_category == MaterialCategories.AUDIO ? L.T("此资源组没有可试听的音效。") : L.T("此资源组没有可预览的内容。"));
                 return;
             }
 
@@ -231,7 +234,7 @@ namespace OpenSekai.App.UI
             if (!ok && _modal.IsOpen)
             {
                 UiSound.Play(UiCue.Error);
-                _screen.ShowToast("无法试听 " + MaterialSlotCatalog.Slot(_category, item.Slot).Name + "：文件缺失或已改变");
+                _screen.ShowToast(L.T("无法试听 {0}：文件缺失或已改变", MaterialSlotCatalog.Slot(_category, item.Slot).Name));
             }
         }
 
@@ -261,7 +264,8 @@ namespace OpenSekai.App.UI
                 {
                     _pending--;
                     if (_pending == 0 && _failures > 0)
-                        _coverage.text = _failures + " 项无法预览（文件缺失或与安装修订不符），其余内容可以继续浏览";
+                        _coverage.text = L.N("{0} 项无法预览（文件缺失或与安装修订不符），其余内容可以继续浏览",
+                            "{0} 项无法预览（文件缺失或与安装修订不符），其余内容可以继续浏览", _failures);
                 }
             }
         }
@@ -328,7 +332,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(meta.rectTransform, 92f, 220f, 46f, 24f);
             if (MaterialPackAudio.UsesLoop(slot))
             {
-                RectTransform tag = PackWidgets.Tag(row, "循环", HomeTheme.Colors.Violet, out _);
+                RectTransform tag = PackWidgets.Tag(row, L.T("循环"), HomeTheme.Colors.Violet, out _);
                 LibraryWidgets.Place(tag, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-22f, 0f), tag.sizeDelta);
             }
 
@@ -379,16 +383,16 @@ namespace OpenSekai.App.UI
                 {
                     case MaterialPreviewKind.Image:
                     case MaterialPreviewKind.Sequence:
-                        _state.text = "加载中…";
-                        if (item.Kind == MaterialPreviewKind.Sequence) tag = "序列 · " + item.FrameCount + " 帧";
+                        _state.text = L.T("加载中…");
+                        if (item.Kind == MaterialPreviewKind.Sequence) tag = L.N("序列 · {0} 帧", "序列 · {0} 帧", item.FrameCount);
                         break;
                     case MaterialPreviewKind.Layout:
-                        _state.text = "布局参数\n位置与缩放";
-                        tag = "布局";
+                        _state.text = L.T("布局参数\n位置与缩放");
+                        tag = L.T("布局");
                         break;
                     case MaterialPreviewKind.Jacket:
-                        _state.text = "曲目封面\n（打歌时使用当前曲目的封面）";
-                        tag = "封面图层";
+                        _state.text = L.T("曲目封面\n（打歌时使用当前曲目的封面）");
+                        tag = L.T("封面图层");
                         break;
                 }
 
@@ -399,7 +403,7 @@ namespace OpenSekai.App.UI
                 }
 
                 string name = slot.StartsWith("background.layers.", StringComparison.Ordinal)
-                    ? "图层 " + (int.TryParse(slot.Substring("background.layers.".Length), out int index) ? index + 1 : 0)
+                    ? L.T("图层 {0}", int.TryParse(slot.Substring("background.layers.".Length), out int index) ? index + 1 : 0)
                     : MaterialSlotCatalog.Slot(category, slot).Name;
                 TextMeshProUGUI title = LibraryWidgets.Label("Name", Root, name, 20f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
                 LibraryWidgets.TopStrip(title.rectTransform, 16f, 12f, 198f, 30f);
@@ -425,7 +429,7 @@ namespace OpenSekai.App.UI
             internal void SetFailed()
             {
                 _picture.enabled = false;
-                _state.text = "无法预览";
+                _state.text = L.T("无法预览");
                 _state.color = LibraryTheme.Colors.Warning;
             }
         }
@@ -455,10 +459,10 @@ namespace OpenSekai.App.UI
             _body = PackWidgets.Paragraph(_modal.Body, "Impact", string.Empty, 21f, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.Inset(_body.rectTransform, 0f, button + 30f, 0f, 16f);
 
-            Button cancel = ServerWidgets.LabelledButton(_modal.Body, "Cancel", "取消", LibraryIcon.Close, Close, 220f, button,
+            Button cancel = ServerWidgets.LabelledButton(_modal.Body, "Cancel", L.T("取消"), LibraryIcon.Close, Close, 220f, button,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Close);
             LibraryWidgets.Place((RectTransform)cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-300f, 0f), new Vector2(220f, button));
-            Button confirm = ServerWidgets.LabelledButton(_modal.Body, "Confirm", "确认卸载", LibraryIcon.Trash, Confirm, 280f, button,
+            Button confirm = ServerWidgets.LabelledButton(_modal.Body, "Confirm", L.T("确认卸载"), LibraryIcon.Trash, Confirm, 280f, button,
                 LibraryTheme.Colors.Danger, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)confirm.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(280f, button));
             _root.gameObject.SetActive(false);
@@ -481,41 +485,44 @@ namespace OpenSekai.App.UI
             }
 
             _pack = pack;
-            _modal.Title.text = "卸载 " + PackWidgets.PackName(pack);
+            _modal.Title.text = L.T("卸载 {0}", PackWidgets.PackName(pack));
             _modal.Subtitle.text = PackWidgets.Revision(pack) + "  ·  " + pack.PackId;
             var text = new StringBuilder();
             if (!impact.ChangesConfiguration)
             {
-                text.AppendLine("预设与混搭都没有使用这个修订，卸载不会改变任何选择。");
+                text.AppendLine(L.T("预设与混搭都没有使用这个修订，卸载不会改变任何选择。"));
             }
             else
             {
                 if (impact.Categories.Count > 0)
                 {
-                    text.AppendLine("混搭中受影响的类别：" + string.Join("、", impact.Categories.Select(c => MaterialSlotCatalog.Category(c).Title)));
-                    text.AppendLine("这些类别会移除此修订的资源组，由剩下启用的组或内置整合包补上。");
+                    text.AppendLine(L.T("混搭中受影响的类别：{0}", UiText.List(impact.Categories.Select(c => MaterialSlotCatalog.Category(c).Title))));
+                    text.AppendLine(L.T("这些类别会移除此修订的资源组，由剩下启用的组或内置整合包补上。"));
                 }
 
                 if (impact.Overrides.Count > 0)
                 {
                     var names = impact.Overrides.Take(6).Select(o => MaterialSlotCatalog.Slot(o.Category, o.Slot).Name).ToList();
-                    text.AppendLine("将移除 " + impact.Overrides.Count + " 项单独指定：" + string.Join("、", names)
-                        + (impact.Overrides.Count > names.Count ? " 等" : string.Empty) + "。");
+                    // L10N: {1} names up to six of the {0} slots.
+                    text.AppendLine(impact.Overrides.Count > names.Count
+                        ? L.N("将移除 {0} 项单独指定：{1} 等。", "将移除 {0} 项单独指定：{1} 等。", impact.Overrides.Count, UiText.List(names))
+                        : L.N("将移除 {0} 项单独指定：{1}。", "将移除 {0} 项单独指定：{1}。", impact.Overrides.Count, UiText.List(names)));
                 }
 
                 if (impact.ResetCategories.Count > 0)
-                    text.AppendLine("卸载后这些类别剩下的组超出纹理或音频预算，将改回内置：" + string.Join("、",
-                        impact.ResetCategories.Select(c => MaterialSlotCatalog.Category(c).Title)) + "。");
+                    text.AppendLine(L.T("卸载后这些类别剩下的组超出纹理或音频预算，将改回内置：{0}。",
+                        UiText.List(impact.ResetCategories.Select(c => MaterialSlotCatalog.Category(c).Title))));
 
                 if (impact.ClearedPreset != null)
-                    text.AppendLine("选中的预设「" + impact.ClearedPreset + "」来自这个修订，卸载后预设改为「" + PackScreen.BUILTIN_BUNDLE_NAME + "」"
-                        + (_screen.State?.IsPresetMode == true ? "，下一次开局使用游戏内置资源。" : "。"));
+                    text.AppendLine(_screen.State?.IsPresetMode == true
+                        ? L.T("选中的预设「{0}」来自这个修订，卸载后预设改为「{1}」，下一次开局使用游戏内置资源。", impact.ClearedPreset, PackScreen.BuiltinBundleName)
+                        : L.T("选中的预设「{0}」来自这个修订，卸载后预设改为「{1}」。", impact.ClearedPreset, PackScreen.BuiltinBundleName));
             }
 
             if (_screen.State?.Installed.Count(p => p.PackId == pack.PackId) > 1)
-                text.AppendLine("同一资源包的其他修订保留，不受影响。");
+                text.AppendLine(L.T("同一资源包的其他修订保留，不受影响。"));
             text.AppendLine();
-            text.Append("卸载会删除这个修订的文件，之后可以重新导入。");
+            text.Append(L.T("卸载会删除这个修订的文件，之后可以重新导入。"));
             _body.text = text.ToString();
             _modal.Open(UiCue.Warning);
             _root.SetAsLastSibling();

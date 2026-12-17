@@ -1,0 +1,49 @@
+name: 翻译问题 / Translation issue
+description: 界面译文有误、不通顺或显示不全 / A wrong, awkward or cut-off translation in the interface
+title: "[翻译 / Translation] "
+labels: [bug, translation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        除简体中文外，界面文字都是机器翻译的，欢迎指出不对的地方。可以用任何语言填写。
+        Every language except Simplified Chinese is machine-translated. Tell us what reads wrong; any language is fine.
+  - type: input
+    id: language
+    attributes:
+      label: 界面语言 / Interface language
+      description: 从游戏里的「改进翻译」打开时会自动填好。 / Filled in when opened from "Improve translation" in the game.
+      placeholder: ja
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 游戏版本 / Game version
+      placeholder: 0.8.0
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: 在哪个画面 / Where in the game
+      placeholder: 设置 → 画面 / Settings → Display
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: 现在的译文 / Text shown now
+      description: 照原样抄下来，或者附截图。 / Copy it as shown, or attach a screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: 建议的译文 / Suggested text
+      description: 写下你觉得更好的说法，也可以只说明哪里不对。 / Your wording, or just what is wrong with it.
+  - type: textarea
+    id: media
+    attributes:
+      label: 截图（可选） / Screenshot (optional)
+      description: 可以直接把图片拖进这里。 / Drag the image in here.

@@ -39,6 +39,12 @@ namespace OpenSekai.EditorTools
         private const string NEW_BOLD_BASE = ASSET_FOLDER + "/SourceHanSansSC-Bold SDF_Base.asset";
         private const string NEW_BOLD_DYNAMIC = ASSET_FOLDER + "/SourceHanSansSC-Bold SDF_Dynamic.asset";
 
+        private const string JP_MEDIUM_FONT_PATH = FONT_FOLDER + "/OpenSekaiSansJP-Medium.otf";
+        private const string JP_BOLD_FONT_PATH = FONT_FOLDER + "/OpenSekaiSansJP-Bold.otf";
+        private const string JP_MEDIUM_DYNAMIC = ASSET_FOLDER + "/OpenSekaiSansJP-Medium SDF_Dynamic.asset";
+        private const string JP_BOLD_DYNAMIC = ASSET_FOLDER + "/OpenSekaiSansJP-Bold SDF_Dynamic.asset";
+        private const string JAPANESE_CATALOG = "Assets/Game/Resources/Localization/ja.po.txt";
+
         [MenuItem("OpenSekai/Dev/Fonts/Bake Library Glyphs")]
         public static void BakeLibraryGlyphs()
         {
@@ -61,7 +67,7 @@ namespace OpenSekai.EditorTools
                 "来源网页曲包下载链接已复制检查刷新中规则尚未核验暂按发布方返回的数据无法解析" +
                 "已与发布版本核对成绩可计入此来源不提供谱面内容或等级与发布版本不一致发布方未将此谱面列为";
             var glyphs = new System.Text.StringBuilder(LABELS);
-            glyphs.Append(LibraryChartInfoPanel.REFRESH_LABEL).Append("目标已达成，点击这项成就解锁后领取");
+            glyphs.Append("刷新 Ranked 状态").Append("目标已达成，点击这项成就解锁后领取");
             glyphs.Append(HomeMenuCharacters());
             foreach (string name in AchievementCopy.CategoryNames) glyphs.Append(name);
             for (int tier = 0; tier < RankingTiers.Count; tier++) glyphs.Append(RankingTiers.Name(tier));
@@ -75,20 +81,62 @@ namespace OpenSekai.EditorTools
             for (char c = 'ぁ'; c <= 'ゖ'; c++) glyphs.Append(c);
             for (char c = 'ァ'; c <= 'ヺ'; c++) glyphs.Append(c);
             string characters = new string(glyphs.ToString().Distinct().ToArray());
+            foreach (string path in new[] { NEW_MEDIUM_DYNAMIC, NEW_BOLD_DYNAMIC })
+            {
+                string missing = BakeCharacters(path, characters);
+                if (missing.Length > 0) Debug.LogWarning("[FontRebuild] Missing library glyphs in " + path + ": " + missing);
+            }
+        }
+
+        /// <summary>
+        /// Bakes every character of the Japanese translation into the JP atlases, so a Japanese interface
+        /// does not rasterize its own copy on first sight (a dropped frame in a play). Rerun it after a large
+        /// Japanese translation run. Latin, Greek and a few symbols are not in the JP subset; they fall back
+        /// to SC and are listed, not treated as an error.
+        /// </summary>
+        [MenuItem("OpenSekai/Dev/Fonts/Bake Japanese Glyphs")]
+        public static void BakeJapaneseGlyphs()
+        {
+            var glyphs = new System.Text.StringBuilder("…・、。，．：；？！（）「」『』【】〜～ー々〆☆★♪");
+            foreach (string line in File.ReadLines(JAPANESE_CATALOG))
+            {
+                if (!line.StartsWith("msgstr", StringComparison.Ordinal)) continue;
+                foreach (char c in line) if (c > '~') glyphs.Append(c);
+            }
+
+            for (char c = 'ぁ'; c <= 'ゖ'; c++) glyphs.Append(c);
+            for (char c = 'ァ'; c <= 'ヺ'; c++) glyphs.Append(c);
+            string characters = new string(glyphs.ToString().Distinct().OrderBy(c => c).ToArray());
+            foreach (string path in new[] { JP_MEDIUM_DYNAMIC, JP_BOLD_DYNAMIC })
+            {
+                string missing = BakeCharacters(path, characters);
+                Debug.Log("[FontRebuild] baked " + (characters.Length - missing.Length) + " characters into " + path +
+                          (missing.Length > 0 ? "; left to SC: " + missing : string.Empty));
+            }
+        }
+
+        /// <summary>Command-line entry for <see cref="BakeJapaneseGlyphs"/> (<c>-batchmode -executeMethod</c>).</summary>
+        public static void BakeJapaneseGlyphsFromCommandLine()
+        {
+            BakeJapaneseGlyphs();
+            AssetDatabase.SaveAssets();
+        }
+
+        // Adds the characters and keeps them through a build: TMP_PreBuildProcessor clears the dynamic data
+        // of every asset that has Clear Dynamic Data on Build set. Returns the characters the font lacks.
+        private static string BakeCharacters(string path, string characters)
+        {
             using (GeneratedAssetSaveGuard.AllowSaves())
             {
-                foreach (string path in new[] { NEW_MEDIUM_DYNAMIC, NEW_BOLD_DYNAMIC })
-                {
-                    var asset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
-                    if (!asset.TryAddCharacters(characters, out string missing))
-                        Debug.LogWarning("[FontRebuild] Missing library glyphs in " + path + ": " + missing);
-                    var serialized = new SerializedObject(asset);
-                    serialized.FindProperty("m_ClearDynamicDataOnBuild").boolValue = false;
-                    serialized.ApplyModifiedPropertiesWithoutUndo();
-                    foreach (var atlas in asset.atlasTextures) EditorUtility.SetDirty(atlas);
-                    EditorUtility.SetDirty(asset);
-                    AssetDatabase.SaveAssetIfDirty(asset);
-                }
+                var asset = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+                asset.TryAddCharacters(characters, out string missing);
+                var serialized = new SerializedObject(asset);
+                serialized.FindProperty("m_ClearDynamicDataOnBuild").boolValue = false;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                foreach (var atlas in asset.atlasTextures) EditorUtility.SetDirty(atlas);
+                EditorUtility.SetDirty(asset);
+                AssetDatabase.SaveAssetIfDirty(asset);
+                return missing ?? string.Empty;
             }
         }
 
@@ -138,6 +186,27 @@ namespace OpenSekai.EditorTools
 
             Debug.Log("[FontRebuild] created fonts:\n" + Describe(NEW_MEDIUM_BASE) + Describe(NEW_MEDIUM_DYNAMIC) +
                       Describe(NEW_BOLD_BASE) + Describe(NEW_BOLD_DYNAMIC));
+        }
+
+        /// <summary>
+        /// Builds the Japanese fonts a Japanese interface puts in front of SC (<c>LanguageFonts</c>).
+        /// They come out cold (a 1x1 atlas); run <see cref="BakeJapaneseGlyphs"/> afterwards to bake the interface
+        /// text. The source OTFs come from Tools/subset-ui-font.ps1 and hold no Latin, so Latin text keeps
+        /// resolving to the SC atlas.
+        /// </summary>
+        [MenuItem("OpenSekai/Dev/Fonts/Build Japanese Assets")]
+        public static void BuildJapaneseAssets()
+        {
+            Font medium = LoadFont(JP_MEDIUM_FONT_PATH);
+            Font bold = LoadFont(JP_BOLD_FONT_PATH);
+            using (GeneratedAssetSaveGuard.AllowSaves())
+            {
+                CreateMatchingFontAsset(medium, JP_MEDIUM_DYNAMIC, "OpenSekaiSansJP-Medium SDF_Dynamic", NEW_MEDIUM_DYNAMIC);
+                CreateMatchingFontAsset(bold, JP_BOLD_DYNAMIC, "OpenSekaiSansJP-Bold SDF_Dynamic", NEW_BOLD_DYNAMIC);
+                AssetDatabase.Refresh();
+            }
+
+            Debug.Log("[FontRebuild] created fonts:\n" + Describe(JP_MEDIUM_DYNAMIC) + Describe(JP_BOLD_DYNAMIC));
         }
 
         [MenuItem("OpenSekai/Dev/Fonts/Remap References And Delete Rodin")]
@@ -268,6 +337,56 @@ namespace OpenSekai.EditorTools
 
             EditorUtility.SetDirty(asset);
             // Save only this rebake while the guard is lifted. Other fonts may have pending TMP glyphs.
+            AssetDatabase.SaveAssetIfDirty(asset);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+        }
+
+        /// <summary>
+        /// A cold dynamic asset with the sampling and line metrics of <paramref name="templatePath"/>, so a
+        /// line mixing both fonts keeps one baseline and the same line height as the SC interface.
+        /// </summary>
+        private static void CreateMatchingFontAsset(Font source, string path, string assetName, string templatePath)
+        {
+            TMP_FontAsset template = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(templatePath);
+            if (template == null)
+            {
+                throw new InvalidOperationException("Template font asset not found: " + templatePath);
+            }
+
+            if (File.Exists(path))
+            {
+                AssetDatabase.DeleteAsset(path);
+            }
+
+            TMP_FontAsset asset = TMP_FontAsset.CreateFontAsset(
+                source,
+                (int)template.faceInfo.pointSize,
+                template.atlasPadding,
+                UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,
+                template.atlasWidth,
+                template.atlasHeight,
+                AtlasPopulationMode.Dynamic,
+                true);
+            if (asset == null)
+            {
+                throw new InvalidOperationException("TMP_FontAsset.CreateFontAsset returned null for " + source.name);
+            }
+
+            UnityEngine.TextCore.FaceInfo face = template.faceInfo;
+            face.familyName = asset.faceInfo.familyName;
+            face.styleName = asset.faceInfo.styleName;
+            asset.faceInfo = face;
+            asset.name = assetName;
+            asset.material.name = assetName + " Material";
+            AssetDatabase.CreateAsset(asset, path);
+            AssetDatabase.AddObjectToAsset(asset.material, asset);
+            for (int i = 0; i < asset.atlasTextures.Length; i++)
+            {
+                asset.atlasTextures[i].name = assetName + " Atlas " + i;
+                AssetDatabase.AddObjectToAsset(asset.atlasTextures[i], asset);
+            }
+
+            EditorUtility.SetDirty(asset);
             AssetDatabase.SaveAssetIfDirty(asset);
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
         }

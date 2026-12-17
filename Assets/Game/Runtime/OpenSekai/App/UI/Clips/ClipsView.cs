@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using LitMotion;
 using LitMotion.Extensions;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
@@ -99,12 +100,12 @@ namespace OpenSekai.App.UI
             _root = LibraryUi.CreateRect("ClipsPage", parent);
             LibraryUi.Stretch(_root);
 
-            RectTransform bar = ServerWidgets.TopBar(_root, "剪辑", screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle,
+            RectTransform bar = ServerWidgets.TopBar(_root, L.T("剪辑"), screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle,
                 out float rightInset);
-            subtitle.text = "剪辑保存谱面片段和练习序列。开始练习后按序列逐遍演奏，成绩不写入游玩历史。";
+            subtitle.text = L.T("剪辑保存谱面片段和练习序列。开始练习后按序列逐遍演奏，成绩不写入游玩历史。");
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
             const float CREATE_WIDTH = 212f;
-            Button create = ServerWidgets.LabelledButton(bar, "NewClip", "新建剪辑", LibraryIcon.Add, screen.NewClip, CREATE_WIDTH, height,
+            Button create = ServerWidgets.LabelledButton(bar, "NewClip", L.T("新建剪辑"), LibraryIcon.Add, screen.NewClip, CREATE_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.Open);
             LibraryWidgets.Place((RectTransform)create.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f),
                 new Vector2(CREATE_WIDTH, height));
@@ -125,7 +126,7 @@ namespace OpenSekai.App.UI
             _leftGroup = left.gameObject.AddComponent<CanvasGroup>();
             _leftCard = left;
             RectTransform listCard = Card(left, "ListCard");
-            TextMeshProUGUI listTitle = LibraryWidgets.Label("Title", listCard, "我的剪辑", 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            TextMeshProUGUI listTitle = LibraryWidgets.Label("Title", listCard, L.T("我的剪辑"), 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(listTitle.rectTransform, PAD, PAD, 26f, 40f);
             _listCount = LibraryWidgets.Label("Count", listCard, string.Empty, 18f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Right);
@@ -168,10 +169,10 @@ namespace OpenSekai.App.UI
             _songMeta.alignment = TextAlignmentOptions.TopLeft;
             Image action = LibraryWidgets.Panel("Change", song.transform, 26f, LibraryTheme.Colors.ControlActive);
             LibraryWidgets.Place(action.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(168f, 52f));
-            _songAction = LibraryWidgets.Label("Label", action.transform, "更换谱面", 19f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold,
+            _songAction = LibraryWidgets.Label("Label", action.transform, L.T("更换谱面"), 19f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold,
                 TextAlignmentOptions.Center);
             LibraryUi.Stretch(_songAction.rectTransform);
-            _stateTag = PackWidgets.Tag(song.transform, "新剪辑", HomeTheme.Colors.Periwinkle, out float tagWidth, 32f);
+            _stateTag = PackWidgets.Tag(song.transform, L.T("新剪辑"), HomeTheme.Colors.Periwinkle, out float tagWidth, 32f);
             LibraryWidgets.Place(_stateTag, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-208f, 0f), new Vector2(tagWidth, 32f));
             top += SONG_HEIGHT + SECTION_GAP;
 
@@ -179,47 +180,47 @@ namespace OpenSekai.App.UI
             // The range on the left, the practice's two options on the right.
             // Choosing it on the chart leads the line, in the page's color; the typed seconds beside it adjust.
             RectTransform range = Section(editor, "Range", 0f, 0.62f, top, CAPTION + FIELD_HEIGHT + 34f);
-            Caption(range, "片段", 0f, 0.33f);
-            Caption(range, "开始", 0.36f, 0.57f);
-            Caption(range, "结束", 0.62f, 0.83f);
-            Caption(range, "时长", 0.86f, 1f);
-            _pick = ServerWidgets.LabelledButton(range, "PickRange", "选取片段", LibraryIcon.Clock, screen.PickRange, 200f, FIELD_HEIGHT,
+            Caption(range, L.T("片段"), 0f, 0.33f);
+            Caption(range, L.T("开始"), 0.36f, 0.57f);
+            Caption(range, L.T("结束"), 0.62f, 0.83f);
+            Caption(range, L.T("时长"), 0.86f, 1f);
+            _pick = ServerWidgets.LabelledButton(range, "PickRange", L.T("选取片段"), LibraryIcon.Clock, screen.PickRange, 200f, FIELD_HEIGHT,
                 Tint, LibraryTheme.Colors.TextPrimary, UiCue.None, 22f);
             Strip((RectTransform)_pick.transform, 0f, 0.33f, CAPTION, FIELD_HEIGHT);
-            _from = Field(range, "From", "开头", 0.36f, 0.57f);
+            _from = Field(range, "From", L.T("开头"), 0.36f, 0.57f);
             TextMeshProUGUI arrow = LibraryWidgets.Label("Arrow", range, "→", 26f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Center);
             Strip(arrow.rectTransform, 0.57f, 0.62f, CAPTION, FIELD_HEIGHT);
-            _to = Field(range, "To", "谱尾", 0.62f, 0.83f);
+            _to = Field(range, "To", L.T("谱尾"), 0.62f, 0.83f);
             _length = LibraryWidgets.Label("Length", range, "—", 40f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(_length);
             _length.overflowMode = TextOverflowModes.Overflow;
             _length.alignment = TextAlignmentOptions.Left;
             Strip(_length.rectTransform, 0.86f, 1f, CAPTION, FIELD_HEIGHT);
-            _lengthUnit = LibraryWidgets.Label("Unit", range, "秒", 18f, LibraryTheme.Colors.TextMuted);
+            _lengthUnit = LibraryWidgets.Label("Unit", range, L.T("秒"), 18f, LibraryTheme.Colors.TextMuted);
             _lengthUnit.alignment = TextAlignmentOptions.Left;
             Strip(_lengthUnit.rectTransform, 0.86f, 1f, CAPTION, FIELD_HEIGHT);
-            TextMeshProUGUI rangeHint = LibraryWidgets.Label("Hint", range, "点「选取片段」在谱面上拖动起止点；也可以直接输入 62.5 或 1:02.5 微调", 17f,
+            TextMeshProUGUI rangeHint = LibraryWidgets.Label("Hint", range, L.T("点「选取片段」在谱面上拖动起止点；也可以直接输入 62.5 或 1:02.5 微调"), 17f,
                 LibraryTheme.Colors.TextMuted);
             Strip(rangeHint.rectTransform, 0f, 1f, CAPTION + FIELD_HEIGHT + 8f, 26f);
             _from.onValueChanged.AddListener(_ => OnRangeEdited());
             _to.onValueChanged.AddListener(_ => OnRangeEdited());
 
             RectTransform options = Section(editor, "Options", 0.65f, 1f, top, CAPTION + FIELD_HEIGHT + 34f);
-            Caption(options, "练习设置", 0f, 1f);
-            AddSwitch(options, "SpeedFollows", "下落速度跟随倍速", 0, () => LibraryModes.SpeedFollows, value => LibraryModes.SpeedFollows = value);
-            AddSwitch(options, "JudgmentFollows", "判定窗口跟随倍速", 1, () => LibraryModes.JudgmentFollows,
+            Caption(options, L.T("练习设置"), 0f, 1f);
+            AddSwitch(options, "SpeedFollows", L.T("下落速度跟随倍速"), 0, () => LibraryModes.SpeedFollows, value => LibraryModes.SpeedFollows = value);
+            AddSwitch(options, "JudgmentFollows", L.T("判定窗口跟随倍速"), 1, () => LibraryModes.JudgmentFollows,
                 value => LibraryModes.JudgmentFollows = value);
             top += CAPTION + FIELD_HEIGHT + 34f + SECTION_GAP + 10f;
 
             yield return null;
             // The sequence, with its steps drawn out under it.
             RectTransform sequence = Section(editor, "SequenceSection", 0f, 1f, top, CAPTION + FIELD_HEIGHT + 12f + STEP_HEIGHT);
-            Caption(sequence, "练习序列", 0f, 0.4f);
-            TextMeshProUGUI sequenceHint = LibraryWidgets.Label("Hint", sequence, "每一遍的倍速以 x 结尾，用逗号隔开", 17f,
+            Caption(sequence, L.T("练习序列"), 0f, 0.4f);
+            TextMeshProUGUI sequenceHint = LibraryWidgets.Label("Hint", sequence, L.T("每一遍的倍速以 x 结尾，用逗号隔开"), 17f,
                 LibraryTheme.Colors.TextMuted, FontStyles.Normal, TextAlignmentOptions.Right);
             Strip(sequenceHint.rectTransform, 0.4f, 1f, 0f, CAPTION - 8f);
-            _sequence = Field(sequence, "Sequence", "例如 0.5x, 0.7x, 1x", 0f, 1f);
+            _sequence = Field(sequence, "Sequence", L.T("例如 0.5x, 0.7x, 1x"), 0f, 1f);
             _sequence.onValueChanged.AddListener(ShowSteps);
             _steps = LibraryUi.CreateRect("Steps", sequence);
             Strip(_steps, 0f, 1f, CAPTION + FIELD_HEIGHT + 12f, STEP_HEIGHT);
@@ -239,29 +240,32 @@ namespace OpenSekai.App.UI
             yield return null;
             // The saved templates, and saving the sequence as one.
             RectTransform templates = Section(editor, "Templates", 0f, 1f, top, CAPTION + CHIP_HEIGHT);
-            Caption(templates, "练习模板 · 点按套用，点 × 删除", 0f, 0.5f);
+            Caption(templates, L.T("练习模板 · 点按套用，点 × 删除"), 0f, 0.5f);
             const float NAME_WIDTH = 280f;
-            const float SAVE_WIDTH = 160f;
+            // 存为模板 grows with its label (プリセット保存) between these widths; the chips give up the room.
+            const float SAVE_MIN_WIDTH = 160f;
+            const float SAVE_MAX_WIDTH = 232f;
+            Button saveTemplate = ServerWidgets.LabelledButton(templates, "SaveTemplate", L.T("存为模板"), LibraryIcon.Add, screen.SaveTemplate,
+                SAVE_MAX_WIDTH, CHIP_HEIGHT, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 19f);
+            float saveWidth = ServerWidgets.FitLabelledButton(saveTemplate, LibraryIcon.Add, SAVE_MIN_WIDTH, SAVE_MAX_WIDTH);
+            LibraryWidgets.Outline((Image)saveTemplate.targetGraphic, CHIP_HEIGHT * 0.5f);
+            LibraryWidgets.Place((RectTransform)saveTemplate.transform, Vector2.one, Vector2.one, new Vector2(0f, -CAPTION),
+                new Vector2(saveWidth, CHIP_HEIGHT));
             RectTransform chips = LibraryUi.CreateRect("Chips", templates);
             chips.anchorMin = new Vector2(0f, 1f);
             chips.anchorMax = new Vector2(1f, 1f);
             chips.pivot = new Vector2(0f, 1f);
             chips.offsetMin = new Vector2(0f, -CAPTION - CHIP_HEIGHT);
-            chips.offsetMax = new Vector2(-(NAME_WIDTH + SAVE_WIDTH + 28f), -CAPTION);
+            chips.offsetMax = new Vector2(-(NAME_WIDTH + saveWidth + 28f), -CAPTION);
             _templateContent = HorizontalScroll(chips, out _templateScroll);
-            _templatesEmpty = LibraryWidgets.Label("Empty", chips, "还没有练习模板。可将当前序列存为模板。", 18f, LibraryTheme.Colors.TextMuted);
+            _templatesEmpty = LibraryWidgets.Label("Empty", chips, L.T("还没有练习模板。可将当前序列存为模板。"), 18f, LibraryTheme.Colors.TextMuted);
             LibraryUi.Stretch(_templatesEmpty.rectTransform);
-            _templateName = LibraryWidgets.TextField("TemplateName", templates, CHIP_HEIGHT, "模板名称", LibraryIcon.Tag, 20f);
+            _templateName = LibraryWidgets.TextField("TemplateName", templates, CHIP_HEIGHT, L.T("模板名称"), LibraryIcon.Tag, 20f);
             _templateName.textComponent.richText = false;
             _templateName.characterLimit = 24;
             LibraryWidgets.Place((RectTransform)_templateName.transform, Vector2.one, Vector2.one,
-                new Vector2(-(SAVE_WIDTH + 12f), -CAPTION), new Vector2(NAME_WIDTH, CHIP_HEIGHT));
+                new Vector2(-(saveWidth + 12f), -CAPTION), new Vector2(NAME_WIDTH, CHIP_HEIGHT));
             _templateName.onValueChanged.AddListener(_ => DanWidgets.SetFieldError(_templateName, false));
-            Button saveTemplate = ServerWidgets.LabelledButton(templates, "SaveTemplate", "存为模板", LibraryIcon.Add, screen.SaveTemplate,
-                SAVE_WIDTH, CHIP_HEIGHT, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 19f);
-            LibraryWidgets.Outline((Image)saveTemplate.targetGraphic, CHIP_HEIGHT * 0.5f);
-            LibraryWidgets.Place((RectTransform)saveTemplate.transform, Vector2.one, Vector2.one, new Vector2(0f, -CAPTION),
-                new Vector2(SAVE_WIDTH, CHIP_HEIGHT));
 
             yield return null;
             // Along the bottom: the clip's own buttons on the left, the practice on the right.
@@ -269,13 +273,13 @@ namespace OpenSekai.App.UI
             footerLine.raycastTarget = false;
             LibraryWidgets.BottomStrip(footerLine.rectTransform, PAD, PAD, FOOTER - 8f, 1f);
             float buttonHeight = LibraryTheme.Layout.PRIMARY_BUTTON_HEIGHT - 4f;
-            _start = ServerWidgets.LabelledButton(editor, "Start", "开始练习", LibraryIcon.Play, screen.StartPractice, 300f, buttonHeight,
+            _start = ServerWidgets.LabelledButton(editor, "Start", L.T("开始练习"), LibraryIcon.Play, screen.StartPractice, 300f, buttonHeight,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None, 24f);
             LibraryWidgets.Place((RectTransform)_start.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-PAD, 18f),
                 new Vector2(300f, buttonHeight));
-            _save = FooterButton(editor, "SaveClip", "保存剪辑", LibraryIcon.Check, screen.SaveClip, 0);
-            _delete = FooterButton(editor, "Delete", "删除", LibraryIcon.Trash, screen.RequestDelete, 1);
-            ServerWidgets.SetLabelledButton(_delete, "删除", LibraryIcon.Trash, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
+            _save = FooterButton(editor, "SaveClip", L.T("保存剪辑"), LibraryIcon.Check, screen.SaveClip, 0);
+            _delete = FooterButton(editor, "Delete", L.T("删除"), LibraryIcon.Trash, screen.RequestDelete, 1);
+            ServerWidgets.SetLabelledButton(_delete, L.T("删除"), LibraryIcon.Trash, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger);
             ShowSteps(string.Empty);
         }
 
@@ -294,8 +298,8 @@ namespace OpenSekai.App.UI
             BindTemplates();
             foreach (Switch toggle in _switches) toggle.Apply(false);
             bool saved = _screen.Selected != null;
-            PackWidgets.SetTag(_stateTag, saved ? "已保存" : "新剪辑", saved ? LibraryTheme.Colors.TextSecondary : HomeTheme.Colors.Periwinkle);
-            ServerWidgets.SetLabelledButton(_save, saved ? "更新剪辑" : "保存剪辑", LibraryIcon.Check, LibraryTheme.Colors.Control,
+            PackWidgets.SetTag(_stateTag, saved ? L.T("已保存") : L.T("新剪辑"), saved ? LibraryTheme.Colors.TextSecondary : HomeTheme.Colors.Periwinkle);
+            ServerWidgets.SetLabelledButton(_save, saved ? L.T("更新剪辑") : L.T("保存剪辑"), LibraryIcon.Check, LibraryTheme.Colors.Control,
                 LibraryTheme.Colors.TextPrimary);
             _delete.gameObject.SetActive(saved);
         }
@@ -344,7 +348,7 @@ namespace OpenSekai.App.UI
         {
             PackWidgets.SetEnabled(_start, !starting);
             PackWidgets.SetEnabled(_pick, !starting);
-            ServerWidgets.SetLabelledButton(_start, starting ? "正在准备…" : "开始练习", LibraryIcon.Play, LibraryTheme.Colors.TextPrimary,
+            ServerWidgets.SetLabelledButton(_start, starting ? L.T("正在准备…") : L.T("开始练习"), LibraryIcon.Play, LibraryTheme.Colors.TextPrimary,
                 LibraryTheme.Colors.TextOnAccent);
         }
 
@@ -488,9 +492,10 @@ namespace OpenSekai.App.UI
             }
 
             _listContent.sizeDelta = new Vector2(0f, Mathf.Max(0f, top - ROW_GAP));
-            _listCount.text = clips.Count == 0 ? string.Empty : clips.Count + " 段  ·  " + header + " 张谱面";
+            _listCount.text = clips.Count == 0 ? string.Empty
+                : L.N("{0} 段", "{0} 段", clips.Count) + "  ·  " + L.N("{0} 张谱面", "{0} 张谱面", header);
             _listEmpty.gameObject.SetActive(clips.Count == 0 || _screen.LoadError != null);
-            _listEmpty.text = _screen.LoadError ?? "还没有剪辑。\n在右边选好谱面、设定起止时间，\n保存后就会出现在这里。";
+            _listEmpty.text = _screen.LoadError ?? L.T("还没有剪辑。\n在右边选好谱面、设定起止时间，\n保存后就会出现在这里。");
         }
 
         private void BindSong()
@@ -504,9 +509,9 @@ namespace OpenSekai.App.UI
                 int level = LibraryModel.PlayLevelOf(song);
                 string charter = song.Entry?.Manifest?.userName;
                 _songMeta.text = LibraryModel.DifficultyLabel(song) + (level > 0 ? " Lv." + level : string.Empty)
-                    + (string.IsNullOrWhiteSpace(charter) ? string.Empty : "  ·  谱面作者 " + charter);
+                    + (string.IsNullOrWhiteSpace(charter) ? string.Empty : "  ·  " + L.T("谱面作者 {0}", charter));
                 _songMeta.color = LibraryTheme.Colors.Difficulty(song.Entry?.Manifest?.musicDifficultyType);
-                _songAction.text = "更换谱面";
+                _songAction.text = L.T("更换谱面");
                 _songDisc.color = HomeTheme.Colors.WithAlpha(Tint, 46);
                 _songGlyph.color = Color.Lerp(Tint, Color.white, 0.4f);
             }
@@ -514,19 +519,19 @@ namespace OpenSekai.App.UI
             {
                 _songTitle.text = clip.Song;
                 _songTitle.color = LibraryTheme.Colors.TextSecondary;
-                _songMeta.text = "曲库里找不到这张谱面，请重新选择";
+                _songMeta.text = L.T("曲库里找不到这张谱面，请重新选择");
                 _songMeta.color = LibraryTheme.Colors.Danger;
-                _songAction.text = "重新选择";
+                _songAction.text = L.T("重新选择");
                 _songDisc.color = LibraryTheme.Colors.DangerSurface;
                 _songGlyph.color = LibraryTheme.Colors.Danger;
             }
             else
             {
-                _songTitle.text = "为剪辑选择谱面";
+                _songTitle.text = L.T("为剪辑选择谱面");
                 _songTitle.color = LibraryTheme.Colors.TextSecondary;
-                _songMeta.text = "只列出谱面和音乐齐全的曲包";
+                _songMeta.text = L.T("只列出谱面和音乐齐全的曲包");
                 _songMeta.color = LibraryTheme.Colors.TextMuted;
-                _songAction.text = "选择谱面";
+                _songAction.text = L.T("选择谱面");
                 _songDisc.color = HomeTheme.Colors.Chip;
                 _songGlyph.color = LibraryTheme.Colors.TextMuted;
             }
@@ -560,7 +565,7 @@ namespace OpenSekai.App.UI
                 length = null;
             }
 
-            _length.text = length ?? (!string.IsNullOrWhiteSpace(_to.text) ? "—" : string.IsNullOrWhiteSpace(_from.text) ? "全曲" : "到谱尾");
+            _length.text = length ?? (!string.IsNullOrWhiteSpace(_to.text) ? "—" : string.IsNullOrWhiteSpace(_from.text) ? L.T("全曲") : L.T("到谱尾"));
             _length.fontSize = length != null ? 40f : 24f;
             _lengthUnit.gameObject.SetActive(length != null);
             float width = length != null ? Mathf.Ceil(_length.GetPreferredValues(length).x) + 6f : 0f;
@@ -596,8 +601,11 @@ namespace OpenSekai.App.UI
             }
 
             // The covered transition before every pass is left out: it is the same whatever the clip.
-            string round = length.HasValue ? "一轮约 <color=#F2F4F7>" + Seconds(playing) + "</color> 秒" : string.Empty;
-            _summary.text = "播放 <color=#F2F4F7>" + plays + "</color> 遍" + (round.Length > 0 ? "  ·  " + round : string.Empty);
+            // L10N: {0} is the length of one round of the sequence in seconds, drawn brighter.
+            string round = length.HasValue ? L.T("一轮约 {0} 秒", "<color=#F2F4F7>" + Seconds(playing) + "</color>") : string.Empty;
+            // L10N: {1} is how many passes the sequence plays, drawn brighter.
+            _summary.text = L.N("播放 {1} 遍", "播放 {1} 遍", plays, "<color=#F2F4F7>" + plays + "</color>")
+                + (round.Length > 0 ? "  ·  " + round : string.Empty);
         }
 
         private static string Seconds(double seconds) =>
@@ -610,7 +618,7 @@ namespace OpenSekai.App.UI
             string error = null;
             if (!string.IsNullOrWhiteSpace(text))
             {
-                try { template = PracticeForm.ReadSequence("预览", text); }
+                try { template = PracticeForm.ReadSequence("预览", text); } // l10n-ignore: the preview's name is never shown
                 catch (FormatException exception) { error = exception.Message; }
             }
 
@@ -858,7 +866,7 @@ namespace OpenSekai.App.UI
             internal void Bind(string song, int clips, float top)
             {
                 _title.text = song;
-                _count.text = clips + " 段";
+                _count.text = L.N("{0} 段", "{0} 段", clips);
                 Root.anchoredPosition = new Vector2(0f, -top);
             }
         }
@@ -904,7 +912,7 @@ namespace OpenSekai.App.UI
                 Root.anchoredPosition = new Vector2(0f, -top);
                 _range.text = PracticeForm.Range(clip.From, clip.To);
                 _sequence.text = clip.Template.Name + "  ·  " + PracticeForm.Describe(clip.Template);
-                PackWidgets.SetTag(_length, PracticeForm.Length(clip.From, clip.To) ?? "到谱尾", LibraryTheme.Colors.TextSecondary);
+                PackWidgets.SetTag(_length, PracticeForm.Length(clip.From, clip.To) ?? L.T("到谱尾"), LibraryTheme.Colors.TextSecondary);
                 LibraryWidgets.Place(_length, Vector2.one, Vector2.one, new Vector2(-18f, -16f), _length.sizeDelta);
             }
 
@@ -975,8 +983,8 @@ namespace OpenSekai.App.UI
             _modal.Subtitle.richText = false;
             RectTransform body = _modal.Body;
             body.offsetMax = new Vector2(body.offsetMax.x, -header - 8f);
-            _delete = new LibraryActionRow(body, 0, "Delete", LibraryIcon.Trash, "删除这段剪辑", "删除已保存的谱面片段和练习序列配置",
-                "再点一次确认删除", "此操作无法撤销", LibraryTheme.Colors.Danger, LibraryTheme.Colors.Danger, OnDeleteClicked);
+            _delete = new LibraryActionRow(body, 0, "Delete", LibraryIcon.Trash, L.T("删除这段剪辑"), L.T("删除已保存的谱面片段和练习序列配置"),
+                L.T("再点一次确认删除"), L.T("此操作无法撤销"), LibraryTheme.Colors.Danger, LibraryTheme.Colors.Danger, OnDeleteClicked);
             root.gameObject.SetActive(false);
         }
 
@@ -985,7 +993,7 @@ namespace OpenSekai.App.UI
         internal void Show(PracticeClip clip, Action delete)
         {
             _onDelete = delete;
-            _modal.Title.text = "删除「" + clip.Song + "」的剪辑";
+            _modal.Title.text = L.T("删除「{0}」的剪辑", clip.Song);
             _modal.Subtitle.text = PracticeForm.Range(clip.From, clip.To) + "  ·  " + clip.Template.Name;
             _delete.SetArmed(false, false);
             _modal.Open(UiCue.Open);

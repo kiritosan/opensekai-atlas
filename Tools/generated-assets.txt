@@ -11,7 +11,10 @@
 #
 # The Medium and Bold SDF_Dynamic assets deliberately ship with the library menu glyphs, including
 # U+2026. Both retain their baked pixels on build. OpenSekai/Dev/Fonts/Bake Library Glyphs updates
-# those two assets in place; refresh the manifest after an intentional bake.
+# those two assets in place; refresh the manifest after an intentional bake. The two OpenSekaiSansJP
+# SDF_Dynamic assets ship with the Japanese interface text the same way (OpenSekai/Dev/Fonts/Bake
+# Japanese Glyphs). restore-generated-assets.ps1 keeps a file that matches its hash here, so an
+# intentional bake survives until it is committed.
 # Since 2026-11-14 Assets/Game/Editor/GeneratedAssetSaveGuard.cs keeps these files out of every Editor save
 # and reloads them from disk after Play mode and before a build, so running the game no longer dirties
 # them. A deliberate re-bake runs inside GeneratedAssetSaveGuard.AllowSaves(). The restore script below is
@@ -38,3 +41,5 @@
 6ec9983d3d0363b51322e4fa6acd728a51fce0ee69bbe729ecbb0ddfafb6a87b  6651  Assets/Graphics/Resources/font/SourceHanSansSC-Medium SDF_Base.asset
 f17dc582970a668b0d4b04148905ad1b0510488e37b61bf76393f410a806c96a  8959788  Assets/Graphics/Resources/font/SourceHanSansSC-Medium SDF_Dynamic.asset
 f53586850a70c4f308e7e71b99b63881a49f38de4bd40f4edb7fe7ae6ecf8a52  9748  Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF - Fallback.asset
+9ff3220a5d16eeac545233c832975730682cdd53863c9c32c0d3a3d2f3d0b835  8823467  Assets/Graphics/Resources/font/OpenSekaiSansJP-Bold SDF_Dynamic.asset
+b523bc29b96c9f5583ccb39ecacfabd303babd04a2df08e28a13b7fb0a403a13  8828264  Assets/Graphics/Resources/font/OpenSekaiSansJP-Medium SDF_Dynamic.asset

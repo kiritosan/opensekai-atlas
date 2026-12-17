@@ -63,8 +63,8 @@ namespace OpenSekai.App.Playback
             if (!IsHash(audioHash)) return null;
             var manifest = item.Entry.Manifest;
             string title = string.IsNullOrWhiteSpace(manifest.title) ? manifest.scoreTitle : manifest.title;
-            title = string.IsNullOrWhiteSpace(title) ? "未命名谱面" : new string(title.Trim().Where(c => !char.IsControl(c)).ToArray());
-            if (string.IsNullOrWhiteSpace(title)) title = "未命名谱面";
+            title = string.IsNullOrWhiteSpace(title) ? "未命名谱面" : new string(title.Trim().Where(c => !char.IsControl(c)).ToArray()); // l10n-ignore: part of the shared reference, which the course id hashes
+            if (string.IsNullOrWhiteSpace(title)) title = "未命名谱面"; // l10n-ignore: part of the shared reference
             return new DanLibrarySong(item.ScoreKey, audioHash, title, source?.PageUrl).Reference;
         }
 

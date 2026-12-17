@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -34,8 +35,8 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_root);
             float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
             float height = LibraryTheme.Layout.MODAL_HEADER_HEIGHT + HOST_HEIGHT + URL_HEIGHT + LibraryTheme.Spacing.L + button + LibraryTheme.Layout.MODAL_PADDING;
-            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, height), "外部链接", Close, withSubtitle: true);
-            _modal.Subtitle.text = "来自服务器公告，打开后将离开游戏";
+            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, height), L.T("外部链接"), Close, withSubtitle: true);
+            _modal.Subtitle.text = L.T("来自服务器公告，打开后将离开游戏");
             RectTransform body = _modal.Body;
 
             _host = LibraryWidgets.Label("Host", body, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary,
@@ -51,10 +52,10 @@ namespace OpenSekai.App.UI
             _url.overflowMode = TextOverflowModes.Ellipsis;
             LibraryWidgets.TopStrip(_url.rectTransform, 0f, 0f, HOST_HEIGHT, URL_HEIGHT);
 
-            Button open = ServerWidgets.LabelledButton(body, "Open", "在浏览器打开", LibraryIcon.Browser, Open, OPEN_WIDTH, button,
+            Button open = ServerWidgets.LabelledButton(body, "Open", L.T("在浏览器打开"), LibraryIcon.Browser, Open, OPEN_WIDTH, button,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.Forward);
             LibraryWidgets.Place((RectTransform)open.transform, Vector2.right, Vector2.right, Vector2.zero, new Vector2(OPEN_WIDTH, button));
-            Button copy = ServerWidgets.LabelledButton(body, "Copy", "复制链接", LibraryIcon.Export, Copy, COPY_WIDTH, button,
+            Button copy = ServerWidgets.LabelledButton(body, "Copy", L.T("复制链接"), LibraryIcon.Export, Copy, COPY_WIDTH, button,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.Success);
             LibraryWidgets.Outline((Image)copy.targetGraphic, button * 0.5f);
             LibraryWidgets.Place((RectTransform)copy.transform, Vector2.right, Vector2.right,
@@ -80,7 +81,8 @@ namespace OpenSekai.App.UI
 
             _link = uri.AbsoluteUri;
             // The ASCII form of the host: letters from other scripts that look like Latin ones cannot pass for them.
-            _host.text = "将打开：" + uri.IdnHost + (uri.Scheme == Uri.UriSchemeHttp ? "（http，未加密）" : string.Empty);
+            // L10N: {0} is the site's address.
+            _host.text = uri.Scheme == Uri.UriSchemeHttp ? L.T("将打开：{0}（http，未加密）", uri.IdnHost) : L.T("将打开：{0}", uri.IdnHost);
             _url.text = _link;
             _modal.Open();
         }
@@ -101,7 +103,7 @@ namespace OpenSekai.App.UI
         {
             if (string.IsNullOrEmpty(_link)) return;
             ClipboardImport.Copy(_link);
-            _screen.ShowToast("已复制链接");
+            _screen.ShowToast(L.T("已复制链接"));
             Close();
         }
 

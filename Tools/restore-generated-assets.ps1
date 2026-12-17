@@ -7,7 +7,9 @@
 #
 # The list of such files lives in Tools/generated-assets.txt; Tools/verify-structure.ps1 fails when one
 # of them drifts. This script is the "I just ran the game" half of that pair: it restores only the
-# entries that are actually dirty, so a clean tree stays untouched.
+# entries that are actually dirty, so a clean tree stays untouched. A file that differs from the commit
+# but matches its manifest hash is an intentional re-bake (verify-structure.ps1 -UpdateGeneratedAssets)
+# that has not been committed yet; it is kept.
 #
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File Tools/restore-generated-assets.ps1
@@ -26,6 +28,7 @@ if (!(Test-Path -LiteralPath $manifest)) {
 }
 
 $paths = [System.Collections.Generic.List[string]]::new()
+$expected = @{}
 foreach ($line in Get-Content -LiteralPath $manifest -Encoding UTF8) {
     if ($line -match '^\s*#' -or $line -notmatch '\S') { continue }
     if ($line -notmatch '^(?<hash>[0-9a-f]{64})\s+(?<size>\d+)\s+(?<path>.+?)\s*$') {
@@ -33,6 +36,7 @@ foreach ($line in Get-Content -LiteralPath $manifest -Encoding UTF8) {
         exit 1
     }
     $paths.Add($Matches['path'])
+    $expected[$Matches['path']] = $Matches['hash']
 }
 if ($paths.Count -eq 0) {
     Write-Host 'The manifest lists no generated assets.'
@@ -46,11 +50,18 @@ foreach ($path in $paths) {
         Write-Host "git status failed for $path (exit $LASTEXITCODE)."
         exit $LASTEXITCODE
     }
-    if ($status) { $dirty.Add($path) }
+    if (!$status) { continue }
+    $full = Join-Path $root $path
+    if ((Test-Path -LiteralPath $full) -and
+        (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant() -eq $expected[$path]) {
+        Write-Host "keep    $path (matches the manifest: an uncommitted re-bake)"
+        continue
+    }
+    $dirty.Add($path)
 }
 
 if ($dirty.Count -eq 0) {
-    Write-Host "Nothing to restore: all $($paths.Count) generated assets match the commit."
+    Write-Host "Nothing to restore: all $($paths.Count) generated assets match the commit or the manifest."
     exit 0
 }
 

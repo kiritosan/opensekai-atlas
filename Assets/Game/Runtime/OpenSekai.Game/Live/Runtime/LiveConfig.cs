@@ -151,11 +151,24 @@ namespace Sekai.Live
 			}
 			// A scrolling legacy key can cross the line on either clock first. Sample its
 			// trajectory at display time even after the logic position has crossed it.
-			if (note is NoteBase scrolling && scrolling.offsetTime > 0f && (ViewLeadSeconds != 0f && scrolling.State is NoteState.Wait or NoteState.Scrolling
+			if (note is not NoteBase scrolling) return ViewProgressOf(note);
+			// A reversal can push an already spawned child back out of the bar's update
+			// window. Its last cached progress then stays visible until it re-enters.
+			bool sampleScroll = ViewLeadSeconds != 0f || (scrolling.ParentNote != null
+				&& scrolling.State == NoteState.Scrolling && scrolling.CalcViewOffset != null
+				&& viewTime < scrolling.MusicScoreInfo.time);
+			if ((sampleScroll && scrolling.State is NoteState.Wait or NoteState.Scrolling)
 				|| scrolling.IsAwaitingJudgmentView(viewTime) || scrolling.HasTimedTraceFeedback
-				|| scrolling is LongNote barWithTail && barWithTail.KeepsBarVisual(viewTime)))
+				|| scrolling is LongNote barWithTail && barWithTail.KeepsBarVisual(viewTime))
 			{
-				return 1f + (viewTime - scrolling.MusicScoreInfo.time) / scrolling.offsetTime;
+				float delta = viewTime - scrolling.MusicScoreInfo.time;
+				if (sampleScroll && delta < 0f && scrolling.CalcViewOffset != null)
+				{
+					if (viewTime < scrolling.ScrollApproachStart) return 0f;
+					float lead = scrolling.CalcViewOffset(scrolling, viewTime);
+					return lead == 0f ? 1f : 1f + delta / lead;
+				}
+				if (scrolling.offsetTime > 0f) return 1f + delta / scrolling.offsetTime;
 			}
 			return ViewProgressOf(note);
 		}

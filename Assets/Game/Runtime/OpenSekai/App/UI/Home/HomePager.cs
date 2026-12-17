@@ -61,6 +61,7 @@ namespace OpenSekai.App.UI
     internal sealed class HomePageTabs
     {
         private const float INSET = 5f;
+        private const float LABEL_PADDING = 12f;
 
         private readonly RectTransform _highlight;
         private readonly TextMeshProUGUI[] _labels;
@@ -99,6 +100,9 @@ namespace OpenSekai.App.UI
                 TextMeshProUGUI label = LibraryWidgets.Label("Label", hit.transform, names[i], fontSize, LibraryTheme.Colors.TextMuted,
                     FontStyles.Bold, TextAlignmentOptions.Center);
                 LibraryUi.Stretch(label.rectTransform);
+                // Inside the highlight, so a long translated name shrinks before it touches the next tab.
+                label.margin = new Vector4(LABEL_PADDING, 0f, LABEL_PADDING, 0f);
+                LibraryUi.FitWidth(label);
                 _labels[i] = label;
             }
         }

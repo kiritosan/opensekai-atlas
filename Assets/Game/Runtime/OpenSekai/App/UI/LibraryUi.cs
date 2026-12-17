@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Localization;
 using Sekai;
 using TMPro;
 using UnityEngine;
@@ -25,6 +26,7 @@ namespace OpenSekai.App.UI
         private static TMP_FontAsset _condensedFontAsset;
         private static TMP_FontAsset _bakedCondensed;
         private static bool _cjkFontResolved;
+        private static LanguageInfo _fontLanguage;
 
         private const string CONDENSED_WARM_CHARACTERS =
             " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
@@ -162,6 +164,54 @@ namespace OpenSekai.App.UI
             SetLetterSpacing(label, spacing);
         }
 
+        /// <summary>
+        /// The small spaced line over a title, its text from <c>L.Eyebrow</c>. In languages not written in
+        /// Chinese characters, kana or hangul it holds a translated subtitle written in normal case, so the
+        /// label shows it in capitals like the English word it replaces.
+        /// </summary>
+        internal static void UseEyebrowFont(TextMeshProUGUI label, float spacing)
+        {
+            UseSpacedCondensedFont(label, spacing);
+            label.fontStyle |= FontStyles.UpperCase;
+        }
+
+        /// <summary>Smallest size, as a share of the authored one, <see cref="FitWidth"/> shrinks a label to.</summary>
+        internal const float FIT_MIN_RATIO = 0.75f;
+
+        /// <summary>
+        /// For a fixed-width control (a button, a tab, a card title): text too long for it shrinks, down to
+        /// <see cref="FIT_MIN_RATIO"/> of its size, before it is cut with an ellipsis. Translations run longer
+        /// than the Chinese the controls were drawn for. Text that fits keeps its size and costs one layout
+        /// pass, so this stays off list rows, which rebind their text while scrolling (ui-frame-budget).
+        /// </summary>
+        internal static void FitWidth(TextMeshProUGUI label)
+        {
+            float size = label.enableAutoSizing ? label.fontSizeMax : label.fontSize;
+            label.fontSizeMax = size;
+            label.fontSizeMin = Mathf.Floor(size * FIT_MIN_RATIO);
+            label.enableAutoSizing = true;
+            label.overflowMode = TextOverflowModes.Ellipsis;
+        }
+
+        /// <summary>Changes a label's size; a <see cref="FitWidth"/> label keeps shrinking from the new size.</summary>
+        internal static void SetFontSize(TextMeshProUGUI label, float size)
+        {
+            label.fontSize = size;
+            if (!label.enableAutoSizing) return;
+            label.fontSizeMax = size;
+            label.fontSizeMin = Mathf.Floor(size * FIT_MIN_RATIO);
+        }
+
+        /// <summary>
+        /// Letter spacing tuned for Chinese prose: kept in the CJK languages, dropped in the others, where
+        /// spaced-out lowercase reads poorly. Spaced capitals (eyebrows, the wordmark) use
+        /// <see cref="SetLetterSpacing"/> and keep their spacing in every language.
+        /// </summary>
+        internal static void SetTextSpacing(TextMeshProUGUI label, float spacing)
+        {
+            SetLetterSpacing(label, L.Language.IsCjk ? spacing : 0f);
+        }
+
         internal static void SetLetterSpacing(TextMeshProUGUI label, float spacing)
         {
             // TMP can suppress characterSpacing on a kern pair. Keep explicit tracking independent
@@ -250,14 +300,27 @@ namespace OpenSekai.App.UI
         /// glyph already baked), then the bundled TTF, then an installed OS family. Every source still
         /// goes through <see cref="EnsureRequiredGlyphs"/> as a belt-and-braces guard.
         /// </summary>
+        /// <summary>Drops the page fonts resolved for the previous language; the next label resolves them again.</summary>
+        private static void ForgetFonts()
+        {
+            _cjkFontAsset = null;
+            _boldCjkFontAsset = null;
+            _cjkFontResolved = false;
+            _bakedGlyphs[0] = null;
+            _bakedGlyphs[1] = null;
+        }
+
         private static TMP_FontAsset ResolveCjkFont()
         {
-            if (_cjkFontResolved)
+            if (_cjkFontResolved && _fontLanguage == L.Language)
             {
                 return _cjkFontAsset;
             }
 
+            // A language with other glyph forms (Japanese) draws with other fonts: resolve them again.
+            if (_cjkFontResolved) ForgetFonts();
             _cjkFontResolved = true;
+            _fontLanguage = L.Language;
 
             // Preferred: the project's own dynamic asset. It is a real serialized TMP asset, and the
             // ellipsis glyph is baked into it at edit time, so TMP's overflow mode finds the character
@@ -286,7 +349,7 @@ namespace OpenSekai.App.UI
 
             // GDI may report localized family names (for example "微软雅黑" on a zh-CN system),
             // so fall back to substring markers in both languages.
-            string[] markers = { "YaHei", "雅黑", "SimHei", "黑体", "MSYH", "DengXian", "等线", "SimSun", "宋体", "Noto Sans SC", "Noto Sans CJK", "Source Han" };
+            string[] markers = { "YaHei", "雅黑", "SimHei", "黑体", "MSYH", "DengXian", "等线", "SimSun", "宋体", "Noto Sans SC", "Noto Sans CJK", "Source Han" }; // l10n-ignore: font family names
             for (int m = 0; m < markers.Length && _cjkFontAsset == null; m++)
             {
                 for (int i = 0; i < installed.Length && _cjkFontAsset == null; i++)
@@ -306,6 +369,7 @@ namespace OpenSekai.App.UI
             Debug.Log("[LibraryScreen] CJK font: " + (_cjkFontAsset != null ? _cjkFontAsset.name : "<none>")
                 + " / os fonts: " + installed.Length
                 + " / first: " + string.Join(" | ", installed, 0, Math.Min(12, installed.Length)));
+            if (_condensedFontAsset != null) LanguageFonts.LinkFallback(_condensedFontAsset, _cjkFontAsset);
             return EnsureRequiredGlyphs(_cjkFontAsset);
         }
 
@@ -455,7 +519,7 @@ namespace OpenSekai.App.UI
             TMP_FontAsset medium = ResolveCjkFont();
             if (_boldCjkFontAsset == null)
             {
-                _boldCjkFontAsset = EnsureRequiredGlyphs(ResourceCatalog.BoldDynamicFont.Load());
+                _boldCjkFontAsset = EnsureRequiredGlyphs(LanguageFonts.Dynamic(true));
             }
 
             return new[] { medium, _boldCjkFontAsset, ResolveCondensedFont() };
@@ -527,18 +591,12 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>
-        /// Fallback when the OS exposes no CJK family (some Windows installs only register a
-        /// subset through GDI). The project's dynamic Rodin asset covers Japanese kanji, so
-        /// labels stay readable even though simplified-only glyphs may still be missing.
+        /// The project's dynamic font for the current language (<see cref="LanguageFonts"/>): SC, or the
+        /// Japanese forms falling back to SC. Also the last resort when the OS exposes no CJK family.
         /// </summary>
         private static TMP_FontAsset LoadProjectFontFallback()
         {
-            TMP_FontAsset asset = ResourceCatalog.MediumDynamicFont.Load();
-            if (asset == null)
-            {
-                asset = ResourceCatalog.BoldDynamicFont.Load();
-            }
-            return asset;
+            return LanguageFonts.Dynamic(false) ?? LanguageFonts.Dynamic(true);
         }
 
         private static string FindInstalledFont(string[] installed, string preferred)
@@ -600,7 +658,7 @@ namespace OpenSekai.App.UI
             {
                 if (_boldCjkFontAsset == null)
                 {
-                    _boldCjkFontAsset = EnsureRequiredGlyphs(ResourceCatalog.BoldDynamicFont.Load());
+                    _boldCjkFontAsset = EnsureRequiredGlyphs(LanguageFonts.Dynamic(true));
                 }
                 if (_boldCjkFontAsset != null)
                 {

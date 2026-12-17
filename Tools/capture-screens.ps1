@@ -56,6 +56,9 @@
 #   -Clean        Hide the dan-award caption and buttons.
 #   -Theme        Interface theme every shot is taken in: sakura|mint|amber|abyss|dusk|crimson|graphite|midnight|
 #                 facet|block|ticket|leaf. The player's own choice is neither read nor changed.
+#   -Language     Interface language every shot is taken in: en|ja|zh-Hant|ko|es|pt-BR|fr|de|it|ru|id|vi|pseudo
+#                 (zh-Hans is the default). Works before a language is offered, to check its fonts and layout.
+#                 The player's own choice is neither read nor changed.
 #   -Package      Package to play: id, folder name (or part of it), title, or a folder path.
 #                 Installed packages are searched first, then Tools/fixtures.
 #   -Difficulty   easy|normal|hard|expert|master|append; overrides the package's own (badge colours etc.).
@@ -96,7 +99,7 @@
 #                 avatars, and the home card, profile, medal and avatar pickers and 成就 rows showing them.
 #   -RankingTiers The seven Ranking Score tiers on an empty profile in a temp folder: the home card on each
 #                 tier, the badges at every size the game draws them, and three frames of each tier's upgrade.
-#   -Server       The server part: hand-over frames, list, add card, then UntitledCharts (needs the
+#   -Server       The server part: hand-over frames, list, add card, paste chart link card, then UntitledCharts (needs the
 #                 network): level home page, advanced search, every level, one level and its tabs. In a
 #                 sample workspace it shows the sample server instead and needs no network.
 #   -Sample       Installs the sample library first (fictional songs, covers drawn for this project).
@@ -146,6 +149,7 @@ param(
     [switch]$All,
     [switch]$PlainAuto,
     [string]$Theme,
+    [string]$Language,
     [int]$Width = 2800,
     [int]$Height = 1272,
     [string]$OutDir,
@@ -157,6 +161,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if (-not $ProjectPath) { $ProjectPath = Split-Path -Parent $PSScriptRoot }
+if (-not $PSBoundParameters.ContainsKey('UnityExe')) {
+    if ($IsMacOS) { $UnityExe = '/Applications/Unity/Hub/Editor/6000.7.0f1/Unity.app/Contents/MacOS/Unity' }
+    elseif ($IsLinux) { $UnityExe = Join-Path $HOME 'Unity/Hub/Editor/6000.7.0f1/Editor/Unity' }
+}
 
 # "-Live 45,92.5" arrives as one string under `powershell -File`; accept both forms.
 function Split-Values([string[]]$values) {
@@ -299,6 +307,7 @@ if ($Request) {
     $requestPath = Join-Path $requestDir "request-$stamp.json"
     $body = @{ outDir = $OutDir; width = $Width; height = $Height; shots = @($shots) }
     if ($Theme) { $body.theme = $Theme }
+    if ($Language) { $body.language = $Language }
     $body | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $requestPath -Encoding UTF8
 }
 
@@ -348,7 +357,7 @@ if (Get-Command unity -ErrorAction SilentlyContinue) {
     $statusJson = Invoke-UnityCli @('status', '--project-path', $ProjectPath, '--format', 'json')
     try { $editorOpen = @((ConvertFrom-Json $statusJson).data.items | Where-Object { $_.state -eq 'ready' }).Count -gt 0 } catch { }
 }
-if (-not $editorOpen) {
+if (-not $editorOpen -and $IsWindows) {
     $running = Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" |
         Where-Object { $_.CommandLine -match [regex]::Escape($ProjectPath) -and $_.CommandLine -notmatch 'AssetImportWorker' }
     if ($running) { throw 'Unity has this project open but the Unity CLI cannot reach it (unity status). Close it, or wait until it is ready.' }
@@ -415,7 +424,7 @@ if (-not $state -or $state.status -ne 'done') {
     # find the project open and the output folder still being written (X-H1).
     if (-not $finished -and $process -and -not $process.HasExited) {
         Write-Host "[shots] stopping the Unity this run started (pid $($process.Id))"
-        & taskkill /PID $process.Id /T /F 2>&1 | Out-Null
+        if ($IsWindows) { & taskkill /PID $process.Id /T /F 2>&1 | Out-Null } else { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
     }
     # This run's own files (a -Request file was copied in, the caller keeps theirs). An open editor that
     # timed out may still be working from the request and will write its status, so those two stay then.

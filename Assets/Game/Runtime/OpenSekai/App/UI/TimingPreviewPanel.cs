@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Shared.Live.Simulation;
+using OpenSekai.Shared.Localization;
 using Sekai;
 using TMPro;
 using UnityEngine;
@@ -28,12 +29,15 @@ namespace OpenSekai.App.UI
         private const float APPLY_WIDTH = 196f;
 
         // What each offset moves: see TimingCompensation. The settings page shows the first beside its own row.
-        internal const string AUDIO_HELP =
-            "调整打歌时背景音乐的播放时间。如果音符先到线、鼓点随后才响，可以增大这个值。\n\n+30 ms 会让音乐提前 30 毫秒，−30 ms 会让音乐推迟 30 毫秒。打击音仍在触发判定时播放。";
-        private const string VISUAL_HELP =
-            "调整音符到达判定线的时间。如果听到鼓点时音符还在判定线上方，可以增大这个值。\n\n+30 ms 会让音符提前 30 毫秒到线，−30 ms 会让音符推迟 30 毫秒到线。";
-        private const string JUDGE_HELP =
-            "移动手动演奏的判定窗口。如果打在节拍上却经常显示 LATE，可以增大这个值；经常显示 FAST 则可以减小。\n\n+30 ms 会让判定中心推迟 30 毫秒，−30 ms 会让它提前 30 毫秒。此设置对自动演奏无效。";
+        // L10N: 延迟设置的说明弹窗正文，约 760 像素宽，可换行
+        internal static readonly string AUDIO_HELP = L.Mark(
+            "调整打歌时背景音乐的播放时间。如果音符先到线、鼓点随后才响，可以增大这个值。\n\n+30 ms 会让音乐提前 30 毫秒，−30 ms 会让音乐推迟 30 毫秒。打击音仍在触发判定时播放。");
+        // L10N: 延迟设置的说明弹窗正文，约 760 像素宽，可换行
+        private static readonly string _visualHelp = L.Mark(
+            "调整音符到达判定线的时间。如果听到鼓点时音符还在判定线上方，可以增大这个值。\n\n+30 ms 会让音符提前 30 毫秒到线，−30 ms 会让音符推迟 30 毫秒到线。");
+        // L10N: 延迟设置的说明弹窗正文，约 760 像素宽，可换行
+        private static readonly string _judgeHelp = L.Mark(
+            "移动手动演奏的判定窗口。如果打在节拍上却经常显示 LATE，可以增大这个值；经常显示 FAST 则可以减小。\n\n+30 ms 会让判定中心推迟 30 毫秒，−30 ms 会让它提前 30 毫秒。此设置对自动演奏无效。");
 
         private const float MIN_SPEED = 0.5f;
         private const float MAX_SPEED = 12f;
@@ -99,7 +103,7 @@ namespace OpenSekai.App.UI
         {
             // Awake: reopening switches the card's canvas on instead of rebuilding every graphic and the scroll view.
             // It is hidden from the start, so a half-built card is never seen.
-            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "预览调整", Cancel, scrimCloses: false, stayAwake: true);
+            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), L.T("预览调整"), Cancel, scrimCloses: false, stayAwake: true);
             RectTransform body = _modal.Body;
             yield return null;
 
@@ -279,10 +283,10 @@ namespace OpenSekai.App.UI
         /// <returns>Where the next section starts.</returns>
         private float BuildNoteRows(RectTransform content)
         {
-            LibrarySettingRows.Section notes = _rows.AddSection(content, "音符", 2, 0f, 0f, 0f);
-            _rows.AddStepGrid(notes, "音符流速", () => _speed, value => { _speed = value; Configure(); },
+            LibrarySettingRows.Section notes = _rows.AddSection(content, L.T("音符"), 2, 0f, 0f, 0f);
+            _rows.AddStepGrid(notes, L.T("音符流速"), () => _speed, value => { _speed = value; Configure(); },
                 MIN_SPEED, MAX_SPEED, _speedSteps, value => value.ToString("0.00", CultureInfo.InvariantCulture));
-            _rows.AddStepGrid(notes, "音符出现位置", () => _hidden, value => { _hidden = value; Configure(); },
+            _rows.AddStepGrid(notes, L.T("音符出现位置"), () => _hidden, value => { _hidden = value; Configure(); },
                 0f, MAX_HIDDEN, _coarseSteps, value => Mathf.RoundToInt(value).ToString(CultureInfo.InvariantCulture));
 
             return LibrarySettingRows.SectionHeight(2) + LibraryTheme.Layout.SECTION_GAP;
@@ -290,24 +294,24 @@ namespace OpenSekai.App.UI
 
         private void BuildTimingRows(RectTransform content, float top)
         {
-            LibrarySettingRows.Section timing = _rows.AddSection(content, "时机", 4, 0f, 0f, top);
+            LibrarySettingRows.Section timing = _rows.AddSection(content, L.T("时机"), 4, 0f, 0f, top);
             // The offset the taps correct, picked out in the accent like 修正音频延迟.
-            _audioLabel = _rows.AddStepGrid(timing, "音频延迟", () => _audio, value => { _audio = value; TimingChanged(); },
+            _audioLabel = _rows.AddStepGrid(timing, L.T("音频延迟"), () => _audio, value => { _audio = value; TimingChanged(); },
                 TimingCompensation.MIN_AUDIO_LATENCY_MS, TimingCompensation.MAX_AUDIO_LATENCY_MS, _coarseSteps, Milliseconds,
-                () => ShowHelp("音频延迟", AUDIO_HELP));
+                () => ShowHelp(L.T("音频延迟"), AUDIO_HELP));
             _audioLabel.color = _accent;
             LibraryUi.ApplyCjkTextStyle(_audioLabel, FontStyles.Bold);
-            _rows.AddStepGrid(timing, "画面延迟", () => _visual, value => { _visual = value; TimingChanged(); },
+            _rows.AddStepGrid(timing, L.T("画面延迟"), () => _visual, value => { _visual = value; TimingChanged(); },
                 TimingCompensation.MIN_VISUAL_LATENCY_MS, TimingCompensation.MAX_VISUAL_LATENCY_MS, _coarseSteps, Milliseconds,
-                () => ShowHelp("画面延迟", VISUAL_HELP));
-            _rows.AddStepGrid(timing, "判定延迟", () => _judge, value => { _judge = value; TimingChanged(); },
+                () => ShowHelp(L.T("画面延迟"), _visualHelp));
+            _rows.AddStepGrid(timing, L.T("判定延迟"), () => _judge, value => { _judge = value; TimingChanged(); },
                 TimingCompensation.MIN_JUDGE_OFFSET_MS, TimingCompensation.MAX_JUDGE_OFFSET_MS, _coarseSteps, Milliseconds,
-                () => ShowHelp("判定延迟", JUDGE_HELP));
+                () => ShowHelp(L.T("判定延迟"), _judgeHelp));
             BuildMeasureRow(timing);
 
             top += LibrarySettingRows.SectionHeight(4) + 10f;
             TextMeshProUGUI hint = LibraryWidgets.Label("Hint", content,
-                "跟着节拍点击右侧轨道。负数为点早，正数为点晚；出现位置越大，音符越晚出现。",
+                L.T("跟着节拍点击右侧轨道。负数为点早，正数为点晚；出现位置越大，音符越晚出现。"),
                 LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             hint.textWrappingMode = TextWrappingModes.Normal;
             hint.overflowMode = TextOverflowModes.Overflow;
@@ -317,9 +321,9 @@ namespace OpenSekai.App.UI
 
         private void BuildMeasureRow(LibrarySettingRows.Section section)
         {
-            RectTransform row = section.AddRow("点击误差", out TextMeshProUGUI label);
+            RectTransform row = section.AddRow(L.T("点击误差"), out TextMeshProUGUI label);
             label.rectTransform.offsetMax = new Vector2(-560f, 0f);
-            _apply = LibraryWidgets.PillButton("Apply", row, "修正音频延迟", ApplySuggestion, APPLY_WIDTH, 52f,
+            _apply = LibraryWidgets.PillButton("Apply", row, L.T("修正音频延迟"), ApplySuggestion, APPLY_WIDTH, 52f,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary);
             _applyFill = (Image)_apply.targetGraphic;
             _applyLabel = _apply.GetComponentInChildren<TextMeshProUGUI>();
@@ -336,10 +340,10 @@ namespace OpenSekai.App.UI
         {
             RectTransform footer = LibraryUi.CreateRect("Footer", body);
             LibraryWidgets.BottomStrip(footer, 0f, PREVIEW_WIDTH + COLUMN_GAP, 0f, FOOTER_HEIGHT);
-            Button cancel = LibraryWidgets.PillButton("Cancel", footer, "取消", Cancel, 220f, FOOTER_HEIGHT,
+            Button cancel = LibraryWidgets.PillButton("Cancel", footer, L.T("取消"), Cancel, 220f, FOOTER_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Cancel);
             LibraryWidgets.Outline((Image)cancel.targetGraphic, FOOTER_HEIGHT * 0.5f);
-            Button confirm = LibraryWidgets.PillButton("Confirm", footer, "确定", Confirm, 220f, FOOTER_HEIGHT,
+            Button confirm = LibraryWidgets.PillButton("Confirm", footer, L.T("确定"), Confirm, 220f, FOOTER_HEIGHT,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.Surface, style: FontStyles.Bold, sound: UiCue.Success);
             Vector2 center = new Vector2(0.5f, 0.5f);
             LibraryWidgets.Place((RectTransform)cancel.transform, center, center, new Vector2(-122f, 0f), new Vector2(220f, FOOTER_HEIGHT));
@@ -364,7 +368,8 @@ namespace OpenSekai.App.UI
             }
 
             _help.Title.text = title;
-            _helpText.text = description + "\n\n设为 0 可取消此项调整。点「确定」后保存，从下次开局生效。";
+            // L10N: 预览调整里延迟项的说明弹窗；{0} 是这一项的说明
+            _helpText.text = L.T("{0}\n\n设为 0 可取消此项调整。点「确定」后保存，从下次开局生效。", L.T(description));
             _lane.Covered = true;
             _help.Open();
         }
@@ -406,14 +411,16 @@ namespace OpenSekai.App.UI
             int count = _taps.Count;
             if (count == 0)
             {
-                _measure.text = "尚未点击";
+                _measure.text = L.T("尚未点击");
             }
             else
             {
                 string mean = _taps.MeanMs.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture);
+                // L10N: 跟拍校准的结果，{1} 是平均误差（如 +12.5），约 16 个汉字宽
                 _measure.text = count < TapCalibration.MIN_SAMPLES
-                    ? "平均 " + mean + " ms · 再点 " + (TapCalibration.MIN_SAMPLES - count) + " 次"
-                    : "平均 " + mean + " ms · ±" + _taps.SpreadMs.ToString("0.0", CultureInfo.InvariantCulture) + " · " + count + " 次";
+                    ? L.N("平均 {1} ms · 再点 {0} 次", "平均 {1} ms · 再点 {0} 次", TapCalibration.MIN_SAMPLES - count, mean)
+                    : L.N("平均 {1} ms · ±{2} · {0} 次", "平均 {1} ms · ±{2} · {0} 次", count, mean,
+                        _taps.SpreadMs.ToString("0.0", CultureInfo.InvariantCulture));
             }
 
             bool ready = _taps.CanSuggest;

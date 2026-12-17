@@ -1,0 +1,19 @@
+{
+  "$comment": "Model assignment of the translation workflow (docs/operations/l10n-translation-workflow.md). Read by Tools/l10n-translate.ps1. Models named gpt-* run through Codex, gemini-* through Antigravity (agy), and Claude Code subagent models ('fable' for Fable 5.2, 'opus' for Opus 5.5, 'sonnet', 'haiku') through subagents, as translator or reviewer.",
+  "tiers": {
+    "1": ["en", "ja"],
+    "2": ["zh-Hant", "ko", "es", "pt-BR", "fr", "de", "it", "ru", "id", "vi"]
+  },
+  "translator": {
+    "1": { "model": "gpt-6.3-astra", "effort": "low" },
+    "2": { "model": "opus" }
+  },
+  "reviewer": {
+    "1": "fable",
+    "2": "gemini-4-neon-low"
+  },
+  "referenceLanguage": "en",
+  "batchSize": 150,
+  "parallel": 4,
+  "timeoutMinutes": 15
+}

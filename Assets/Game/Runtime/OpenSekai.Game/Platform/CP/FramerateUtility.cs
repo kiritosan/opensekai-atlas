@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace CP
@@ -61,7 +62,7 @@ namespace CP
 
 		public static string GetLimitLabel(int limit)
 		{
-			return limit > 0 ? limit + " FPS" : "跟随屏幕";
+			return limit > 0 ? limit + " FPS" : L.T("跟随屏幕");
 		}
 
 		/// <summary>

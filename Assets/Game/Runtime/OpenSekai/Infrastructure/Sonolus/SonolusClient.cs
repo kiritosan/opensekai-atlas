@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json.Linq;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -44,27 +45,28 @@ namespace OpenSekai.Infrastructure.Sonolus
         internal bool IsNotAudio { get; private set; }
 
         internal static SonolusException ConnectionFailure(string error) =>
-            new SonolusException("无法连接服务器，请检查网络（" + error + "）。") { IsNetworkFailure = true };
+            new SonolusException(L.T("无法连接服务器，请检查网络（{0}）。", error)) { IsNetworkFailure = true };
 
         internal static SonolusException InvalidResponse(string message) =>
             new SonolusException(message) { IsInvalidResponse = true };
 
         internal static SonolusException Paused(double seconds) =>
-            new SonolusException("服务器要求暂停请求，请 " + Math.Ceiling(seconds).ToString(CultureInfo.InvariantCulture) + " 秒后再试（429）。", 429)
+            new SonolusException(L.N("服务器要求暂停请求，请 {0} 秒后再试（429）。", "服务器要求暂停请求，请 {0} 秒后再试（429）。",
+                (long)Math.Ceiling(seconds)), 429)
             {
                 IsLocalRefusal = true
             };
 
         internal static SonolusException TooLarge(long maxBytes) =>
-            new SonolusException("资源超过大小限制（" + SonolusClient.FormatBytes(maxBytes) + "）。") { IsInvalidResponse = true, IsTooLarge = true };
+            new SonolusException(L.T("资源超过大小限制（{0}）。", SonolusClient.FormatBytes(maxBytes))) { IsInvalidResponse = true, IsTooLarge = true };
 
-        internal static SonolusException WrongPart() => InvalidResponse("服务器返回的分段与请求不符。");
+        internal static SonolusException WrongPart() => InvalidResponse(L.T("服务器返回的分段与请求不符。"));
 
         internal static SonolusException NotAudio() =>
-            new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。") { IsInvalidResponse = true, IsNotAudio = true };
+            new SonolusException(L.T("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。")) { IsInvalidResponse = true, IsNotAudio = true };
 
         internal static SonolusException NotSonolusData() =>
-            new SonolusException("服务器返回的不是 Sonolus 数据，请确认地址。") { IsInvalidResponse = true, IsNotSonolusData = true };
+            new SonolusException(L.T("服务器返回的不是 Sonolus 数据，请确认地址。")) { IsInvalidResponse = true, IsNotSonolusData = true };
 
         /// <summary>
         /// What a server page shows when a load fails: a request's own message, or, for anything else
@@ -79,7 +81,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             }
 
             Debug.LogException(exception);
-            return "服务器返回了无法识别的数据。";
+            return L.T("服务器返回了无法识别的数据。");
         }
     }
 
@@ -118,8 +120,8 @@ namespace OpenSekai.Infrastructure.Sonolus
     /// </summary>
     public sealed class SonolusClient
     {
-        /// <summary>Asked of the server for text it localizes; servers fall back to English.</summary>
-        public const string LOCALIZATION = "zhs";
+        /// <summary>Asked of the server for text it localizes, in the interface's language; servers fall back to English.</summary>
+        public static string Localization => L.Language.SonolusCode ?? Languages.ENGLISH;
 
         private const int JSON_TIMEOUT_SECONDS = 20;
         private const int DOWNLOAD_TIMEOUT_SECONDS = 180;
@@ -178,7 +180,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         /// </summary>
         internal const int MAX_CONFIGURATION_QUERY = 2048;
 
-        internal const string CONFIGURATION_TOO_LONG = "服务器设置太长，没有保存。请少改几项后再试。";
+        internal static string ConfigurationTooLong => L.T("服务器设置太长，没有保存。请少改几项后再试。");
 
         /// <summary>Whether <paramref name="fields"/> stay within <see cref="MAX_CONFIGURATION_QUERY"/> once escaped.</summary>
         internal static bool FitsConfiguration(IReadOnlyList<KeyValuePair<string, string>> fields)
@@ -307,7 +309,7 @@ namespace OpenSekai.Infrastructure.Sonolus
         public async UniTask<SonolusPostDetails> GetPostAsync(string name, CancellationToken cancellationToken)
         {
             return SonolusPostDetails.From(await GetJsonAsync("/posts/" + Escape(name), null, cancellationToken, redirects: 0))
-                ?? throw SonolusException.InvalidResponse("服务器返回的公告内容无效。");
+                ?? throw SonolusException.InvalidResponse(L.T("服务器返回的公告内容无效。"));
         }
 
         /// <param name="query">Search parameters (<c>type</c> and the form's fields); null lists everything.</param>
@@ -390,7 +392,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 await GetJsonAsync("/levels/" + Escape(name), null, cancellationToken, MAX_DETAILS_JSON_BYTES));
             if (details == null || details.Level.Name != name)
             {
-                throw SonolusException.InvalidResponse("服务器返回的谱面详情无效。");
+                throw SonolusException.InvalidResponse(L.T("服务器返回的谱面详情无效。"));
             }
 
             return details;
@@ -444,7 +446,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             string url = resource != null ? Address.Resolve(resource.Url) : null;
             if (url == null)
             {
-                throw new SonolusException("服务器没有提供该资源，或资源地址不是 HTTPS。");
+                throw new SonolusException(L.T("服务器没有提供该资源，或资源地址不是 HTTPS。"));
             }
 
             using UnityWebRequest request = await SendAsync(url, hop =>
@@ -469,7 +471,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             string url = answeredFrom ?? (resource != null ? Address.Resolve(resource.Url) : null);
             if (url == null)
             {
-                throw new SonolusException("服务器没有提供该资源，或资源地址不是 HTTPS。");
+                throw new SonolusException(L.T("服务器没有提供该资源，或资源地址不是 HTTPS。"));
             }
 
             string range = "bytes=" + from.ToString(CultureInfo.InvariantCulture) + "-"
@@ -538,7 +540,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             string url = resource != null ? Address.Resolve(resource.Url) : null;
             if (url == null)
             {
-                throw new SonolusException("服务器没有提供该资源，或资源地址不是 HTTPS。");
+                throw new SonolusException(L.T("服务器没有提供该资源，或资源地址不是 HTTPS。"));
             }
 
             try
@@ -566,7 +568,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             SonolusSrl resource, string path, long maxBytes, Action<float> progress, CancellationToken cancellationToken)
         {
             if (resource == null || Address.Resolve(resource.Url) == null)
-                throw new SonolusException("服务器没有提供有效的 HTTPS 音频地址。");
+                throw new SonolusException(L.T("服务器没有提供有效的 HTTPS 音频地址。"));
 
             try
             {
@@ -574,7 +576,7 @@ namespace OpenSekai.Infrastructure.Sonolus
                 byte[] data = await UniTask.RunOnThreadPool(() => File.ReadAllBytes(path), cancellationToken: cancellationToken);
                 AudioType type = AudioTypeOf(data);
                 if (type == AudioType.UNKNOWN)
-                    throw new SonolusException("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。");
+                    throw new SonolusException(L.T("音乐格式无法识别（仅支持 MP3 / OGG / WAV）。"));
 
                 // A local file: decoded without a second request and without the server gate.
                 using var request = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, type);
@@ -584,11 +586,11 @@ namespace OpenSekai.Infrastructure.Sonolus
                 }
                 catch (UnityWebRequestException)
                 {
-                    throw new SonolusException("无法解码服务器音频。");
+                    throw new SonolusException(L.T("无法解码服务器音频。"));
                 }
 
                 AudioClip clip = DownloadHandlerAudioClip.GetContent(request);
-                if (clip == null) throw new SonolusException("无法解码服务器音频。");
+                if (clip == null) throw new SonolusException(L.T("无法解码服务器音频。"));
                 return (clip, data);
             }
             finally
@@ -630,7 +632,7 @@ namespace OpenSekai.Infrastructure.Sonolus
             string path, List<KeyValuePair<string, string>> query, CancellationToken cancellationToken, long maxBytes = MAX_JSON_BYTES,
             bool sendConfiguration = true, int redirects = MAX_REDIRECTS)
         {
-            var parameters = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("localization", LOCALIZATION) };
+            var parameters = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("localization", Localization) };
             if (query != null)
             {
                 parameters.AddRange(query);
@@ -703,7 +705,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
                     if (hops >= Math.Min(redirects, MAX_REDIRECTS) || !visited.Add(next))
                     {
-                        throw SonolusException.InvalidResponse("服务器重定向次数过多。");
+                        throw SonolusException.InvalidResponse(L.T("服务器重定向次数过多。"));
                     }
 
                     allowance.Bytes -= (long)request.downloadedBytes;
@@ -857,7 +859,7 @@ namespace OpenSekai.Infrastructure.Sonolus
 
             if (request.result != UnityWebRequest.Result.Success)
             {
-                throw SonolusException.InvalidResponse("请求失败：" + request.error);
+                throw SonolusException.InvalidResponse(L.T("请求失败：{0}", request.error));
             }
 
             // A file download keeps no bytes in memory to measure; its received count is the size.
@@ -886,14 +888,14 @@ namespace OpenSekai.Infrastructure.Sonolus
         {
             if (string.IsNullOrWhiteSpace(location) || !Uri.TryCreate(from, location.Trim(), out Uri next) || string.IsNullOrEmpty(next.Host))
             {
-                throw SonolusException.InvalidResponse("服务器的重定向没有给出地址。");
+                throw SonolusException.InvalidResponse(L.T("服务器的重定向没有给出地址。"));
             }
 
             bool secure = next.Scheme == Uri.UriSchemeHttps;
             // Plain HTTP only after plain HTTP (a local test server); a server's HTTPS address never steps down.
             if (!secure && !(next.Scheme == Uri.UriSchemeHttp && from.Scheme == Uri.UriSchemeHttp))
             {
-                throw SonolusException.InvalidResponse("服务器重定向到了不安全的地址。");
+                throw SonolusException.InvalidResponse(L.T("服务器重定向到了不安全的地址。"));
             }
 
             return next.AbsoluteUri;
@@ -905,13 +907,13 @@ namespace OpenSekai.Infrastructure.Sonolus
             {
                 case 401:
                 case 403:
-                    return "该内容需要登录服务器，暂不支持。";
+                    return L.T("该内容需要登录服务器，暂不支持。");
                 case 404:
-                    return "服务器上找不到该内容（404）。";
+                    return L.T("服务器上找不到该内容（404）。");
                 case 429:
-                    return "请求太频繁，请稍后再试（429）。";
+                    return L.T("请求太频繁，请稍后再试（429）。");
                 default:
-                    return status >= 500 ? "服务器出错了（" + status + "），请稍后再试。" : "请求失败（HTTP " + status + "）。";
+                    return status >= 500 ? L.T("服务器出错了（{0}），请稍后再试。", status) : L.T("请求失败（HTTP {0}）。", status);
             }
         }
 
@@ -941,13 +943,13 @@ namespace OpenSekai.Infrastructure.Sonolus
         {
             if (string.IsNullOrEmpty(value))
             {
-                throw new SonolusException("谱面名称为空。");
+                throw new SonolusException(L.T("谱面名称为空。"));
             }
 
             // EscapeDataString keeps dots, and a path segment of "." or ".." would lead the request to another route.
             if (value == "." || value == "..")
             {
-                throw SonolusException.InvalidResponse("服务器给出的名称无效。");
+                throw SonolusException.InvalidResponse(L.T("服务器给出的名称无效。"));
             }
 
             return Uri.EscapeDataString(value);

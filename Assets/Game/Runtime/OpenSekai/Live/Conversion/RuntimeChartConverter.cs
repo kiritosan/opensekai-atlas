@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using OpenSekai.Shared.Localization;
 using Sekai;
 using Sekai.Live;
 using OpenSekai.Charts;
@@ -49,7 +50,7 @@ namespace OpenSekai.Live.Conversion
                     var chain = new HashSet<int>(); var note = start;
                     while(note != null && !complete.Contains(note.id))
                     {
-                        if(!chain.Add(note.id)) throw new InvalidDataException("谱面音符连接存在循环。");
+                        if(!chain.Add(note.id)) throw new InvalidDataException(L.T("谱面音符连接存在循环。"));
                         int next = backwards ? note.previousConnectionId : note.nextConnectionId;
                         if(next == -1 || !lookup.TryGetValue(next,out note)) break;
                     }

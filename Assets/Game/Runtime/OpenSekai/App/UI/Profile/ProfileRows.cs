@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -152,7 +153,7 @@ namespace OpenSekai.App.UI
         internal void SetMissing()
         {
             SetLead("—", null, LibraryTheme.Colors.TextMuted, 30f);
-            SetSong("记录暂时无法读取", string.Empty, LibraryTheme.Colors.TextMuted, null);
+            SetSong(L.T("记录暂时无法读取"), string.Empty, LibraryTheme.Colors.TextMuted, null);
             SetTag(null, default);
             SetValue(string.Empty, LibraryTheme.Colors.TextMuted, null, LibraryTheme.Colors.TextMuted);
             SetJacket(null);

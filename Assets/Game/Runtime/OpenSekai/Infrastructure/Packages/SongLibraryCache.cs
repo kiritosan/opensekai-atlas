@@ -57,9 +57,10 @@ namespace OpenSekai.Infrastructure.Packages
 		/// <summary>
 		/// Walks every package folder again and saves the result: the one way back in sync with
 		/// files changed outside the app. Hashes are reused for packages whose files kept their size
-		/// and write time; loudness is not, so every song is measured again.
+		/// and write time; loudness only with <paramref name="keepLoudness"/>, otherwise every song is
+		/// measured again (the way out of a cache whose measurements went wrong).
 		/// </summary>
-		internal void Rescan()
+		internal void Rescan(bool keepLoudness = false)
 		{
 			Dictionary<string, Cached> previous = _packages ?? ReadSnapshot(out _) ?? NewMap();
 			var scanned = NewMap();
@@ -69,7 +70,7 @@ namespace OpenSekai.Infrastructure.Packages
 				{
 					string key = KeyOf(directory);
 					previous.TryGetValue(key, out Cached old);
-					Cached cached = Scan(directory, old, keepLoudness: false);
+					Cached cached = Scan(directory, old, keepLoudness);
 					if (cached != null)
 					{
 						scanned[key] = cached;

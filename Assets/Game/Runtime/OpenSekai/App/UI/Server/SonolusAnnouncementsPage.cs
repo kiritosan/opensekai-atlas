@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -54,7 +55,7 @@ namespace OpenSekai.App.UI
             // The server's card is read once a visit, whoever asks first (this page or 服务器设置).
             _getAnnouncements = getAnnouncements ?? (async token => await session.Client.GetAnnouncementsAsync(await session.ReadInfoAsync(token), token));
             _getPost = getPost ?? session.Client.GetPostAsync;
-            RectTransform bar = ServerWidgets.TopBar(Root, "公告", screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out float rightInset);
+            RectTransform bar = ServerWidgets.TopBar(Root, L.T("公告"), screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out float rightInset);
             subtitle.richText = false;
             subtitle.text = session.Title;
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
@@ -225,7 +226,7 @@ namespace OpenSekai.App.UI
             Clear(_listContent);
             _entries.Clear();
             string serverTitle = SonolusText.Localize(announcements.Info.Title, _session.Address);
-            AddEntry(string.IsNullOrWhiteSpace(serverTitle) ? _session.Title : serverTitle, "服务器简介", null);
+            AddEntry(string.IsNullOrWhiteSpace(serverTitle) ? _session.Title : serverTitle, L.T("服务器简介"), null);
             foreach (SonolusPost post in announcements.Posts)
             {
                 AddEntry(post.Title, MetaOf(post), post);
@@ -233,12 +234,12 @@ namespace OpenSekai.App.UI
 
             if (announcements.PostsError != null)
             {
-                ServerWidgets.Paragraph(_listContent, "PostsError", "公告列表没能读取：" + announcements.PostsError,
+                ServerWidgets.Paragraph(_listContent, "PostsError", L.T("公告列表没能读取：{0}", announcements.PostsError),
                     LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             }
             else if (announcements.Info.HasPosts && announcements.Posts.Count == 0)
             {
-                ServerWidgets.Paragraph(_listContent, "NoPosts", "这个服务器还没有公告。", LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
+                ServerWidgets.Paragraph(_listContent, "NoPosts", L.T("这个服务器还没有公告。"), LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             }
 
             _selected = -1;
@@ -301,7 +302,7 @@ namespace OpenSekai.App.UI
                 SonolusServerInfo info = _announcements.Info;
                 string title = SonolusText.Localize(info.Title, _session.Address);
                 ShowArticle(string.IsNullOrWhiteSpace(title) ? _session.Title : title, _session.Address.Host + _session.Address.Prefix, info.Description,
-                    "服务器没有写简介。");
+                    L.T("服务器没有写简介。"));
                 return;
             }
 
@@ -348,7 +349,7 @@ namespace OpenSekai.App.UI
         // ---------------------------------------------------------------- article
 
         private void ShowPost(SonolusPost post, string description) =>
-            ShowArticle(post.Title, MetaOf(post), description, "这条公告没有正文。");
+            ShowArticle(post.Title, MetaOf(post), description, L.T("这条公告没有正文。"));
 
         /// <param name="description">As the server sent it; null shows only the heading (while the text loads).</param>
         private void ShowArticle(string title, string meta, string description, string empty)
@@ -378,7 +379,7 @@ namespace OpenSekai.App.UI
                 if (links.Count > 0)
                 {
                     ServerWidgets.ListItem(_articleContent, "Gap", 6f);
-                    ServerWidgets.Paragraph(_articleContent, "LinksCaption", "链接", LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
+                    ServerWidgets.Paragraph(_articleContent, "LinksCaption", L.T("链接"), LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
                     foreach (string link in links)
                     {
                         AddLink(link);

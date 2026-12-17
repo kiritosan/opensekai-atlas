@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -105,40 +106,56 @@ namespace OpenSekai.App.UI
         internal static readonly Color32 PrismStart = new Color32(255, 146, 214, 255);
         internal static readonly Color32 PrismEnd = new Color32(112, 224, 255, 255);
 
-        internal const string HITS_RULE = "Perfect、Great、Good、Bad 都算，段位各曲与中途退出前的击打也算；Miss 和自动演奏不计";
+        internal static string HitsRule => L.T("Perfect、Great、Good、Bad 都算，段位各曲与中途退出前的击打也算；Miss 和自动演奏不计");
 
-        internal static readonly string[] CategoryNames = { "全部", "练习曲库", "单谱技巧", "稳定发挥", "段位组曲", "特殊奖牌" };
-
-        private static readonly Dictionary<string, AchievementLook> _known = new Dictionary<string, AchievementLook>(StringComparer.Ordinal)
+        /// <summary>The filters' names, in <see cref="AchievementCategory"/> order.</summary>
+        internal static string[] CategoryNames => new[]
         {
-            ["manual_hits_10000"] = new AchievementLook("万键之路", "10,000 HITS", "累计击打 10,000 个音符", HITS_RULE,
-                AchievementCategory.Practice, AchievementGlyph.Hits, "10K", "HITS", HitsTint, 1),
-            ["manual_hits_50000"] = new AchievementLook("五万键之路", "50,000 HITS", "累计击打 50,000 个音符", HITS_RULE,
-                AchievementCategory.Practice, AchievementGlyph.Hits, "50K", "HITS", HitsTint, 2),
-            ["manual_hits_100000"] = new AchievementLook("十万键之路", "100,000 HITS", "累计击打 100,000 个音符", HITS_RULE,
-                AchievementCategory.Practice, AchievementGlyph.Hits, "100K", "HITS", HitsTint, 2),
-            ["manual_hits_500000"] = new AchievementLook("五十万键之路", "500,000 HITS", "累计击打 500,000 个音符", HITS_RULE,
-                AchievementCategory.Practice, AchievementGlyph.Hits, "500K", "HITS", HitsTint, 3),
-            ["manual_hits_1000000"] = new AchievementLook("百万键之路", "1,000,000 HITS", "累计击打 1,000,000 个音符", HITS_RULE,
-                AchievementCategory.Practice, AchievementGlyph.Hits, "1M", "HITS", HitsTint, 4),
-            ["fc_lv25"] = new AchievementLook("高阶全连", "FULL COMBO · LV.25+", "在 Lv.25 及以上的谱面取得全连",
-                "全 Perfect 也计为全连；段位中的曲目不计",
-                AchievementCategory.Technique, AchievementGlyph.FullCombo, "FC", "LV25+", FullComboTint, 2),
-            ["fc_lv28_10"] = new AchievementLook("十面全连", "10 × FULL COMBO · LV.28+", "在 10 张 Lv.28 及以上的谱面取得全连",
-                "同一张谱面只计 1 次；全 Perfect 也计为全连",
-                AchievementCategory.Technique, AchievementGlyph.FullCombo, "FC", "×10", FullComboDeepTint, 3),
-            ["first_ap"] = new AchievementLook("完美无缺", "ALL PERFECT", "首次取得全 Perfect",
-                "手动通关且所有判定均为 Perfect；段位中的曲目不计",
-                AchievementCategory.Technique, AchievementGlyph.AllPerfect, "AP", string.Empty, AllPerfectTint, 2),
-            ["first_dan_pass"] = new AchievementLook("初获段位", "DAN CLEAR", "首次通过段位挑战",
-                "打完段位的全部曲目时仍有生命即为通过，任何段位都算",
-                AchievementCategory.Course, AchievementGlyph.Dan, string.Empty, string.Empty, DanTint)
+            L.T("全部"), L.T("练习曲库"), L.T("单谱技巧"), L.T("稳定发挥"), L.T("段位组曲"), L.T("特殊奖牌")
         };
+
+        private static Dictionary<string, AchievementLook> _known;
+        private static LanguageInfo _knownLanguage;
+
+        /// <summary>The medals of an earlier version, in the player's language: built again when it changes.</summary>
+        private static Dictionary<string, AchievementLook> Known()
+        {
+            if (_known != null && _knownLanguage == L.Language) return _known;
+            _knownLanguage = L.Language;
+            return _known = new Dictionary<string, AchievementLook>(StringComparer.Ordinal)
+            {
+                ["manual_hits_10000"] = new AchievementLook(L.T("万键之路"), "10,000 HITS", Hits(10000), HitsRule,
+                    AchievementCategory.Practice, AchievementGlyph.Hits, "10K", "HITS", HitsTint, 1),
+                ["manual_hits_50000"] = new AchievementLook(L.T("五万键之路"), "50,000 HITS", Hits(50000), HitsRule,
+                    AchievementCategory.Practice, AchievementGlyph.Hits, "50K", "HITS", HitsTint, 2),
+                ["manual_hits_100000"] = new AchievementLook(L.T("十万键之路"), "100,000 HITS", Hits(100000), HitsRule,
+                    AchievementCategory.Practice, AchievementGlyph.Hits, "100K", "HITS", HitsTint, 2),
+                ["manual_hits_500000"] = new AchievementLook(L.T("五十万键之路"), "500,000 HITS", Hits(500000), HitsRule,
+                    AchievementCategory.Practice, AchievementGlyph.Hits, "500K", "HITS", HitsTint, 3),
+                ["manual_hits_1000000"] = new AchievementLook(L.T("百万键之路"), "1,000,000 HITS", Hits(1000000), HitsRule,
+                    AchievementCategory.Practice, AchievementGlyph.Hits, "1M", "HITS", HitsTint, 4),
+                ["fc_lv25"] = new AchievementLook(L.T("高阶全连"), "FULL COMBO · LV.25+", L.T("在 Lv.25 及以上的谱面取得全连"),
+                    L.T("全 Perfect 也计为全连；段位中的曲目不计"),
+                    AchievementCategory.Technique, AchievementGlyph.FullCombo, "FC", "LV25+", FullComboTint, 2),
+                ["fc_lv28_10"] = new AchievementLook(L.T("十面全连"), "10 × FULL COMBO · LV.28+", L.T("在 10 张 Lv.28 及以上的谱面取得全连"),
+                    L.T("同一张谱面只计 1 次；全 Perfect 也计为全连"),
+                    AchievementCategory.Technique, AchievementGlyph.FullCombo, "FC", "×10", FullComboDeepTint, 3),
+                ["first_ap"] = new AchievementLook(L.T("完美无缺"), "ALL PERFECT", L.T("首次取得全 Perfect"),
+                    L.T("手动通关且所有判定均为 Perfect；段位中的曲目不计"),
+                    AchievementCategory.Technique, AchievementGlyph.AllPerfect, "AP", string.Empty, AllPerfectTint, 2),
+                ["first_dan_pass"] = new AchievementLook(L.T("初获段位"), "COURSE CLEAR", L.T("首次通过段位挑战"),
+                    L.T("打完段位的全部曲目时生命值大于 0 即为通过，任何段位都算"),
+                    AchievementCategory.Course, AchievementGlyph.Dan, string.Empty, string.Empty, DanTint)
+            };
+        }
+
+        /// <summary>"累计击打 10,000 个音符".</summary>
+        private static string Hits(long count) => L.N("累计击打 {1} 个音符", "累计击打 {1} 个音符", count, Number(count));
 
         /// <summary>The copy of <paramref name="id"/>; from <paramref name="progress"/>'s metric when the id is new.</summary>
         internal static AchievementLook For(string id, AchievementProgress progress = null)
         {
-            if (id != null && _known.TryGetValue(id, out AchievementLook look)) return look;
+            if (id != null && Known().TryGetValue(id, out AchievementLook look)) return look;
             AchievementGoal goal = AchievementGoals.Find(id);
             if (goal != null)
             {
@@ -147,7 +164,7 @@ namespace OpenSekai.App.UI
                     goal.MedalName, goal.MedalGrade);
             }
 
-            return progress != null ? FromMetric(progress) : new AchievementLook("新成就", "ACHIEVEMENT", "达成了一项新目标", string.Empty,
+            return progress != null ? FromMetric(progress) : new AchievementLook(L.T("新成就"), "ACHIEVEMENT", L.T("达成了一项新目标"), string.Empty,
                 AchievementCategory.All, AchievementGlyph.Trophy, string.Empty, string.Empty, FullComboTint);
         }
 
@@ -176,9 +193,9 @@ namespace OpenSekai.App.UI
         internal static string Received(AchievementProgress progress, bool? newAvatar = null)
         {
             bool avatar = newAvatar ?? progress.Goal.AvatarId != null;
-            string received = "已获得 " + ProfileCopy.Number(progress.Goal.CoinReward) + " 金币";
-            if (progress.Goal.GivesMedal) received += " · 奖牌「" + (progress.Goal.MedalDisplayName ?? For(progress).Title) + "」";
-            return avatar ? received + " · 头像" : received;
+            string received = L.N("已获得 {1} 金币", "已获得 {1} 金币", progress.Goal.CoinReward, ProfileCopy.Number(progress.Goal.CoinReward));
+            if (progress.Goal.GivesMedal) received += " · " + L.T("奖牌「{0}」", progress.Goal.MedalDisplayName ?? For(progress).Title);
+            return avatar ? received + " · " + L.T("头像") : received;
         }
 
         /// <summary>True when the goal is reached once or not at all, so a bar would say nothing.</summary>
@@ -203,33 +220,30 @@ namespace OpenSekai.App.UI
         /// <summary>Where the count stands, e.g. "6,240 / 10,000" or "3 / 10 张".</summary>
         internal static string Count(AchievementProgress progress)
         {
-            return Number(Math.Min(progress.Current, progress.Target)) + " / " + Number(progress.Target) + Unit(progress.Metric);
-        }
-
-        /// <summary>What the count is in, after it; empty when the goal's own line says it.</summary>
-        private static string Unit(AchievementMetric metric)
-        {
-            switch (metric)
+            string current = Number(Math.Min(progress.Current, progress.Target));
+            string target = Number(progress.Target);
+            long count = progress.Target;
+            switch (progress.Metric)
             {
                 case AchievementMetric.FullComboCharts:
                 case AchievementMetric.AllPerfect:
                 case AchievementMetric.ClearedCharts:
                 case AchievementMetric.PerfectHoldCharts:
                 case AchievementMetric.DailySetlist:
-                case AchievementMetric.RepairedCharts: return " 张";
+                case AchievementMetric.RepairedCharts: return L.N("{1} / {2} 张", "{1} / {2} 张", count, current, target);
                 case AchievementMetric.LongEnoughClears:
                 case AchievementMetric.PerfectRateClears:
                 case AchievementMetric.NearMissClears:
                 case AchievementMetric.DistinctComboStreak:
                 case AchievementMetric.RisingLevels:
-                case AchievementMetric.Prism: return " 局";
+                case AchievementMetric.Prism: return L.N("{1} / {2} 局", "{1} / {2} 局", count, current, target);
                 case AchievementMetric.PracticeDays:
-                case AchievementMetric.ReviewDays: return " 天";
+                case AchievementMetric.ReviewDays: return L.N("{1} / {2} 天", "{1} / {2} 天", count, current, target);
                 case AchievementMetric.ChartRetries:
                 case AchievementMetric.PassedCourses:
                 case AchievementMetric.PerfectRateCourses:
-                case AchievementMetric.Encore: return " 次";
-                default: return string.Empty;
+                case AchievementMetric.Encore: return L.N("{1} / {2} 次", "{1} / {2} 次", count, current, target);
+                default: return current + " / " + target;
             }
         }
 
@@ -238,9 +252,9 @@ namespace OpenSekai.App.UI
         {
             switch (progress.Metric)
             {
-                case AchievementMetric.ManualHits: return "累计 " + Number(progress.Current) + " 键";
+                case AchievementMetric.ManualHits: return L.N("累计 {1} 键", "累计 {1} 键", progress.Current, Number(progress.Current));
                 case AchievementMetric.FullComboCharts:
-                    return progress.Current > 0 ? "已全连 " + Number(progress.Current) + " 张" : null;
+                    return progress.Current > 0 ? L.N("已全连 {1} 张", "已全连 {1} 张", progress.Current, Number(progress.Current)) : null;
                 default: return null;
             }
         }
@@ -254,9 +268,10 @@ namespace OpenSekai.App.UI
         {
             if (ids == null || ids.Count == 0) return string.Empty;
             var parts = new List<string>();
-            for (int i = 0; i < ids.Count && i < limit; i++) parts.Add("「" + For(ids[i]).Title + "」");
-            string names = string.Join(string.Empty, parts);
-            return ids.Count > limit ? names + " 等 " + ids.Count + " 项" : names;
+            for (int i = 0; i < ids.Count && i < limit; i++) parts.Add(For(ids[i]).Title);
+            string names = UiText.QuotedList(parts);
+            // L10N: {1} names the first few achievements, each in its own quotes; {0} is how many there are in all.
+            return ids.Count > limit ? L.N("{1} 等 {0} 项", "{1} 等 {0} 项", ids.Count, names) : names;
         }
 
         internal static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
@@ -264,24 +279,27 @@ namespace OpenSekai.App.UI
         private static AchievementLook FromMetric(AchievementProgress progress)
         {
             string target = Number(progress.Target);
-            string level = progress.MinimumLevel > 0 ? " Lv." + progress.MinimumLevel + " 及以上的" : string.Empty;
+            long count = progress.Target;
             switch (progress.Metric)
             {
                 case AchievementMetric.ManualHits:
-                    return new AchievementLook("累计击打 " + target, target + " HITS", "累计击打 " + target + " 个音符",
-                        "Perfect、Great、Good、Bad 都算；Miss 和自动演奏不计", AchievementCategory.Practice, AchievementGlyph.Hits,
+                    return new AchievementLook(L.T("累计击打 {0}", target), target + " HITS", Hits(progress.Target),
+                        L.T("Perfect、Great、Good、Bad 都算；Miss 和自动演奏不计"), AchievementCategory.Practice, AchievementGlyph.Hits,
                         Short(progress.Target), "HITS", HitsTint);
                 case AchievementMetric.FullComboCharts:
-                    return new AchievementLook(target + " 张全连", target + " × FULL COMBO",
-                        "在 " + target + " 张" + level + "谱面取得全连", "同一张谱面只计 1 次；全 Perfect 也计为全连",
+                    return new AchievementLook(L.N("{1} 张全连", "{1} 张全连", count, target), target + " × FULL COMBO",
+                        progress.MinimumLevel > 0
+                            ? L.N("在 {1} 张 Lv.{2} 及以上的谱面取得全连", "在 {1} 张 Lv.{2} 及以上的谱面取得全连", count, target, progress.MinimumLevel)
+                            : L.N("在 {1} 张谱面取得全连", "在 {1} 张谱面取得全连", count, target),
+                        L.T("同一张谱面只计 1 次；全 Perfect 也计为全连"),
                         AchievementCategory.Technique, AchievementGlyph.FullCombo, "FC",
                         progress.Target > 1 ? "×" + target : progress.MinimumLevel > 0 ? "LV" + progress.MinimumLevel + "+" : string.Empty,
                         FullComboTint);
                 case AchievementMetric.AllPerfect:
-                    return new AchievementLook("ALL PERFECT", "ALL PERFECT", "取得全 Perfect", "手动通关且所有判定均为 Perfect",
+                    return new AchievementLook("ALL PERFECT", "ALL PERFECT", L.T("取得全 Perfect"), L.T("手动通关且所有判定均为 Perfect"),
                         AchievementCategory.Technique, AchievementGlyph.AllPerfect, "AP", string.Empty, AllPerfectTint);
                 default:
-                    return new AchievementLook("段位通关", "DAN CLEAR", "通过段位挑战", "打完段位的全部曲目时仍有生命即为通过",
+                    return new AchievementLook(L.T("段位通关"), "COURSE CLEAR", L.T("通过段位挑战"), L.T("打完段位的全部曲目时生命值大于 0 即为通过"),
                         AchievementCategory.Course, AchievementGlyph.Dan, string.Empty, string.Empty, DanTint);
             }
         }

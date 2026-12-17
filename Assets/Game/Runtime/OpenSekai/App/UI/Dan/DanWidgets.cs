@@ -1,5 +1,6 @@
 using System.Globalization;
 using OpenSekai.App.Playback;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -163,7 +164,7 @@ namespace OpenSekai.App.UI
             if (manualDownload)
             {
                 const float DOWNLOAD_WIDTH = 166f;
-                _download = LibraryWidgets.PillButton("ManualDownload", Root, "打开来源网页", OpenDownloadPage, DOWNLOAD_WIDTH, 48f,
+                _download = LibraryWidgets.PillButton("ManualDownload", Root, L.T("打开来源网页"), OpenDownloadPage, DOWNLOAD_WIDTH, 48f,
                     LibraryTheme.Colors.Surface, LibraryTheme.Colors.TextPrimary, 18f);
                 float buttonRight = 20f + (valueWidth > 0f ? valueWidth + 16f : 0f);
                 LibraryWidgets.Place((RectTransform)_download.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
@@ -198,7 +199,7 @@ namespace OpenSekai.App.UI
             if (_value != null) _value.text = value ?? string.Empty;
         }
 
-        private void OpenDownloadPage() => ServerChartDownloads.Open(_downloadPage, "谱面来源");
+        private void OpenDownloadPage() => ServerChartDownloads.Open(_downloadPage, L.T("谱面来源"));
 
         private void PlaceTag(float valueWidth)
         {
@@ -222,7 +223,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Outline(pill, HEIGHT * 0.5f);
             Root = pill.rectTransform;
             Root.sizeDelta = new Vector2(WIDTH, HEIGHT);
-            TextMeshProUGUI caption = LibraryWidgets.Label("Caption", Root, "识别码", 15f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
+            TextMeshProUGUI caption = LibraryWidgets.Label("Caption", Root, L.T("识别码"), 15f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
             LibraryWidgets.Inset(caption.rectTransform, 18f, 0f, 0f, 0f);
             _code = LibraryWidgets.Label("Code", Root, string.Empty, 20f, LibraryTheme.Colors.TextSecondary, FontStyles.Normal,
                 TextAlignmentOptions.Right);

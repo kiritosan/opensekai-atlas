@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System;
 using LitMotion;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
@@ -33,7 +34,7 @@ namespace OpenSekai.App.UI
         /// <summary>How long a replay runs on once the tier shows: the reveal, then the flare dying away.</summary>
         private const float REPLAY_TAIL = RankingBadge.UPGRADE_BURST + 0.2f;
 
-        private const string HINT = "点按徽章重播评级升级特效";
+        private static string Hint => L.T("点按徽章重播评级升级特效");
 
         private readonly LibraryModal _modal;
         private readonly Tile[] _tiles;
@@ -44,7 +45,7 @@ namespace OpenSekai.App.UI
         {
             RectTransform root = LibraryUi.CreateRect("RankingBadges", layer);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "评级徽章", Close, withSubtitle: true);
+            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), L.T("评级徽章"), Close, withSubtitle: true);
             if (refresh != null) _modal.AddRefreshButton(refresh);
             _tiles = new Tile[RankingTiers.Count];
             root.gameObject.SetActive(false);
@@ -90,8 +91,8 @@ namespace OpenSekai.App.UI
             StopReplay();
             CurrentTier = total.HasValue ? Mathf.Clamp(RankingRules.Tier(total.Value), 0, _tiles.Length - 1) : -1;
             _modal.Subtitle.text = total.HasValue
-                ? "当前 Ranking Score " + ProfileCopy.Number(total.Value) + "  ·  " + HINT
-                : "档案暂时无法读取  ·  " + HINT;
+                ? L.T("当前 Ranking Score {0}", ProfileCopy.Number(total.Value)) + "  ·  " + Hint
+                : L.T("档案暂时无法读取") + "  ·  " + Hint;
             foreach (Tile tile in _tiles)
             {
                 tile.Bind(total, CurrentTier);
@@ -196,12 +197,22 @@ namespace OpenSekai.App.UI
                 TextMeshProUGUI name = LibraryWidgets.Label("Name", Root, RankingTiers.Name(tier), 30f, LibraryTheme.Colors.TextPrimary,
                     FontStyles.Bold, TextAlignmentOptions.Center);
                 RankingTiers.Paint(name, tier);
-                LibraryWidgets.TopStrip(name.rectTransform, 8f, 8f, 252f, 42f);
-                TextMeshProUGUI latin = LibraryWidgets.Label("Latin", Root, RankingTiers.LatinName(tier), 16f, LibraryTheme.Colors.TextMuted,
-                    alignment: TextAlignmentOptions.Center);
-                LibraryUi.UseSpacedCondensedFont(latin, 3f, bakedLetters: true);
-                LibraryWidgets.TopStrip(latin.rectTransform, 8f, 8f, 296f, 22f);
-                TextMeshProUGUI start = LibraryWidgets.Label("Start", Root, ProfileCopy.Number(RankingTiers.Start(tier)) + " 分起", 19f,
+                LibraryUi.FitWidth(name);
+                string suffix = RankingTiers.Suffix(tier);
+                if (suffix.Length > 0)
+                {
+                    LibraryWidgets.TopStrip(name.rectTransform, 8f, 8f, 252f, 42f);
+                    TextMeshProUGUI latin = LibraryWidgets.Label("Latin", Root, suffix, 16f, LibraryTheme.Colors.TextMuted,
+                        alignment: TextAlignmentOptions.Center);
+                    LibraryUi.UseSpacedCondensedFont(latin, 3f, bakedLetters: true);
+                    LibraryWidgets.TopStrip(latin.rectTransform, 8f, 8f, 296f, 22f);
+                }
+                else
+                {
+                    // No English under it: the name takes the space both lines had.
+                    LibraryWidgets.TopStrip(name.rectTransform, 8f, 8f, 252f, 66f);
+                }
+                TextMeshProUGUI start = LibraryWidgets.Label("Start", Root, L.N("{1} 分起", "{1} 分起", RankingTiers.Start(tier), ProfileCopy.Number(RankingTiers.Start(tier))), 19f,
                     LibraryTheme.Colors.TextSecondary, alignment: TextAlignmentOptions.Center);
                 LibraryWidgets.TopStrip(start.rectTransform, 8f, 8f, 328f, 28f);
 
@@ -231,7 +242,7 @@ namespace OpenSekai.App.UI
                 _pill.color = isCurrent ? (Color)HomeTheme.Colors.WithAlpha(_tint, 44) : Color.clear;
                 if (isCurrent)
                 {
-                    _status.text = "当前评级";
+                    _status.text = L.T("当前评级");
                     RankingTiers.Paint(_status, Tier);
                 }
                 else
@@ -239,8 +250,8 @@ namespace OpenSekai.App.UI
                     _status.enableVertexGradient = false;
                     _status.color = LibraryTheme.Colors.TextMuted;
                     _status.text = !total.HasValue ? string.Empty
-                        : Tier < current ? "已达成"
-                        : "还差 " + ProfileCopy.Number(RankingTiers.Start(Tier) - total.Value) + " 分";
+                        : Tier < current ? L.T("已达成")
+                        : L.N("还差 {1} 分", "还差 {1} 分", RankingTiers.Start(Tier) - total.Value, ProfileCopy.Number(RankingTiers.Start(Tier) - total.Value));
                 }
 
                 Rest();

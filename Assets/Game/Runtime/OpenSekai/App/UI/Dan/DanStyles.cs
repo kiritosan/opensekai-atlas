@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -36,25 +37,29 @@ namespace OpenSekai.App.UI
             internal Emblem(string id, string name, Kind kind)
             {
                 Id = id;
-                Name = name;
+                _name = name;
                 Kind = kind;
             }
 
+            private readonly string _name;
+
             internal string Id { get; }
-            internal string Name { get; }
+
+            /// <summary>The emblem's name in the player's language.</summary>
+            internal string Name => L.T(_name);
             internal Kind Kind { get; }
         }
 
         private static readonly Emblem[] _emblems =
         {
-            new Emblem(DEFAULT_EMBLEM, "菱形", Kind.Diamond),
-            new Emblem("hexagon", "六角", Kind.Hexagon),
-            new Emblem("star", "八芒星", Kind.Star),
-            new Emblem("chevron", "军阶", Kind.Chevron),
-            new Emblem("halo", "光环", Kind.Halo),
-            new Emblem("heart", "心", Kind.Heart),
-            new Emblem("note", "音符", Kind.Note),
-            new Emblem("trophy", "奖杯", Kind.Trophy)
+            new Emblem(DEFAULT_EMBLEM, L.Mark("菱形"), Kind.Diamond),
+            new Emblem("hexagon", L.Mark("六角"), Kind.Hexagon),
+            new Emblem("star", L.Mark("八芒星"), Kind.Star),
+            new Emblem("chevron", L.Mark("军阶"), Kind.Chevron),
+            new Emblem("halo", L.Mark("光环"), Kind.Halo),
+            new Emblem("heart", L.Mark("心"), Kind.Heart),
+            new Emblem("note", L.Mark("音符"), Kind.Note),
+            new Emblem("trophy", L.Mark("奖杯"), Kind.Trophy)
         };
 
         /// <summary>The maker's swatches; any other #RRGGBB can be typed in.</summary>

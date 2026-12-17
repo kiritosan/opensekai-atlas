@@ -1,4 +1,6 @@
 using System;
+using LitMotion;
+using LitMotion.Extensions;
 using Sekai.Live;
 using UnityEngine;
 
@@ -7,6 +9,12 @@ namespace Sekai
 	public class LifeView : MonoBehaviour
 	{
 		private const int MAX_LIFE_DIGITS = 10;
+
+		/// <summary>With 双击暂停 on, how long after the first tap a second one still pauses, in real seconds.</summary>
+		internal const float DOUBLE_TAP_WINDOW_SECONDS = 0.6f;
+
+		/// <summary>How far the armed pause button fades before it comes back, as a share of its alpha.</summary>
+		private const float ARMED_ALPHA = 0.35f;
 
 		[UnityEngine.Serialization.FormerlySerializedAs("_lifeDefault")]
 		[SerializeField]
@@ -65,7 +73,11 @@ namespace Sekai
 			_liveBundleBuildData = ResourceCatalog.LiveBundleConfig.Load();
 		}
 
-		public void Setup(Action callback = null, int? initialLife = null)
+		/// <param name="doubleTapToPause">
+		/// The pause button pauses only on a second tap within <see cref="DOUBLE_TAP_WINDOW_SECONDS"/>
+		/// (<c>LiveSettingData.DoubleTapToPause</c>); the first one makes it blink.
+		/// </param>
+		public void Setup(Action callback = null, int? initialLife = null, bool doubleTapToPause = false)
 		{
 			if (_liveBundleBuildData == null)
 			{
@@ -82,18 +94,21 @@ namespace Sekai
 			{
 				outlineNumber.Setup("#ffffff", minimumDigits: MAX_LIFE_DIGITS);
 			}
-			SetupButton(callback);
+			SetupButton(callback, doubleTapToPause);
 			Clear();
 		}
 
-		private void SetupButton(Action callback = null)
+		private void SetupButton(Action callback, bool doubleTapToPause)
 		{
 			_pauseEnabled = callback != null;
+			_onPause = callback;
+			_doubleTapToPause = doubleTapToPause;
 			_onSkip = null;
+			Disarm();
 			ShowPauseButton();
 			if (_pauseEnabled && pauseButtonController != null)
 			{
-				pauseButtonController.Setup(callback);
+				pauseButtonController.Setup(PressPause);
 			}
 			if (skipButtonController != null)
 			{
@@ -115,8 +130,68 @@ namespace Sekai
 		}
 
 		private bool _pauseEnabled;
+		private Action _onPause;
+		private bool _doubleTapToPause;
+		// Real time until which a second tap pauses; the first tap of a double tap sets it.
+		private float _armedUntil = float.NegativeInfinity;
+		private MotionHandle _armedMotion;
+		private float _pauseButtonAlpha = 1f;
 		private Action _onSkip;
 		private Camera _buttonCamera;
+
+		/// <summary>Whether a first tap is waiting for the second that pauses.</summary>
+		internal bool IsPauseArmed => Time.unscaledTime <= _armedUntil;
+
+		/// <summary>
+		/// A tap on the pause button. With 双击暂停 the first tap only arms it: the button fades and comes back
+		/// over the window, and a second tap inside it pauses.
+		/// </summary>
+		internal void PressPause()
+		{
+			if (!_doubleTapToPause || IsPauseArmed)
+			{
+				Disarm();
+				_onPause?.Invoke();
+				return;
+			}
+
+			_armedUntil = Time.unscaledTime + DOUBLE_TAP_WINDOW_SECONDS;
+			BlinkPauseButton();
+		}
+
+		private void BlinkPauseButton()
+		{
+			if (pauseButton == null)
+			{
+				return;
+			}
+
+			_armedMotion.TryCancel();
+			_pauseButtonAlpha = pauseButton.color.a;
+			// Down and back up once, so the button is whole again when the window closes.
+			_armedMotion = LMotion.Create(_pauseButtonAlpha, _pauseButtonAlpha * ARMED_ALPHA, DOUBLE_TAP_WINDOW_SECONDS * 0.5f)
+				.WithEase(Ease.OutQuad)
+				.WithLoops(2, LoopType.Yoyo)
+				.WithScheduler(LiveMotion.Scheduler(unscaled: true))
+				.BindToColorA(pauseButton);
+		}
+
+		private void Disarm()
+		{
+			_armedUntil = float.NegativeInfinity;
+			if (_armedMotion.TryCancel() && pauseButton != null)
+			{
+				Color color = pauseButton.color;
+				color.a = _pauseButtonAlpha;
+				pauseButton.color = color;
+			}
+			_armedMotion = default;
+		}
+
+		private void OnDisable()
+		{
+			Disarm();
+		}
 
 		public bool IsSkipShown => _onSkip != null;
 
@@ -132,6 +207,7 @@ namespace Sekai
 			}
 
 			_onSkip = onSkip;
+			Disarm();
 			SetActive(pauseButton, false);
 			SetActive(pauseButtonDisable, false);
 			SetActive(skipButton, true);

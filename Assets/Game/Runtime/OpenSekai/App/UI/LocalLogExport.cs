@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -34,7 +35,7 @@ namespace OpenSekai.App.UI
         {
 #if UNITY_EDITOR
             await Task.CompletedTask;
-            string destination = UnityEditor.EditorUtility.SaveFilePanel("导出日志", "", Path.GetFileNameWithoutExtension(archive), "zip");
+            string destination = UnityEditor.EditorUtility.SaveFilePanel(L.T("导出日志"), "", Path.GetFileNameWithoutExtension(archive), "zip");
             if (string.IsNullOrEmpty(destination)) return false;
             File.Copy(archive, destination, true);
             return true;

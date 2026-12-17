@@ -48,6 +48,15 @@ namespace Sekai.Core
 			return IsVertical ? CalculateFov(currentFov, TargetAspect, CurrentAspect) : currentFov;
 		}
 
+		/// <summary>
+		/// The vertical field of view that keeps <paramref name="baseFov"/>'s 16:9 width on a target of
+		/// <paramref name="aspect"/>: narrower targets see more height, wider ones keep the height, as the lanes do.
+		/// </summary>
+		public static float CalculateVerticalFov(float baseFov, float aspect)
+		{
+			return aspect > 0f && aspect < TargetAspect ? CalculateFov(baseFov, TargetAspect, aspect) : baseFov;
+		}
+
 		static SekaiCameraAspect()
 		{
 			TargetAspect = 1.7778f;

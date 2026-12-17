@@ -9,6 +9,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 
 namespace OpenSekai.App.Playback
@@ -63,7 +64,7 @@ namespace OpenSekai.App.Playback
                     throw Error($"songs[{links.Count}]");
                 links.Add(server.LevelPage(level));
             }
-            if (links.Count < 2) throw new DanFieldException("songs", "段位至少需要两首曲目。");
+            if (links.Count < 2) throw new DanFieldException("songs", L.T("段位至少需要两首曲目。"));
             Songs = links.AsReadOnly();
             AllowPause = allowPause;
             FailOnZero = failOnZero;
@@ -148,6 +149,6 @@ namespace OpenSekai.App.Playback
         private static string StyleText(string value, string field) =>
             !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl) ? value.Trim() : throw Error("style." + field);
 
-        private static DanFieldException Error(string field) => new(field, "段位字段无效：" + field);
+        private static DanFieldException Error(string field) => new(field, L.T("段位字段无效：{0}", field));
     }
 }

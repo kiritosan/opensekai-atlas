@@ -1,5 +1,6 @@
 using System;
 using LitMotion;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -33,7 +34,6 @@ namespace OpenSekai.App.UI
         internal const int CARDS_PER_PAGE = 3;
         private const int NO_POINTER = int.MinValue;
         private const float RUBBER = 0.3f;
-        private static readonly string[] _pageNames = { "更多", "游玩", "个人" };
 
         private readonly RectTransform _root;
         private readonly CanvasGroup _group;
@@ -103,13 +103,16 @@ namespace OpenSekai.App.UI
             LibraryWidgets.BottomStrip(footer, margin, margin, 22f, 48f);
             _footer = footer.gameObject.AddComponent<CanvasGroup>();
             TextMeshProUGUI tagline = LibraryWidgets.Label(
-                "Tagline", footer, "Open Sekai Atlas  ·  开源下落式音游播放器", LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
+                "Tagline", footer, "Open Sekai Atlas  ·  " + L.T("开源下落式音游播放器"), LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             LibraryUi.Stretch(tagline.rectTransform);
+            // L10N: 首页底部右侧的一行短语，和左侧的标语共享一行
             TextMeshProUGUI licenses = LibraryWidgets.Label(
-                "PlayFeatures", footer, "社区谱面  ·  离线打歌", LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted,
+                "PlayFeatures", footer, L.T("社区谱面  ·  离线打歌"), LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryUi.Stretch(licenses.rectTransform);
-            _tabs = new HomePageTabs(footer, _pageNames, page => TurnTo(page, true));
+            // L10N: 首页底部的页签，约 3 个汉字宽
+            string[] pageNames = { L.T("更多"), L.T("游玩"), L.T("个人") };
+            _tabs = new HomePageTabs(footer, pageNames, page => TurnTo(page, true));
 
             // A swipe that starts between the cards turns the page too.
             Image swipeArea = LibraryUi.CreateImage("SwipeArea", _root, Color.clear);
@@ -124,49 +127,49 @@ namespace OpenSekai.App.UI
                 _pages[i] = LibraryUi.CreateRect("Page" + i, track);
             }
 
-            _server = new HomeFeatureCard(Slot(1, 1).Rect, "ServerCard", "SERVER", "服务器", "浏览社区谱面 · 下载后自动导入",
+            _server = new HomeFeatureCard(Slot(1, 1).Rect, "ServerCard", L.Eyebrow("SERVER", "发现新谱面"), L.T("服务器"), L.T("浏览社区谱面 · 下载后自动导入"),
                 HomeTheme.Colors.Periwinkle, root => new HomeGlobeArt(root), () => openServer?.Invoke(), available: openServer != null);
-            _packs = new HomeFeatureCard(Slot(1, 2).Rect, "PacksCard", "RESOURCE PACKS", "资源包", "音符皮肤 · 打击音效 · 判定与界面",
+            _packs = new HomeFeatureCard(Slot(1, 2).Rect, "PacksCard", L.Eyebrow("RESOURCE PACKS", "换一套手感"), L.T("资源包"), L.T("音符皮肤 · 打击音效 · 判定与界面"),
                 HomeTheme.Colors.Rose, root => new HomeStackArt(root),
                 () =>
                 {
                     if (openPacks != null) openPacks();
-                    else comingSoon?.Invoke("资源包");
+                    else comingSoon?.Invoke(L.T("资源包"));
                 },
-                available: openPacks != null, status: openPacks != null ? "管理资源" : null);
+                available: openPacks != null, status: openPacks != null ? L.T("管理资源") : null);
             _library = new HomeLibraryCard(Slot(1, 0).Rect, openLibrary);
 
-            _dan = new HomeFeatureCard(Slot(0, 2).Rect, "DanCard", "DAN", "段位", "多曲连打 · 生命延续 · 段位牌",
+            _dan = new HomeFeatureCard(Slot(0, 2).Rect, "DanCard", L.Eyebrow("DAN", "证明你的实力"), L.T("段位"), L.T("多曲连打 · 生命延续 · 段位牌"),
                 HomeTheme.Colors.Violet, root => new HomePlateArt(root),
                 () =>
                 {
                     if (openDan != null) openDan();
-                    else comingSoon?.Invoke("段位");
+                    else comingSoon?.Invoke(L.T("段位"));
                 },
-                available: openDan != null, status: openDan != null ? "开始挑战" : null);
-            _shop = new HomeFeatureCard(Slot(2, 1).Rect, "ShopCard", "SHOP", "商店", "头像 · 主题 · 动态背景",
+                available: openDan != null, status: openDan != null ? L.T("开始挑战") : null);
+            _shop = new HomeFeatureCard(Slot(2, 1).Rect, "ShopCard", L.Eyebrow("SHOP", "花掉你的金币"), L.T("商店"), L.T("头像 · 主题 · 动态背景"),
                 LibraryTheme.Colors.DefaultAccent, root => new HomeShopArt(root),
                 () =>
                 {
                     if (openShop != null) openShop();
-                    else comingSoon?.Invoke("商店");
+                    else comingSoon?.Invoke(L.T("商店"));
                 },
-                available: openShop != null, status: openShop != null ? "用金币兑换" : null);
-            _achievements = new HomeFeatureCard(Slot(2, 2).Rect, "AchievementsCard", "ACHIEVEMENTS", "成就", "练习 · 技巧 · 段位 · 特殊奖牌",
+                available: openShop != null, status: openShop != null ? L.T("用金币兑换") : null);
+            _achievements = new HomeFeatureCard(Slot(2, 2).Rect, "AchievementsCard", L.Eyebrow("ACHIEVEMENTS", "记录每一步"), L.T("成就"), L.T("练习 · 技巧 · 段位 · 特殊奖牌"),
                 HomeTheme.Colors.Gold, root => _medal = new HomeMedalArt(root),
                 () =>
                 {
                     if (openAchievements != null) openAchievements();
-                    else comingSoon?.Invoke("成就");
+                    else comingSoon?.Invoke(L.T("成就"));
                 },
-                available: openAchievements != null, status: openAchievements != null ? "查看进度" : null);
+                available: openAchievements != null, status: openAchievements != null ? L.T("查看进度") : null);
             _profile = new HomeProfileCard(Slot(2, 0).Rect, () => openProfile?.Invoke());
 
             // Not built yet: the card only says so.
-            _multiplayer = new HomeMultiplayerCard(Slot(0, 0).Rect, () => comingSoon?.Invoke("多人模式"));
-            _clips = new HomeFeatureCard(Slot(0, 1).Rect, "ClipsCard", "CLIPS", "剪辑",
-                "保存谱面片段 · 套用练习模板", HomeTheme.Colors.Rose, root => new HomeClipArt(root),
-                () => openClips?.Invoke(), available: openClips != null, status: "管理剪辑");
+            _multiplayer = new HomeMultiplayerCard(Slot(0, 0).Rect, () => comingSoon?.Invoke(L.T("多人模式")));
+            _clips = new HomeFeatureCard(Slot(0, 1).Rect, "ClipsCard", L.Eyebrow("CLIPS", "专练难点"), L.T("剪辑"),
+                L.T("保存谱面片段 · 套用练习模板"), HomeTheme.Colors.Rose, root => new HomeClipArt(root),
+                () => openClips?.Invoke(), available: openClips != null, status: L.T("管理剪辑"));
             Bind(0, 0, _multiplayer);
             Bind(0, 1, _clips);
             Bind(0, 2, _dan);
@@ -233,7 +236,10 @@ namespace OpenSekai.App.UI
         /// <summary>The 成就 card: its chip counts the goals unlocked, and its medal is lit while there are more to unlock.</summary>
         internal void SetAchievementStatus(int unlocked, int goals, int claimable)
         {
-            _achievements.SetStatus("已解锁 " + unlocked + " / " + goals + (claimable > 0 ? "  ·  " + claimable + " 项可解锁" : string.Empty));
+            // L10N: 首页成就卡片底部的状态胶囊，约 10 个汉字宽
+            _achievements.SetStatus(claimable > 0
+                ? L.N("已解锁 {1} / {2}  ·  {0} 项可解锁", "已解锁 {1} / {2}  ·  {0} 项可解锁", claimable, unlocked, goals)
+                : L.T("已解锁 {0} / {1}", unlocked, goals));
             _medal.SetClaimable(claimable > 0);
         }
 
@@ -677,7 +683,7 @@ namespace OpenSekai.App.UI
                 var anchor = new Vector2(1, .5f);
                 LibraryWidgets.Place(CompanionDock.rectTransform, anchor, anchor,
                     new Vector2(-right - size - 134, 0), new Vector2(116, 116));
-                var buddy = LibraryWidgets.PillButton("Companion", header, "伙伴", () => openCompanion(), 112, size,
+                var buddy = LibraryWidgets.PillButton("Companion", header, L.T("伙伴"), () => openCompanion(), 112, size,
                     LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 23);
                 var edge = new Vector2(1, .5f);
                 LibraryWidgets.Place((RectTransform)buddy.transform, edge, edge,

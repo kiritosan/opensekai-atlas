@@ -4,6 +4,7 @@ using Cysharp.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using OpenSekai.App.Server;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,7 +27,7 @@ namespace OpenSekai.App.UI
         private const float HEIGHT = 564f;
         private const float FIELD_HEIGHT = 72f;
 
-        private const string HINT = "网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接";
+        private static string Hint => L.T("网站或 Sonolus 服务器地址均可，也可粘贴谱面分享链接、sonolus:// 链接");
 
         private readonly ServerScreen _screen;
         private readonly Action<ServerEntry> _added;
@@ -46,25 +47,25 @@ namespace OpenSekai.App.UI
             _added = added;
             RectTransform root = LibraryUi.CreateRect("AddServer", screen.ModalLayer);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(WIDTH, HEIGHT), "添加服务器", Close, withSubtitle: true);
+            _modal = new LibraryModal(root, new Vector2(WIDTH, HEIGHT), L.T("添加服务器"), Close, withSubtitle: true);
             RectTransform body = _modal.Body;
 
             float top = 8f;
-            Caption(body, "地址", top);
+            Caption(body, L.T("地址"), top);
             top += 38f;
-            _address = LibraryWidgets.TextField("Address", body, FIELD_HEIGHT, "请输入服务器地址", LibraryIcon.Globe);
+            _address = LibraryWidgets.TextField("Address", body, FIELD_HEIGHT, L.T("请输入服务器地址"), LibraryIcon.Globe);
             _address.characterLimit = 2048;
             _address.contentType = TMP_InputField.ContentType.Standard;
             LibraryWidgets.TopStrip((RectTransform)_address.transform, 0f, 0f, top, FIELD_HEIGHT);
             _address.onValueChanged.AddListener(_ => _error.text = string.Empty);
             top += FIELD_HEIGHT + 8f;
-            _hint = LibraryWidgets.Label("Hint", body, HINT, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
+            _hint = LibraryWidgets.Label("Hint", body, Hint, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(_hint.rectTransform, 8f, 0f, top, 28f);
             top += 28f + 22f;
 
-            Caption(body, "名称（可选）", top);
+            Caption(body, L.T("名称（可选）"), top);
             top += 38f;
-            _name = LibraryWidgets.TextField("Name", body, FIELD_HEIGHT, "留空则使用服务器名称");
+            _name = LibraryWidgets.TextField("Name", body, FIELD_HEIGHT, L.T("留空则使用服务器名称"));
             _name.characterLimit = 40;
             LibraryWidgets.TopStrip((RectTransform)_name.transform, 0f, 0f, top, FIELD_HEIGHT);
 
@@ -72,14 +73,14 @@ namespace OpenSekai.App.UI
             LibraryWidgets.BottomStrip(_error.rectTransform, 0f, 0f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT + 14f, 30f);
 
             float button = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            Button cancel = LibraryWidgets.PillButton("Cancel", body, "取消", Close, 200f, button,
+            Button cancel = LibraryWidgets.PillButton("Cancel", body, L.T("取消"), Close, 200f, button,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Close);
             LibraryWidgets.Outline((Image)cancel.targetGraphic, button * 0.5f);
             LibraryWidgets.Place((RectTransform)cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-236f, 0f), new Vector2(200f, button));
-            _confirm = LibraryWidgets.PillButton("Confirm", body, "添加", Confirm, 220f, button,
+            _confirm = LibraryWidgets.PillButton("Confirm", body, L.T("添加"), Confirm, 220f, button,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, LibraryTheme.FontSize.BODY, FontStyles.Bold, UiCue.None);
             LibraryWidgets.Place((RectTransform)_confirm.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(220f, button));
-            _clearSettings = LibraryWidgets.PillButton("ClearSettings", body, "清除服务器设置", ClearSettings, 280f, button,
+            _clearSettings = LibraryWidgets.PillButton("ClearSettings", body, L.T("清除服务器设置"), ClearSettings, 280f, button,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Press);
             LibraryWidgets.Outline((Image)_clearSettings.targetGraphic, button * 0.5f);
             LibraryWidgets.Place((RectTransform)_clearSettings.transform, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(280f, button));
@@ -110,10 +111,10 @@ namespace OpenSekai.App.UI
             }
 
             _clearSettings.gameObject.SetActive(false);
-            _screen.ShowToast("已恢复这个服务器的默认设置");
+            _screen.ShowToast(L.T("已恢复这个服务器的默认设置"));
         }
 
-        private string ConfirmLabel => _editing == null ? "添加" : "保存";
+        private string ConfirmLabel => _editing == null ? L.T("添加") : L.T("保存");
 
         internal void Open() => Show(null);
 
@@ -124,8 +125,8 @@ namespace OpenSekai.App.UI
         {
             CancelProbe();
             _editing = entry;
-            _modal.Title.text = entry == null ? "添加服务器" : "编辑服务器";
-            _modal.Subtitle.text = entry == null ? "自动识别 Sonolus 服务器或网站" : "修改名称或地址，改动的地址会重新识别类型";
+            _modal.Title.text = entry == null ? L.T("添加服务器") : L.T("编辑服务器");
+            _modal.Subtitle.text = entry == null ? L.T("自动识别 Sonolus 服务器或网站") : L.T("修改名称或地址，改动的地址会重新识别类型");
             _address.SetTextWithoutNotify(entry?.Address ?? string.Empty);
             _name.SetTextWithoutNotify(entry?.Name ?? string.Empty);
             _error.text = string.Empty;
@@ -193,7 +194,7 @@ namespace OpenSekai.App.UI
                 SetBusy(false);
                 if (!info.HasLevels)
                 {
-                    Fail("这是 Sonolus 服务器，但没有提供谱面。");
+                    Fail(L.T("这是 Sonolus 服务器，但没有提供谱面。"));
                     return;
                 }
 
@@ -241,7 +242,7 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                _screen.ShowToast("已保存 " + entry.Name);
+                _screen.ShowToast(L.T("已保存 {0}", entry.Name));
             }
         }
 
@@ -250,14 +251,14 @@ namespace OpenSekai.App.UI
 
         private void Fail(string message)
         {
-            _error.text = message ?? (_editing == null ? "无法添加该服务器。" : "无法保存该服务器。");
+            _error.text = message ?? (_editing == null ? L.T("无法添加该服务器。") : L.T("无法保存该服务器。"));
             UiSound.Play(UiCue.Error);
         }
 
         private void SetBusy(bool busy)
         {
             _confirm.interactable = !busy;
-            _confirm.GetComponentInChildren<TextMeshProUGUI>().text = busy ? "正在连接…" : ConfirmLabel;
+            _confirm.GetComponentInChildren<TextMeshProUGUI>().text = busy ? L.T("正在连接…") : ConfirmLabel;
             ((Image)_confirm.targetGraphic).color = busy ? LibraryTheme.Colors.ControlActive : LibraryTheme.Colors.TextPrimary;
         }
 

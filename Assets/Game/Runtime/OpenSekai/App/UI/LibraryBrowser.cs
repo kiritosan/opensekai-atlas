@@ -5,6 +5,7 @@ using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -43,12 +44,10 @@ namespace OpenSekai.App.UI
         internal const float CONTROLS_GAP = 14f;
 
         /// <summary>The empty list of a library with no package in it.</summary>
-        internal const string NO_PACKAGES = "还没有曲包";
+        internal static string NoPackages => L.T("还没有曲包");
 
         private const string THUMBNAIL_FOLDER = "JacketThumbnails";
         private const float CONTROL_HEIGHT = LibraryTheme.Layout.CONTROL_HEIGHT;
-        private const float TITLE_WIDTH = 84f;
-        private const float COUNT_OFFSET = 96f;
         private const float GROUP_DROPDOWN_WIDTH = 216f;
         private const float SORT_DROPDOWN_WIDTH = 236f;
 
@@ -82,6 +81,9 @@ namespace OpenSekai.App.UI
         private LibraryViewMode? _viewMode;
         private float _movingUntil;
 
+        // While a fast-scroll thumb is held the rows rush past: their jackets wait until it is let go.
+        private bool _thumbHeld;
+
         // While the list spins it runs past its end: an index beyond the items wraps around to the first.
         private bool _spinning;
         private bool _spinLanded;
@@ -105,6 +107,8 @@ namespace OpenSekai.App.UI
         private RectTransform _listArea;
         private VirtualListView _rowList;
         private VirtualListView _tileList;
+        private ListFastScroller _rowScroller;
+        private ListFastScroller _tileScroller;
         private TextMeshProUGUI _emptyText;
 
         /// <param name="host">Receives the choices made in the controls and the tapped packages.</param>
@@ -130,7 +134,7 @@ namespace OpenSekai.App.UI
         /// What the list says when it has nothing to offer at all, before any search or group: the library page's
         /// empty library, or a picker's library without a chart it can take.
         /// </summary>
-        internal string EmptyText { get; set; } = NO_PACKAGES;
+        internal string EmptyText { get; set; } = NoPackages;
 
         internal bool HasList => _rowList != null;
 
@@ -139,31 +143,32 @@ namespace OpenSekai.App.UI
 
         internal VirtualListView ActiveList => _viewMode == LibraryViewMode.Grid ? _tileList : _rowList;
 
+        /// <summary>The fast-scroll thumb of <see cref="ActiveList"/>.</summary>
+        internal ListFastScroller ActiveScroller => _viewMode == LibraryViewMode.Grid ? _tileScroller : _rowScroller;
+
         internal LibraryDropdown SortDropdown => _sortDropdown;
 
         /// <summary>Nothing in the list moves: it has cascaded in and is not flinging.</summary>
-        internal bool IsStill => HasList && Time.unscaledTime >= _movingUntil && !ActiveList.IsFlinging;
+        internal bool IsStill => HasList && Time.unscaledTime >= _movingUntil && !ActiveList.IsFlinging && !_thumbHeld;
 
         /// <summary>The library's search box, as the library page and the pickers place it.</summary>
         internal static TMP_InputField CreateSearchField(Transform parent, float height) =>
-            LibraryWidgets.TextField("Search", parent, height, "搜索曲名、作者", LibraryIcon.Search);
+            LibraryWidgets.TextField("Search", parent, height, L.T("搜索曲名、作者"), LibraryIcon.Search);
 
-        /// <summary>Builds 曲库, its count and the browse controls into a row.</summary>
+        /// <summary>Builds the song count and the browse controls into a row.</summary>
         /// <param name="bar">The row; everything is centered on it vertically.</param>
         /// <param name="overlay">Rect above everything else that hosts the dropdown lists.</param>
-        /// <param name="left">Where 曲库 starts, from the row's left edge.</param>
+        /// <param name="left">Where the count starts, from the row's left edge.</param>
         /// <param name="right">Where the controls end, as a fraction of the row's width.</param>
         internal void BuildControls(RectTransform bar, RectTransform overlay, float left, float right)
         {
+            // No page title: the home card that opens this page already says 曲库, and a title sized for two
+            // Chinese characters is cut short in most other languages.
             Vector2 leftCenter = new Vector2(0f, 0.5f);
-            TextMeshProUGUI title = LibraryWidgets.Label(
-                "Title", bar, "曲库", LibraryTheme.FontSize.PAGE_TITLE, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-            LibraryWidgets.Place(
-                title.rectTransform, leftCenter, leftCenter, new Vector2(left, 0f), new Vector2(TITLE_WIDTH, CONTROL_HEIGHT));
             _countText = LibraryWidgets.Label(
                 "Count", bar, string.Empty, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.Place(
-                _countText.rectTransform, leftCenter, leftCenter, new Vector2(left + COUNT_OFFSET, -5f), new Vector2(124f, CONTROL_HEIGHT));
+                _countText.rectTransform, leftCenter, leftCenter, new Vector2(left, 0f), new Vector2(124f, CONTROL_HEIGHT));
             BuildBrowseControls(bar, overlay, right);
         }
 
@@ -184,10 +189,10 @@ namespace OpenSekai.App.UI
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = false;
 
-            _groupDropdown = LibraryDropdown.Create(_browseControls, overlay, "分组", GROUP_DROPDOWN_WIDTH, HEIGHT);
+            _groupDropdown = LibraryDropdown.Create(_browseControls, overlay, L.T("分组"), GROUP_DROPDOWN_WIDTH, HEIGHT);
             SetBrowseControlWidth(_groupDropdown.gameObject, DROPDOWN_MIN_WIDTH, GROUP_DROPDOWN_WIDTH);
             SetBrowseControlWidth(LibraryUi.CreateRect("DropdownGap", _browseControls).gameObject, 10f, 10f);
-            _sortDropdown = LibraryDropdown.Create(_browseControls, overlay, "排序", SORT_DROPDOWN_WIDTH, HEIGHT);
+            _sortDropdown = LibraryDropdown.Create(_browseControls, overlay, L.T("排序"), SORT_DROPDOWN_WIDTH, HEIGHT);
             SetBrowseControlWidth(_sortDropdown.gameObject, DROPDOWN_MIN_WIDTH, SORT_DROPDOWN_WIDTH);
             _groupDropdown.Resized = _sortDropdown.Resized = UpdateCaptions;
             LayoutElement space = LibraryUi.CreateRect("Space", _browseControls).gameObject.AddComponent<LayoutElement>();
@@ -234,13 +239,13 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(_listArea);
 
             _rowList = CreateList(
-                "Rows",
+                "Rows", out _rowScroller,
                 width => VirtualListLayout.Rows(
                     width, LibraryTheme.Layout.ROW_HEIGHT, LibraryTheme.Layout.ROW_SPACING,
                     LIST_PADDING_TOP, LIST_PADDING_BOTTOM, VIEWPORT_BLEED_LEFT, VIEWPORT_BLEED_RIGHT),
                 parent => Register(new LibraryRowCell(parent, OnCellClicked, raised: _onCard)));
             _tileList = CreateList(
-                "Tiles",
+                "Tiles", out _tileScroller,
                 width => VirtualListLayout.Grid(
                     width, _gridColumns, LibraryTheme.Layout.GRID_SPACING_X,
                     LibraryTheme.Layout.GRID_SPACING_Y, LibraryTheme.Layout.GRID_TITLE_HEIGHT,
@@ -256,7 +261,8 @@ namespace OpenSekai.App.UI
         }
 
         private VirtualListView CreateList(
-            string name, Func<float, VirtualListLayout> layoutForWidth, Func<RectTransform, RectTransform> createCell)
+            string name, out ListFastScroller scroller, Func<float, VirtualListLayout> layoutForWidth,
+            Func<RectTransform, RectTransform> createCell)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(ScrollRect));
             go.transform.SetParent(_listArea, false);
@@ -279,7 +285,21 @@ namespace OpenSekai.App.UI
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.decelerationRate = 0.135f;
             scroll.scrollSensitivity = 40f;
-            return VirtualListView.Attach(scroll, layoutForWidth, createCell, BindCell, ReleaseCell);
+            VirtualListView list = VirtualListView.Attach(scroll, layoutForWidth, createCell, BindCell, ReleaseCell);
+            // The thumb runs down the middle of the strip the viewport reaches past the column on the right.
+            scroller = ListFastScroller.Attach(scroll, list, LIST_PADDING_TOP, VIEWPORT_BLEED_RIGHT * 0.5f);
+            scroller.ThumbHeldChanged += OnThumbHeldChanged;
+            return list;
+        }
+
+        private void OnThumbHeldChanged(bool held)
+        {
+            _thumbHeld = held;
+            if (!held && !_spinning && HasList)
+            {
+                // The rows it stopped on were bound without their jackets.
+                ActiveList.SetItemCount(_items.Count, keepScrollPosition: true);
+            }
         }
 
         /// <summary>Redraws the count, the controls, the group chips and the list; the list scrolls to the selection.</summary>
@@ -288,9 +308,19 @@ namespace OpenSekai.App.UI
             StopSpin();
             bool modeChanged = _viewMode != state.ViewMode;
             _viewMode = state.ViewMode;
-            _items = state.OffersRandom
-                ? new List<SongPackageItem>(state.Listing.Items) { LibraryModel.Random }
-                : state.Listing.Items;
+            if (state.OffersRandom)
+            {
+                // Last by default, out of the way of the songs; the player may move it to the top or hide it (随机的位置).
+                var items = new List<SongPackageItem>(state.Listing.Items.Count + 1);
+                if (!state.RandomAtBottom) items.Add(LibraryModel.Random);
+                items.AddRange(state.Listing.Items);
+                if (state.RandomAtBottom) items.Add(LibraryModel.Random);
+                _items = items;
+            }
+            else
+            {
+                _items = state.Listing.Items;
+            }
             _selected = state.Selected;
             _history = state.History;
             _indexByItem.Clear();
@@ -300,7 +330,7 @@ namespace OpenSekai.App.UI
             }
 
             LibraryListing listing = state.Listing;
-            _countText.text = listing.TotalCount + " 首";
+            _countText.text = L.N("{0} 首", "{0} 首", listing.TotalCount);
             RectTransform count = _countText.rectTransform;
             float countWidth = Mathf.Min(count.rect.width, Mathf.Ceil(_countText.GetPreferredValues(_countText.text).x));
             _browseControls.offsetMin = new Vector2(count.anchoredPosition.x + countWidth + 16f, -CONTROL_HEIGHT * 0.5f);
@@ -324,7 +354,7 @@ namespace OpenSekai.App.UI
             }
 
             _emptyText.gameObject.SetActive(_items.Count == 0);
-            _emptyText.text = listing.TotalCount == 0 ? EmptyText : "没有符合条件的谱面";
+            _emptyText.text = listing.TotalCount == 0 ? EmptyText : L.T("没有符合条件的谱面");
         }
 
         /// <summary>Moves the selection inside the list on screen; <paramref name="reveal"/> also scrolls to it.</summary>
@@ -376,6 +406,7 @@ namespace OpenSekai.App.UI
 
             StopSpin();
             CellOf(_selected)?.SetSelected(false, true);
+            ActiveScroller.Hide();
             VirtualListView list = ActiveList;
             int columns = list.Columns;
             int shown = Mathf.Max(columns, list.EndActiveIndex - list.FirstActiveIndex);
@@ -561,7 +592,7 @@ namespace OpenSekai.App.UI
             // Jackets that only fly past are not worth decoding; those around the stop are ready by then.
             _cells[root].Bind(
                 item, LibraryModel.SummaryOf(item, _history), selected, Thumbnails,
-                loadCover: !_spinning || index >= _spinCoversFrom);
+                loadCover: !_thumbHeld && (!_spinning || index >= _spinCoversFrom));
         }
 
         private void ReleaseCell(RectTransform root)

@@ -238,7 +238,7 @@ namespace OpenSekai.Tests.EditMode
             var configuration = new MaterialPackConfiguration();
             configuration.Hud.Groups.Add(pack.GroupReference("model"));
             Assert.That(() => MaterialPackResolver.Validate(new[] { pack }, configuration, _root),
-                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("陪伴角色"));
+                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("伙伴 Live2D"));
         }
 
         [Test]
@@ -309,7 +309,7 @@ namespace OpenSekai.Tests.EditMode
             var configuration = new MaterialPackConfiguration();
             configuration.Hud.Groups.Add(migrated.GroupReference("model"));
             Assert.That(() => MaterialPackResolver.Validate(new[] { migrated }, configuration, _root),
-                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("陪伴角色"));
+                Throws.InstanceOf<InvalidDataException>().With.Message.Contains("伙伴 Live2D"));
         }
 
         [Test]

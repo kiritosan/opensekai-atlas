@@ -9,6 +9,7 @@ using LitMotion;
 using Newtonsoft.Json;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
@@ -65,7 +66,7 @@ namespace OpenSekai.App.UI
     public sealed class ClipsScreen : HomePageScreen
     {
         /// <summary>The picker's empty list when the library has packages but no chart a clip can take.</summary>
-        internal const string NO_CANDIDATES = "曲库中没有可用于剪辑的谱面";
+        internal static string NoCandidates => L.T("曲库中没有可用于剪辑的谱面");
 
         private readonly List<PracticeClip> _records = new List<PracticeClip>();
         private IReadOnlyList<PracticeTemplate> _templates = Array.Empty<PracticeTemplate>();
@@ -341,7 +342,7 @@ namespace OpenSekai.App.UI
             if (saved.Error != null)
             {
                 Debug.LogWarning("[Clips] Could not read the clips: " + saved.Error);
-                LoadError = saved.Error is IOException or UnauthorizedAccessException ? "剪辑读取失败，请稍后重试" : "剪辑数据无法识别，请检查运行日志";
+                LoadError = saved.Error is IOException or UnauthorizedAccessException ? L.T("剪辑读取失败，请稍后重试") : L.T("剪辑数据无法识别，请检查运行日志");
             }
 
             try { _items = _loadItems?.Invoke() ?? Array.Empty<SongPackageItem>(); }
@@ -381,7 +382,7 @@ namespace OpenSekai.App.UI
             if (clip == null || IsStarting) return;
             UiSound.Play(UiCue.Select);
             Load(clip);
-            if (Song == null) ShowToast("曲库里找不到这张谱面，请重新选择");
+            if (Song == null) ShowToast(L.T("曲库里找不到这张谱面，请重新选择"));
         }
 
         /// <summary>A new clip on the same chart, with the same sequence: only the range starts over.</summary>
@@ -395,7 +396,7 @@ namespace OpenSekai.App.UI
             Selected = null;
             View.Bind();
             View.ShowDraft(draft);
-            ShowToast(Song != null ? "设定起止时间后保存为新剪辑" : "先选一张谱面，再设定起止时间");
+            ShowToast(Song != null ? L.T("设定起止时间后保存为新剪辑") : L.T("先选一张谱面，再设定起止时间"));
         }
 
         internal void PickChart()
@@ -425,7 +426,7 @@ namespace OpenSekai.App.UI
         {
             View.ShowTemplate(template.Name, PracticeForm.FormatSequence(template));
             UiSound.Play(UiCue.Select);
-            ShowToast("已套用「" + template.Name + "」");
+            ShowToast(L.T("已套用「{0}」", template.Name));
         }
 
         internal void SaveTemplate()
@@ -434,7 +435,7 @@ namespace OpenSekai.App.UI
             if (name.Length == 0)
             {
                 View.MarkTemplateName();
-                Refuse("请先填写练习模板名称");
+                Refuse(L.T("请先填写练习模板名称"));
                 return;
             }
 
@@ -445,7 +446,7 @@ namespace OpenSekai.App.UI
                 _templates = TemplateStore.Load();
                 View.BindTemplates();
                 UiSound.Play(UiCue.Success);
-                ShowToast(replacing ? "已更新模板「" + name + "」" : "已存为模板「" + name + "」");
+                ShowToast(replacing ? L.T("已更新模板「{0}」", name) : L.T("已存为模板「{0}」", name));
             }
             catch (FormatException exception)
             {
@@ -454,7 +455,7 @@ namespace OpenSekai.App.UI
             }
             catch (Exception exception) when (StorageError(exception))
             {
-                Refuse("练习模板保存失败：" + exception.Message);
+                Refuse(L.T("练习模板保存失败：{0}", exception.Message));
             }
         }
 
@@ -468,13 +469,13 @@ namespace OpenSekai.App.UI
             }
             catch (Exception exception) when (StorageError(exception))
             {
-                Refuse("练习模板删除失败：" + exception.Message);
+                Refuse(L.T("练习模板删除失败：{0}", exception.Message));
                 return;
             }
 
             View.BindTemplates();
             UiSound.Play(UiCue.Success);
-            ShowToast("已删除模板「" + template.Name + "」");
+            ShowToast(L.T("已删除模板「{0}」", template.Name));
         }
 
         internal void SaveClip()
@@ -482,7 +483,7 @@ namespace OpenSekai.App.UI
             string chartKey = Song != null ? ChartKeyOf(Song) : Selected?.ChartKey;
             if (chartKey == null)
             {
-                Refuse("请先选择谱面");
+                Refuse(L.T("请先选择谱面"));
                 return;
             }
 
@@ -505,7 +506,7 @@ namespace OpenSekai.App.UI
             }
             catch (Exception exception) when (StorageError(exception))
             {
-                Refuse("剪辑保存失败：" + exception.Message);
+                Refuse(L.T("剪辑保存失败：{0}", exception.Message));
                 return;
             }
 
@@ -513,7 +514,7 @@ namespace OpenSekai.App.UI
             Reload();
             View.ScrollTo(clip);
             UiSound.Play(UiCue.Success);
-            ShowToast(update ? "已更新剪辑" : "已保存剪辑");
+            ShowToast(update ? L.T("已更新剪辑") : L.T("已保存剪辑"));
         }
 
         internal void RequestDelete()
@@ -528,7 +529,7 @@ namespace OpenSekai.App.UI
                 }
                 catch (Exception exception) when (StorageError(exception))
                 {
-                    Refuse("删除失败：" + exception.Message);
+                    Refuse(L.T("删除失败：{0}", exception.Message));
                     return;
                 }
 
@@ -538,7 +539,7 @@ namespace OpenSekai.App.UI
                 Reload();
                 View.ShowDraft(draft);
                 UiSound.Play(UiCue.Success);
-                ShowToast("已删除剪辑");
+                ShowToast(L.T("已删除剪辑"));
             });
         }
 
@@ -552,7 +553,7 @@ namespace OpenSekai.App.UI
             // With no chart yet, the tap goes on to choosing one instead of only refusing.
             if (Song == null && !IsStarting)
             {
-                ShowToast(Selected != null ? "曲库里找不到这张谱面，请重新选择" : "先选一张谱面，再选取片段");
+                ShowToast(Selected != null ? L.T("曲库里找不到这张谱面，请重新选择") : L.T("先选一张谱面，再选取片段"));
                 PickChart();
                 return;
             }
@@ -565,7 +566,7 @@ namespace OpenSekai.App.UI
             if (_starting != null) return;
             if (Song == null)
             {
-                Refuse(Selected != null ? "曲库里找不到这张谱面，请重新选择" : "请先选择谱面");
+                Refuse(Selected != null ? L.T("曲库里找不到这张谱面，请重新选择") : L.T("请先选择谱面"));
                 return;
             }
 
@@ -700,7 +701,8 @@ namespace OpenSekai.App.UI
             string name = View.TemplateName.Trim();
             try
             {
-                template = PracticeForm.ReadSequence(name.Length > 0 ? name : "当前剪辑", View.Sequence);
+                // L10N: The name a clip's sequence is saved under when the template name is left empty.
+                template = PracticeForm.ReadSequence(name.Length > 0 ? name : L.T("当前剪辑"), View.Sequence);
             }
             catch (FormatException exception)
             {
@@ -778,7 +780,7 @@ namespace OpenSekai.App.UI
             ModalLayer = LibraryUi.CreateRect("Modals", root);
             LibraryUi.Stretch(ModalLayer);
             yield return null;
-            _picker = new DanLibraryPicker(ModalLayer, Pick, IsCandidate, stepwise: true, noCandidates: NO_CANDIDATES);
+            _picker = new DanLibraryPicker(ModalLayer, Pick, IsCandidate, stepwise: true, noCandidates: NoCandidates);
             while (_picker.Steps.MoveNext()) yield return null;
             yield return null;
             _delete = new ClipDeletePanel(ModalLayer);

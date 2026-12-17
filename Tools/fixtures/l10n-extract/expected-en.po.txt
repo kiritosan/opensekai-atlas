@@ -1,0 +1,73 @@
+# Sample translation for the extractor's check.
+msgid ""
+msgstr ""
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. 页签，约 3 个汉字宽
+#: Sample.cs
+msgid "游玩"
+msgstr ""
+
+#. 页签，约 3 个汉字宽
+#: Sample.cs
+msgid "判定"
+msgstr ""
+
+#. 按钮，约 4 个汉字宽
+#: Sample.cs
+msgid "删除"
+msgstr "Delete"
+
+#: Sample.cs
+msgctxt "menu"
+msgid "删除"
+msgstr ""
+
+#. 曲库页头的计数
+#: Sample.cs
+#, csharp-format
+msgid "共 {0} 首"
+msgstr ""
+
+#: Sample.cs
+#, csharp-format
+msgid "{0} 个文件"
+msgid_plural "{0} 个文件"
+msgstr[0] ""
+msgstr[1] ""
+
+#. 眉题副标题：中日韩语言显示英文单词 SERVER，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
+#: Sample.cs
+msgctxt "eyebrow"
+msgid "发现新谱面"
+msgstr ""
+
+#: Sample.cs
+msgid ""
+"第一行\n"
+"第二行"
+msgstr ""
+
+#: Sample.cs
+msgid "拼接"
+msgstr ""
+
+#: Sample.cs
+msgid "引号\"和反斜杠\\"
+msgstr ""
+
+# A translator's note is kept.
+#: Sample.cs
+#, fuzzy
+#| msgid "改过原文"
+msgid "改过的原文"
+msgstr "Changed source"
+
+#. 写在参数上方的说明
+#: Sample.cs
+msgid "参数行"
+msgstr ""
+
+#~ msgid "已经删掉的文案"
+#~ msgstr "Removed text"

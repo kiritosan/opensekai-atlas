@@ -14,21 +14,22 @@ using Sekai.Live;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
     internal sealed partial class HomeCompanionPanel : IDisposable
     {
         private const string KEY = "atlas.companion.v1";
-        private static readonly string[] _events = { "见面", "点击", "训练", "纪念", "上部", "中部", "下部",
-            "待机一", "待机二", "休息提醒", "AP", "FC", "积分新高", "近全连", "通关", "失败", "连续失败",
-            "凌晨", "早晨", "中午", "下午", "晚上", "深夜" };
+        private static readonly string[] _events = { L.Mark("见面"), L.Mark("点击"), L.Mark("训练"), L.Mark("纪念"), L.Mark("上部"), L.Mark("中部"), L.Mark("下部"),
+            L.Mark("待机一"), L.Mark("待机二"), L.Mark("休息提醒"), "AP", "FC", L.Mark("积分新高"), L.Mark("近全连"), L.Mark("通关"), L.Mark("失败"), L.Mark("连续失败"),
+            L.Mark("凌晨"), L.Mark("早晨"), L.Mark("中午"), L.Mark("下午"), L.Mark("晚上"), L.Mark("深夜") };
         private readonly CompanionIdle _idle = new();
         private readonly System.Random _random = new();
         private readonly TextMeshProUGUI _idleToggle;
-        private static readonly string[] _poses = { "待机", "庆祝", "断连", "担心", "通关", "全连", "完美", "失败", "问候", "指导", "纪念" };
-        private static readonly string[] _voices = { "静音", "鼓励一", "鼓励二", "安慰", "问候", "指导", "纪念" };
-        private static readonly string[] _quality = { "自动", "高质量", "轻量" };
+        private static readonly string[] _poses = { L.Mark("待机"), L.Mark("庆祝"), L.Mark("断连"), L.Mark("担心"), L.Mark("通关"), L.Mark("全连"), L.Mark("完美"), L.Mark("失败"), L.Mark("问候"), L.Mark("指导"), L.Mark("纪念") };
+        private static readonly string[] _voices = { L.Mark("静音"), L.Mark("鼓励一"), L.Mark("鼓励二"), L.Mark("安慰"), L.Mark("问候"), L.Mark("指导"), L.Mark("纪念") };
+        private static readonly string[] _quality = { L.Mark("自动"), L.Mark("高质量"), L.Mark("轻量") };
         private readonly LibraryModal _modal;
         private readonly Transform _parent;
         private CompanionAlbum _album;
@@ -50,8 +51,8 @@ namespace OpenSekai.App.UI
         private string _previousEvent, _lastEvent, _lastCue;
         private readonly TextMeshProUGUI[] _tabs = new TextMeshProUGUI[4];
         private readonly TextMeshProUGUI _limit, _schedule, _scope, _interval;
-        private static readonly string[] _scheduleNames = { "关闭", "每日", "按时段", "按局数" };
-        private static readonly string[] _scopeNames = { "同系列", "全部收藏", "自选池" };
+        private static readonly string[] _scheduleNames = { L.Mark("关闭"), L.Mark("每日"), L.Mark("按时段"), L.Mark("按局数") };
+        private static readonly string[] _scopeNames = { L.Mark("同系列"), L.Mark("全部收藏"), L.Mark("自选池") };
         private CompanionOptions _options;
 
         private void SelectPage(int selected)
@@ -110,8 +111,8 @@ namespace OpenSekai.App.UI
         private CompanionScript _script;
         private readonly CompanionPicker _picker = new();
         private int _variant;
-        private string EventName(int index) => index < _events.Length ? _events[index] :
-            _script != null && index - _events.Length < _script.Names.Length ? _script.Names[index - _events.Length] : "自定义";
+        private string EventName(int index) => index < _events.Length ? L.T(_events[index]) :
+            _script != null && index - _events.Length < _script.Names.Length ? _script.Names[index - _events.Length] : L.T("自定义");
 
         private CompanionPreferences.Interaction Current => _preferences.Options(_index, _script)[_variant];
 
@@ -155,8 +156,8 @@ namespace OpenSekai.App.UI
             };
             var root = LibraryUi.CreateRect("CompanionRoom", parent);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(1120, 636), "伙伴中心", Close, withSubtitle: true);
-            string[] names = { "我的伙伴", "语音互动", "外观布局", "显示性能" };
+            _modal = new LibraryModal(root, new Vector2(1120, 636), L.T("伙伴中心"), Close, withSubtitle: true);
+            string[] names = { L.T("我的伙伴"), L.T("语音互动"), L.T("外观布局"), L.T("显示性能") };
             for (int i = 0; i < names.Length; ++i)
             {
                 int page = i;
@@ -167,7 +168,7 @@ namespace OpenSekai.App.UI
             _pages[4] = LibraryUi.CreateRect("Rehearsal", _modal.Body);
             LibraryUi.Stretch(_pages[4]);
             SelectPage(0);
-            var portrait = Button("Talk", "点击互动", 0, 0, 360, () => Play(1), 360);
+            var portrait = Button("Talk", L.T("点击互动"), 0, 0, 360, () => Play(1), 360);
             _screen = LibraryUi.CreateRect("Portrait", portrait.transform.parent).gameObject.AddComponent<RawImage>();
             LibraryUi.Stretch(_screen.rectTransform);
             _screen.raycastTarget = true;
@@ -192,13 +193,13 @@ namespace OpenSekai.App.UI
                 _preferences.Zoned = !_preferences.Zoned;
                 if (!_preferences.Zoned && _index is >= 4 and < 7) { _index = 1; _variant = 0; }
                 Save();
-                _status.text = _preferences.Zoned ? "在事件中选择上部、中部或下部，分别设置动作、语音和台词。" : "已恢复整幅点击";
+                _status.text = _preferences.Zoned ? L.T("在事件中选择上部、中部或下部，分别设置动作、语音和台词。") : L.T("已恢复整幅点击");
             }, page: 1);
-            Button("LibraryVoice", "语音库", 830, 294, 204, OpenVoices, page: 1);
-            Button("Reset", "重置首页布局", 390, 222, 204, () => { _preferences.ResetLayout(); Save(); }, page: 2);
+            Button("LibraryVoice", L.T("语音库"), 830, 294, 204, OpenVoices, page: 1);
+            Button("Reset", L.T("重置首页布局"), 390, 222, 204, () => { _preferences.ResetLayout(); Save(); }, page: 2);
             _dialogue = Label("Dialogue", 390, 64, 650, 74, 23);
-            Button("Training", "训练建议", 610, 150, 204, () => Play(2), page: 0);
-            Button("Milestone", "成长 · 相册", 184, 378, 176, () =>
+            Button("Training", L.T("训练建议"), 610, 150, 204, () => Play(2), page: 0);
+            Button("Milestone", L.T("成长 · 相册"), 184, 378, 176, () =>
             {
                 Play(3);
                 (_album ??= new CompanionAlbum(_parent)).Open(_book, _book.Profile(_identity));
@@ -229,7 +230,7 @@ namespace OpenSekai.App.UI
                 Save();
                 Play(_index, preview: true);
             }, page: 1);
-            _line = LibraryWidgets.TextField("CustomLine", _pages[1], 54, "自定义台词，留空恢复默认");
+            _line = LibraryWidgets.TextField("CustomLine", _pages[1], 54, L.T("自定义台词，留空恢复默认"));
             _line.characterLimit = 30;
             _line.richText = false;
             LibraryWidgets.TopStrip(_line.GetComponent<RectTransform>(), 390, 0, 222, 54);
@@ -241,28 +242,28 @@ namespace OpenSekai.App.UI
                 Play(_index, preview: true);
             });
             _slot = Button("Slot", "", 390, 222, 204, () => { _number = _number % 3 + 1; Refresh(); }, page: 0);
-            Button("Save", "保存预设", 610, 222, 204, SavePreset, page: 0);
-            Button("Apply", "应用为混搭", 830, 222, 204, ApplyPreset, page: 0);
+            Button("Save", L.T("保存预设"), 610, 222, 204, SavePreset, page: 0);
+            Button("Apply", L.T("应用为混搭"), 830, 222, 204, ApplyPreset, page: 0);
             _status = Label("Status", 390, 371, 650, 78, 20);
             _status.richText = false;
             _pin = Button("Pin", "", 390, 150, 204, () =>
             {
                 _preferences.Pinned = !_preferences.Pinned;
                 Save();
-                _status.text = _preferences.Pinned ? "关闭面板后可在首页顶部看到伙伴" : "关闭面板后隐藏伙伴";
+                _status.text = _preferences.Pinned ? L.T("关闭面板后可在首页顶部看到伙伴") : L.T("关闭面板后隐藏伙伴");
             }, page: 0);
             _idleToggle = Button("Idle", "", 610, 294, 204, () =>
             {
                 _preferences.IdleEnabled = !_preferences.IdleEnabled;
                 Save();
-                _status.text = "空闲 45、90 秒随机互动，3 分钟提醒休息。常驻语音可在场景设置中开启。";
+                _status.text = L.T("空闲 45、90 秒随机互动，3 分钟提醒休息。常驻语音可在场景设置中开启。");
             }, page: 1);
-            _debugEntry = Button("Debug", "演出调试", 830, 294, 204, BeginRehearsal, page: 3);
+            _debugEntry = Button("Debug", L.T("演出调试"), 830, 294, 204, BeginRehearsal, page: 3);
             _debugInfo = Label("DebugInfo", 390, 307, 650, 58, 18);
             _debugInfo.richText = false;
             _debugInfo.transform.SetParent(_pages[4], false);
-            string[] actions = { "上一阶段", "下一阶段", "重播本段", "从头推进", "50 连击", "断连", "低生命", "恢复 · 开曲",
-                "普通通关", "全连", "全完美", "失败" };
+            string[] actions = { L.T("上一阶段"), L.T("下一阶段"), L.T("重播本段"), L.T("从头推进"), L.T("50 连击"), L.T("断连"), L.T("低生命"), L.T("恢复 · 开曲"),
+                L.T("普通通关"), L.T("全连"), L.T("全完美"), L.T("失败") };
             for (int i = 0; i < actions.Length; ++i)
             {
                 int action = i;
@@ -277,20 +278,20 @@ namespace OpenSekai.App.UI
                 if (_stage != null) _stage.FrameLimit = _preferences.PreviewFps;
                 Save();
             }, page: 3);
-            Button("Cache", "清理预览缓存", 830, 150, 204, () =>
+            Button("Cache", L.T("清理预览缓存"), 830, 150, 204, () =>
             {
                 CompanionMediaCache.Clear();
-                _status.text = "已清空预览缓存，当前角色保持显示";
+                _status.text = L.T("已清空预览缓存，当前角色保持显示");
             }, page: 3);
             void Options() => (_options ??= new CompanionOptions(_parent, () => { Refresh(); Reload(); })).Open();
-            Button("Layout", "调整局内布局", 610, 222, 424, Options, page: 2);
-            Button("Scenes", "场景显示与语音", 390, 222, 644, Options, page: 3);
+            Button("Layout", L.T("调整局内布局"), 610, 222, 424, Options, page: 2);
+            Button("Scenes", L.T("场景显示与语音"), 390, 222, 644, Options, page: 3);
             void SaveRotation()
             {
                 _book.Rotation.Reset(DateTime.Now);
                 Save();
-                _status.text = _book.Rotation.Mode == CompanionRotation.Schedule.Off ? "已关闭自动轮换" :
-                    "下次到期返回首页时切换为混搭 · 在图鉴中加入自选池";
+                _status.text = _book.Rotation.Mode == CompanionRotation.Schedule.Off ? L.T("已关闭自动轮换") :
+                    L.T("下次到期返回首页时切换为混搭 · 在图鉴中加入自选池");
             }
             _schedule = Button("Schedule", "", 390, 294, 204, () =>
             {
@@ -307,8 +308,8 @@ namespace OpenSekai.App.UI
                 _book.Rotation.Interval = _book.Rotation.Interval % 10 + 1;
                 SaveRotation();
             }, page: 0);
-            Button("Greeting", "打招呼", 830, 150, 204, () => Play(1), page: 0);
-            Button("Wardrobe", "图鉴 · 换装", 0, 378, 176, OpenWardrobe, 48);
+            Button("Greeting", L.T("打招呼"), 830, 150, 204, () => Play(1), page: 0);
+            Button("Wardrobe", L.T("图鉴 · 换装"), 0, 378, 176, OpenWardrobe, 48);
             _modal.Close();
         }
 
@@ -405,7 +406,10 @@ namespace OpenSekai.App.UI
             _bond = _book.Bonds.TryGetValue(_book.Profile(key), out var bond) ? bond : new CompanionBond();
             int xp = _bond.Experience;
             _modal.Subtitle.richText = false;
-            _modal.Subtitle.text = $"{_bond.Title}  ·  {key}  ·  Lv.{1 + xp / 10}  ·  {xp % 10} / 10    演奏 {_bond.Sessions} 局  ·  掌握 {_bond.Masteries} 次";
+            string sessions = L.N("演奏 {0} 局", "演奏 {0} 局", _bond.Sessions);
+            string masteries = L.N("掌握 {0} 次", "掌握 {0} 次", _bond.Masteries);
+            _modal.Subtitle.text = L.T("{0}  ·  {1}  ·  Lv.{2}  ·  {3} / 10    {4}  ·  {5}",
+                _bond.Title, key, 1 + xp / 10, xp % 10, sessions, masteries);
         }
 
         private CompanionQueue _queue = new();
@@ -425,22 +429,22 @@ namespace OpenSekai.App.UI
             string line = index switch
             {
                 0 => _book.Greeting(_bond, AtlasFootprintView.GameToday, DateTime.Now.Hour),
-                1 => "我在听。再点一下，或者看看训练建议吧。",
+                1 => L.T("我在听。再点一下，或者看看训练建议吧。"),
                 2 => feedback,
-                4 => "嗨，今天想从哪一首开始？",
-                5 => "节奏不错！我们一起加油。",
-                6 => "先活动一下手指，再挑战难点吧。",
-                7 => "我还在这里，选好下一首了吗？",
-                8 => "跟着节奏轻轻打两拍吧！",
-                9 => "休息一下，活动活动手腕吧。",
+                4 => L.T("嗨，今天想从哪一首开始？"),
+                5 => L.T("节奏不错！我们一起加油。"),
+                6 => L.T("先活动一下手指，再挑战难点吧。"),
+                7 => L.T("我还在这里，选好下一首了吗？"),
+                8 => L.T("跟着节奏轻轻打两拍吧！"),
+                9 => L.T("休息一下，活动活动手腕吧。"),
                 >= CompanionScript.CUSTOM_START => EventName(index),
                 >= CompanionScript.TIME_START => CompanionBook.TimedGreeting(index switch
                 {
                     17 => 0, 18 => 5, 19 => 11, 20 => 14, 21 => 18, _ => 22
                 }),
                 >= CompanionPreferences.RESULTS => ResultCompanion.Message(index).Line,
-                _ => _bond.First == default ? "一起完成第一局，解锁同行纪念吧。" :
-                    $"从 {_bond.First:yyyy-MM-dd} 开始，我们已经一起完成 {_bond.Sessions} 局啦！"
+                _ => _bond.First == default ? L.T("一起完成第一局，解锁同行纪念吧。") :
+                    L.T("从 {0} 开始，我们已经一起完成 {1} 局啦！", _bond.First.ToString("yyyy-MM-dd"), _bond.Sessions)
             };
             _dialogue.text = string.IsNullOrWhiteSpace(action.Line) ? line : action.Line + (index == 2 ? "  " + feedback : "");
             if (_stage == null) return;
@@ -457,7 +461,7 @@ namespace OpenSekai.App.UI
             _previousEvent = _lastEvent = _lastCue = null;
             _debugStage = -1;
             _debugAt = 0;
-            _dialogue.text = "模拟事件仅影响预览。点上方任意分页退出并恢复配置。";
+            _dialogue.text = L.T("模拟事件仅影响预览。点上方任意分页退出并恢复配置。");
             SelectPage(4);
         }
 
@@ -477,7 +481,7 @@ namespace OpenSekai.App.UI
             _stage.Silence();
             if (action == 1)
             {
-                if (!_stage.PreviewNextStage()) title += " · 当前无法切换";
+                if (!_stage.PreviewNextStage()) title += L.T(" · 当前无法切换");
             }
             else if (action < 4)
             {
@@ -519,14 +523,15 @@ namespace OpenSekai.App.UI
             if (_debugStage != _stage.CurrentStage)
             {
                 _debugStage = _stage.CurrentStage;
-                RecordEvent($"阶段 {_debugStage + 1}");
+                RecordEvent(L.T("阶段 {0}", _debugStage + 1));
             }
             if (_lastCue != _stage.LastVoice)
             {
                 _lastCue = _stage.LastVoice;
-                if (_lastCue != null) RecordEvent("语音 " + _lastCue.Substring(0, Math.Min(32, _lastCue.Length)));
+                if (_lastCue != null) RecordEvent(L.T("语音 {0}", _lastCue.Substring(0, Math.Min(32, _lastCue.Length))));
             }
-            _debugInfo.text = $"{_stage.RenderMode} · 阶段 {_debugStage + 1} · 语音 {_lastCue ?? "无"}\n{_stage.MotionInfo}";
+            _debugInfo.text = L.T("{0} · 阶段 {1} · 语音 {2}\n{3}",
+                _stage.RenderMode, _debugStage + 1, _lastCue ?? L.T("无"), _stage.MotionInfo);
         }
 
         private void Refresh()
@@ -535,24 +540,26 @@ namespace OpenSekai.App.UI
             _confirm = false;
             _variant = Math.Min(_variant, _preferences.Options(_index, _script).Count - 1);
             ApplyLayout();
-            _size.text = $"尺寸 {_sizes[_preferences.Size]}";
-            _alpha.text = $"显 {100 - 20 * _preferences.Transparency}%";
-            _mirror.text = _preferences.Mirrored ? "镜像 开" : "镜像 关";
-            _zones.text = _preferences.Zoned ? "分区互动 · 开" : "分区互动 · 关";
-            _idleToggle.text = _preferences.IdleEnabled ? "待机互动 · 开" : "待机互动 · 关";
-            _pin.text = _preferences.Pinned ? "首页常驻 · 开" : "首页常驻 · 关";
-            _event.text = "事件 · " + EventName(_index) + (_variant == 0 ? "" : $" {_variant + 1}");
-            _pose.text = "动作 · " + _poses[(int)Current.Pose];
-            _voice.text = Current.Clip != null ? "语音 · 独立 WAV" : "语音 · " + _voices[Current.Voice];
+            _size.text = L.T("尺寸 {0}", _sizes[_preferences.Size]);
+            _alpha.text = L.T("显 {0}%", 100 - 20 * _preferences.Transparency);
+            _mirror.text = _preferences.Mirrored ? L.T("镜像 开") : L.T("镜像 关");
+            _zones.text = _preferences.Zoned ? L.T("分区互动 · 开") : L.T("分区互动 · 关");
+            _idleToggle.text = _preferences.IdleEnabled ? L.T("待机互动 · 开") : L.T("待机互动 · 关");
+            _pin.text = _preferences.Pinned ? L.T("首页常驻 · 开") : L.T("首页常驻 · 关");
+            string eventName = EventName(_index);
+            _event.text = _variant == 0 ? L.T("事件 · {0}", eventName) : L.T("事件 · {0} {1}", eventName, _variant + 1);
+            _pose.text = L.T("动作 · {0}", L.T(_poses[(int)Current.Pose]));
+            _voice.text = Current.Clip != null ? L.T("语音 · 独立 WAV") : L.T("语音 · {0}", L.T(_voices[Current.Voice]));
             var rotation = _book.Rotation;
-            _schedule.text = "轮换 · " + _scheduleNames[(int)rotation.Mode];
-            _scope.text = _scopeNames[(int)rotation.Scope] +
-                (rotation.Scope == CompanionRotation.Selection.Pool ? $" · {rotation.Pool.Count}" : "");
+            _schedule.text = L.T("轮换 · {0}", L.T(_scheduleNames[(int)rotation.Mode]));
+            string scope = L.T(_scopeNames[(int)rotation.Scope]);
+            _scope.text = rotation.Scope == CompanionRotation.Selection.Pool ? L.T("{0} · {1}", scope, rotation.Pool.Count) : scope;
             _interval.transform.parent.gameObject.SetActive(rotation.Mode == CompanionRotation.Schedule.Sessions);
-            _interval.text = $"每 {rotation.Interval} 局 · {rotation.Completed}/{rotation.Interval}";
-            _limit.text = "预览帧率 · " + (_preferences.PreviewFps == 0 ? "自动" : _preferences.PreviewFps.ToString());
-            _tier.text = "画质 · " + _quality[(int)LiveSettingsStore.Shared.Load().CompanionDisplay];
-            _slot.text = "预设 " + _number + (Slot != null ? " · 已存" : " · 空");
+            _interval.text = L.T("每 {0} 局 · {1}/{2}", rotation.Interval, rotation.Completed, rotation.Interval);
+            _limit.text = L.T("预览帧率 · {0}", _preferences.PreviewFps == 0 ? L.T("自动") : _preferences.PreviewFps.ToString());
+            _tier.text = L.T("画质 · {0}", L.T(_quality[(int)LiveSettingsStore.Shared.Load().CompanionDisplay]));
+            string slot = L.T("预设 {0}", _number);
+            _slot.text = Slot != null ? L.T("{0} · 已存", slot) : L.T("{0} · 空", slot);
             _line.SetTextWithoutNotify(Current.Line ?? "");
         }
 
@@ -565,27 +572,27 @@ namespace OpenSekai.App.UI
 
         private void SavePreset()
         {
-            if (_store == null) { _status.text = "资源库尚未就绪"; return; }
+            if (_store == null) { _status.text = L.T("资源库尚未就绪"); return; }
             if (Slot != null && !_confirm)
             {
                 _confirm = true;
-                _status.text = $"再次保存将覆盖预设 {_number}";
+                _status.text = L.T("再次保存将覆盖预设 {0}", _number);
                 return;
             }
             var snapshot = CompanionPreset.Capture(_store.List().ActiveConfiguration(), _preferences, LiveSettingsStore.Shared.Load());
             _book.Slots[_number - 1] = JsonConvert.DeserializeObject<CompanionPreset>(JsonConvert.SerializeObject(snapshot));
             Save();
-            _status.text = $"已保存预设 {_number}";
+            _status.text = L.T("已保存预设 {0}", _number);
         }
 
         private void ApplyPreset()
         {
             _confirm = false;
-            if (_store == null || Slot == null) { _status.text = "请先保存预设并等待资源库就绪"; return; }
+            if (_store == null || Slot == null) { _status.text = L.T("请先保存预设并等待资源库就绪"); return; }
             try
             {
                 var snapshot = JsonConvert.DeserializeObject<CompanionPreset>(JsonConvert.SerializeObject(Slot));
-                if (snapshot?.Packs == null || snapshot.Preferences?.Valid != true) { _status.text = "预设损坏"; return; }
+                if (snapshot?.Packs == null || snapshot.Preferences?.Valid != true) { _status.text = L.T("预设损坏"); return; }
                 _store.SaveConfiguration(snapshot.Packs, _store.List().Revision);
                 var live = LiveSettingsStore.Shared.Load();
                 snapshot.Apply(live);
@@ -594,17 +601,17 @@ namespace OpenSekai.App.UI
                 _preferences = snapshot.Preferences;
                 Save();
                 bool saved = LiveSettingsStore.Shared.Save(live);
-                Reload(saved ? $"已应用预设 {_number}" : "混搭已应用，伙伴设置未能写入磁盘");
+                Reload(saved ? L.T("已应用预设 {0}", _number) : L.T("混搭已应用，伙伴设置未能写入磁盘"));
             }
-            catch (Exception error) { _status.text = "应用失败 · " + error.Message; }
+            catch (Exception error) { _status.text = L.T("应用失败 · {0}", error.Message); }
         }
 
         private void Reload(string message = "")
         {
             Release();
             _load = new CancellationTokenSource();
-            _fps.text = "等待采样";
-            _status.text = "正在准备伙伴…";
+            _fps.text = L.T("等待采样");
+            _status.text = L.T("正在准备伙伴…");
             _script = null;
             _variant = 0;
             _dialogue.text = _book.Greeting(_bond, AtlasFootprintView.GameToday, DateTime.Now.Hour);
@@ -653,7 +660,7 @@ namespace OpenSekai.App.UI
                         _performance = new CompanionPerformance();
                         _light = light;
                         pending = null;
-                        _status.text = message + (light ? "  轻量" : "  跟随全局画质");
+                        _status.text = message + (light ? L.T("  轻量") : L.T("  跟随全局画质"));
                         Play(0);
                         return;
                     }
@@ -664,12 +671,12 @@ namespace OpenSekai.App.UI
                     light = true;
                 }
                 Play(0);
-                _status.text = message + "  未找到可用形象。请在图鉴选择可用的角色包。";
+                _status.text = message + L.T("  未找到可用形象。请在图鉴选择可用的角色包。");
             }
             catch (OperationCanceledException) { }
             catch (Exception error)
             {
-                if (!token.IsCancellationRequested) _status.text = message + "  伙伴加载失败 · " + error.Message;
+                if (!token.IsCancellationRequested) _status.text = message + L.T("  伙伴加载失败 · ") + error.Message;
             }
             finally { pending?.Dispose(); }
         }
@@ -693,7 +700,7 @@ namespace OpenSekai.App.UI
             if (!_performance.Reduced || _light || LiveSettingsStore.Shared.Load().CompanionDisplay != 0) return;
             _reduced = true;
             Debug.Log("[Companion] 自动降级 · " + _performance.Fps.ToString("F1") + " FPS");
-            Reload("帧率持续偏低，已切换轻量");
+            Reload(L.T("帧率持续偏低，已切换轻量"));
         }
 
         private void Release()

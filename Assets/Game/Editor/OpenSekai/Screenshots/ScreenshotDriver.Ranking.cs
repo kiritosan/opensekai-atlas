@@ -175,7 +175,7 @@ namespace OpenSekai.EditorTools.Screenshots
             for (int tier = 0; tier < tiers; tier++)
             {
                 float x = (tier + 0.5f) / tiers;
-                TextMeshProUGUI label = LibraryWidgets.Label("Name" + tier, grid, RankingTiers.Name(tier) + "  " + RankingTiers.LatinName(tier),
+                TextMeshProUGUI label = LibraryWidgets.Label("Name" + tier, grid, RankingTiers.Label(tier),
                     22f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold, TextAlignmentOptions.Center);
                 RankingTiers.Paint(label, tier);
                 LibraryWidgets.Place(label.rectTransform, new Vector2(x, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(260f, 34f));

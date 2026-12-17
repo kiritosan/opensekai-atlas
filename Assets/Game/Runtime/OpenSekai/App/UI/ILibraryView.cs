@@ -19,7 +19,8 @@ namespace OpenSekai.App.UI
             LibraryViewMode viewMode,
             SongPackageItem selected,
             IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history,
-            bool offersRandom = false)
+            bool offersRandom = false,
+            bool randomAtBottom = false)
         {
             Listing = listing;
             GroupKey = groupKey;
@@ -29,6 +30,7 @@ namespace OpenSekai.App.UI
             Selected = selected;
             History = history;
             OffersRandom = offersRandom;
+            RandomAtBottom = randomAtBottom;
         }
 
         internal LibraryListing Listing { get; }
@@ -42,8 +44,11 @@ namespace OpenSekai.App.UI
 
         internal IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> History { get; }
 
-        /// <summary>The list ends with <see cref="LibraryModel.Random"/>, after the packages of the listing.</summary>
+        /// <summary>The list shows <see cref="LibraryModel.Random"/> as well as the packages of the listing.</summary>
         internal bool OffersRandom { get; }
+
+        /// <summary>With <see cref="OffersRandom"/>, the 随机 entry ends the list instead of starting it.</summary>
+        internal bool RandomAtBottom { get; }
     }
 
     internal interface ILibraryView
@@ -84,6 +89,12 @@ namespace OpenSekai.App.UI
         /// <param name="cancel">Null for a step that cannot be stopped.</param>
         void ShowImport(string status, Action cancel);
         void HideImport();
+
+        /// <summary>Puts the refresh's progress card over the page, or moves the open one on.</summary>
+        /// <param name="progress">Share of the work done; null while its length is not known.</param>
+        /// <param name="cancel">Null for a step that cannot be stopped.</param>
+        void ShowRefresh(string status, float? progress, Action cancel);
+        void HideRefresh();
         void ShowActions(SongPackageItem item, Action export, Action delete);
     }
 }

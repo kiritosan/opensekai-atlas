@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
@@ -96,9 +97,9 @@ namespace OpenSekai.App.UI
 
             RectTransform actions = Column(menu, "Actions", 1f, 2f * PADDING + 2f * ROW + GAP);
             top = PADDING;
-            Row(PracticeWidgets.IconButton(actions, "Save", LibraryIcon.Check, "保存剪辑", Save,
+            Row(PracticeWidgets.IconButton(actions, "Save", LibraryIcon.Check, L.T("保存剪辑"), Save,
                 LibraryTheme.Colors.DefaultAccent, LibraryTheme.Colors.TextOnAccent, bold: true).transform, ref top, ROW);
-            Row(PracticeWidgets.IconButton(actions, "Quit", LibraryIcon.Close, "退出", Leave,
+            Row(PracticeWidgets.IconButton(actions, "Quit", LibraryIcon.Close, L.T("退出"), Leave,
                 LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger).transform, ref top, ROW);
 
             RectTransform bar = PracticeWidgets.Raised("Scrub", menu, LibraryTheme.Radius.Pill(BAR_HEIGHT), LibraryTheme.Colors.Surface, 28f, 8f, 130);
@@ -205,9 +206,9 @@ namespace OpenSekai.App.UI
         private void Show()
         {
             _bar.Show(Place(_from), Place(_to), _endSelected);
-            _fromLabel.text = "开始  " + PracticeForm.Time(_from);
-            _toLabel.text = "结束  " + PracticeForm.Time(_to);
-            _lengthLabel.text = "时长  " + (_to - _from).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " 秒";
+            _fromLabel.text = L.T("开始  {0}", PracticeForm.Time(_from));
+            _toLabel.text = L.T("结束  {0}", PracticeForm.Time(_to));
+            _lengthLabel.text = L.T("时长  {0} 秒", (_to - _from).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
             _fromLabel.color = _endSelected ? LibraryTheme.Colors.TextSecondary : LibraryTheme.Colors.DefaultAccent;
             _toLabel.color = _endSelected ? LibraryTheme.Colors.DefaultAccent : LibraryTheme.Colors.TextSecondary;
         }

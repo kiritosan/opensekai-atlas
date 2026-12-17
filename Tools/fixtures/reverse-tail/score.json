@@ -1,0 +1,78 @@
+{
+  "VersionCode": 10000,
+  "MusicScoreTicksMax": 193920,
+  "MusicScoreEventDataList": [
+    {
+      "id": 1,
+      "ticks": 0,
+      "eventType": 0,
+      "changeValue": 200
+    },
+    {
+      "id": 2,
+      "ticks": 189240,
+      "eventType": 1,
+      "changeValue": 10000
+    },
+    {
+      "id": 3,
+      "ticks": 189280,
+      "eventType": 1,
+      "changeValue": 0
+    },
+    {
+      "id": 4,
+      "ticks": 190080,
+      "eventType": 1,
+      "changeValue": -1
+    },
+    {
+      "id": 5,
+      "ticks": 190560,
+      "eventType": 1,
+      "changeValue": 1
+    }
+  ],
+  "EventArray": [],
+  "NoteList": [
+    {
+      "id": 1,
+      "ticks": 191760,
+      "laneStart": 9,
+      "laneEnd": 11,
+      "category": 1,
+      "type": 0,
+      "speedRatio": 1.0,
+      "noteLineType": 0,
+      "noteBaseType": 2,
+      "previousConnectionId": -1,
+      "nextConnectionId": 2
+    },
+    {
+      "id": 2,
+      "ticks": 192000,
+      "laneStart": 9,
+      "laneEnd": 11,
+      "category": 1,
+      "type": 0,
+      "speedRatio": 1.0,
+      "noteLineType": 0,
+      "noteBaseType": 1,
+      "previousConnectionId": 1,
+      "nextConnectionId": -1
+    },
+    {
+      "id": 3,
+      "ticks": 191760,
+      "laneStart": 3,
+      "laneEnd": 5,
+      "category": 0,
+      "type": 0,
+      "speedRatio": 1.0,
+      "noteLineType": 0,
+      "noteBaseType": 1,
+      "previousConnectionId": -1,
+      "nextConnectionId": -1
+    }
+  ]
+}

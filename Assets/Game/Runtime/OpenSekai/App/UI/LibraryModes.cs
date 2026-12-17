@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LitMotion;
 using LitMotion.Extensions;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
@@ -14,8 +15,9 @@ namespace OpenSekai.App.UI
 
     internal static class LibraryModes
     {
-        internal const string AUTO_TITLE = "自动演奏";
-        internal const string MANUAL_TITLE = "手动演奏";
+        internal static string AutoTitle => L.T("自动演奏");
+        internal static string ManualTitle => L.T("手动演奏");
+        internal static string UnrankedHint => L.T("当前模式的成绩按 Unranked 记录");
 
         /// <summary>
         /// The mode slots, in the order the mode card and the 模式 button show them. 完美 has no slot
@@ -52,26 +54,28 @@ namespace OpenSekai.App.UI
 
         internal static string Title(LibraryMode mode) => mode switch
         {
-            LibraryMode.Auto => AUTO_TITLE,
-            LibraryMode.Practice => "练习",
-            LibraryMode.ConstantScroll => "无变速",
-            LibraryMode.Perfect => "完美",
-            _ => "死亡"
+            LibraryMode.Auto => AutoTitle,
+            LibraryMode.Practice => L.T("练习"),
+            LibraryMode.ConstantScroll => L.T("无变速"),
+            LibraryMode.Perfect => L.T("完美"),
+            _ => L.T("死亡")
         };
 
         internal static string Description(LibraryMode mode) => mode switch
         {
-            LibraryMode.Auto => "由系统完成整首演奏，用来观看谱面",
-            LibraryMode.Practice => "全曲练习，可调整倍速和进度",
-            LibraryMode.ConstantScroll => "忽略谱面里的变速，音符匀速下落",
-            LibraryMode.Perfect => "出现非 Perfect 判定就立即重试 · 再点一次关闭",
-            _ => Enabled(LibraryMode.Death) ? "断连时立即失败 · 再点一次切到「完美」" : "断连时立即失败"
+            LibraryMode.Auto => L.T("由系统完成整首演奏，用来观看谱面"),
+            LibraryMode.Practice => L.T("全曲练习，可调整倍速和进度"),
+            LibraryMode.ConstantScroll => L.T("忽略谱面里的变速，音符匀速下落"),
+            LibraryMode.Perfect => L.T("出现非 PERFECT 判定就立即重试 · 再点一次关闭"),
+            _ => Enabled(LibraryMode.Death)
+                ? L.T("断连时立即失败 · 再点一次切到「{0}」", Title(LibraryMode.Perfect))
+                : L.T("断连时立即失败")
         };
 
         /// <summary>Why a <see cref="Locked"/> mode cannot be switched on.</summary>
         internal static string LockReason(LibraryMode mode) => (mode & STRICT) != 0
-            ? "不能与「" + AUTO_TITLE + "」或「练习」同时开启"
-            : "不能与「死亡」或「完美」同时开启";
+            ? L.T("不能与「{0}」或「{1}」同时开启", AutoTitle, Title(LibraryMode.Practice))
+            : L.T("不能与「{0}」或「{1}」同时开启", Title(LibraryMode.Death), Title(LibraryMode.Perfect));
 
         internal static Color32 Tint(LibraryMode mode) => mode switch
         {
@@ -105,7 +109,7 @@ namespace OpenSekai.App.UI
             set => PlayerPrefs.SetInt("practice.judgmentFollows", value ? 1 : 0);
         }
         // The decoded chart supplies its actual lower bound at boot, including any pre-BGM notes.
-        internal static PracticePlan FullSong() => Plan(double.MinValue, null, PracticeForm.ReadSequence("全曲练习", "1x"), true);
+        internal static PracticePlan FullSong() => Plan(double.MinValue, null, PracticeForm.ReadSequence(L.T("全曲练习"), "1x"), true);
 
         /// <summary>A saved clip played as written: the ordinary pause menu, a covered transition before every pass, then over again.</summary>
         internal static PracticePlan Clip(double from, double? to, PracticeTemplate sequence, bool useLeadIn = false) =>
@@ -138,7 +142,7 @@ namespace OpenSekai.App.UI
 
         private static PracticePlan ReviewedClip(double from, double to, MistakePracticeReview review)
         {
-            var template = PracticeForm.ReadSequence("练难段", "0.8x, 0.9x, 1x");
+            var template = PracticeForm.ReadSequence(L.T("练难段"), "0.8x, 0.9x, 1x");
             return new PracticePlan(from, to, template, ClipPassOverlay.Create, SpeedFollows, JudgmentFollows, false,
                 PracticePlanKind.Clip) { Review = review, UseClipLeadIn = true };
         }
@@ -148,7 +152,7 @@ namespace OpenSekai.App.UI
         /// receives the range the player keeps; its end is null when it runs to the chart's end.
         /// </summary>
         internal static PracticePlan Pick(double from, double? to, System.Action<double, double?> save) =>
-            new PracticePlan(double.MinValue, null, PracticeForm.ReadSequence("选取片段", "1x"),
+            new PracticePlan(double.MinValue, null, PracticeForm.ReadSequence(L.T("选取片段"), "1x"),
                 (parent, controls) => ClipRangePicker.Create(parent, controls, from, to, save), true, true, false, PracticePlanKind.Pick);
 
         internal static PracticePlan Plan(double from, double? to, PracticeTemplate sequence, bool recordResult = false) =>
@@ -164,8 +168,6 @@ namespace OpenSekai.App.UI
     {
         private const float CARD_WIDTH = 850f;
         private const float OPTION_INDENT = 32f;
-        private const string HINT = "可以同时开启多个模式";
-        private const string UNRANKED_HINT = "当前模式的成绩按 Unranked 记录";
 
         private readonly LibraryModal _modal;
         private readonly List<LibraryModeRow> _rows = new List<LibraryModeRow>();
@@ -178,16 +180,16 @@ namespace OpenSekai.App.UI
         {
             RectTransform root = LibraryUi.CreateRect("ModeSelection", parent);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, 680f), "游玩模式", Close, withSubtitle: true);
+            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, 680f), L.T("游玩模式"), Close, withSubtitle: true);
             foreach (LibraryMode mode in LibraryModes.All)
             {
                 _rows.Add(new LibraryModeRow(_modal.Body, mode, changed));
             }
 
             Color32 tint = LibraryModes.Tint(LibraryMode.Practice);
-            _options.Add(new LibraryModeOption(_modal.Body, "SpeedFollows", "下落速度跟随倍速", tint,
+            _options.Add(new LibraryModeOption(_modal.Body, "SpeedFollows", L.T("下落速度跟随倍速"), tint,
                 () => LibraryModes.SpeedFollows, value => LibraryModes.SpeedFollows = value));
-            _options.Add(new LibraryModeOption(_modal.Body, "JudgmentFollows", "判定窗口跟随倍速", tint,
+            _options.Add(new LibraryModeOption(_modal.Body, "JudgmentFollows", L.T("判定窗口跟随倍速"), tint,
                 () => LibraryModes.JudgmentFollows, value => LibraryModes.JudgmentFollows = value));
             _modal.Close();
         }
@@ -231,7 +233,7 @@ namespace OpenSekai.App.UI
             float height = top - LibraryModeRow.GAP;
             _modal.FitToBody(_ => height);
             bool unranked = LibraryModes.Unranked;
-            _modal.Subtitle.text = unranked ? UNRANKED_HINT : HINT;
+            _modal.Subtitle.text = unranked ? LibraryModes.UnrankedHint : L.T("可以同时开启多个模式");
             _modal.Subtitle.color = unranked ? LibraryTheme.Colors.Warning : LibraryTheme.Colors.TextMuted;
         }
 
@@ -341,7 +343,7 @@ namespace OpenSekai.App.UI
             _title.color = on ? tint : LibraryTheme.Colors.TextPrimary;
             _body.text = locked ? LibraryModes.LockReason(Mode) : LibraryModes.Description(shown);
             _body.color = on ? tint : LibraryTheme.Colors.TextMuted;
-            _state.text = on ? "已开启" : locked ? "互斥" : string.Empty;
+            _state.text = on ? L.T("已开启") : locked ? L.T("互斥") : string.Empty;
             _state.color = on ? tint : LibraryTheme.Colors.TextMuted;
         }
 

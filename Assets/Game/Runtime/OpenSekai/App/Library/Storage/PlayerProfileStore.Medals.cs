@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.Library
 {
@@ -20,7 +21,7 @@ namespace OpenSekai.App.Library
             if (slot < 0 || slot >= Medal.SLOTS) throw new ArgumentOutOfRangeException(nameof(slot));
             var owned = ReadMedals();
             Medal medal = key == null ? null
-                : owned.FirstOrDefault(each => each.Key == key) ?? throw new InvalidOperationException("尚未取得该奖牌。");
+                : owned.FirstOrDefault(each => each.Key == key) ?? throw new InvalidOperationException(L.T("尚未取得该奖牌。"));
             var archive = ReadDanArchive().Copy();
             DropHiddenTwins(archive, owned);
             if (medal != null)

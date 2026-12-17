@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -55,7 +56,7 @@ namespace OpenSekai.App.UI
             _go = ServerWidgets.LabelledButton(body, "Go", string.Empty, LibraryIcon.Download, Go, GO_WIDTH, button,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)_go.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(GO_WIDTH, button));
-            Button ignore = LibraryWidgets.PillButton("Ignore", body, "忽略", Close, IGNORE_WIDTH, button,
+            Button ignore = LibraryWidgets.PillButton("Ignore", body, L.T("忽略"), Close, IGNORE_WIDTH, button,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Close);
             LibraryWidgets.Outline((Image)ignore.targetGraphic, button * 0.5f);
             LibraryWidgets.Place((RectTransform)ignore.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),

@@ -1,8 +1,10 @@
 using OpenSekai.Shared.Diagnostics;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,8 +52,8 @@ namespace OpenSekai.App.UI
             _onSave = onSave;
             _root = LibraryUi.CreateRect("ProfileEdit", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(1240f, 860f), "编辑资料", Close, withSubtitle: true, stayAwake: true);
-            _modal.Subtitle.text = "头像与昵称保存在本机，导出备份时一并带走";
+            _modal = new LibraryModal(_root, new Vector2(1240f, 860f), L.T("编辑资料"), Close, withSubtitle: true, stayAwake: true);
+            _modal.Subtitle.text = L.T("头像与昵称保存在本机，导出备份时一并带走");
             RectTransform body = _modal.Body;
             Vector2 topLeft = new Vector2(0f, 1f);
 
@@ -63,9 +65,9 @@ namespace OpenSekai.App.UI
             left.offsetMax = new Vector2(LEFT_WIDTH, 0f);
             _preview = new ProfileAvatarView(left, "Preview", PREVIEW_SIZE);
             LibraryWidgets.Place(_preview.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(PREVIEW_SIZE, PREVIEW_SIZE));
-            TextMeshProUGUI nameCaption = LibraryWidgets.Label("NameCaption", left, "昵称", 18f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
+            TextMeshProUGUI nameCaption = LibraryWidgets.Label("NameCaption", left, L.T("昵称"), 18f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
             LibraryWidgets.TopStrip(nameCaption.rectTransform, 6f, 0f, 228f, 26f);
-            _nickname = LibraryWidgets.TextField("Nickname", left, 64f, "输入昵称", LibraryIcon.User, 22f);
+            _nickname = LibraryWidgets.TextField("Nickname", left, 64f, L.T("输入昵称"), LibraryIcon.User, 22f);
             LibraryWidgets.TopStrip((RectTransform)_nickname.transform, 0f, 0f, 260f, 64f);
             _nickname.characterLimit = ProfileCopy.NICKNAME_LIMIT;
             _nickname.textComponent.richText = false;
@@ -77,7 +79,7 @@ namespace OpenSekai.App.UI
 
             RectTransform right = LibraryUi.CreateRect("Right", body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + 48f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT + 24f, 0f, 0f);
-            TextMeshProUGUI gridCaption = LibraryWidgets.Label("GridCaption", right, "选择头像", 18f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
+            TextMeshProUGUI gridCaption = LibraryWidgets.Label("GridCaption", right, L.T("选择头像"), 18f, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
             LibraryWidgets.TopStrip(gridCaption.rectTransform, 4f, 0f, 0f, 26f);
             RectTransform area = LibraryUi.CreateRect("Grid", right);
             LibraryWidgets.Inset(area, 0f, 0f, 0f, 32f);
@@ -87,11 +89,11 @@ namespace OpenSekai.App.UI
             LibraryWidgets.BottomStrip(_lockNote.rectTransform, 4f, (BUTTON_WIDTH + 16f) * 2f + 16f, 0f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT);
 
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            _save = ServerWidgets.LabelledButton(body, "Save", "保存", LibraryIcon.Check, Save, BUTTON_WIDTH, height,
+            _save = ServerWidgets.LabelledButton(body, "Save", L.T("保存"), LibraryIcon.Check, Save, BUTTON_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)_save.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero,
                 new Vector2(BUTTON_WIDTH, height));
-            Button cancel = LibraryWidgets.PillButton("Cancel", body, "取消", Close, BUTTON_WIDTH, height,
+            Button cancel = LibraryWidgets.PillButton("Cancel", body, L.T("取消"), Close, BUTTON_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Close);
             LibraryWidgets.Outline((Image)cancel.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),
@@ -213,7 +215,7 @@ namespace OpenSekai.App.UI
             if (tile.Giver != null)
             {
                 UiSound.Play(UiCue.Blocked);
-                _lockNote.text = "解锁成就「" + AchievementCopy.For(tile.Giver).Title + "」后可用";
+                _lockNote.text = L.T("解锁成就「{0}」后可用", AchievementCopy.For(tile.Giver).Title);
                 return;
             }
 
@@ -232,7 +234,7 @@ namespace OpenSekai.App.UI
         {
             string name = (_nickname.text ?? string.Empty).Trim();
             bool valid = name.Length > 0;
-            _hint.text = valid ? name.Length + " / " + ProfileCopy.NICKNAME_LIMIT : "昵称不能为空";
+            _hint.text = valid ? name.Length + " / " + ProfileCopy.NICKNAME_LIMIT : L.T("昵称不能为空");
             _hint.color = valid ? LibraryTheme.Colors.TextMuted : LibraryTheme.Colors.Danger;
             PackWidgets.SetEnabled(_save, valid);
             return valid;
@@ -333,8 +335,8 @@ namespace OpenSekai.App.UI
         {
             _root = LibraryUi.CreateRect("ProfileImport", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(1120f, 760f), "导入备份", () => _onCancel?.Invoke(), withSubtitle: true);
-            _modal.Subtitle.text = "确认合并前不会改动本机档案，同一局只会计入一次";
+            _modal = new LibraryModal(_root, new Vector2(1120f, 760f), L.T("导入备份"), () => _onCancel?.Invoke(), withSubtitle: true);
+            _modal.Subtitle.text = L.T("确认合并前不会改动本机档案，同一局只会计入一次");
             RectTransform body = _modal.Body;
 
             string[] names = { "Added", "Duplicates", "Conflicts" };
@@ -376,11 +378,11 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(_notes.rectTransform, 0f, LibraryTheme.Layout.MODAL_BUTTON_HEIGHT + 20f, 0f, top);
 
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
-            _confirm = ServerWidgets.LabelledButton(body, "Confirm", "确认合并", LibraryIcon.Check, () => _onConfirm?.Invoke(),
+            _confirm = ServerWidgets.LabelledButton(body, "Confirm", L.T("确认合并"), LibraryIcon.Check, () => _onConfirm?.Invoke(),
                 BUTTON_WIDTH, height, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)_confirm.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), Vector2.zero,
                 new Vector2(BUTTON_WIDTH, height));
-            _cancel = LibraryWidgets.PillButton("Cancel", body, "取消", () => _onCancel?.Invoke(), BUTTON_WIDTH, height,
+            _cancel = LibraryWidgets.PillButton("Cancel", body, L.T("取消"), () => _onCancel?.Invoke(), BUTTON_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Close);
             LibraryWidgets.Outline((Image)_cancel.targetGraphic, height * 0.5f);
             _root.gameObject.SetActive(false);
@@ -395,18 +397,18 @@ namespace OpenSekai.App.UI
             _onCancel = cancel;
             int conflicts = preview.ConflictingIds?.Count ?? 0;
             int missing = preview.MissingIdLines?.Count ?? 0;
-            SetTile(0, preview.Added, "局新的游玩", preview.Added > 0 ? HomeTheme.Colors.Violet : LibraryTheme.Colors.TextPrimary);
-            SetTile(1, preview.Duplicates, "局已在本机，跳过", LibraryTheme.Colors.TextPrimary);
-            SetTile(2, conflicts, "局与本机不同，保留本机", conflicts > 0 ? LibraryTheme.Colors.Warning : LibraryTheme.Colors.TextPrimary);
+            SetTile(0, preview.Added, L.T("局新的游玩"), preview.Added > 0 ? HomeTheme.Colors.Violet : LibraryTheme.Colors.TextPrimary);
+            SetTile(1, preview.Duplicates, L.T("局已在本机，跳过"), LibraryTheme.Colors.TextPrimary);
+            SetTile(2, conflicts, L.T("局与本机不同，保留本机"), conflicts > 0 ? LibraryTheme.Colors.Warning : LibraryTheme.Colors.TextPrimary);
 
             ProfileAppearance appearance = preview.Result?.Appearance;
             _avatar.SetAvatar(appearance?.AvatarId ?? ProfileAvatars.DEFAULT_ID);
             _appearance.text = preview.RestoresAppearance
-                ? "恢复备份中的头像与昵称「" + appearance?.Nickname + "」"
-                : "保留本机的头像与昵称「" + appearance?.Nickname + "」";
+                ? L.T("恢复备份中的头像与昵称「{0}」", appearance?.Nickname)
+                : L.T("保留本机的头像与昵称「{0}」", appearance?.Nickname);
 
-            if (preview.TrainingChanged) _appearance.text += " · 合并训练数据";
-            if (preview.CompanionsChanged) _appearance.text += " · 合并伙伴档案";
+            if (preview.TrainingChanged) _appearance.text += L.T(" · 合并训练数据");
+            if (preview.CompanionsChanged) _appearance.text += L.T(" · 合并伙伴档案");
             long from = before?.RankingScore ?? 0L;
             long to = preview.Result?.RankingScore ?? from;
             int tierFrom = before?.RankingTier ?? 0;
@@ -422,73 +424,75 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                _ranking.text = "Ranking Score 保持 " + ProfileCopy.Number(from);
+                _ranking.text = L.T("Ranking Score 保持 {0}", ProfileCopy.Number(from));
             }
 
             var notes = new StringBuilder();
             if (preview.PurchasesAdded > 0)
-                notes.Append("新增 ").Append(preview.PurchasesAdded).Append(" 笔兑换记录。\n");
+                notes.Append(L.N("新增 {0} 笔兑换记录。", "新增 {0} 笔兑换记录。", preview.PurchasesAdded)).Append('\n');
             if (preview.PurchasesRemoved > 0)
-                notes.Append("金币不足，将撤销 ").Append(preview.PurchasesRemoved).Append(" 笔本地兑换。\n");
+                notes.Append(L.N("金币不足，将撤销 {0} 笔本地兑换。", "金币不足，将撤销 {0} 笔本地兑换。", preview.PurchasesRemoved)).Append('\n');
             if (before != null && preview.Result != null && before.Coins != preview.Result.Coins)
-                notes.Append("金币余额 ").Append(ProfileCopy.Number(before.Coins)).Append(" → ")
-                    .Append(ProfileCopy.Number(preview.Result.Coins)).Append("。\n");
+                notes.Append(L.T("金币余额 {0} → {1}。", ProfileCopy.Number(before.Coins), ProfileCopy.Number(preview.Result.Coins))).Append('\n');
             if (conflicts > 0)
             {
-                notes.Append("与本机同一局但内容不同：").Append(ProfileCopy.Ids(preview.ConflictingIds)).Append("。这些局保留本机记录。\n");
+                // L10N: {0} lists the plays (shortened ids) that the backup and this device both have, with different contents.
+                notes.Append(L.T("与本机同一局但内容不同：{0}。这些局保留本机记录。", ProfileCopy.Ids(preview.ConflictingIds))).Append('\n');
             }
 
             if (missing > 0)
             {
-                notes.Append("备份历史").Append(ProfileCopy.Lines(preview.MissingIdLines)).Append("缺少局 ID，无法判断是否重复，已跳过。\n");
+                // L10N: {0} names the lines of the backup's history ("第 3、7 行").
+                notes.Append(L.T("备份历史{0}缺少局 ID，无法判断是否重复，已跳过。", ProfileCopy.Lines(preview.MissingIdLines))).Append('\n');
             }
 
             int danAdded = preview.DanDefinitionsAdded + preview.DanAttemptsAdded;
             int danConflicts = preview.DanConflictingIds?.Count ?? 0;
             if (danAdded > 0 || preview.DanDuplicates > 0 || danConflicts > 0)
             {
-                notes.Append("段位：");
                 var parts = new List<string>();
-                if (preview.DanDefinitionsAdded > 0) parts.Add("新增 " + ProfileCopy.Number(preview.DanDefinitionsAdded) + " 套段位");
-                if (preview.DanAttemptsAdded > 0) parts.Add(ProfileCopy.Number(preview.DanAttemptsAdded) + " 次挑战记录");
-                if (preview.DanDuplicates > 0) parts.Add(ProfileCopy.Number(preview.DanDuplicates) + " 项已在本机");
-                if (danConflicts > 0) parts.Add(ProfileCopy.Number(danConflicts) + " 次挑战与本机不同，保留本机");
-                notes.Append(string.Join("，", parts)).Append("。");
+                if (preview.DanDefinitionsAdded > 0)
+                    parts.Add(L.N("新增 {1} 套段位", "新增 {1} 套段位", preview.DanDefinitionsAdded, ProfileCopy.Number(preview.DanDefinitionsAdded)));
+                if (preview.DanAttemptsAdded > 0)
+                    parts.Add(L.N("{1} 次挑战记录", "{1} 次挑战记录", preview.DanAttemptsAdded, ProfileCopy.Number(preview.DanAttemptsAdded)));
+                if (preview.DanDuplicates > 0)
+                    parts.Add(L.N("{1} 项已在本机", "{1} 项已在本机", preview.DanDuplicates, ProfileCopy.Number(preview.DanDuplicates)));
+                if (danConflicts > 0)
+                    parts.Add(L.N("{1} 次挑战与本机不同，保留本机", "{1} 次挑战与本机不同，保留本机", danConflicts, ProfileCopy.Number(danConflicts)));
+                // L10N: {0} lists what the backup's dan courses bring, as clauses joined by the language's comma.
+                notes.Append(L.T("段位：{0}。", string.Join(Punctuation.Comma, parts)));
                 notes.Append('\n');
             }
 
             if (preview.RestoresAppearance && preview.Result != null)
             {
-                var worn = new StringBuilder();
-                foreach (Medal medal in preview.Result.WornMedals)
-                {
-                    if (medal != null) worn.Append('「').Append(MedalCopy.Name(medal)).Append('」');
-                }
-
-                if (worn.Length > 0) notes.Append("会恢复佩戴").Append(worn).Append("。\n");
+                string worn = UiText.QuotedList(preview.Result.WornMedals.Where(m => m != null).Select(MedalCopy.Name));
+                // L10N: {0} names the medals the backup had on, each in its own quotes.
+                if (worn.Length > 0) notes.Append(L.T("会恢复佩戴{0}。", worn)).Append('\n');
             }
 
             bool changes = preview.HasChanges;
             if (!changes)
             {
-                notes.Append("备份里没有本机缺少的内容，无需合并。");
+                notes.Append(L.T("备份里没有本机缺少的内容，无需合并。"));
             }
             else if (notes.Length == 0)
             {
-                notes.Append("所有记录均通过校验。合并后 Best 30 按全部记录重新计算。\n");
+                notes.Append(L.T("所有记录均通过校验。合并后 Best 30 按全部记录重新计算。\n"));
             }
 
             int reached = preview.ReachedAchievementIds?.Count ?? 0;
             if (changes && reached > 0)
             {
-                notes.Append("合并后可解锁成就：").Append(AchievementCopy.Names(preview.ReachedAchievementIds)).Append("。");
+                // L10N: {0} names the achievements, each in its own quotes ("「A」「B」 and 3 more").
+                notes.Append(L.T("合并后可解锁成就：{0}。", AchievementCopy.Names(preview.ReachedAchievementIds)));
             }
 
             _notes.text = notes.ToString().TrimEnd('\n');
 
             float height = LibraryTheme.Layout.MODAL_BUTTON_HEIGHT;
             _confirm.gameObject.SetActive(changes);
-            ((TextMeshProUGUI)_cancel.GetComponentInChildren<TextMeshProUGUI>()).text = changes ? "取消" : "知道了";
+            ((TextMeshProUGUI)_cancel.GetComponentInChildren<TextMeshProUGUI>()).text = changes ? L.T("取消") : L.T("知道了");
             LibraryWidgets.Place((RectTransform)_cancel.transform, new Vector2(1f, 0f), new Vector2(1f, 0f),
                 new Vector2(changes ? -(BUTTON_WIDTH + 16f) : 0f, 0f), new Vector2(BUTTON_WIDTH, height));
             PackWidgets.SetEnabled(_confirm, true);
@@ -551,7 +555,7 @@ namespace OpenSekai.App.UI
 
             _delete = new LibraryActionRow(body, 0, "Delete", LibraryIcon.Trash, string.Empty, string.Empty, string.Empty, string.Empty,
                 LibraryTheme.Colors.Danger, LibraryTheme.Colors.Danger, OnDeleteClicked);
-            _export = new LibraryActionRow(body, 0, "Export", LibraryIcon.Export, "导出备份", "导出成功后会回到这里，继续清空",
+            _export = new LibraryActionRow(body, 0, "Export", LibraryIcon.Export, L.T("导出备份"), L.T("导出成功后会回到这里，继续清空"),
                 string.Empty, string.Empty, HomeTheme.Colors.Violet, HomeTheme.Colors.Violet, OnExportClicked);
             root.gameObject.SetActive(false);
         }
@@ -566,10 +570,10 @@ namespace OpenSekai.App.UI
             string when = string.IsNullOrEmpty(time) ? date : date + " " + time;
             Present(ProfileCopy.Title(play),
                 ProfileCopy.Difficulty(play) + "  ·  " + when + "  ·  " + ProfileCopy.Number(play.TotalScore), delete, null);
-            _delete.SetText("删除这条记录",
-                standing > 0 ? "Best 30 第 " + standing + " 名，删除后重算排名与金币" : "删除后将按剩余记录重算金币",
-                "再点一次确认删除",
-                backedUp ? "可从已导出的备份恢复" : "此操作无法撤销");
+            _delete.SetText(L.T("删除这条记录"),
+                standing > 0 ? L.T("Best 30 第 {0} 名，删除后重算排名与金币", standing) : L.T("删除后将按剩余记录重算金币"),
+                L.T("再点一次确认删除"),
+                backedUp ? L.T("可从已导出的备份恢复") : L.T("此操作无法撤销"));
         }
 
         /// <param name="backedUp">False shows 导出备份 instead of the delete row.</param>
@@ -577,13 +581,15 @@ namespace OpenSekai.App.UI
         {
             if (backedUp)
             {
-                Present("清空全部历史", "共 " + ProfileCopy.Number(count) + " 局游玩记录，当前历史已备份", delete, null);
-                _delete.SetText("删除全部记录", "Best 30 清零，金币扣除全部打歌收入",
-                    "再点一次确认清空", "可从已导出的备份恢复");
+                Present(L.T("清空全部历史"), L.N("共 {1} 局游玩记录，当前历史已备份", "共 {1} 局游玩记录，当前历史已备份", count, ProfileCopy.Number(count)),
+                    delete, null);
+                _delete.SetText(L.T("删除全部记录"), L.T("Best 30 清零，金币扣除全部打歌收入"),
+                    L.T("再点一次确认清空"), L.T("可从已导出的备份恢复"));
             }
             else
             {
-                Present("清空前需要备份", "清空后只能从备份恢复，请先导出当前的 " + ProfileCopy.Number(count) + " 局记录",
+                Present(L.T("清空前需要备份"), L.N("清空后只能从备份恢复，请先导出当前的 {1} 局记录", "清空后只能从备份恢复，请先导出当前的 {1} 局记录",
+                    count, ProfileCopy.Number(count)),
                     null, export);
             }
         }

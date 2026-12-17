@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Shared.Audio;
+using OpenSekai.Shared.Localization;
 using Sekai.Live;
 using UnityEngine;
 
@@ -115,7 +116,7 @@ namespace Sekai
 			{
 				prepared.Dispose();
 				token.ThrowIfCancellationRequested();
-				throw new InvalidDataException("歌曲已更换，请重新开始练习。");
+				throw new InvalidDataException(L.T("歌曲已更换，请重新开始练习。"));
 			}
 			if (_practiceAudio == null) _practiceAudio = prepared;
 			else prepared.Dispose();

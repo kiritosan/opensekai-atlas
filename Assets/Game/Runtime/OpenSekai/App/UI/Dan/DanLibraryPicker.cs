@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 
@@ -36,7 +37,7 @@ namespace OpenSekai.App.UI
         private const string VIEW_PREFERENCE = "picker.view";
 
         /// <summary>The empty list of 段位's picker when the library has packages but no chart it can take.</summary>
-        internal const string NO_DAN_CANDIDATES = "曲库中没有可用于段位的谱面";
+        internal static string NoDanCandidates => L.T("曲库中没有可用于段位的谱面");
 
         private readonly Action<SongPackageItem> _pick;
         private readonly Func<SongPackageItem, bool> _isCandidate;
@@ -67,7 +68,7 @@ namespace OpenSekai.App.UI
             string noCandidates = null)
         {
             _isCandidate = isCandidate ?? DanLibrarySong.IsCandidate;
-            _noCandidates = noCandidates ?? NO_DAN_CANDIDATES;
+            _noCandidates = noCandidates ?? NoDanCandidates;
             _pick = pick;
             _loadHistory = loadHistory ?? CustomMusicScorePlayHistoryStorage.LoadSummaries;
             LibraryPresenter.ReadSortPreferences(SORT_PREFERENCE, _model);
@@ -141,11 +142,11 @@ namespace OpenSekai.App.UI
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 _items = Array.Empty<SongPackageItem>();
-                error = "无法读取曲库";
+                error = L.T("无法读取曲库");
             }
 
             // A library with packages but none this card can take is not an empty library.
-            _browser.EmptyText = error ?? (libraryEmpty ? LibraryBrowser.NO_PACKAGES : _noCandidates);
+            _browser.EmptyText = error ?? (libraryEmpty ? LibraryBrowser.NoPackages : _noCandidates);
 
             _history = _loadHistory();
             _selected = selected;

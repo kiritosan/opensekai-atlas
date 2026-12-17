@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -40,10 +41,10 @@ namespace OpenSekai.App.UI
         {
             RectTransform root = LibraryUi.CreateRect("MedalGradePicker", layer);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "选择段位牌等级", Close);
+            _modal = new LibraryModal(root, new Vector2(CARD_WIDTH, CARD_HEIGHT), L.T("选择段位牌级别"), Close);
             RectTransform body = _modal.Body;
             float width = CARD_WIDTH - LibraryTheme.Layout.MODAL_PADDING * 2f;
-            AddTile(body, null, "不显示", 0f, 0f, NONE_WIDTH);
+            AddTile(body, null, L.T("不显示"), 0f, 0f, NONE_WIDTH);
 
             const int ROMAN = MedalGrades.ROMAN_COUNT;
             float tile = (width - GAP * (GREEK_COLUMNS - 1)) / GREEK_COLUMNS;

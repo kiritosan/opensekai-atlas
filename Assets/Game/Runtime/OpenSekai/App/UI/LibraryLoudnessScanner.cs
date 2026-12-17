@@ -4,6 +4,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Audio;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -12,7 +13,8 @@ namespace OpenSekai.App.UI
     /// Measures the loudness of every cached song that has none yet, one at a time, and saves each
     /// result into the library cache. An import leaves only the new song unmeasured; a refresh or a
     /// new cache version leaves all of them. Runs whether or not 响度平均 is on, so turning it on
-    /// takes effect at once.
+    /// takes effect at once. After 刷新 the library page waits for the pass under a progress card
+    /// (<see cref="ProgressChanged"/>, <see cref="Completion"/>); otherwise it runs behind the page.
     /// </summary>
     internal sealed class LibraryLoudnessScanner : IDisposable
     {
@@ -22,6 +24,7 @@ namespace OpenSekai.App.UI
         private readonly SongPackageManager _packages;
         private readonly Action<string> _status;
         private CancellationTokenSource _run;
+        private UniTaskCompletionSource _finished;
 
         internal LibraryLoudnessScanner(SongPackageManager packages, Action<string> status)
         {
@@ -30,6 +33,12 @@ namespace OpenSekai.App.UI
         }
 
         internal bool IsRunning => _run != null;
+
+        /// <summary>Before each song is measured: how many are done, and how many the pass has in all.</summary>
+        internal event Action<int, int> ProgressChanged;
+
+        /// <summary>Completes once the current pass has ended, finished or stopped; at once when none runs.</summary>
+        internal UniTask Completion => _finished?.Task ?? UniTask.CompletedTask;
 
         /// <summary>Starts measuring unless a pass is already running; it picks up songs added meanwhile.</summary>
         internal void Start()
@@ -40,7 +49,8 @@ namespace OpenSekai.App.UI
             }
 
             _run = new CancellationTokenSource();
-            RunAsync(_run.Token).Forget();
+            _finished = new UniTaskCompletionSource();
+            RunAsync(_run.Token, _finished).Forget();
         }
 
         /// <summary>Stops after the current song; what was measured so far is saved.</summary>
@@ -58,7 +68,7 @@ namespace OpenSekai.App.UI
 
         public void Dispose() => Stop();
 
-        private async UniTaskVoid RunAsync(CancellationToken token)
+        private async UniTaskVoid RunAsync(CancellationToken token, UniTaskCompletionSource finished)
         {
             int done = 0;
             int unsaved = 0;
@@ -77,7 +87,8 @@ namespace OpenSekai.App.UI
                     foreach (SongPackageItem item in pending)
                     {
                         token.ThrowIfCancellationRequested();
-                        _status?.Invoke("正在分析响度 " + (done + 1) + "/" + total);
+                        _status?.Invoke(L.T("正在分析响度 {0}/{1}", done + 1, total));
+                        RaiseProgressChanged(done, total);
                         float? lufs = await MeasureAsync(item, token);
                         _packages.SetLoudness(item, lufs);
                         done++;
@@ -91,7 +102,7 @@ namespace OpenSekai.App.UI
 
                 if (done > 0)
                 {
-                    _status?.Invoke("响度分析完成：" + done + " 首");
+                    _status?.Invoke(L.N("响度分析完成：{0} 首", "响度分析完成：{0} 首", done));
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -110,8 +121,12 @@ namespace OpenSekai.App.UI
                     _run.Dispose();
                     _run = null;
                 }
+
+                finished.TrySetResult();
             }
         }
+
+        private void RaiseProgressChanged(int done, int total) => ProgressChanged?.Invoke(done, total);
 
         /// <summary>
         /// The song's loudness; null when its audio cannot be read, which is recorded too so a

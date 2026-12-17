@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace OpenSekai.App.UI
@@ -48,9 +49,9 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal sealed class SonolusPreviewDownloads
     {
-        private const string UNAVAILABLE = "无法下载试听音乐。";
-        private const string CUT_SHORT = "服务器没有给全试听音乐。";
-        private const string NOT_KEPT = "无法保存试听音乐。";
+        private static string Unavailable => L.T("无法下载试听音乐。");
+        private static string CutShort => L.T("服务器没有给全试听音乐。");
+        private static string NotKept => L.T("无法保存试听音乐。");
 
         private readonly CancellationToken _lifetime;
 
@@ -133,21 +134,21 @@ namespace OpenSekai.App.UI
             }
             catch (OperationCanceledException)
             {
-                return SonolusPreviewPiece.Failed(UNAVAILABLE);
+                return SonolusPreviewPiece.Failed(Unavailable);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 // What came in could not be written, as on a full disk: every further play would pay for it again.
                 Debug.LogWarning("[Sonolus] Preview not kept: " + exception.Message);
-                _refused[key] = NOT_KEPT;
-                return SonolusPreviewPiece.Failed(NOT_KEPT);
+                _refused[key] = NotKept;
+                return SonolusPreviewPiece.Failed(NotKept);
             }
             catch (Exception exception)
             {
                 // Logged here: nobody may be waiting any more to see it.
                 Debug.LogWarning("[Sonolus] Preview download failed: " + exception.Message);
                 var known = exception as SonolusException;
-                string failure = known == null ? UNAVAILABLE : known.IsTooLarge ? TooLarge : known.Message;
+                string failure = known == null ? Unavailable : known.IsTooLarge ? TooLarge : known.Message;
                 // The server answered, and not with what was asked for: that is what this address serves, not a passing
                 // failure. Anything else (the network, a busy server) is tried again when asked.
                 if (known is { IsInvalidResponse: true })
@@ -159,7 +160,7 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private static string TooLarge => "试听文件超过 " + SonolusClient.FormatBytes(SonolusPreviewPlayer.MAX_BYTES) + "，不下载。";
+        private static string TooLarge => L.T("试听文件超过 {0}，不下载。", SonolusClient.FormatBytes(SonolusPreviewPlayer.MAX_BYTES));
 
         private async UniTask<SonolusPreviewPiece> FromCacheAsync(SonolusPreviewCache cache, SonolusServerAddress server, SonolusSrl resource,
             SonolusPreviewPiece have)
@@ -211,8 +212,8 @@ namespace OpenSekai.App.UI
                 if (have.Total > from)
                 {
                     // The server said there is more, and now will not give it.
-                    _refused[KeyOf(server, resource)] = CUT_SHORT;
-                    return SonolusPreviewPiece.Failed(CUT_SHORT);
+                    _refused[KeyOf(server, resource)] = CutShort;
+                    return SonolusPreviewPiece.Failed(CutShort);
                 }
 
                 // Asked past the end of a clip whose length was not given: what came in is all of it.
@@ -252,7 +253,7 @@ namespace OpenSekai.App.UI
             else if (!full)
             {
                 // A server may answer with less than was asked for, but following it could take a request a byte.
-                _refused[KeyOf(server, resource)] = CUT_SHORT;
+                _refused[KeyOf(server, resource)] = CutShort;
             }
 
             return SonolusPreviewPiece.Part(bytes, length, extension, total, range.Url);

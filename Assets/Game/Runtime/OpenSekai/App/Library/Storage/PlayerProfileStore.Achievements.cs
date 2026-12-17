@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Storage;
 
 namespace OpenSekai.App.Library
@@ -74,12 +75,12 @@ namespace OpenSekai.App.Library
         {
             RequireIdle();
             var series = AchievementSeries.Group(ReadAchievements()).FirstOrDefault(item => item.IndexOf(id) >= 0)
-                ?? throw new InvalidOperationException("没有这项成就。");
+                ?? throw new InvalidOperationException(L.T("没有这项成就。"));
             int step = series.IndexOf(id);
             var state = series.Steps[step].State;
             if (state == AchievementState.Unlocked) return (false, null, null);
             if (step != series.UnlockedCount || state != AchievementState.Claimable)
-                throw new InvalidOperationException("该成就还不能解锁。");
+                throw new InvalidOperationException(L.T("该成就还不能解锁。"));
             var goal = series.Steps[step].Goal;
             var avatar = goal.AvatarId != null && !OwnsAvatar(goal.AvatarId) ? goal.AvatarId : null;
             WriteClaims(ReadClaims().With(id, SampleClaimTime ?? DateTimeOffset.UtcNow));

@@ -1,5 +1,6 @@
 using System;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.Server
 {
@@ -54,7 +55,7 @@ namespace OpenSekai.App.Server
             string web = ServerRegistry.NormalizeWebAddress(text, out string webError);
             if (text.Length == 0)
             {
-                return new Classification(ServerAddressGuess.Invalid, null, null, "请输入服务器地址。");
+                return new Classification(ServerAddressGuess.Invalid, null, null, L.T("请输入服务器地址。"));
             }
 
             if (IsSonolusLink(text, web) || (sonolus && level != null))

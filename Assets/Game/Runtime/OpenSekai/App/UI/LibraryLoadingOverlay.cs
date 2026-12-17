@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using LitMotion;
 using LitMotion.Extensions;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.UI;
 using TMPro;
 using UnityEngine;
@@ -159,7 +160,7 @@ namespace OpenSekai.App.UI
             const float CANCEL_WIDTH = 200f;
             const float CANCEL_HEIGHT = 68f;
             _cancelButton = LibraryWidgets.PillButton(
-                "Cancel", _content, "取消", OnCancelClicked, CANCEL_WIDTH, CANCEL_HEIGHT,
+                "Cancel", _content, L.T("取消"), OnCancelClicked, CANCEL_WIDTH, CANCEL_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, sound: UiCue.Cancel);
             LibraryWidgets.Place((RectTransform)_cancelButton.transform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, -(top + 170f)), new Vector2(CANCEL_WIDTH, CANCEL_HEIGHT));
@@ -178,7 +179,7 @@ namespace OpenSekai.App.UI
         {
             if (_titleText != null)
             {
-                _titleText.text = string.IsNullOrEmpty(title) ? "准备中" : title;
+                _titleText.text = string.IsNullOrEmpty(title) ? L.T("准备中") : title;
             }
 
             _accent = accent;
@@ -225,7 +226,7 @@ namespace OpenSekai.App.UI
         {
             if (_messageText != null)
             {
-                _messageText.text = string.IsNullOrEmpty(message) ? "准备中…" : message;
+                _messageText.text = string.IsNullOrEmpty(message) ? L.T("准备中…") : message;
             }
         }
 
@@ -449,7 +450,7 @@ namespace OpenSekai.App.UI
         {
             if (_busy)
             {
-                SetMessage("正在取消…");
+                SetMessage(L.T("正在取消…"));
                 _cancelButton.interactable = false;
             }
             _cancelRequested?.Invoke();

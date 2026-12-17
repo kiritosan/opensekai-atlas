@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 
 namespace OpenSekai.Infrastructure.Packages
@@ -37,21 +38,21 @@ namespace OpenSekai.Infrastructure.Packages
 			{
 				if (!HasManifest)
 				{
-					return "缺少配置";
+					return L.T("缺少清单");
 				}
 				if (!HasScore)
 				{
-					return "缺少谱面";
+					return L.T("缺少谱面");
 				}
 				if (!HasAudio)
 				{
-					return "缺少音乐文件";
+					return L.T("缺少音乐文件");
 				}
 				if (!HasJacket)
 				{
-					return "缺少封面";
+					return L.T("缺少封面");
 				}
-				return "就绪";
+				return L.T("就绪");
 			}
 		}
 

@@ -1,9 +1,11 @@
 using System;
+using System.Globalization;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -30,10 +32,10 @@ namespace OpenSekai.App.UI
             Image card = LibraryWidgets.Panel("HeatmapCard", root, LibraryTheme.Radius.PANEL, LibraryTheme.Colors.Surface);
             LibraryUi.Stretch(card.rectTransform);
             LibraryWidgets.Outline(card, LibraryTheme.Radius.PANEL);
-            var caption = LibraryWidgets.Label("Caption", card.transform, "掉分时间轴", 26f,
+            var caption = LibraryWidgets.Label("Caption", card.transform, L.T("掉分时间轴"), 26f,
                 LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(caption.rectTransform, PADDING, 300f, 22f, 36f);
-            _queue = LibraryWidgets.PillButton("PracticeQueue", card.transform, "开始复练",
+            _queue = LibraryWidgets.PillButton("PracticeQueue", card.transform, L.T("开始复练"),
                 () =>
                 {
                     int next = _result.NextMistakeQueueIndex;
@@ -63,7 +65,7 @@ namespace OpenSekai.App.UI
                 FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryWidgets.TopStrip(_end.rectTransform, PADDING, PADDING, 111f, 28f);
 
-            _empty = LibraryWidgets.Label("Empty", card.transform, "这一局没有掉分区间", 24f, LibraryTheme.Colors.TextMuted);
+            _empty = LibraryWidgets.Label("Empty", card.transform, L.T("这一局没有掉分区间"), 24f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(_empty.rectTransform, PADDING, PADDING, 156f, 42f);
             float actionSpace = relatedPractice == null ? 176f : 322f;
             for (int i = 0; i < _buttons.Length; i++)
@@ -75,7 +77,7 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.TopStrip(_ranges[i].rectTransform, 20f, actionSpace, 8f, 31f);
                 _stats[i] = LibraryWidgets.Label("Judgments", row.transform, string.Empty, 18f, LibraryTheme.Colors.TextSecondary);
                 LibraryWidgets.TopStrip(_stats[i].rectTransform, 20f, actionSpace, 40f, 24f);
-                Button button = LibraryWidgets.PillButton("Practice", row.transform, "练难段",
+                Button button = LibraryWidgets.PillButton("Practice", row.transform, L.T("练难段"),
                     () => practice(LibraryModes.MistakePractice(_result, _timeline.Sections[index])),
                     145f, 54f, LibraryTheme.Colors.ControlActive,
                     LibraryTheme.Colors.TextPrimary, 22f, FontStyles.Bold, UiCue.Forward);
@@ -83,7 +85,7 @@ namespace OpenSekai.App.UI
                     new Vector2(-12f, 0f), new Vector2(145f, 54f));
                 _buttons[i] = button;
                 if (relatedPractice == null) continue;
-                Button related = LibraryWidgets.PillButton("RelatedPractice", row.transform, "找同手法",
+                Button related = LibraryWidgets.PillButton("RelatedPractice", row.transform, L.T("找同手法"),
                     () => relatedPractice(_timeline.Sections[index]), 145f, 54f, LibraryTheme.Colors.Surface,
                     LibraryTheme.Colors.TextPrimary, 22f, FontStyles.Bold, UiCue.Forward);
                 LibraryWidgets.Place((RectTransform)related.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
@@ -103,8 +105,8 @@ namespace OpenSekai.App.UI
             bool queueStarted = result.LastMistakePractice?.QueueIndex != null || next != 0;
             _queue.gameObject.SetActive(count > 1);
             _queue.interactable = next >= 0;
-            _queueLabel.text = next < 0 ? "复练完成" : queueStarted
-                ? $"练第 {next + 1}/{count} 段" : $"复练 {count} 个难段";
+            _queueLabel.text = next < 0 ? L.T("复练完成") : queueStarted
+                ? L.T("练第 {0}/{1} 段", next + 1, count) : L.N("复练 {0} 个难段", "复练 {0} 个难段", count);
             int peak = 0;
             foreach (int weight in _timeline.Heat) peak = Math.Max(weight, peak);
             for (int i = 0; i < _heat.Length; i++)
@@ -125,8 +127,11 @@ namespace OpenSekai.App.UI
                 _ranges[i].text = RangeLabel(section);
                 _stats[i].text = result.MistakeQueueResult(i) is MistakeStats after &&
                     section.Stats.Judgments == after.Judgments
-                    ? $"MISS {section.Stats.Misses} → {after.Misses}    准确率 {section.Stats.Accuracy:P1} → {after.Accuracy:P1}"
-                    : $"MISS {section.Stats.Misses}    GREAT {section.Stats.Greats}    GOOD/BAD {section.Stats.OtherErrors}";
+                    ? L.T("MISS {0} → {1}    准确率 {2} → {3}", section.Stats.Misses, after.Misses,
+                        section.Stats.Accuracy.ToString("P1", CultureInfo.InvariantCulture),
+                        after.Accuracy.ToString("P1", CultureInfo.InvariantCulture))
+                    : L.T("MISS {0}    GREAT {1}    GOOD/BAD {2}",
+                        section.Stats.Misses, section.Stats.Greats, section.Stats.OtherErrors);
             }
 
             _comparison.text = Comparison(result.LastMistakePractice);
@@ -145,17 +150,19 @@ namespace OpenSekai.App.UI
         private string Comparison(MistakePracticeReview review)
         {
             if (review?.GhostSectionIndex != null || review?.Practice is not MistakeStats after)
-                return _timeline.Sections.Count == 0 ? string.Empty : "每个难段依次练习 0.8×、0.9×、1.0×。";
+                return _timeline.Sections.Count == 0 ? string.Empty : L.T("每个难段依次练习 0.8×、0.9×、1.0×。");
 
             if (review.PracticeTitle != null)
-                return $"跨曲练习 · {review.PracticeTitle} · 1.0×\nMISS {after.Misses}    GREAT {after.Greats}    判定数 {after.Judgments}";
+                return L.T("跨曲练习 · {0} · 1.0×\nMISS {1}    GREAT {2}    判定数 {3}",
+                    review.PracticeTitle, after.Misses, after.Greats, after.Judgments);
 
             MistakeStats before = review.Section.Stats;
             if (before.Judgments != after.Judgments)
-                return $"{RangeLabel(review.Section)} · 1.0× 练习完成\n判定数 {before.Judgments} → {after.Judgments}，本次无法直接比较。";
-            return $"{RangeLabel(review.Section)} · 原局 → 1.0×\n" +
-                $"MISS {before.Misses} → {after.Misses}    GREAT {before.Greats} → {after.Greats}    " +
-                $"早 {before.Early} → {after.Early}    晚 {before.Late} → {after.Late}";
+                return L.T("{0} · 1.0× 练习完成\n判定数 {1} → {2}，本次无法直接比较。",
+                    RangeLabel(review.Section), before.Judgments, after.Judgments);
+            return L.T("{0} · 原局 → 1.0×\nMISS {1} → {2}    GREAT {3} → {4}    早 {5} → {6}    晚 {7} → {8}",
+                RangeLabel(review.Section), before.Misses, after.Misses, before.Greats, after.Greats,
+                before.Early, after.Early, before.Late, after.Late);
         }
     }
 }

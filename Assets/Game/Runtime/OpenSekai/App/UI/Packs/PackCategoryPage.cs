@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -37,7 +38,7 @@ namespace OpenSekai.App.UI
             _category = category;
             _info = MaterialSlotCatalog.Category(category);
             ServerWidgets.TopBar(Root, _info.Title, screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out _);
-            subtitle.text = _info.Eyebrow + "  ·  混搭  ·  改动立即保存，下一次开局生效";
+            subtitle.text = _info.Eyebrow + "  ·  " + L.T("混搭  ·  改动立即保存，下一次开局生效");
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             RectTransform body = LibraryUi.CreateRect("Body", Root);
@@ -82,13 +83,13 @@ namespace OpenSekai.App.UI
             MaterialPackState state = Screen.State;
             if (state == null)
             {
-                _status.ShowError(Screen.LoadError ?? "无法读取资源包。", () => Screen.Reload());
+                _status.ShowError(Screen.LoadError ?? L.T("无法读取资源包。"), () => Screen.Reload());
                 return;
             }
 
             _status.Hide();
             MaterialGroupSelection selection = state.Selection(_category);
-            _demo.SetText("混搭 · " + _info.Title, DemoFooter(state, selection));
+            _demo.SetText(L.T("混搭 · {0}", _info.Title), DemoFooter(state, selection));
             _demo.Refresh();
             RebuildLeft(state, selection);
         }
@@ -96,10 +97,11 @@ namespace OpenSekai.App.UI
         private string DemoFooter(MaterialPackState state, MaterialGroupSelection selection)
         {
             string current = selection.Groups.Count == 0
-                ? _category == MaterialCategories.HUD ? "未启用 HUD 资源组" : "本类未启用资源组，使用" + BuiltinText(state)
-                : "最上方 " + Screen.DescribeGroup(selection.Groups[0])
-                    + (selection.Groups.Count > 1 ? "，共启用 " + selection.Groups.Count + " 个" : string.Empty);
-            string note = state.IsPresetMode ? "现在用的是预设：这里的改动保存后切换到混搭。" : "演示播放混搭的全部九类，改动保存后重新演示。";
+                ? _category == MaterialCategories.HUD ? L.T("未启用 HUD 资源组") : L.T("本类未启用资源组，使用{0}", BuiltinText(state))
+                : selection.Groups.Count > 1
+                    ? L.N("最上方 {1}，共启用 {0} 个", "最上方 {1}，共启用 {0} 个", selection.Groups.Count, Screen.DescribeGroup(selection.Groups[0]))
+                    : L.T("最上方 {0}", Screen.DescribeGroup(selection.Groups[0]));
+            string note = state.IsPresetMode ? L.T("现在用的是预设：这里的改动保存后切换到混搭。") : L.T("演示播放混搭的全部九类，改动保存后重新演示。");
             return current + "\n" + note;
         }
 
@@ -111,19 +113,19 @@ namespace OpenSekai.App.UI
             if (_category == MaterialCategories.HUD) top = AddCompanionSlot(state, selection, top);
 
             // Enabled, in priority order: each one covers the ones below it.
-            top = AddSectionCaption("已启用", selection.Groups.Count, top);
+            top = AddSectionCaption(L.T("已启用"), selection.Groups.Count, top);
             int enabledRows = Math.Max(1, selection.Groups.Count);
             Image enabled = PackWidgets.Group(_left, "Enabled");
             LibraryWidgets.TopStrip(enabled.rectTransform, 0f, 0f, top, enabledRows * GROUP_ROW);
             _leftItems.Add(enabled.gameObject);
             if (selection.Groups.Count == 0)
                 AddEmptyRow(enabled.rectTransform, _category == MaterialCategories.HUD
-                    ? "未启用 HUD 资源组。" : "未启用资源组，本类全部使用" + BuiltinText(state) + "。");
+                    ? L.T("未启用 HUD 资源组。") : L.T("未启用资源组，本类全部使用{0}。", BuiltinText(state)));
             for (int i = 0; i < selection.Groups.Count; i++) AddEnabledRow(enabled.rectTransform, state, selection, i);
             top += enabledRows * GROUP_ROW + 10f;
 
             TextMeshProUGUI order = PackWidgets.Paragraph(_left, "Order",
-                "上面的覆盖下面的，用箭头调整顺序。都没有提供的部分使用" + BuiltinText(state) + "。",
+                L.T("上面的覆盖下面的，用箭头调整顺序。都没有提供的部分使用{0}。", BuiltinText(state)),
                 17f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(order.rectTransform, 4f, 4f, top, 64f);
             _leftItems.Add(order.gameObject);
@@ -131,15 +133,15 @@ namespace OpenSekai.App.UI
 
             // Not enabled: every other installed group of this category.
             List<Candidate> others = Candidates(state).Where(c => !selection.Groups.Contains(c.Reference)).ToList();
-            top = AddSectionCaption("未启用", others.Count, top);
+            top = AddSectionCaption(L.T("未启用"), others.Count, top);
             int otherRows = Math.Max(1, others.Count);
             Image disabled = PackWidgets.Group(_left, "Disabled");
             LibraryWidgets.TopStrip(disabled.rectTransform, 0f, 0f, top, otherRows * GROUP_ROW);
             _leftItems.Add(disabled.gameObject);
             if (others.Count == 0)
                 AddEmptyRow(disabled.rectTransform, selection.Groups.Count == 0
-                    ? "尚未安装提供「" + _info.Title + "」的资源包。"
-                    : "已安装的" + _info.Title + "资源组都已启用。");
+                    ? L.T("尚未安装提供「{0}」的资源包。", _info.Title)
+                    : L.T("已安装的{0}资源组都已启用。", _info.Title));
             for (int i = 0; i < others.Count; i++) AddDisabledRow(disabled.rectTransform, others[i], i);
             top += otherRows * GROUP_ROW + 24f;
 
@@ -147,7 +149,7 @@ namespace OpenSekai.App.UI
             List<string> notes = Notices(state, selection);
             if (notes.Count > 0)
             {
-                _leftItems.Add(PackWidgets.Caption(_left, "说明", 0f, 0f, top).gameObject);
+                _leftItems.Add(PackWidgets.Caption(_left, L.T("说明"), 0f, 0f, top).gameObject);
                 top += LibraryTheme.Layout.SECTION_CAPTION_HEIGHT;
                 float height = 30f + notes.Count * 52f;
                 Image panel = PackWidgets.Group(_left, "Notes");
@@ -167,9 +169,9 @@ namespace OpenSekai.App.UI
             List<Candidate> companions = Candidates(state).Where(c => c.Group.Provides(MaterialHudSlots.COMPANION_IDLE)).ToList();
             bool pinned = selection.Overrides.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out string reference);
             string source = pinned ? reference : selection.Groups.FirstOrDefault(id => companions.Any(c => c.Reference == id));
-            string current = source == null ? "不显示" : Screen.DescribeGroup(source);
+            string current = source == null ? L.T("不显示") : Screen.DescribeGroup(source);
 
-            _leftItems.Add(PackWidgets.Caption(_left, "陪伴角色", 0f, 0f, top).gameObject);
+            _leftItems.Add(PackWidgets.Caption(_left, L.T("伙伴"), 0f, 0f, top).gameObject);
             top += LibraryTheme.Layout.SECTION_CAPTION_HEIGHT;
             Image panel = PackWidgets.Group(_left, "CompanionSlot");
             _leftItems.Add(panel.gameObject);
@@ -177,8 +179,8 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(panel.rectTransform, 0f, 0f, top, rows * GROUP_ROW);
 
             RectTransform summary = Row(panel.rectTransform, "CurrentCompanion", 0);
-            AddCompanionLabels(summary, current, pinned ? "单独指定" : "跟随 HUD", 156f);
-            AddCompanionButton(summary, "ChooseCompanion", _choosingCompanion ? "收起" : "更换", _choosingCompanion ? LibraryIcon.Close : LibraryIcon.Forward, () =>
+            AddCompanionLabels(summary, current, pinned ? L.T("单独指定") : L.T("跟随 HUD"), 156f);
+            AddCompanionButton(summary, "ChooseCompanion", _choosingCompanion ? L.T("收起") : L.T("更换"), _choosingCompanion ? LibraryIcon.Close : LibraryIcon.Forward, () =>
             {
                 _choosingCompanion = !_choosingCompanion;
                 RebuildLeft(state, selection);
@@ -186,8 +188,8 @@ namespace OpenSekai.App.UI
 
             if (_choosingCompanion)
             {
-                AddCompanionOption(panel.rectTransform, 1, "跟随 HUD", "按已启用的 HUD 顺序选择角色", !pinned, null, false);
-                AddCompanionOption(panel.rectTransform, 2, "不显示", "关闭陪伴角色和语音", pinned && reference == null, null, true);
+                AddCompanionOption(panel.rectTransform, 1, L.T("跟随 HUD"), L.T("按已启用的 HUD 顺序选择角色"), !pinned, null, false);
+                AddCompanionOption(panel.rectTransform, 2, L.T("不显示"), L.T("关闭伙伴和语音"), pinned && reference == null, null, true);
                 for (int i = 0; i < companions.Count; i++)
                 {
                     Candidate candidate = companions[i];
@@ -205,13 +207,13 @@ namespace OpenSekai.App.UI
             RectTransform row = Row(panel, "CompanionOption" + index, index);
             AddCompanionLabels(row, title, detail, candidate.HasValue ? 214f : 156f);
             if (candidate is Candidate preview) AddPreview(row, preview.Pack, preview.Group, 20f + ENABLE_WIDTH + BUTTON_GAP);
-            Button use = AddCompanionButton(row, "SelectCompanion", selected ? "已选择" : "选用", LibraryIcon.Check, () =>
+            Button use = AddCompanionButton(row, "SelectCompanion", selected ? L.T("已选择") : L.T("选用"), LibraryIcon.Check, () =>
             {
                 var next = Screen.BeginEdit();
                 if (pin) next.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = reference;
                 else next.Hud.Overrides.Remove(MaterialHudSlots.COMPANION_IDLE);
                 _choosingCompanion = false;
-                Screen.Save(next, "已保存陪伴角色，下一次开局生效");
+                Screen.Save(next, L.T("已保存伙伴，下一次开局生效"));
             });
             PackWidgets.SetEnabled(use, !selected || Screen.State.IsPresetMode);
         }
@@ -237,7 +239,7 @@ namespace OpenSekai.App.UI
         private float AddSectionCaption(string title, int count, float top)
         {
             _leftItems.Add(PackWidgets.Caption(_left, title, 0f, 120f, top).gameObject);
-            TextMeshProUGUI label = LibraryWidgets.Label("Count", _left, count + " 个", LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted,
+            TextMeshProUGUI label = LibraryWidgets.Label("Count", _left, L.N("{0} 个", "{0} 个", count), LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.BottomRight);
             LibraryWidgets.TopStrip(label.rectTransform, 300f, 8f, top, LibraryTheme.Layout.SECTION_CAPTION_HEIGHT - 10f);
             _leftItems.Add(label.gameObject);
@@ -270,7 +272,7 @@ namespace OpenSekai.App.UI
             TextMeshProUGUI name = PackWidgets.UserLabel("Name", row, group != null ? PackWidgets.GroupName(group) : reference, 22f,
                 LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(name.rectTransform, left, right, 14f, 32f);
-            TextMeshProUGUI meta = PackWidgets.UserLabel("Meta", row, pack != null ? PackWidgets.PackName(pack) + "  " + PackWidgets.Revision(pack) : "已不在安装列表中",
+            TextMeshProUGUI meta = PackWidgets.UserLabel("Meta", row, pack != null ? PackWidgets.PackName(pack) + "  " + PackWidgets.Revision(pack) : L.T("已不在安装列表中"),
                 16f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(meta.rectTransform, left, right, 48f, 24f);
         }
@@ -320,7 +322,7 @@ namespace OpenSekai.App.UI
         private void AddDisabledRow(RectTransform panel, Candidate candidate, int index)
         {
             RectTransform row = Row(panel, "Disabled" + index, index);
-            Button enable = ServerWidgets.LabelledButton(row, "Enable", "启用", LibraryIcon.Add, () => Enable(candidate.Reference),
+            Button enable = ServerWidgets.LabelledButton(row, "Enable", L.T("启用"), LibraryIcon.Add, () => Enable(candidate.Reference),
                 ENABLE_WIDTH, ICON_BUTTON, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.Select);
             LibraryWidgets.Place((RectTransform)enable.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, 0f),
                 new Vector2(ENABLE_WIDTH, ICON_BUTTON));
@@ -333,25 +335,25 @@ namespace OpenSekai.App.UI
         {
             var notes = new List<string>();
             if (_category == MaterialCategories.BACKGROUND)
-                notes.Add("背景整组替换：启用的第一个组会一次换上它的全部背景图层。");
+                notes.Add(L.T("背景整组替换：启用的第一个组会一次换上它的全部背景图层。"));
             if (_category == MaterialCategories.COMBO && selection.Groups.Count > 0)
             {
                 string layout = MaterialPackResolver.ComboLayoutSource(state.Installed, selection);
                 notes.Add(layout != null
-                    ? "连击布局来自 " + Screen.DescribeGroup(layout) + "（启用的组中第一个提供布局的组）。"
-                    : "连击布局使用内置：启用的组都没有提供布局。");
+                    ? L.T("连击布局来自 {0}（启用的组中第一个提供布局的组）。", Screen.DescribeGroup(layout))
+                    : L.T("连击布局使用内置：启用的组都没有提供布局。"));
             }
 
             if (_category == MaterialCategories.AUDIO)
-                notes.Add("演示默认静音，点演示右上角的「声音」可以听到打击音与结算音效。");
+                notes.Add(L.T("演示默认静音，点演示右上角的「声音」可以听到打击音与结算音效。"));
             return notes;
         }
 
         /// <summary>What this category falls back to last: the built-in bundle's set, or the game default.</summary>
         private string BuiltinText(MaterialPackState state) =>
             MaterialCategories.HasBuiltinSets(_category)
-                ? "内置整合包的「" + MaterialSlotCatalog.BuiltinLabel(_category, state.Builtin) + "」"
-                : "游戏默认资源";
+                ? L.T("内置整合包的「{0}」", MaterialSlotCatalog.BuiltinLabel(_category, state.Builtin))
+                : L.T("游戏默认资源");
 
         // ------------------------------------------------------------------ candidates
 
@@ -390,7 +392,10 @@ namespace OpenSekai.App.UI
                 if (pin.Key != MaterialHudSlots.COMPANION_IDLE && pin.Value != null && enabled.Contains(pin.Value)
                     && !selection.Groups.Contains(pin.Value)) dropped.Add(pin.Key);
             foreach (string slot in dropped) selection.Overrides.Remove(slot);
-            Screen.Save(next, success + (dropped.Count > 0 ? "，" + dropped.Count + " 项单独指定随该组移除" : string.Empty) + "，下一次开局生效");
+            Screen.Save(next, dropped.Count > 0
+                // L10N: {1} says what was just done to the group ("已停用"); {0} slots had been pinned to it on their own.
+                ? L.N("{1}，{0} 项单独指定随该组移除，下一次开局生效", "{1}，{0} 项单独指定随该组移除，下一次开局生效", dropped.Count, success)
+                : L.T("{0}，下一次开局生效", success));
         }
 
         /// <summary>Enables a group on top, so it shows at once; the arrows move it down.</summary>
@@ -400,7 +405,7 @@ namespace OpenSekai.App.UI
             {
                 s.Groups.Remove(reference);
                 s.Groups.Insert(0, reference);
-            }, "已启用并排在最上方");
+            }, L.T("已启用并排在最上方"));
         }
 
         private void Move(int index, int step)
@@ -412,7 +417,7 @@ namespace OpenSekai.App.UI
                 string item = s.Groups[index];
                 s.Groups.RemoveAt(index);
                 s.Groups.Insert(target, item);
-            }, "已调整顺序");
+            }, L.T("已调整顺序"));
         }
 
         private void Disable(int index)
@@ -420,7 +425,7 @@ namespace OpenSekai.App.UI
             Edit(s =>
             {
                 if (index >= 0 && index < s.Groups.Count) s.Groups.RemoveAt(index);
-            }, "已停用");
+            }, L.T("已停用"));
         }
     }
 }

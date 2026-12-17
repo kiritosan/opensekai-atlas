@@ -7,6 +7,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 
 namespace OpenSekai.Infrastructure.Packages
@@ -41,7 +42,7 @@ namespace OpenSekai.Infrastructure.Packages
     {
         internal const string RANKED = "Ranked";
         internal const string UNRANKED = "Unranked";
-        internal const string PENDING = "待确认";
+        internal const string PENDING = "待确认"; // l10n-ignore: a key; LibraryModel shows it through L.T
         private static readonly HashSet<string> _active = new();
         private static readonly Dictionary<string, DateTime> _refreshAfter = new();
 
@@ -62,10 +63,10 @@ namespace OpenSekai.Infrastructure.Packages
             string key = ChartRankCache.Key(source);
             if (key == null) return UniTask.FromResult(RankCheck.Known);
             if (string.IsNullOrEmpty(hash))
-                return UniTask.FromResult(new RankCheck(RankCheckOutcome.Unreadable, "缺少谱面文件，无法核验"));
+                return UniTask.FromResult(new RankCheck(RankCheckOutcome.Unreadable, L.T("缺少谱面文件，无法核验")));
             // opensekai.com is not asked from the game; what its labels said at download stays on record.
             if (key.StartsWith("os-", StringComparison.Ordinal))
-                return UniTask.FromResult(new RankCheck(RankCheckOutcome.RetryLater, "opensekai.com 的谱面暂不支持在游戏内核验"));
+                return UniTask.FromResult(new RankCheck(RankCheckOutcome.RetryLater, L.T("opensekai.com 的谱面暂不支持在游戏内核验")));
             return CheckRemoteAsync(key, hash, package.Manifest.playLevel, known => FetchVerdictAsync(key, source, package, hash, known));
         }
 
@@ -74,9 +75,10 @@ namespace OpenSekai.Infrastructure.Packages
         {
             var now = DateTime.UtcNow;
             if (_refreshAfter.TryGetValue(key, out var next) && now < next)
-                return new RankCheck(RankCheckOutcome.RetryLater, "刚收到服务器响应，请 " + Math.Ceiling((next - now).TotalMinutes) + " 分钟后再试");
+                return new RankCheck(RankCheckOutcome.RetryLater, L.N("刚收到服务器响应，请 {0} 分钟后再试", "刚收到服务器响应，请 {0} 分钟后再试",
+                    (long)Math.Ceiling((next - now).TotalMinutes)));
             if (!_active.Add(key))
-                return new RankCheck(RankCheckOutcome.RetryLater, "正在核验 Ranked 状态");
+                return new RankCheck(RankCheckOutcome.RetryLater, L.T("正在核验 Ranked 状态…"));
             _refreshAfter.Remove(key);
             // Only an answer from the server starts the wait; a local file that could not be read, or a
             // network that failed, can be retried at once, and the message says which it was (X-C9).
@@ -103,7 +105,7 @@ namespace OpenSekai.Infrastructure.Packages
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                return new RankCheck(RankCheckOutcome.Unreadable, "无法读取本地谱面文件");
+                return new RankCheck(RankCheckOutcome.Unreadable, L.T("无法读取本地谱面文件"));
             }
             finally
             {
@@ -126,7 +128,7 @@ namespace OpenSekai.Infrastructure.Packages
             try
             {
                 if (!SonolusServerAddress.TryParse(source.SonolusLevelUrl, out var address, out var name, out _))
-                    throw new InvalidDataException("无法识别 Sonolus 谱面链接");
+                    throw new InvalidDataException(L.T("无法识别 Sonolus 谱面链接"));
                 var client = new SonolusClient(address);
                 var details = await client.ReadLevelDetailsAsync(name, CancellationToken.None);
                 readingDetails = false;

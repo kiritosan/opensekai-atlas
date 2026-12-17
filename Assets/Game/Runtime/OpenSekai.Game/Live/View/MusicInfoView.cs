@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using LitMotion;
+using OpenSekai.Shared.Localization;
 using SafeArea;
 using OpenSekai.Shared.Packages;
 using Sekai.UI;
@@ -272,16 +273,16 @@ namespace Sekai.Live
 			var parts = new List<string>(3);
 			if (Has(lyricist))
 			{
-				parts.Add("作词 " + lyricist.Trim());
+				parts.Add(L.T("作词 {0}", lyricist.Trim()));
 			}
 			if (Has(composer) && Has(arranger) && string.Equals(composer.Trim(), arranger.Trim(), StringComparison.Ordinal))
 			{
-				parts.Add("作曲・编曲 " + composer.Trim());
+				parts.Add(L.T("作曲・编曲 {0}", composer.Trim()));
 			}
 			else
 			{
-				if (Has(composer)) parts.Add("作曲 " + composer.Trim());
-				if (Has(arranger)) parts.Add("编曲 " + arranger.Trim());
+				if (Has(composer)) parts.Add(L.T("作曲 {0}", composer.Trim()));
+				if (Has(arranger)) parts.Add(L.T("编曲 {0}", arranger.Trim()));
 			}
 			return parts.Count > 0 ? string.Join("    ", parts) : "—";
 		}

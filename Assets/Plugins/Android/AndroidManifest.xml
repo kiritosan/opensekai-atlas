@@ -19,6 +19,12 @@
                   android:exported="false"
                   android:enableOnBackInvokedCallback="true"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <!-- 切换界面语言时重启应用：在独立进程里结束主进程，再从启动器入口重新打开（AppRestart.java）。 -->
+        <activity android:name="com.opensekai.AppRestart"
+                  android:process=":restart"
+                  android:exported="false"
+                  android:excludeFromRecents="true"
+                  android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name="com.opensekai.CustomUnityPlayerActivity"
                   android:theme="@style/UnityThemeSelector">
             <intent-filter>

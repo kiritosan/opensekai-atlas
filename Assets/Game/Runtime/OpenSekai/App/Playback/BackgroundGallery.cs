@@ -9,6 +9,7 @@ using OpenSekai.App.UI;
 using OpenSekai.Shared.Storage;
 using Sekai;
 using UnityEngine;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.Playback
 {
@@ -29,7 +30,7 @@ namespace OpenSekai.App.Playback
 
             internal string FileAt(string root)
             {
-                if (!Guid.TryParseExact(Id, "N", out _)) throw new InvalidDataException("图片编号无效");
+                if (!Guid.TryParseExact(Id, "N", out _)) throw new InvalidDataException(L.T("图片编号无效"));
                 return Path.Combine(root, Id + ".img");
             }
 
@@ -68,11 +69,11 @@ namespace OpenSekai.App.Playback
             if (data?.Images == null || data.Bindings == null || data.Images.Count > MAX_IMAGES ||
                 data.Images.Any(p => p == null || !Guid.TryParseExact(p.Id, "N", out _) || (uint)p.Zoom > 4 ||
                     p.Brightness is < 1 or > 10 || !(p.X >= 0 && p.X <= 1 && p.Y >= 0 && p.Y <= 1)))
-                throw new InvalidDataException("图库索引损坏");
+                throw new InvalidDataException(L.T("图库索引损坏"));
             var ids = new HashSet<string>(data.Images.Select(p => p.Id), StringComparer.Ordinal);
             if (ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != data.Images.Count || data.Bindings.Values.Any(id => !ids.Contains(id)) ||
                 (data.Wallpaper != null && !ids.Contains(data.Wallpaper)) || (data.Global != null && !ids.Contains(data.Global)))
-                throw new InvalidDataException("图库图片编号重复或关联失效");
+                throw new InvalidDataException(L.T("图库图片编号重复或关联失效"));
             return data;
         }
 
@@ -98,9 +99,9 @@ namespace OpenSekai.App.Playback
 
         internal static byte[] ReadImage(string path)
         {
-            if (new FileInfo(path).Length > MAX_BYTES) throw new InvalidDataException("图片超过 12 MiB");
+            if (new FileInfo(path).Length > MAX_BYTES) throw new InvalidDataException(L.T("图片超过 12 MiB"));
             var data = File.ReadAllBytes(path);
-            if (!ImageBounds.HeaderFits(data)) throw new InvalidDataException("请选择 PNG 或 JPEG，最长边 4096，最多 8388608 像素");
+            if (!ImageBounds.HeaderFits(data)) throw new InvalidDataException(L.T("请选择 PNG 或 JPEG，最长边 4096，最多 8388608 像素"));
             return data;
         }
 
@@ -110,7 +111,7 @@ namespace OpenSekai.App.Playback
             try
             {
                 if (!texture.LoadImage(data, true) || !ImageBounds.Fits(texture.width, texture.height))
-                    throw new InvalidDataException("图片无法解码或尺寸过大");
+                    throw new InvalidDataException(L.T("图片无法解码或尺寸过大"));
                 return texture;
             }
             catch { UnityEngine.Object.Destroy(texture); throw; }

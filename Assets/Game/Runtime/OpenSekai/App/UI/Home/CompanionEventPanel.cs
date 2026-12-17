@@ -3,6 +3,7 @@ using OpenSekai.MaterialPacks;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -29,8 +30,8 @@ namespace OpenSekai.App.UI
             _select = select;
             var root = LibraryUi.CreateRect("CompanionEvents", parent);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(1040, 600), "互动事件", Close, withSubtitle: true);
-            var groups = new[] { "日常", "触摸分区", "待机", "结算", "时段", "自定义" };
+            _modal = new LibraryModal(root, new Vector2(1040, 600), L.T("互动事件"), Close, withSubtitle: true);
+            var groups = new[] { L.T("日常"), L.T("触摸分区"), L.T("待机"), L.T("结算"), L.T("时段"), L.T("自定义") };
             for (int i = 0; i < groups.Length; i++)
             {
                 int group = i;
@@ -40,7 +41,7 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < _events.Length; i++)
             {
                 int item = i;
-                _events[i] = Add("事件", i % 4 * 243, 72 + i / 4 * 62, 230, () => Choose(_starts[_group] + item, 0));
+                _events[i] = Add(L.T("事件"), i % 4 * 243, 72 + i / 4 * 62, 230, () => Choose(_starts[_group] + item, 0));
                 _labels[i] = _events[i].GetComponentInChildren<TextMeshProUGUI>();
                 _labels[i].richText = false;
             }
@@ -48,11 +49,11 @@ namespace OpenSekai.App.UI
             _summary.richText = false;
             _summary.textWrappingMode = TextWrappingModes.Normal;
             LibraryWidgets.TopStrip(_summary.rectTransform, 0, 0, 196, 68);
-            _variant = Add("组合", 0, 272, 229, Next).GetComponentInChildren<TextMeshProUGUI>();
-            Add("新增组合", 243, 272, 230, Duplicate);
-            Add("删除组合", 486, 272, 230, () => Change(false));
-            Add("恢复默认", 729, 272, 230, () => Change(true));
-            Add("选中并试听 · 返回伙伴面板编辑动作、语音与台词", 0, 342, 959, () =>
+            _variant = Add(L.T("组合"), 0, 272, 229, Next).GetComponentInChildren<TextMeshProUGUI>();
+            Add(L.T("新增组合"), 243, 272, 230, Duplicate);
+            Add(L.T("删除组合"), 486, 272, 230, () => Change(false));
+            Add(L.T("恢复默认"), 729, 272, 230, () => Change(true));
+            Add(L.T("选中并试听 · 返回伙伴面板编辑动作、语音与台词"), 0, 342, 959, () =>
             {
                 Close();
                 _select(_index, _number, true);
@@ -92,19 +93,19 @@ namespace OpenSekai.App.UI
             }
             var options = _prefs.Options(index, _script);
             _number = Math.Clamp(number, 0, options.Count - 1);
-            _variant.text = $"切换组合  {_number + 1} / {options.Count}";
+            _variant.text = L.T("切换组合  {0} / {1}", _number + 1, options.Count);
             var action = options[_number];
-            _summary.text = $"【{_name(index)}】" + (string.IsNullOrWhiteSpace(action.Line) ? "使用默认台词" : action.Line);
-            _modal.Subtitle.text = (_group == 1 || _group == 5) && !_prefs.Zoned ? "请先在伙伴面板打开分区互动，才能触发这些事件" :
-                _group == 2 && !_prefs.IdleEnabled ? "请先在伙伴面板打开待机互动，才能自动触发" :
-                "每个事件最多 8 组。实际触发时随机选组，连续两次避开同一组。";
+            _summary.text = UiText.Quoted(_name(index)) + (string.IsNullOrWhiteSpace(action.Line) ? L.T("使用默认台词") : action.Line);
+            _modal.Subtitle.text = (_group == 1 || _group == 5) && !_prefs.Zoned ? L.T("请先在伙伴面板打开分区互动，才能触发这些事件") :
+                _group == 2 && !_prefs.IdleEnabled ? L.T("请先在伙伴面板打开待机互动，才能自动触发") :
+                L.T("每个事件最多 8 组。实际触发时随机选组，连续两次避开同一组。");
         }
 
         private void Next() => Choose(_index, (_number + 1) % _prefs.Options(_index, _script).Count);
 
         private void Duplicate()
         {
-            if (_prefs.Options(_index, _script).Count >= 8) { _summary.text = "已达到 8 组上限"; return; }
+            if (_prefs.Options(_index, _script).Count >= 8) { _summary.text = L.T("已达到 8 组上限"); return; }
             var options = _prefs.Edit(_index, _script);
             var current = options[_number];
             options.Add(new CompanionPreferences.Interaction { Pose = current.Pose, Voice = current.Voice, Clip = current.Clip, Line = current.Line });
@@ -114,8 +115,8 @@ namespace OpenSekai.App.UI
 
         private void Change(bool reset)
         {
-            if (!reset && _prefs.Options(_index, _script).Count == 1) { _summary.text = "至少保留一组"; return; }
-            string confirm = reset ? "再次点击恢复此事件的资源包或游戏默认设置" : "再次点击删除当前组合";
+            if (!reset && _prefs.Options(_index, _script).Count == 1) { _summary.text = L.T("至少保留一组"); return; }
+            string confirm = reset ? L.T("再次点击恢复此事件的资源包或游戏默认设置") : L.T("再次点击删除当前组合");
             if (_confirm != confirm) { _summary.text = _confirm = confirm; return; }
             if (reset) _prefs.ResetEvent(_index);
             else _prefs.Edit(_index, _script).RemoveAt(_number);

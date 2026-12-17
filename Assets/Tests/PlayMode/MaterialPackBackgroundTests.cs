@@ -365,8 +365,9 @@ namespace OpenSekai.Tests.PlayMode
                     Assert.That(planes[1].sprite, Is.SameAs(planes[3].sprite));
                     var plane = planes[2].transform;
                     var compositionCamera = custom.GetComponentInChildren<Camera>(true);
-                    // The pack defines a 1080-high canvas in the rendered view. Narrow screens change the camera FOV.
-                    Vector2 canvas = new Vector2(1080f * compositionCamera.aspect, 1080f);
+                    // The pack defines a 1080-high canvas at 16:9. Narrower screens keep its width and see more height.
+                    float viewHeight = 1080f * Mathf.Max(1f, Sekai.Core.SekaiCameraAspect.TargetAspect / compositionCamera.aspect);
+                    Vector2 canvas = new Vector2(viewHeight * compositionCamera.aspect, viewHeight);
                     Vector2 position = compositionCamera.WorldToViewportPoint(plane.position);
                     CheckVector(position, Vector2.one * .5f + new Vector2(108, -54) / canvas);
                     var bounds = planes[2].sprite.bounds;
@@ -490,6 +491,7 @@ namespace OpenSekai.Tests.PlayMode
             var reference = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             var previousTarget = camera.targetTexture;
             float previousAspect = camera.aspect;
+            float previousFov = camera.fieldOfView;
             bool wasActive = view.gameObject.activeSelf;
             RenderTexture target = null;
             Texture2D actual = null;
@@ -500,6 +502,12 @@ namespace OpenSekai.Tests.PlayMode
                 view.gameObject.SetActive(true);
                 camera.targetTexture = target;
                 camera.aspect = (float)reference.width / reference.height;
+                // The scene was fitted to the screen: take back the 16:9 field of view and fit it to the reference.
+                float targetAspect = Sekai.Core.SekaiCameraAspect.TargetAspect;
+                float baseFov = previousAspect < targetAspect
+                    ? 2f * Mathf.Atan(Mathf.Tan(.5f * previousFov * Mathf.Deg2Rad) * previousAspect / targetAspect) * Mathf.Rad2Deg
+                    : previousFov;
+                camera.fieldOfView = Sekai.Core.SekaiCameraAspect.CalculateVerticalFov(baseFov, camera.aspect);
                 camera.ResetProjectionMatrix();
                 UnityEngine.Rendering.SortingGroup.UpdateAllSortingGroups();
                 camera.Render();
@@ -514,6 +522,7 @@ namespace OpenSekai.Tests.PlayMode
             {
                 camera.targetTexture = previousTarget;
                 camera.aspect = previousAspect;
+                camera.fieldOfView = previousFov;
                 view.gameObject.SetActive(wasActive);
                 if (target != null) RenderTexture.ReleaseTemporary(target);
                 Object.Destroy(actual);

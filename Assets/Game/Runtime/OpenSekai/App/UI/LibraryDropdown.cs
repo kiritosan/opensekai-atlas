@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using LitMotion;
 using LitMotion.Extensions;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -37,8 +38,8 @@ namespace OpenSekai.App.UI
 
         private static readonly (LibrarySortDirection Direction, string Label)[] _directions =
         {
-            (LibrarySortDirection.Ascending, "升序"),
-            (LibrarySortDirection.Descending, "降序")
+            (LibrarySortDirection.Ascending, L.Mark("升序")),
+            (LibrarySortDirection.Descending, L.Mark("降序"))
         };
 
         private readonly List<Option> _options = new List<Option>();
@@ -363,7 +364,7 @@ namespace OpenSekai.App.UI
                 button.transition = Selectable.Transition.None;
                 button.onClick.AddListener(() => PickDirection(direction));
                 _switchLabels[i] = LibraryWidgets.Label(
-                    "Label", hit.transform, _directions[i].Label, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary,
+                    "Label", hit.transform, L.T(_directions[i].Label), LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextSecondary,
                     FontStyles.Normal, TextAlignmentOptions.Center);
                 LibraryUi.Stretch(_switchLabels[i].rectTransform);
             }

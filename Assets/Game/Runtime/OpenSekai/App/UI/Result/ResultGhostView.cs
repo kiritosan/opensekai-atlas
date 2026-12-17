@@ -1,9 +1,11 @@
 using System;
+using System.Globalization;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -32,7 +34,7 @@ namespace OpenSekai.App.UI
             Image card = LibraryWidgets.Panel("ReportCard", root, LibraryTheme.Radius.PANEL, LibraryTheme.Colors.Surface);
             LibraryUi.Stretch(card.rectTransform);
             LibraryWidgets.Outline(card, LibraryTheme.Radius.PANEL);
-            var heading = LibraryWidgets.Label("Heading", card.transform, "每 8 秒得分对比", 26f,
+            var heading = LibraryWidgets.Label("Heading", card.transform, L.T("每 8 秒得分对比"), 26f,
                 LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(heading.rectTransform, PADDING, PADDING, 22f, 36f);
             _summary = LibraryWidgets.Label("GhostReportSummary", card.transform, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
@@ -53,7 +55,7 @@ namespace OpenSekai.App.UI
                     FontStyles.Bold, TextAlignmentOptions.Right);
                 LibraryWidgets.Place(_deltas[row].rectTransform, new Vector2(1f, .5f), new Vector2(1f, .5f),
                     new Vector2(-165f, 0f), new Vector2(150f, 50f));
-                Button button = LibraryWidgets.PillButton("PracticeGhostSection", panel.transform, "练这段",
+                Button button = LibraryWidgets.PillButton("PracticeGhostSection", panel.transform, L.T("练这段"),
                     () =>
                     {
                         int index = _page * ROWS + slot;
@@ -66,9 +68,9 @@ namespace OpenSekai.App.UI
             }
 
             const float NAV_Y = 510f;
-            _previous = LibraryWidgets.PillButton("GhostPrevious", card.transform, "上一页", () => ShowPage(_page - 1),
+            _previous = LibraryWidgets.PillButton("GhostPrevious", card.transform, L.T("上一页"), () => ShowPage(_page - 1),
                 126f, 46f, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 20f, FontStyles.Bold, UiCue.Select);
-            _next = LibraryWidgets.PillButton("GhostNext", card.transform, "下一页", () => ShowPage(_page + 1),
+            _next = LibraryWidgets.PillButton("GhostNext", card.transform, L.T("下一页"), () => ShowPage(_page + 1),
                 126f, 46f, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 20f, FontStyles.Bold, UiCue.Select);
             LibraryWidgets.Place((RectTransform)_previous.transform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(PADDING, -NAV_Y), new Vector2(126f, 46f));
@@ -90,12 +92,19 @@ namespace OpenSekai.App.UI
 
             var review = result.LastMistakePractice;
             int initial = review?.GhostSectionIndex ?? mostLost;
-            _summary.text = review?.GhostSectionIndex is int index && review.Practice is MistakeStats stats
-                ? $"{Range(_sections[index])}  ·  1.0× 练习  ·  " + (stats.Judgments == 0
-                    ? "此段无判定" : $"MISS {stats.Misses}  ·  准确率 {stats.Accuracy:P1}")
-                : hardest.Delta < 0
-                    ? $"失分最多  {Range(hardest)}  ·  {Signed(hardest.Delta)}"
-                    : "分差按区间内的新增得分计算";
+            if (review?.GhostSectionIndex is int index && review.Practice is MistakeStats stats)
+            {
+                _summary.text = stats.Judgments == 0
+                    ? L.T("{0}  ·  1.0× 练习  ·  此段无判定", Range(_sections[index]))
+                    : L.T("{0}  ·  1.0× 练习  ·  MISS {1}  ·  准确率 {2}", Range(_sections[index]), stats.Misses,
+                        stats.Accuracy.ToString("P1", CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                _summary.text = hardest.Delta < 0
+                    ? L.T("失分最多  {0}  ·  {1}", Range(hardest), Signed(hardest.Delta))
+                    : L.T("分差按区间内的新增得分计算");
+            }
             ShowPage(initial / ROWS);
         }
 
@@ -122,13 +131,13 @@ namespace OpenSekai.App.UI
                 GhostSection section = _sections[index];
                 string swing = (section.TookLead, section.LostLead) switch
                 {
-                    (true, true) => "  ·  领先易手",
-                    (true, false) => "  ·  反超",
-                    (false, true) => "  ·  被反超",
+                    (true, true) => L.T("  ·  领先易手"),
+                    (true, false) => L.T("  ·  反超"),
+                    (false, true) => L.T("  ·  被反超"),
                     _ => string.Empty
                 };
                 _ranges[i].text = Range(section) + swing;
-                _gains[i].text = $"你 +{section.Gained:N0}    幽灵 +{section.OpponentGained:N0}";
+                _gains[i].text = L.T("你 +{0}    幽灵 +{1}", section.Gained.ToString("N0", CultureInfo.InvariantCulture), section.OpponentGained.ToString("N0", CultureInfo.InvariantCulture));
                 _deltas[i].text = Signed(section.Delta);
                 _deltas[i].color = section.Delta switch
                 {

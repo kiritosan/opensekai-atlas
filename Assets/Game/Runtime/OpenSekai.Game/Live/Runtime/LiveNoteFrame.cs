@@ -19,6 +19,7 @@ namespace Sekai.Core.Live
 			_input = input;
 			_presentation = presentation;
 			_visitNativeVisual = PreloadNativeVisual;
+			ViewOffset = CalcViewOffset;
 		}
 
 		private MusicScoreInfo Frame => _logic.currentFrameInfo;
@@ -630,15 +631,39 @@ namespace Sekai.Core.Live
 			if (note.NativeScroll != null)
 				return OpenSekai.Shared.Live.JudgeListLead.SECONDS * LiveConfig.PracticeWindowScale;
 
-			float currentProgress = Frame.bar + Frame.barProgress;
+			return CalcLegacyOffset(note, Frame);
+		}
+
+		// A delayed picture may still be drawing the tail before a speed jump.
+		// Share the display clock sample across keys and both mesh passes.
+		internal System.Func<NoteBase, float, float> ViewOffset { get; }
+		private MusicScoreInfo _viewFrame;
+		private MusicScore _viewScore;
+
+		private float CalcViewOffset(NoteBase note, float time)
+		{
+			var score = _session.MusicScore;
+			if (score == null || time == Frame.time) return CalcTimeOffset(note);
+			if (_viewScore != score || _viewFrame.time != time)
+			{
+				_viewScore = score;
+				score.GetMusicScoreInfoFromTime(time, out _viewFrame);
+			}
+			return CalcLegacyOffset(note, _viewFrame);
+		}
+
+		private float CalcLegacyOffset(NoteBase note, MusicScoreInfo frame)
+		{
+			float currentProgress = frame.bar + frame.barProgress;
 			float noteProgress = note.MusicScoreInfo.bar + note.MusicScoreInfo.barProgress;
-			float speedRatio = CalcNoteSpeedRatio(currentProgress, noteProgress);
+			float speedRatio = OpenSekai.Shared.Live.NoteSpeedRatio.Resolve(
+				_session.MusicScore?.musicScoreInfoArray, currentProgress, noteProgress, frame.speedRatio);
 
 			bool isNegativeSpeed = note.IsNegativeSpeed;
 			float timeOffset = OpenSekai.Shared.Live.NoteDisplayOffset.Resolve(
 				_session.NoteDisplayTimeOffset, speedRatio, note.speedRatio, ref isNegativeSpeed);
 			note.IsNegativeSpeed = isNegativeSpeed;
-			if (Frame.time < note.ScrollApproachStart)
+			if (frame.time < note.ScrollApproachStart)
 			{
 				// A reversal can bring a future key near the line on an earlier pass.
 				// Cap its lead before it can enter Scrolling and leave a stale child position.
@@ -650,12 +675,6 @@ namespace Sekai.Core.Live
 				return timeOffset > 0f ? Mathf.Min(timeOffset, approachLead) : approachLead;
 			}
 			return timeOffset;
-		}
-
-		private float CalcNoteSpeedRatio(float currentProgress, float noteProgress)
-		{
-			return OpenSekai.Shared.Live.NoteSpeedRatio.Resolve(
-				_session.MusicScore?.musicScoreInfoArray, currentProgress, noteProgress, Frame.speedRatio);
 		}
 	}
 }

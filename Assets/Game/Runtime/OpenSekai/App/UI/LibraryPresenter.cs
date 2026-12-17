@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
@@ -33,6 +34,11 @@ namespace OpenSekai.App.UI
         private readonly LibraryLoudnessScanner _loudness;
         private readonly bool _persistBrowsePreferences;
         private readonly Func<CancellationToken, UniTask> _searchPause;
+        private readonly Func<CancellationToken, UniTask> _cardDrawn;
+        private readonly Func<ApplicationLocalSettings.RandomEntryPosition> _randomPosition;
+        // Where the list on screen shows 随机, so a saved setting redraws the list only when it moved it.
+        private ApplicationLocalSettings.RandomEntryPosition _shownRandomPosition;
+        private CancellationTokenSource _resyncCts;
         private CancellationTokenSource _searchCts;
         private readonly LibraryModel _model = new LibraryModel();
         private IReadOnlyList<SongPackageItem> _items = Array.Empty<SongPackageItem>();
@@ -75,6 +81,10 @@ namespace OpenSekai.App.UI
         /// <param name="persistBrowsePreferences">Whether to read and write this device's library preferences.</param>
         /// <param name="searchPause">Waits out a pause in typing; <see cref="SEARCH_PAUSE_MS"/> of real time by default.</param>
         /// <param name="draw">Which of this many songs 随机 plays, from 0; random by default.</param>
+        /// <param name="cardDrawn">Waits until a card just shown is on the display; <see cref="FileTaskPanel.DrawnAsync"/> by default.</param>
+        /// <param name="randomPosition">
+        /// Where the list shows 随机; this device's setting with <paramref name="persistBrowsePreferences"/>, else at the bottom.
+        /// </param>
         internal LibraryPresenter(
             ILibraryView view,
             SongPackageManager packages,
@@ -84,7 +94,9 @@ namespace OpenSekai.App.UI
             LibraryLoudnessScanner loudness = null,
             bool persistBrowsePreferences = false,
             Func<CancellationToken, UniTask> searchPause = null,
-            Func<int, int> draw = null)
+            Func<int, int> draw = null,
+            Func<CancellationToken, UniTask> cardDrawn = null,
+            Func<ApplicationLocalSettings.RandomEntryPosition> randomPosition = null)
         {
             _view = view;
             _packages = packages;
@@ -97,6 +109,11 @@ namespace OpenSekai.App.UI
             _draw = draw ?? new System.Random().Next;
             _searchPause = searchPause ??
                 (token => UniTask.Delay(SEARCH_PAUSE_MS, DelayType.Realtime, PlayerLoopTiming.Update, token));
+            _cardDrawn = cardDrawn ?? (token => FileTaskPanel.DrawnAsync(token));
+            _randomPosition = randomPosition ?? (persistBrowsePreferences
+                ? () => ApplicationLocalSettings.LoadFromStorage().LibraryRandomPosition
+                : (Func<ApplicationLocalSettings.RandomEntryPosition>)(() => ApplicationLocalSettings.RandomEntryPosition.Bottom));
+            if (_loudness != null) _loudness.ProgressChanged += OnLoudnessProgress;
             if (_persistBrowsePreferences)
             {
                 _collectionsDirectory = PlayerProfileStore.Local.TrainingDirectory;
@@ -325,6 +342,8 @@ namespace OpenSekai.App.UI
         {
             _disposed = true;
             _importCts?.Cancel();
+            _resyncCts?.Cancel();
+            if (_loudness != null) _loudness.ProgressChanged -= OnLoudnessProgress;
             CancelPendingSearch();
             CustomMusicScorePlayHistoryStorage.Recorded -= OnScoreRecorded;
             ChartRankCache.Changed -= OnRankChanged;
@@ -385,35 +404,93 @@ namespace OpenSekai.App.UI
             _view.ShowActions(item, () => ExportPackage(item), () => DeletePackage(item));
         }
 
+        /// <summary>True from 刷新 until its progress card has gone.</summary>
+        internal bool IsResyncing => _resyncCts != null;
+
         /// <summary>
-        /// The refresh button: walks every package folder and rebuilds the score summaries from the
-        /// history file, the one way back in sync with files changed outside the app.
+        /// 刷新, once its card is confirmed: walks every package folder and rebuilds the score summaries
+        /// from the history file, the one way back in sync with files changed outside the app. A
+        /// progress card covers the page until every song left without a loudness is measured; 取消
+        /// stops there, and the rest are measured behind the page the next time the library reloads.
         /// </summary>
-        internal void Resync()
+        /// <param name="remeasureLoudness">Throw every measured loudness away, so every song is measured again.</param>
+        internal void Resync(bool remeasureLoudness = false)
         {
-            if (!_view.HasList)
+            if (!_view.HasList || _resyncCts != null)
             {
                 return;
             }
 
+            ResyncAsync(remeasureLoudness).Forget();
+        }
+
+        private async UniTaskVoid ResyncAsync(bool remeasureLoudness)
+        {
+            var cancellation = _resyncCts = new CancellationTokenSource();
+            // A pass behind the page would measure what the rescan is about to replace.
+            _loudness?.Stop();
             try
             {
-                _packages.RescanItems();
-                _reloadHistory();
+                _view.ShowRefresh(L.T("正在读取曲包文件夹…"), null, null);
+                // The rescan holds the main thread; the card goes up first so the page does not seem to hang.
+                await _cardDrawn(cancellation.Token);
+                try
+                {
+                    _packages.RescanItems(keepLoudness: !remeasureLoudness);
+                    _reloadHistory();
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                    _view.SetStatus(L.T("刷新失败：{0}", exception.Message));
+                    UiSound.Play(UiCue.Error);
+                    return;
+                }
+
+                Refresh();
+                if (_items.Count > 0)
+                {
+                    _view.SetStatus(L.N("已重新读取曲库：{0} 首", "已重新读取曲库：{0} 首", _items.Count));
+                }
+
+                if (_loudness != null && _loudness.IsRunning)
+                {
+                    await _loudness.Completion.AttachExternalCancellation(cancellation.Token);
+                }
             }
-            catch (Exception exception)
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
-                Debug.LogException(exception);
-                _view.SetStatus("刷新失败：" + exception.Message);
-                UiSound.Play(UiCue.Error);
+                // 取消 under the card, or the page closed.
+            }
+            finally
+            {
+                if (ReferenceEquals(_resyncCts, cancellation)) _resyncCts = null;
+                cancellation.Dispose();
+                if (!_disposed) _view.HideRefresh();
+            }
+        }
+
+        /// <summary>Moves the refresh's card on as the songs are measured; a pass behind the page shows only in the status line.</summary>
+        private void OnLoudnessProgress(int done, int total)
+        {
+            if (_resyncCts == null || _disposed)
+            {
                 return;
             }
 
-            Refresh();
-            if (_items.Count > 0)
+            _view.ShowRefresh(L.T("正在分析响度 {0}/{1}", done + 1, total), (float)done / Math.Max(1, total), StopRefreshMeasuring);
+        }
+
+        private void StopRefreshMeasuring()
+        {
+            if (_resyncCts == null)
             {
-                _view.SetStatus("已重新读取曲库：" + _items.Count + " 首");
+                return;
             }
+
+            _loudness?.Stop();
+            _resyncCts.Cancel();
+            _view.SetStatus(L.T("已停止分析响度，剩下的曲目之后会在后台补上。"));
         }
 
         /// <summary>Redraws the page from the caches; nothing is read from disk once they are loaded.</summary>
@@ -439,14 +516,14 @@ namespace OpenSekai.App.UI
                 Debug.LogException(exception);
                 _items = Array.Empty<SongPackageItem>();
                 Render();
-                _view.SetStatus("读取曲库失败：" + exception.Message);
+                _view.SetStatus(L.T("读取曲库失败：{0}", exception.Message));
                 return;
             }
 
             ReadHistory();
             Render();
             _view.SetStatus(_items.Count == 0
-                ? "还没有曲包。点「导入」添加，或把曲包文件夹放到 CustomMusicScores 目录后点「刷新」。"
+                ? L.T("还没有曲包。点「导入」添加，或把曲包文件夹放到 CustomMusicScores 目录后点「刷新」。")
                 : string.Empty);
             if (!_isStartingPlayback)
             {
@@ -461,18 +538,29 @@ namespace OpenSekai.App.UI
             // The song being drawn may have just left the list.
             if (_drawing) OnCancelPlayback();
             _listing = _model.Build(_items, _history);
-            bool offersRandom = PlayableItems().Count > 0;
-            if (!offersRandom || !LibraryModel.IsRandom(_selected)) _selected = KeepSelection(_listing.Items, _selected);
+            _shownRandomPosition = _randomPosition();
+            bool offersRandom = _shownRandomPosition != ApplicationLocalSettings.RandomEntryPosition.Hidden
+                && PlayableItems().Count > 0;
+            if (!offersRandom || !LibraryModel.IsRandom(_selected)) _selected = KeepSelection(_listing.Items, _selected, _history);
             _view.Render(new LibraryViewState(
-                _listing, _model.GroupKey, _model.SortKey, _model.SortDirection, _viewMode, _selected, _history, offersRandom));
+                _listing, _model.GroupKey, _model.SortKey, _model.SortDirection, _viewMode, _selected, _history, offersRandom,
+                _shownRandomPosition == ApplicationLocalSettings.RandomEntryPosition.Bottom));
         }
 
         /// <summary>
         /// Keeps the selected package across a reload (items are new objects each time, so it is
-        /// matched by folder) and falls back to the first row when it left the list.
+        /// matched by folder) and falls back to the first row when it left the list. The page's first
+        /// listing, with nothing selected yet, starts on the song played last, as the home page shows it.
         /// </summary>
-        private static SongPackageItem KeepSelection(IReadOnlyList<SongPackageItem> items, SongPackageItem selected)
+        private static SongPackageItem KeepSelection(IReadOnlyList<SongPackageItem> items, SongPackageItem selected,
+            IReadOnlyDictionary<string, CustomMusicScorePlayHistorySummary> history)
         {
+            if (selected == null)
+            {
+                SongPackageItem recent = LibraryModel.MostRecentlyPlayed(items, history);
+                if (recent != null) return recent;
+            }
+
             string directory = selected?.Entry?.RootDirectory;
             if (directory != null)
             {
@@ -492,7 +580,7 @@ namespace OpenSekai.App.UI
         {
             if (result == null || string.IsNullOrEmpty(result.PackageDirectory))
             {
-                _view.SetStatus("找不到曲包文件夹，无法重试。");
+                _view.SetStatus(L.T("找不到曲包文件夹，无法重试。"));
                 return;
             }
 
@@ -521,7 +609,7 @@ namespace OpenSekai.App.UI
                 if (string.IsNullOrEmpty(destination))
                 {
                     destination = _packages.GetDefaultExportPath(baseName + PACKAGE_EXTENSION);
-                    _view.SetStatus("正在导出到 " + destination + " …");
+                    _view.SetStatus(L.T("正在导出到 {0} …", destination));
                 }
                 else if (!destination.EndsWith(PACKAGE_EXTENSION, StringComparison.OrdinalIgnoreCase))
                 {
@@ -530,13 +618,13 @@ namespace OpenSekai.App.UI
                 }
 
                 string written = _packages.ExportZip(item.Entry, destination);
-                _view.SetStatus("已导出：" + written);
+                _view.SetStatus(L.T("已导出：{0}", written));
                 UiSound.Play(UiCue.Success);
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
-                _view.SetStatus("导出失败：" + exception.Message);
+                _view.SetStatus(L.T("导出失败：{0}", exception.Message));
                 UiSound.Play(UiCue.Error);
             }
         }
@@ -552,13 +640,13 @@ namespace OpenSekai.App.UI
             try
             {
                 _packages.DeleteEntry(item.Entry);
-                _view.SetStatus("已删除曲包：" + title);
+                _view.SetStatus(L.T("已删除曲包：{0}", title));
                 Refresh();
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
-                _view.SetStatus("曲包删除失败：" + exception.Message);
+                _view.SetStatus(L.T("曲包删除失败：{0}", exception.Message));
                 UiSound.Play(UiCue.Error);
             }
         }
@@ -589,7 +677,9 @@ namespace OpenSekai.App.UI
 
         internal void OnSettingsChanged()
         {
-            _view.SetStatus("设置已保存。");
+            // 随机的位置 lives in the settings too; moving it redraws the list behind the card.
+            if (_view.HasList && _listing != null && _randomPosition() != _shownRandomPosition) Render();
+            _view.SetStatus(L.T("设置已保存。"));
         }
 
         /// <summary>Picks a package and imports it; a second call while one is under way does nothing.</summary>
@@ -611,20 +701,20 @@ namespace OpenSekai.App.UI
             string path = null;
             try
             {
-                _view.SetStatus("请选择曲包文件（.zip / .oskp）…");
-                _view.ShowImport(FileTaskPanel.Describe(DocumentPickStage.Opening, "曲包"), cancel);
+                _view.SetStatus(L.T("请选择曲包文件（.zip / .oskp）…"));
+                _view.ShowImport(FileTaskPanel.Describe(DocumentPickStage.Opening, L.T("曲包")), cancel);
                 await FileTaskPanel.DrawnAsync(cancellation.Token);
                 path = await LibraryImport.PickZipAsync(stage =>
                 {
-                    if (!_disposed) _view.ShowImport(FileTaskPanel.Describe(stage, "曲包"), cancel);
+                    if (!_disposed) _view.ShowImport(FileTaskPanel.Describe(stage, L.T("曲包")), cancel);
                 }, cancellation.Token);
                 if (_disposed) return;
-                if (path == null) _view.SetStatus("已取消导入。");
+                if (path == null) _view.SetStatus(L.T("已取消导入。"));
                 else await ImportZipAsync(path, cancellation.Token);
             }
             catch (OperationCanceledException)
             {
-                if (!_disposed) _view.SetStatus("已取消导入。");
+                if (!_disposed) _view.SetStatus(L.T("已取消导入。"));
             }
             catch (Exception exception)
             {
@@ -632,7 +722,7 @@ namespace OpenSekai.App.UI
                 Debug.LogWarning("[LibraryImport] " + exception);
                 _view.SetStatus(exception is DocumentPickerUnavailableException
                     ? exception.Message + "。"
-                    : "无法打开或读取曲包文件：" + exception.Message);
+                    : L.T("无法打开或读取曲包文件：{0}", exception.Message));
                 UiSound.Play(UiCue.Error);
             }
             finally
@@ -647,8 +737,8 @@ namespace OpenSekai.App.UI
         /// <summary>Imports a package file with its progress on the import card, unpacking it off the main thread.</summary>
         internal async UniTask ImportZipAsync(string path, CancellationToken token)
         {
-            _view.SetStatus("正在导入曲包…");
-            _view.ShowImport("正在解压曲包…", () => _importCts?.Cancel());
+            _view.SetStatus(L.T("正在导入曲包…"));
+            _view.ShowImport(L.T("正在解压曲包…"), () => _importCts?.Cancel());
             SongPackage package;
             try
             {
@@ -656,7 +746,7 @@ namespace OpenSekai.App.UI
                 {
                     // What is left runs on the main thread and stops the card: it says so first.
                     if (_disposed) return;
-                    _view.ShowImport("正在写入曲库…", null);
+                    _view.ShowImport(L.T("正在写入曲库…"), null);
                     await FileTaskPanel.DrawnAsync(token);
                 }, token);
             }
@@ -671,12 +761,12 @@ namespace OpenSekai.App.UI
 
         internal void ImportFolder()
         {
-            _view.SetStatus("请选择曲包文件夹…");
+            _view.SetStatus(L.T("请选择曲包文件夹…"));
             LibraryImport.PickFolder(path =>
             {
                 if (string.IsNullOrEmpty(path))
                 {
-                    _view.SetStatus("已取消导入。");
+                    _view.SetStatus(L.T("已取消导入。"));
                     return;
                 }
 
@@ -686,7 +776,7 @@ namespace OpenSekai.App.UI
 
         internal void StartImport(string path, bool isFolder)
         {
-            _view.SetStatus("正在导入曲包…");
+            _view.SetStatus(L.T("正在导入曲包…"));
             try
             {
                 ReportImported(isFolder ? _packages.ImportFolder(path) : _packages.ImportZip(path));
@@ -701,15 +791,15 @@ namespace OpenSekai.App.UI
         {
             if (package == null)
             {
-                _view.SetStatus("无法导入曲包，请检查文件是否完整，以及是否包含有效的 manifest.json。");
+                _view.SetStatus(L.T("无法导入曲包，请检查文件是否完整，以及是否包含有效的 manifest.json。"));
                 UiSound.Play(UiCue.Error);
                 return;
             }
 
             string name = package.Manifest != null && !string.IsNullOrWhiteSpace(package.Manifest.title)
                 ? package.Manifest.title
-                : "未命名曲包";
-            _view.SetStatus("已导入曲包：" + name);
+                : L.T("未命名曲包");
+            _view.SetStatus(L.T("已导入曲包：{0}", name));
             Refresh();
             SelectPlayed(package.RootDirectory);
             UiSound.Play(UiCue.Success);
@@ -766,7 +856,7 @@ namespace OpenSekai.App.UI
             _loudness?.Stop();
             try
             {
-                _view.SetStatus("正在随机抽取…");
+                _view.SetStatus(L.T("正在随机抽取…"));
                 await _view.SpinToAsync(pick, _playbackCts.Token);
                 _drawing = false;
             }
@@ -776,7 +866,7 @@ namespace OpenSekai.App.UI
                 if (_disposed) return;
                 bool cancelled = exception is OperationCanceledException;
                 if (!cancelled) Debug.LogException(exception);
-                _view.SetStatus(cancelled ? "已取消随机选曲。" : "随机选曲失败，请检查运行日志。");
+                _view.SetStatus(cancelled ? L.T("已取消随机选曲。") : L.T("随机选曲失败，请检查运行日志。"));
                 _loudness?.Start();
                 return;
             }
@@ -812,7 +902,7 @@ namespace OpenSekai.App.UI
             bool started = false;
             try
             {
-                _view.SetStatus((isAuto ? LibraryModes.AUTO_TITLE : LibraryModes.MANUAL_TITLE) + "：" + title + " — 准备中…");
+                _view.SetStatus(L.T("{0}：{1} — 准备中…", isAuto ? LibraryModes.AutoTitle : LibraryModes.ManualTitle, title));
                 _view.ShowLoading(title, packageDirectory);
                 PlayStartResult result = await _startPlay(
                     new PlayRequest(packageDirectory, isAuto, SceneManager.Scene.Library) {
@@ -848,19 +938,19 @@ namespace OpenSekai.App.UI
                     // The live scene unloads this page; keep the overlay until then so the
                     // transition does not flash an empty library behind the loading screen.
                     started = true;
-                    _view.SetLoadingMessage("正在进入…");
+                    _view.SetLoadingMessage(L.T("正在进入…"));
                 }
             }
             catch (OperationCanceledException)
             {
                 _view.HideLoading();
-                _view.SetStatus("已取消开局。");
+                _view.SetStatus(L.T("已取消开局。"));
             }
             catch (Exception exception)
             {
                 _view.HideLoading();
                 Debug.LogException(exception);
-                _view.SetStatus("开局失败，请检查运行日志。");
+                _view.SetStatus(L.T("开局失败，请检查运行日志。"));
                 UiSound.Play(UiCue.Error);
             }
             finally

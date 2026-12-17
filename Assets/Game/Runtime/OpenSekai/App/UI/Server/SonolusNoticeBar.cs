@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -17,9 +18,9 @@ namespace OpenSekai.App.UI
     {
         internal const float HEIGHT = 116f;
         internal const int LINES = 2;
-        internal const string NO_DESCRIPTION = "这个服务器没有写简介，点这里查看公告。";
-        internal const string UNREAD = "点这里查看服务器简介和公告。";
-        internal const string NOTHING = "这个服务器没有写简介。";
+        internal static string NoDescription => L.T("这个服务器没有写简介，点这里查看公告。");
+        internal static string Unread => L.T("点这里查看服务器简介和公告。");
+        internal static string Nothing => L.T("这个服务器没有写简介。");
 
         private readonly RectTransform _root;
         private readonly TextMeshProUGUI _text;
@@ -34,7 +35,7 @@ namespace OpenSekai.App.UI
 
             Image icon = LibraryWidgets.Icon(_root, LibraryIcon.Info, HomeTheme.Colors.Periwinkle, 30f);
             LibraryWidgets.Place(icon.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(28f, 0f), new Vector2(30f, 30f));
-            TextMeshProUGUI caption = LibraryWidgets.Label("Caption", _root, "公告", LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary,
+            TextMeshProUGUI caption = LibraryWidgets.Label("Caption", _root, L.T("公告"), LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextPrimary,
                 FontStyles.Bold);
             float captionWidth = Mathf.Ceil(caption.GetPreferredValues(caption.text).x) + 2f;
             LibraryWidgets.Place(caption.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(70f, 0f), new Vector2(captionWidth, 44f));
@@ -57,7 +58,7 @@ namespace OpenSekai.App.UI
             button.transition = Selectable.Transition.None;
             button.targetGraphic = background;
             button.onClick.AddListener(() => open?.Invoke());
-            _text.text = UNREAD;
+            _text.text = Unread;
         }
 
         internal RectTransform Root => _root;
@@ -70,7 +71,7 @@ namespace OpenSekai.App.UI
         /// <summary>Shows the server's card; null (not read on this visit, or unreadable) shows the plain entry.</summary>
         internal void Set(SonolusServerInfo info, SonolusServerAddress address)
         {
-            string text = info == null ? UNREAD : TextOf(SonolusText.Localize(info.Description, address)) ?? (info.HasPosts ? NO_DESCRIPTION : NOTHING);
+            string text = info == null ? Unread : TextOf(SonolusText.Localize(info.Description, address)) ?? (info.HasPosts ? NoDescription : Nothing);
             _text.text = text;
             _root.gameObject.SetActive(true);
             _root.SetAsFirstSibling();

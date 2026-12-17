@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.MaterialPacks
 {
@@ -114,32 +115,32 @@ namespace OpenSekai.MaterialPacks
             {
                 using var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None };
                 root = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
-                if (reader.Read()) throw Error(root, "清单末尾有多余内容");
+                if (reader.Read()) throw Error(root, L.T("清单末尾有多余内容"));
             }
-            catch (JsonException e) { throw new InvalidDataException("pack.json：" + e.Message, e); }
-            if (Integer(root["schemaVersion"]) != 1) throw Error(root, "不支持 schemaVersion " + root["schemaVersion"]);
+            catch (JsonException e) { throw new InvalidDataException(L.T("pack.json：{0}", e.Message), e); }
+            if (Integer(root["schemaVersion"]) != 1) throw Error(root, L.T("不支持 schemaVersion {0}", root["schemaVersion"]));
             Fields(root, "schemaVersion", "packId", "version", "groups", "extensions");
             var pack = new InstalledMaterialPack { PackId = Id(root, "packId"), Version = Name(root, "version"), Digest = digest };
             CheckPath(pack.PackId);
-            if (root["groups"] is not JArray groups || groups.Count == 0) throw Error(root, "需要非空 groups 数组");
+            if (root["groups"] is not JArray groups || groups.Count == 0) throw Error(root, L.T("需要非空 groups 数组"));
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (JToken element in groups)
             {
-                if (element is not JObject group) throw Error(element, "需要资源组对象");
+                if (element is not JObject group) throw Error(element, L.T("需要资源组对象"));
                 var result = new MaterialPackGroup { Id = Id(group, "id") };
-                if (group["extensions"] is JObject extensions && extensions.ContainsKey("opensekai.companionSeries"))
-                    result.CompanionSeries = Id(extensions, "opensekai.companionSeries");
-                if (!ids.Add(result.Id)) throw Error(group, "重复组 ID " + result.Id);
+            if (group["extensions"] is JObject extensions && extensions.ContainsKey("opensekai.companionSeries"))
+                result.CompanionSeries = Id(extensions, "opensekai.companionSeries");
+            if (!ids.Add(result.Id)) throw Error(group, L.T("重复组 ID {0}", result.Id));
                 if (group["displayName"] != null) result.DisplayName = Name(group, "displayName");
                 result.Category = Required(group, "category");
-                if (result.Category is not ("audio" or "combo" or "judgment" or "hitFx" or "notes" or "lane" or "hud" or "resultFx" or "background")) throw Error(group, "不支持的类别 " + result.Category);
+                if (result.Category is not ("audio" or "combo" or "judgment" or "hitFx" or "notes" or "lane" or "hud" or "resultFx" or "background")) throw Error(group, L.T("不支持的类别 {0}", result.Category));
                 if (result.Category == "background")
                 {
                     Fields(group, "id", "category", "displayName", "layers", "preferVideo", "extensions");
                     if (group["layers"] is not JArray layers || layers.Count is < 1 or > MaterialBackgroundScene.MAX_LAYERS)
-                        throw Error(group, "背景需要 1–256 个图层");
+                        throw Error(group, L.T("背景需要 1–256 个图层"));
                     if (group["preferVideo"] != null && group["preferVideo"].Type != JTokenType.Boolean)
-                        throw Error(group, "preferVideo 需要布尔值");
+                        throw Error(group, L.T("preferVideo 需要布尔值"));
                     result.Background = new MaterialBackgroundScene { PreferVideo = (bool?)group["preferVideo"] ?? true,
                         Layers = layers.Select(layer => ParseBackgroundLayer(layer, images, false)).ToArray() };
                     pack.Groups.Add(result);
@@ -151,20 +152,20 @@ namespace OpenSekai.MaterialPacks
                 {
                     templateSet = Integer(template);
                     if (result.Category != "hitFx" || templateSet is not (1 or 2))
-                        throw Error(template, "templateSet 仅适用于 hitFx 组，可选 1 或 2");
+                        throw Error(template, L.T("templateSet 仅适用于 hitFx 组，可选 1 或 2"));
                 }
                 if (group.TryGetValue("layout", out var layout))
                 {
-                    if (result.Category != "combo" || layout is not JObject obj) throw Error(layout, "需要 连击布局对象");
+                    if (result.Category != "combo" || layout is not JObject obj) throw Error(layout, L.T("需要连击布局对象"));
                     Fields(obj, "position", "scale", "digitsPosition", "burstPosition", "glowPosition");
                     result.Layout = new MaterialComboLayout { Position = Pair(obj, "position"), Scale = Pair(obj, "scale"),
                         DigitsPosition = Pair(obj, "digitsPosition"), BurstPosition = Pair(obj, "burstPosition"), GlowPosition = Pair(obj, "glowPosition") };
-                    if (!result.Layout.IsValid()) throw Error(layout, "连击布局数值越界");
+                    if (!result.Layout.IsValid()) throw Error(layout, L.T("连击布局数值越界"));
                 }
                 var companion = result.Category == MaterialCategories.HUD ? group["extensions"]?["opensekai.companion"] : null;
                 var slots = group["slots"] as JObject;
-                if (group["slots"] != null && slots == null || slots?.HasValues != true && result.Layout == null && companion == null)
-                    throw Error(group, "需要槽位、连击布局或陪伴角色");
+            if (group["slots"] != null && slots == null || slots?.HasValues != true && result.Layout == null && companion == null)
+                throw Error(group, L.T("需要槽位、连击布局或伙伴"));
                 foreach (var property in slots?.Properties() ?? Enumerable.Empty<JProperty>())
                 {
                     if (result.Category != "audio")
@@ -176,18 +177,18 @@ namespace OpenSekai.MaterialPacks
                         continue;
                     }
                     if (!MaterialPackAudio.HasSlot(property.Name) || property.Value is not JObject slot)
-                        throw Error(property, "未知槽位或槽位值无效");
+                        throw Error(property, L.T("未知槽位或槽位值无效"));
                     Fields(slot, "file", "loopFrames", "extensions");
                     string name = Required(slot, "file");
-                    if (!media.TryGetValue(name, out var info)) throw Error(slot, "找不到 WAV " + name);
+                    if (!media.TryGetValue(name, out var info)) throw Error(slot, L.T("找不到 WAV {0}", name));
                     int start = 0, end = info.wave.Frames;
                     if (slot.TryGetValue("loopFrames", out var range))
                     {
                         if (!MaterialPackAudio.UsesLoop(property.Name) || range is not JArray frames || frames.Count != 2)
-                            throw Error(range, "此槽位需要有效的循环区间");
+                            throw Error(range, L.T("此槽位需要有效的循环区间"));
                         start = Integer(frames[0]);
                         end = Integer(frames[1]);
-                        if (start < 0 || start >= end || end > info.wave.Frames) throw Error(range, name + " 的循环采样帧越界");
+                        if (start < 0 || start >= end || end > info.wave.Frames) throw Error(range, L.T("{0} 的循环采样帧越界", name));
                     }
                     result.Slots.Add(property.Name, new MaterialAudioSlot { File = name, Hash = info.hash,
                         Channels = info.wave.Channels, Frames = info.wave.Frames, Start = start, End = end });
@@ -195,48 +196,48 @@ namespace OpenSekai.MaterialPacks
                 if (result.Category == "audio" && group["extensions"]?["opensekai.voiceLibrary"] is JToken library)
                 {
                     if (library is not JArray array || array.Count is < 1 or > 255)
-                        throw Error(library, "语音库需要 1 到 255 条语音");
+                        throw Error(library, L.T("语音库需要 1 到 255 条语音"));
                     try { result.VoiceLibrary = array.ToObject<CompanionVoice[]>(); }
-                    catch (JsonException) { throw Error(library, "语音库配置无效"); }
+                    catch (JsonException) { throw Error(library, L.T("语音库配置无效")); }
                     foreach (var voice in result.VoiceLibrary)
                         if (voice?.Valid() != true || !media.TryGetValue(CompanionScript.ClipFile(voice.Clip), out var file) ||
-                            file.hash != voice.Clip) throw Error(library, "语音索引无效或 WAV 校验失败");
+                            file.hash != voice.Clip) throw Error(library, L.T("语音索引无效或 WAV 校验失败"));
                 }
                 if (companion != null)
                 {
                     if (companion is not JObject poses || poses[MaterialHudSlots.COMPANION_IDLE] == null)
-                        throw Error(companion, "伙伴需要待机图");
+                        throw Error(companion, L.T("伙伴需要待机图"));
                     foreach (var pose in poses.Properties())
                     {
                         if (!MaterialHudSlots.IsCompanion(pose.Name) || result.Sprites.ContainsKey(pose.Name))
-                            throw Error(pose, "未知或重复的伙伴槽位");
+                            throw Error(pose, L.T("未知或重复的伙伴槽位"));
                         result.Sprites.Add(pose.Name, ParseSprite("hud", pose, images));
                     }
                 }
                 if (result.Category == "hud" && group["extensions"]?["opensekai.companionScript"] is JToken script)
                 {
                     if (script is not JObject obj || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var sprite))
-                        throw Error(script, "伙伴互动需要待机图和配置对象");
+                        throw Error(script, L.T("伙伴互动需要待机图和配置对象"));
                     Fields(obj, "events", "regions", "names", "characterId", "costumeId", "backdrop", "ornament");
                     try { sprite.Script = obj.ToObject<CompanionScript>(); }
                     catch (Exception e) when (e is JsonException or FormatException or OverflowException)
                     {
-                        throw Error(script, "伙伴互动格式无效");
+                        throw Error(script, L.T("伙伴互动格式无效"));
                     }
-                    if (!sprite.Script.Valid()) throw Error(script, "伙伴互动或热区超出范围");
+                    if (!sprite.Script.Valid()) throw Error(script, L.T("伙伴互动或热区超出范围"));
                     string ornament = sprite.Script.Ornament;
                     if (ornament != null && (images == null ||
                         !images.TryGetValue(CompanionScript.OrnamentFile(ornament), out var art) ||
                         art.hash != ornament || art.width > 512 || art.height > 512))
-                        throw Error(script, "伙伴装饰需要有效的 512 像素以内 PNG");
+                        throw Error(script, L.T("伙伴装饰需要有效的 512 像素以内 PNG"));
                     foreach (var option in sprite.Script.Events.Values.SelectMany(groupOptions => groupOptions))
                         if (option.Clip != null && (!media.TryGetValue(CompanionScript.ClipFile(option.Clip), out var clip) || clip.hash != option.Clip))
-                            throw Error(script, "找不到互动 WAV " + option.Clip);
+                            throw Error(script, L.T("找不到互动 WAV {0}", option.Clip));
                 }
                 if (result.Category == "hud" && group["extensions"]?["opensekai.companionModel"] is JToken model)
                 {
                     if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))
-                        throw Error(model, "伙伴模型需要待机图和模型对象");
+                        throw Error(model, L.T("伙伴模型需要待机图和模型对象"));
                     Fields(spec, "id", "file", "files", "motions", "voiceGroup", "idleStages");
                     if (spec["file"] != null)
                         idle.CompanionAsset = ParseCompanionAsset(spec, cubismFiles, images);
@@ -245,7 +246,7 @@ namespace OpenSekai.MaterialPacks
                     if (spec["file"] == null && (spec["files"] != null || spec["motions"] != null || spec["idleStages"] != null)
                         || spec["file"] != null && spec["id"] != null
                         || spec["file"] == null && spec["id"] == null && spec["voiceGroup"] == null)
-                        throw Error(spec, "陪伴模型需要指定内置 ID 或包内 Cubism 文件");
+                        throw Error(spec, L.T("伙伴模型需要指定内置 ID 或包内 Cubism 文件"));
                     if (spec["voiceGroup"] != null) idle.CompanionVoiceGroup = Id(spec, "voiceGroup");
                 }
                 pack.Groups.Add(result);
@@ -263,7 +264,7 @@ namespace OpenSekai.MaterialPacks
                 if (!group.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle) || idle.CompanionVoiceGroup == null) continue;
                 if (!pack.Groups.Any(g => g.Id == idle.CompanionVoiceGroup && g.Category == MaterialCategories.AUDIO
                     && MaterialPackAudio.CompanionSlots.Any(g.Provides)))
-                    throw new InvalidDataException("陪伴伙伴语音组无效：" + idle.CompanionVoiceGroup);
+                    throw new InvalidDataException(L.T("伙伴语音组无效：{0}", idle.CompanionVoiceGroup));
             }
         }
 
@@ -272,11 +273,11 @@ namespace OpenSekai.MaterialPacks
         {
             var asset = new MaterialCompanionAsset { File = Required(spec, "file") };
             if (spec["files"] is not JArray names || names.Count is < 2 or > MaterialCompanionAsset.MAX_FILES)
-                throw Error(spec, "需要列出陪伴模型的文件");
+                throw Error(spec, L.T("需要列出伙伴模型的文件"));
             long textureBytes = 0;
             foreach (var item in names)
             {
-                if (item.Type != JTokenType.String) throw Error(item, "需要模型文件路径");
+                if (item.Type != JTokenType.String) throw Error(item, L.T("需要模型文件路径"));
                 string path = (string)item;
                 CheckPath(path);
                 string hash;
@@ -286,19 +287,19 @@ namespace OpenSekai.MaterialPacks
                     textureBytes += (long)image.width * image.height * 4;
                 }
                 else if (files == null || !files.TryGetValue(path, out hash))
-                    throw Error(item, "找不到模型文件 " + path);
-                if (!asset.Files.TryAdd(path, hash)) throw Error(item, "模型文件重复 " + path);
+                    throw Error(item, L.T("找不到模型文件 {0}", path));
+                if (!asset.Files.TryAdd(path, hash)) throw Error(item, L.T("模型文件重复 {0}", path));
             }
             if (textureBytes > MaterialPackResolver.MAX_TOTAL_TEXTURE_BYTES)
-                throw Error(spec, "模型贴图超出解码预算");
+                throw Error(spec, L.T("模型贴图超出解码预算"));
             if (spec["idleStages"] != null)
             {
                 if (spec["idleStages"] is not JArray stages || stages.Count > 8)
-                    throw Error(spec, "待机阶段最多 8 组");
+                    throw Error(spec, L.T("待机阶段最多 8 组"));
                 asset.IdleStages = new MaterialCompanionMotion[stages.Count];
                 for (int i = 0; i < stages.Count; i++)
                 {
-                    if (stages[i] is not JObject stage) throw Error(stages[i], "需要待机阶段对象");
+                    if (stages[i] is not JObject stage) throw Error(stages[i], L.T("需要待机阶段对象"));
                     Fields(stage, "entry", "loop", "exit");
                     asset.IdleStages[i] = new MaterialCompanionMotion
                     {
@@ -310,10 +311,10 @@ namespace OpenSekai.MaterialPacks
             }
             if (spec["motions"] != null)
             {
-                if (spec["motions"] is not JObject motions) throw Error(spec["motions"], "需要陪伴动作对象");
+                if (spec["motions"] is not JObject motions) throw Error(spec["motions"], L.T("需要陪伴动作对象"));
                 foreach (var pose in motions.Properties())
                 {
-                    if (pose.Value is not JObject motion) throw Error(pose, "需要进入或循环动作");
+                    if (pose.Value is not JObject motion) throw Error(pose, L.T("需要进入或循环动作"));
                     Fields(motion, "entry", "loop", "expression", "exit");
                     asset.Motions.Add(pose.Name, new MaterialCompanionMotion
                     {
@@ -324,7 +325,7 @@ namespace OpenSekai.MaterialPacks
                     });
                 }
             }
-            if (!asset.IsValid()) throw Error(spec, "模型文件或动作映射无效");
+            if (!asset.IsValid()) throw Error(spec, L.T("模型文件或动作映射无效"));
             return asset;
         }
 
@@ -339,34 +340,34 @@ namespace OpenSekai.MaterialPacks
             if (root["extensions"] is not JObject extensions) return;
             if (extensions.TryGetValue(METADATA_EXTENSION, out var metadataToken))
             {
-                if (metadataToken is not JObject metadata) throw Error(metadataToken, "需要元数据对象");
+                if (metadataToken is not JObject metadata) throw Error(metadataToken, L.T("需要元数据对象"));
                 Fields(metadata, "displayName", "icon", "extensions");
                 if (metadata["displayName"] != null) pack.DisplayName = Name(metadata, "displayName").Trim();
                 if (metadata["icon"] != null)
                 {
                     string file = Required(metadata, "icon");
                     CheckPath(file);
-                    if (images == null || !images.TryGetValue(file, out var image)) throw Error(metadata["icon"], "找不到图标 PNG " + file);
+                    if (images == null || !images.TryGetValue(file, out var image)) throw Error(metadata["icon"], L.T("找不到图标 PNG {0}", file));
                     pack.Icon = new MaterialPackIcon { File = file, Hash = image.hash, Width = image.width, Height = image.height };
                 }
             }
             if (extensions.TryGetValue(PRESET_EXTENSION, out var presetToken))
             {
-                if (presetToken is not JObject presetObject) throw Error(presetToken, "需要预设对象");
+                if (presetToken is not JObject presetObject) throw Error(presetToken, L.T("需要预设对象"));
                 Fields(presetObject, "name", "categories", "extensions");
                 var preset = new MaterialPackPreset { Name = Name(presetObject, "name").Trim() };
-                if (presetObject["categories"] is not JObject categories) throw Error(presetObject, "预设需要 categories 对象");
+                if (presetObject["categories"] is not JObject categories) throw Error(presetObject, L.T("预设需要 categories 对象"));
                 foreach (var property in categories.Properties())
                 {
-                    if (property.Value is not JObject category) throw Error(property, "需要类别对象");
+                    if (property.Value is not JObject category) throw Error(property, L.T("需要类别对象"));
                     Fields(category, "groups", "builtinSet", "overrides", "extensions");
                     var value = new MaterialPresetCategory();
                     if (category["groups"] != null)
                     {
-                        if (category["groups"] is not JArray groups) throw Error(category["groups"], "groups 需要数组");
+                        if (category["groups"] is not JArray groups) throw Error(category["groups"], L.T("groups 需要数组"));
                         foreach (var group in groups)
                         {
-                            if (group.Type != JTokenType.String) throw Error(group, "需要组 ID");
+                            if (group.Type != JTokenType.String) throw Error(group, L.T("需要组 ID"));
                             value.Groups.Add((string)group);
                         }
                     }
@@ -374,11 +375,11 @@ namespace OpenSekai.MaterialPacks
                     if (category.TryGetValue("overrides", out var overridesToken))
                     {
                         if (property.Name != MaterialCategories.AUDIO || overridesToken is not JObject overrides)
-                            throw Error(overridesToken, "overrides 仅适用于音效类别，且必须是对象");
+                            throw Error(overridesToken, L.T("overrides 仅适用于音效类别，且必须是对象"));
                         foreach (var slot in overrides.Properties())
                         {
                             if (slot.Value.Type is not (JTokenType.Null or JTokenType.String))
-                                throw Error(slot, "需要本包音效组 ID 或 null");
+                                throw Error(slot, L.T("需要本包音效组 ID 或 null"));
                             value.Overrides.Add(slot.Name, (string)slot.Value);
                         }
                     }
@@ -405,12 +406,12 @@ namespace OpenSekai.MaterialPacks
         {
             bool known = HasSpriteSlot(category, property.Name);
             if (!known || property.Value is not JObject slot)
-                throw Error(property, category + " 槽位或槽位值无效");
+                throw Error(property, L.T("{0} 槽位或槽位值无效", category));
             if (MaterialSpriteSlot.IsLayout(property.Name))
             {
                 Fields(slot, "position", "scale", "extensions");
                 var layout = new MaterialSpriteSlot { Position = Pair(slot, "position"), Scale = Pair(slot, "scale") };
-                if (!layout.IsValid(property.Name)) throw Error(slot, "布局数值无效");
+                if (!layout.IsValid(property.Name)) throw Error(slot, L.T("布局数值无效"));
                 return layout;
             }
             if (category == "hitFx")
@@ -424,7 +425,7 @@ namespace OpenSekai.MaterialPacks
             {
                 if (MaterialResultFxSlots.IsEvent(property.Name))
                 {
-                    if (Required(slot, "kind") != "sequence") throw Error(slot, "结算演出需要 sequence");
+                    if (Required(slot, "kind") != "sequence") throw Error(slot, L.T("结算演出需要 sequence"));
                     return ParseSequence(property.Name, slot, images);
                 }
                 if (MaterialResultFxSlots.IsTexture(property.Name)) Fields(slot, "file", "extensions");
@@ -444,12 +445,12 @@ namespace OpenSekai.MaterialPacks
             }
             else Fields(slot, "file", "rect", "pivot", "scale", "size", "position", "offset", "advance", "opacity", "extensions");
             string file = Required(slot, "file");
-            if (images == null || !images.TryGetValue(file, out var image)) throw Error(slot, "找不到 PNG " + file);
+            if (images == null || !images.TryGetValue(file, out var image)) throw Error(slot, L.T("找不到 PNG {0}", file));
             var sprite = new MaterialSpriteSlot { File = file, Hash = image.hash, Width = image.width, Height = image.height,
                 Rect = new[] { 0, 0, image.width, image.height } };
             if (slot["rect"] is JToken rect)
             {
-                if (rect is not JArray items || items.Count != 4) throw Error(rect, "需要 [x,y,w,h]");
+                if (rect is not JArray items || items.Count != 4) throw Error(rect, L.T("需要 [x,y,w,h]"));
                 if (category == "notes") sprite.NoteSlice = items.Select(Number).ToArray();
                 else sprite.Rect = items.Select(Integer).ToArray();
             }
@@ -462,26 +463,26 @@ namespace OpenSekai.MaterialPacks
             sprite.Offset = Pair(slot, "offset");
             if (slot["opacity"] != null) sprite.Opacity = Number(slot["opacity"]);
             if (slot["advance"] != null) sprite.Advance = Number(slot["advance"]);
-            if (!sprite.IsValid(property.Name)) throw Error(slot, "切片或布局数值越界");
+            if (!sprite.IsValid(property.Name)) throw Error(slot, L.T("切片或布局数值越界"));
             return sprite;
 
         }
 
         private static MaterialBackgroundLayer ParseBackgroundLayer(JToken token, IReadOnlyDictionary<string, (string hash, int width, int height)> images, bool mask)
         {
-            if (token is not JObject obj) throw Error(token, "需要背景图层对象");
+            if (token is not JObject obj) throw Error(token, L.T("需要背景图层对象"));
             string type = mask ? "image" : Required(obj, "type");
             if (mask) Fields(obj, "file", "rect", "size", "scale", "position", "pivot", "rotation", "depth", "cutoff", "extensions");
             else if (type == "image") Fields(obj, "type", "file", "rect", "size", "scale", "position", "pivot", "rotation", "depth", "fit", "color", "mask", "flipX", "flipY", "extensions");
             else if (type == "jacket") Fields(obj, "type", "size", "scale", "position", "pivot", "rotation", "depth", "fit", "color", "mask", "flipX", "flipY", "extensions");
-            else throw Error(obj, "图层类型需要 image 或 jacket");
+            else throw Error(obj, L.T("图层类型需要 image 或 jacket"));
             var layer = new MaterialBackgroundLayer { Type = type, Size = Pair(obj, "size"), Scale = Pair(obj, "scale"),
                 Position = Pair(obj, "position"), Pivot = Pair(obj, "pivot"), Fit = obj["fit"] == null ? null : Required(obj, "fit"),
                 Depth = obj["depth"] == null ? 0 : Number(obj["depth"]), Rotation = Numbers(obj, "rotation", 3),
                 FlipX = Flag(obj, "flipX"), FlipY = Flag(obj, "flipY"), Color = Numbers(obj, "color", 4), Cutoff = obj["cutoff"] == null ? .5f : Number(obj["cutoff"]) };
             if (!mask && obj["extensions"]?["opensekai.motion"] is JToken motion)
             {
-                if (motion is not JObject settings) throw Error(motion, "背景动效需要对象");
+                if (motion is not JObject settings) throw Error(motion, L.T("背景动效需要对象"));
                 Fields(settings, "period", "phase", "orbit", "roll");
                 layer.Motion = new MaterialBackgroundMotion
                 {
@@ -494,27 +495,27 @@ namespace OpenSekai.MaterialPacks
             if (type == "image")
             {
                 string path = Required(obj, "file");
-                if (images == null || !images.TryGetValue(path, out var image)) throw Error(obj, "找不到 PNG " + path);
+                if (images == null || !images.TryGetValue(path, out var image)) throw Error(obj, L.T("找不到 PNG {0}", path));
                 layer.Image = new MaterialSpriteSlot { File = path, Hash = image.hash, Width = image.width, Height = image.height,
                     Rect = obj["rect"] == null ? new[] { 0, 0, image.width, image.height } : Integers(obj, "rect", 4), Pivot = layer.Pivot };
             }
             if (obj["mask"] is JArray masks)
             {
-                if (masks.Count is < 1 or > 16) throw Error(masks, "一层可使用 1–16 个遮罩");
+                if (masks.Count is < 1 or > 16) throw Error(masks, L.T("一层可使用 1–16 个遮罩"));
                 layer.Masks = masks.Select(m => ParseBackgroundLayer(m, images, true)).ToArray();
             }
             else if (obj["mask"] != null) layer.Masks = new[] { ParseBackgroundLayer(obj["mask"], images, true) };
-            if (!layer.IsValid(mask)) throw Error(obj, "背景图层切片或布局数值越界");
+            if (!layer.IsValid(mask)) throw Error(obj, L.T("背景图层切片或布局数值越界"));
             return layer;
         }
 
         private static bool Flag(JObject obj, string field) => obj[field] == null ? false :
-            obj[field].Type == JTokenType.Boolean ? (bool)obj[field] : throw Error(obj[field], "需要布尔值");
+            obj[field].Type == JTokenType.Boolean ? (bool)obj[field] : throw Error(obj[field], L.T("需要布尔值"));
 
         private static float[] Numbers(JObject obj, string field, int count)
         {
             if (obj[field] == null) return null;
-            if (obj[field] is not JArray array || array.Count != count) throw Error(obj[field], "需要 " + count + " 个数值");
+            if (obj[field] is not JArray array || array.Count != count) throw Error(obj[field], L.N("需要 {0} 个数值", "需要 {0} 个数值", count));
             return array.Select(Number).ToArray();
         }
 
@@ -522,55 +523,55 @@ namespace OpenSekai.MaterialPacks
             IReadOnlyDictionary<string, (string hash, int width, int height)> images)
         {
             Fields(slot, "kind", "layers", "position", "scale", "extensions");
-            if (slot["layers"] is not JArray items || items.Count is < 1 or > 8) throw Error(slot, "序列需要 1–8 层");
+            if (slot["layers"] is not JArray items || items.Count is < 1 or > 8) throw Error(slot, L.T("序列需要 1–8 层"));
             var layers = new List<MaterialEffectLayer>();
             foreach (var item in items)
             {
-                if (item is not JObject layer) throw Error(item, "需要序列层对象");
+                if (item is not JObject layer) throw Error(item, L.T("需要序列层对象"));
                 Fields(layer, "file", "anchor", "size", "scale", "offset", "pivot", "frames", "loopFrameRange", "extensions");
                 string anchor = MaterialResultFxSlots.IsEvent(key) || key == "hitFx.screen.damage" ? "center" : "hit";
-                if (layer["anchor"] != null && Required(layer, "anchor") != anchor) throw Error(layer, "此槽的锚点为 " + anchor);
+                if (layer["anchor"] != null && Required(layer, "anchor") != anchor) throw Error(layer, L.T("此槽的锚点为 {0}", anchor));
                 string file = Required(layer, "file");
-                if (images == null || !images.TryGetValue(file, out var image)) throw Error(layer, "找不到 PNG " + file);
-                if (layer["frames"] is not JArray frames || frames.Count is < 1 or > 256) throw Error(layer, "需要 1–256 帧");
+                if (images == null || !images.TryGetValue(file, out var image)) throw Error(layer, L.T("找不到 PNG {0}", file));
+                if (layer["frames"] is not JArray frames || frames.Count is < 1 or > 256) throw Error(layer, L.T("需要 1–256 帧"));
                 var parsed = new MaterialEffectLayer { File = file, Hash = image.hash, Width = image.width, Height = image.height,
                     Pivot = Pair(layer, "pivot"), Offset = Pair(layer, "offset"), Size = Pair(layer, "size"), Scale = Pair(layer, "scale"),
                     Frames = frames.Select(frame =>
                     {
-                        if (frame is not JObject f) throw Error(frame, "需要帧对象");
+                        if (frame is not JObject f) throw Error(frame, L.T("需要帧对象"));
                         Fields(f, "rect", "durationMs");
                         return new MaterialEffectFrame { Rect = Integers(f, "rect", 4), DurationMs = Integer(f["durationMs"]) };
                     }).ToArray(),
                     LoopFrameRange = layer["loopFrameRange"] == null ? null : Integers(layer, "loopFrameRange", 2) };
-                if (!parsed.IsValid(key)) throw Error(layer, "序列帧、循环或布局越界");
+                if (!parsed.IsValid(key)) throw Error(layer, L.T("序列帧、循环或布局越界"));
                 layers.Add(parsed);
             }
             var first = layers[0];
             var result = new MaterialSpriteSlot { File = first.File, Hash = first.Hash, Width = first.Width, Height = first.Height,
                 Rect = new[] { 0, 0, first.Width, first.Height }, Layers = layers.ToArray(),
                 Position = Pair(slot, "position"), Scale = Pair(slot, "scale") };
-            if (!result.IsValid(key)) throw Error(slot, "序列布局越界");
+            if (!result.IsValid(key)) throw Error(slot, L.T("序列布局越界"));
             return result;
         }
 
         private static int[] Integers(JObject obj, string field, int count)
         {
-            if (obj[field] is not JArray array || array.Count != count) throw Error(obj, field + " 需要 " + count + " 个整数");
+            if (obj[field] is not JArray array || array.Count != count) throw Error(obj, L.N("{1} 需要 {0} 个整数", "{1} 需要 {0} 个整数", count, field));
             return array.Select(Integer).ToArray();
         }
 
         private static float[] Pair(JObject obj, string field)
         {
             if (obj[field] == null) return null;
-            if (obj[field] is not JArray values || values.Count != 2) throw Error(obj[field], "需要两个数值");
+            if (obj[field] is not JArray values || values.Count != 2) throw Error(obj[field], L.T("需要两个数值"));
             return values.Select(Number).ToArray();
         }
 
         private static float Number(JToken token)
         {
-            if (token.Type is not (JTokenType.Float or JTokenType.Integer)) throw Error(token, "需要有限数值");
+            if (token.Type is not (JTokenType.Float or JTokenType.Integer)) throw Error(token, L.T("需要有限数值"));
             double value = (double)token;
-            if (double.IsNaN(value) || Math.Abs(value) > float.MaxValue) throw Error(token, "需要有限数值");
+            if (double.IsNaN(value) || Math.Abs(value) > float.MaxValue) throw Error(token, L.T("需要有限数值"));
             return (float)value;
         }
 
@@ -580,23 +581,23 @@ namespace OpenSekai.MaterialPacks
             // name is as valid as any other; the manifest only has to spell it the same way (X-C7).
             if (string.IsNullOrEmpty(path) || path.Length > 512 ||
                 path.Any(c => c < 32 || "\\:\"*?<>|".Contains(c)))
-                throw new InvalidDataException("无效的资源包路径 " + path);
+                throw new InvalidDataException(L.T("无效的资源包路径 {0}", path));
             foreach (string part in path.Split('/'))
                 if (part.Length == 0 || part.EndsWith(".", StringComparison.Ordinal) || part.EndsWith(" ", StringComparison.Ordinal) || _reserved.IsMatch(part))
-                    throw new InvalidDataException("无效的资源包路径 " + path);
+                    throw new InvalidDataException(L.T("无效的资源包路径 {0}", path));
         }
 
         private static void Fields(JObject obj, params string[] allowed)
         {
             foreach (var field in obj.Properties())
                 if (!allowed.Contains(field.Name) || field.Name == "extensions" && field.Value.Type != JTokenType.Object)
-                    throw Error(field, "未知字段或无效的扩展数据");
+                    throw Error(field, L.T("未知字段或无效的扩展数据"));
         }
 
         private static string Id(JObject obj, string key)
         {
             string value = Required(obj, key);
-            if (value.Length > MAX_ID_LENGTH || !_id.IsMatch(value)) throw Error(obj[key], "无效 ID");
+            if (value.Length > MAX_ID_LENGTH || !_id.IsMatch(value)) throw Error(obj[key], L.T("无效 ID"));
             return value;
         }
 
@@ -606,9 +607,9 @@ namespace OpenSekai.MaterialPacks
         /// </summary>
         private static string Required(JObject obj, string key)
         {
-            if (obj[key]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)obj[key])) throw Error(obj, "需要字符串 " + key);
+            if (obj[key]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)obj[key])) throw Error(obj, L.T("需要字符串 {0}", key));
             string value = (string)obj[key];
-            if (value.Length > MAX_TEXT_LENGTH) throw Error(obj[key], key + " 超过 " + MAX_TEXT_LENGTH + " 个字符");
+            if (value.Length > MAX_TEXT_LENGTH) throw Error(obj[key], L.N("{1} 超过 {0} 个字符", "{1} 超过 {0} 个字符", MAX_TEXT_LENGTH, key));
             return value;
         }
 
@@ -616,14 +617,15 @@ namespace OpenSekai.MaterialPacks
         private static string Name(JObject obj, string key)
         {
             string value = Required(obj, key);
-            if (value.Length > MAX_NAME_LENGTH) throw Error(obj[key], key + " 超过 " + MAX_NAME_LENGTH + " 个字符");
+            if (value.Length > MAX_NAME_LENGTH) throw Error(obj[key], L.N("{1} 超过 {0} 个字符", "{1} 超过 {0} 个字符", MAX_NAME_LENGTH, key));
             return value;
         }
 
         private static int Integer(JToken value) => value?.Type == JTokenType.Integer && int.TryParse(value.ToString(), out int number)
-            ? number : throw Error(value, "需要整数");
+            ? number : throw Error(value, L.T("需要整数"));
 
         private static InvalidDataException Error(JToken token, string message) =>
-            new("pack.json " + token?.Path + "：" + message);
+            // L10N: {0} is where in pack.json the error is, {1} what is wrong there.
+            new(L.T("pack.json {0}：{1}", token?.Path, message));
     }
 }

@@ -42,12 +42,13 @@ namespace OpenSekai.Tests.EditMode.Packages
         public void TearDown() => UnityEngine.Object.DestroyImmediate(_host);
 
         [Test]
-        public void PickerPassesTheCompleteV4ArchiveBudgetToAndroid()
+        public void PickerPassesTheCompleteV5ArchiveBudgetToAndroid()
         {
             const long MEBIBYTE = 1024L * 1024;
-            // A v4 backup can hold 64 MiB each of history, challenges, achievements and purchases, plus ZIP overhead.
+            // A v5 backup can hold 64 MiB each of history, challenges, achievements, purchases and same-chart pairs,
+            // plus ZIP overhead.
             var arguments = AndroidDocumentPicker.PlayerBackupArguments("backup-test");
-            Assert.That(arguments, Is.EqualTo(new object[] { "backup-test", "OnDocument", 257 * MEBIBYTE }));
+            Assert.That(arguments, Is.EqualTo(new object[] { "backup-test", "OnDocument", 321 * MEBIBYTE }));
         }
 
         [Test]

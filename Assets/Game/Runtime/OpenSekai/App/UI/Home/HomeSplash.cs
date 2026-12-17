@@ -1,5 +1,6 @@
 using System;
 using LitMotion;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -167,9 +168,9 @@ namespace OpenSekai.App.UI
             _wordmark.overflowMode = TextOverflowModes.Overflow;
             LibraryWidgets.Place(_wordmark.rectTransform, center, center, Vector2.zero, new Vector2(1400f, 110f));
 
-            _tagline = LibraryWidgets.Label("Tagline", _stage, "开源下落式音游播放器", 24f, LibraryTheme.Colors.TextMuted,
+            _tagline = LibraryWidgets.Label("Tagline", _stage, L.T("开源下落式音游播放器"), 24f, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.Center);
-            LibraryUi.SetLetterSpacing(_tagline, 24f);
+            LibraryUi.SetTextSpacing(_tagline, 24f);
             LibraryWidgets.Place(_tagline.rectTransform, center, center, Vector2.zero, new Vector2(900f, 40f));
 
             Image catcher = LibraryUi.CreateImage("Skip", _stage, new Color32(0, 0, 0, 0));

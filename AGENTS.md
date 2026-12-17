@@ -99,11 +99,13 @@ Library 场景（首页、曲库，代码构建的 UI）→ `PlayService` 生成
 | NextRUSH+ / Sonolus | `docs/architecture/native-next-rush.md`、`next-rush-compatibility.md`、`server-screen.md`（Sonolus 画面含第三方内容，截图不要提交） |
 | 档案、成就、商店 | `docs/reference/achievement-rules.md`（判定口径）、`docs/architecture/achievement-api.md`、`docs/plans/player-profile-and-results.md`（Best 30 与备份格式） |
 | AssetBundle、字体、包依赖 | `docs/architecture/asset-bundles.md`、`docs/reference/fonts.md`；改 `Packages/manifest.json` 前看 ADR 0003 的「踩坑」 |
+| 界面文案、多语言 | `docs/reference/ui-style-guide.md` 的「多语言」（写法和宽度）、`docs/plans/localization.md`（语言档位、英文点缀的改法）、`docs/decisions/0008-gettext-localization.md`；字形看 `docs/reference/fonts.md` 的「各语言的字形」；补译用 `l10n-translate` skill（`docs/operations/l10n-translation-workflow.md`） |
 | 出包与发布 | `docs/operations/android-build.md`（Gradle 缓存的坑）、`ios-build.md`（Actions 出 ipa、iOS 与 Android 的差异）、`release.md`（`AndroidBundleVersionCode` 只增不减） |
 
 ## 约定
 
 - **代码规范**（`docs/coding-standards/`，CI 会检查）：私有字段 `_camelCase`；序列化字段用 `private` + `[SerializeField]`，命名 camelCase，禁止 public 字段；常量 `ALL_CAPS`；每个特性单独一行；事件用 `event Action<T>`，触发方法命名为 `Raise<事件名>`。动画方面，Inspector 配置的用 `Tween*` 组件，代码计算的用 LitMotion，由创建者在禁用或销毁时取消。
+- **界面文案**走 `L.T` / `L.TC` / `L.N` / `L.Eyebrow`（`OpenSekai.Shared.Localization`，ADR 0008），中文原文就是键。`verify-structure.ps1` 按文件统计没走 `L` 的中文字面量，只许减少（基线 `Tools/l10n-baseline.txt`）；日志行不计，确实不是界面文本的行标 `// l10n-ignore`。不要在静态字段初始化器里调用 `L.T`，那时语言还没加载。改了文案要跑 `Tools/l10n-extract.ps1` 更新 `messages.pot` 和各语言 PO（CI 查 `-Check`）；改过原文的条目在所有语言里变成 fuzzy，要补译。发布前 `verify-structure.ps1 -Release` 要求英语和日语没有缺译和 fuzzy 条目。
 - **判定测试不要手搓音符**：用真实谱面经 `RuntimeChartConverter` 转换出的音符，由 `LiveHarness` 驱动真实的 `OnUpdate`/`OnInput`。用例里要设置 `LiveConfig.LoadMasterConfig()` 和 `LiveConfig.UseLegacyJudgeTiming = false`。逐帧驱动时时钟只能前进。
 - **编辑器存档**：编辑器里的存档（`persistentDataPath` 下的设置、曲库、服务器列表等）可以随意修改，不需要事先征求同意。
 - **测试数据**：fixture 放在 `Tools/fixtures/`，路径相对项目根解析。需要写盘时用 `Path.GetTempPath()` 加 Guid 建目录，在 `[TearDown]` 删除。不写 `persistentDataPath`，改过的静态状态在 `[TearDown]` 里恢复。

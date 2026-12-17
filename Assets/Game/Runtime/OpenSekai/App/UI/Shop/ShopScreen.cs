@@ -4,6 +4,7 @@ using System.IO;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -191,7 +192,7 @@ namespace OpenSekai.App.UI
                 LoadError = null;
                 StageInUse = (ReadStage ?? ReadSavedStage)();
                 ThemeInUse = ReadThemeInUse();
-                if (recalculate) _toast.Show("金币已重新计算");
+                if (recalculate) _toast.Show(L.T("金币已重新计算"));
             }
             // Only what reading the files can throw: a fault anywhere else was reported as unreadable coins
             // and shut the shop to purchases (X-E6).
@@ -333,12 +334,12 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogWarning("[Shop] Could not save the stage: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                _toast.Show(ShopCopy.STAGE_NOT_SAVED);
+                _toast.Show(ShopCopy.StageNotSaved);
                 return;
             }
 
             UiSound.Play(next != null ? UiCue.Success : UiCue.Select);
-            _toast.Show(next != null ? ShopCopy.NowUsing(item) : ShopCopy.BACK_TO_DEFAULT);
+            _toast.Show(next != null ? ShopCopy.NowUsing(item) : ShopCopy.BackToDefault);
             View.BindGoods(false, keepScroll: true);
             if (_purchase.IsOpen) _purchase.Bind(item);
         }
@@ -360,12 +361,12 @@ namespace OpenSekai.App.UI
             {
                 Debug.LogWarning("[Shop] Could not save the theme: " + exception.Message);
                 UiSound.Play(UiCue.Error);
-                _toast.Show(ShopCopy.STAGE_NOT_SAVED);
+                _toast.Show(ShopCopy.StageNotSaved);
                 return;
             }
 
             UiSound.Play(next != null ? UiCue.Success : UiCue.Select);
-            string message = next != null ? ShopCopy.NowUsing(item) : ShopCopy.THEME_BACK_TO_DEFAULT;
+            string message = next != null ? ShopCopy.NowUsing(item) : ShopCopy.ThemeBackToDefault;
             UiThemeCatalog.Apply(next);
             if (ThemeChanged != null)
             {
@@ -468,7 +469,7 @@ namespace OpenSekai.App.UI
                 ClearWallet();
                 LoadError = ShopCopy.LoadError(exception);
                 UiSound.Play(UiCue.Error);
-                _toast.Show(ShopCopy.BOUGHT_NOT_SHOWN);
+                _toast.Show(ShopCopy.BoughtNotShown);
                 View.Bind();
                 return false;
             }

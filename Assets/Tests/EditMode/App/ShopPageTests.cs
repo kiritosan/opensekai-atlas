@@ -474,8 +474,8 @@ namespace OpenSekai.Tests.EditMode
         public void SettingsTabsShowOneModuleAtATimeAndReopenOnTheLastOne()
         {
             var panel = LibrarySettingsPanel.Create(_canvas.transform, null);
-            string[] tabs = { "游玩", "判定", "画面", "声音", "开发" };
-            string[] rows = { "Row-长条条身不透明度", "Row-音频延迟", "Row-帧率上限", "Row-音乐音量", "Row-测试模式" };
+            string[] tabs = { "游玩", "判定", "画面", "声音", "语言", "开发" };
+            string[] rows = { "Row-长条条身不透明度", "Row-音频延迟", "Row-帧率上限", "Row-音乐音量", "Row-跟随系统", "Row-测试模式" };
             try
             {
                 panel.SelectTab(default);
@@ -598,7 +598,7 @@ namespace OpenSekai.Tests.EditMode
                 Assert.That(saved, Is.Null);
                 Assert.That(UiThemeCatalog.CurrentId, Is.Null);
                 Assert.That(screen.IsInUse(amber), Is.False);
-                Assert.That(said.Last(), Is.EqualTo(ShopCopy.THEME_BACK_TO_DEFAULT));
+                Assert.That(said.Last(), Is.EqualTo(ShopCopy.ThemeBackToDefault));
             }
             finally
             {

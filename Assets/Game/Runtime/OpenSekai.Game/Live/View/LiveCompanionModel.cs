@@ -3,6 +3,7 @@ using OpenSekai.Shared.Scoring;
 using System.Collections.Generic;
 using OpenSekai.MaterialPacks;
 using UnityEngine;
+using OpenSekai.Shared.Localization;
 
 namespace Sekai.Live
 {
@@ -73,6 +74,8 @@ namespace Sekai.Live
     /// <summary>Common playback and placement for bundled or pack-provided companion models.</summary>
     public abstract class LiveCompanionModel : MonoBehaviour
     {
+        private const string RESOURCE_FOLDER = "live/companions/";
+
         public static Func<Transform, MaterialCompanionAsset, IReadOnlyDictionary<string, byte[]>, LiveCompanionModel>
             PackLoader { get; set; }
 
@@ -108,11 +111,11 @@ namespace Sekai.Live
             else
             {
                 if (string.IsNullOrEmpty(skin.CompanionModel)) return null;
-                var prefab = Resources.Load<GameObject>("live/companions/" + skin.CompanionModel)?.GetComponent<LiveCompanionModel>();
+                var prefab = Resources.Load<GameObject>(RESOURCE_FOLDER + skin.CompanionModel)?.GetComponent<LiveCompanionModel>();
                 if (prefab == null || !prefab.Supported)
                 {
                     Debug.LogWarning("[Companion] " + skin.CompanionModel +
-                        (prefab == null ? " · 安装包缺少内置模型" : " · 内置模型或 Cubism 运行库不可用"));
+                        (prefab == null ? " · 安装包缺少内置模型" : " · 内置模型或 Cubism 运行库不可用")); // l10n-ignore: diagnostic log only
                     return null;
                 }
                 model = Instantiate(prefab, parent, false);

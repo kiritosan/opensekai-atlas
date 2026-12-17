@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
@@ -90,20 +91,20 @@ namespace OpenSekai.App.UI
         {
             var screen = _screen;
 
-            RectTransform bar = ServerWidgets.TopBar(_root, "个人信息", screen.Back, screen.OpenSettings, out _, out _subtitle,
+            RectTransform bar = ServerWidgets.TopBar(_root, L.T("个人信息"), screen.Back, screen.OpenSettings, out _, out _subtitle,
                 out float rightInset);
             float height = LibraryTheme.Layout.CONTROL_HEIGHT;
-            const float BUTTON_WIDTH = 186f;
-            var resources = LibraryWidgets.PillButton("ResourceBackup", bar, "资源备份", screen.OpenResources, 154, height,
+            const float BUTTON_WIDTH = 212f;
+            var resources = LibraryWidgets.PillButton("ResourceBackup", bar, L.T("资源备份"), screen.OpenResources, 154, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 23);
             LibraryWidgets.Place((RectTransform)resources.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 new Vector2(-(rightInset + 2 * (BUTTON_WIDTH + 16f)), 0f), new Vector2(154, height));
-            Button import = ServerWidgets.LabelledButton(bar, "Import", "导入备份", LibraryIcon.Download, screen.Import, BUTTON_WIDTH, height,
+            Button import = ServerWidgets.LabelledButton(bar, "Import", L.T("导入备份"), LibraryIcon.Download, screen.Import, BUTTON_WIDTH, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None);
             LibraryWidgets.Outline((Image)import.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)import.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-rightInset, 0f),
                 new Vector2(BUTTON_WIDTH, height));
-            Button export = ServerWidgets.LabelledButton(bar, "Export", "导出备份", LibraryIcon.Export, screen.Export, BUTTON_WIDTH, height,
+            Button export = ServerWidgets.LabelledButton(bar, "Export", L.T("导出备份"), LibraryIcon.Export, screen.Export, BUTTON_WIDTH, height,
                 LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.None);
             LibraryWidgets.Place((RectTransform)export.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 new Vector2(-(rightInset + BUTTON_WIDTH + 16f), 0f), new Vector2(BUTTON_WIDTH, height));
@@ -147,7 +148,7 @@ namespace OpenSekai.App.UI
             Strip(_meta.rectTransform, nameLeft, PAD, PAD + 60f, 28f);
             const float EDIT_WIDTH = 170f;
             const float EDIT_HEIGHT = 46f;
-            Button edit = ServerWidgets.LabelledButton(card, "Edit", "编辑资料", LibraryIcon.User, screen.OpenEditor, EDIT_WIDTH, EDIT_HEIGHT,
+            Button edit = ServerWidgets.LabelledButton(card, "Edit", L.T("编辑资料"), LibraryIcon.User, screen.OpenEditor, EDIT_WIDTH, EDIT_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 18f);
             LibraryWidgets.Outline((Image)edit.targetGraphic, EDIT_HEIGHT * 0.5f);
             LibraryWidgets.Place((RectTransform)edit.transform, topLeft, topLeft, new Vector2(nameLeft, -(PAD + 96f)),
@@ -157,7 +158,7 @@ namespace OpenSekai.App.UI
             // The rule sits as far under the edit button as the ranking caption sits under the rule.
             float rankTop = PAD + AVATAR_SIZE + 54f;
             Divider(card, rankTop - 16f, true);
-            TextMeshProUGUI rankCaption = LibraryWidgets.Label("RankingCaption", card, "RANKING SCORE", 20f,
+            TextMeshProUGUI rankCaption = LibraryWidgets.Label("RankingCaption", card, L.Keep("RANKING SCORE"), 20f,
                 LibraryTheme.Colors.TextMuted, alignment: TextAlignmentOptions.CenterGeoAligned);
             LibraryUi.UseSpacedCondensedFont(rankCaption, -4f);
             LibraryWidgets.Place(rankCaption.rectTransform, topLeft, topLeft, new Vector2(PAD, -(rankTop + 8f)),
@@ -182,6 +183,7 @@ namespace OpenSekai.App.UI
             Strip(_total.rectTransform, totalLeft - 4f, PAD, badgeTop - 14f, 96f);
             _tier = LibraryWidgets.Label("Tier", card, string.Empty, 24f, LibraryTheme.Colors.TextSecondary, FontStyles.Bold);
             Strip(_tier.rectTransform, totalLeft, PAD, badgeTop + 84f, 34f);
+            LibraryUi.FitWidth(_tier);
             float nextTierTop = badgeTop + BADGE_SIZE + 18f;
             _nextTier = LibraryWidgets.Label("NextTier", card, string.Empty, 20f, LibraryTheme.Colors.TextSecondary);
             Strip(_nextTier.rectTransform, PAD, PAD, nextTierTop, 28f);
@@ -209,12 +211,12 @@ namespace OpenSekai.App.UI
             _rightGroup = right.gameObject.AddComponent<CanvasGroup>();
             _rightCard = right;
             RectTransform lists = Card(right, "ListCard");
-            _tabs = new HomePageTabs(lists, new[] { "Best 30", "全部历史" }, index => ShowTab((ProfileTab)index, true), 196f, TAB_HEIGHT, 21f);
+            _tabs = new HomePageTabs(lists, new[] { "Best 30", L.T("全部历史") }, index => ShowTab((ProfileTab)index, true), 196f, TAB_HEIGHT, 21f);
             LibraryWidgets.Place(_tabs.Root, topLeft, topLeft, new Vector2(28f, -26f), _tabs.Root.sizeDelta);
             _summary = LibraryWidgets.Label("Summary", lists, string.Empty, 19f, LibraryTheme.Colors.TextMuted, FontStyles.Normal,
                 TextAlignmentOptions.Right);
             LibraryWidgets.TopStrip(_summary.rectTransform, 460f, 34f, 26f, TAB_HEIGHT);
-            _clearHistory = ServerWidgets.LabelledButton(lists, "ClearHistory", "清空历史", LibraryIcon.Trash,
+            _clearHistory = ServerWidgets.LabelledButton(lists, "ClearHistory", L.T("清空历史"), LibraryIcon.Trash,
                 screen.RequestClearHistory, 178f, TAB_HEIGHT, LibraryTheme.Colors.DangerSurface, LibraryTheme.Colors.Danger, UiCue.None);
             LibraryWidgets.Place((RectTransform)_clearHistory.transform, Vector2.one, Vector2.one,
                 new Vector2(-28f, -26f), new Vector2(178f, TAB_HEIGHT));
@@ -250,10 +252,10 @@ namespace OpenSekai.App.UI
 
             _avatar.SetAvatar(snapshot?.Appearance.AvatarId ?? ProfileAvatars.DEFAULT_ID);
             _nickname.text = snapshot?.Appearance.Nickname ?? "—";
-            _meta.text = readable ? "本机档案  ·  " + ProfileCopy.Number(plays) + " 次游玩" : "档案暂时无法读取";
+            _meta.text = readable ? L.T("本机档案") + "  ·  " + L.N("{1} 次游玩", "{1} 次游玩", plays, ProfileCopy.Number(plays)) : L.T("档案暂时无法读取");
             _badge.SetTier(tier);
             _total.text = readable ? ProfileCopy.Number(total) : "—";
-            _tier.text = RankingTiers.Name(tier) + "  " + RankingTiers.LatinName(tier);
+            _tier.text = RankingTiers.Label(tier);
             RankingTiers.Paint(_tier, tier);
             _nextTier.text = best != null ? ProfileCopy.NextTier(total) : string.Empty;
 
@@ -263,7 +265,7 @@ namespace OpenSekai.App.UI
                 Medal worn = snapshot?.WornMedals[i];
                 if (worn == null)
                 {
-                    _medals[i].SetEmpty(owned > 0 ? "未佩戴奖牌" : "未取得奖牌");
+                    _medals[i].SetEmpty(owned > 0 ? L.T("未佩戴奖牌") : L.T("未取得奖牌"));
                     continue;
                 }
 
@@ -272,11 +274,11 @@ namespace OpenSekai.App.UI
             }
 
             _medalNote.text = owned > 0
-                ? "已取得 " + owned + " 块奖牌，点按即可更换"
-                : "奖牌来自段位挑战和部分成就";
+                ? L.N("已取得 {0} 块奖牌，点按即可更换", "已取得 {0} 块奖牌，点按即可更换", owned)
+                : L.T("奖牌来自段位挑战和部分成就");
 
             _tabs.SetLabel(0, "Best 30  " + Count(charts));
-            _tabs.SetLabel(1, "全部历史  " + Count(plays));
+            _tabs.SetLabel(1, L.T("全部历史") + "  " + Count(plays));
             if (best != null && SumOfEntries(best) != best.Total)
             {
                 // The page shows both numbers; they must agree (one contribution per chart).
@@ -300,8 +302,8 @@ namespace OpenSekai.App.UI
             PlayerProfileSnapshot snapshot = _screen.Snapshot;
             bool historyTab = tab == ProfileTab.History;
             _subtitle.text = historyTab && _screen.HistoryCount > 0
-                ? "长按一条记录即可删除。清空全部历史前，请先导出备份。"
-                : "头像、昵称与游玩记录都保存在本机，可以导出备份";
+                ? L.T("长按一条记录即可删除。清空全部历史前，请先导出备份。")
+                : L.T("头像、昵称与游玩记录都保存在本机，可以导出备份");
             // Always tappable: without a backup the card it opens asks for one.
             _clearHistory.gameObject.SetActive(historyTab && snapshot != null && _screen.HistoryCount > 0);
             LibraryWidgets.TopStrip(_summary.rectTransform, 436f, historyTab ? 222f : 34f, 26f, TAB_HEIGHT);
@@ -309,7 +311,7 @@ namespace OpenSekai.App.UI
             {
                 _summary.text = string.Empty;
                 _list.SetItemCount(0);
-                _status.ShowError(_screen.LoadError ?? "档案暂时无法读取", _screen.Reload);
+                _status.ShowError(_screen.LoadError ?? L.T("档案暂时无法读取"), _screen.Reload);
                 return;
             }
 
@@ -318,13 +320,14 @@ namespace OpenSekai.App.UI
             {
                 count = snapshot.Best30.Entries.Count;
                 _summary.text = count == 0
-                    ? "每张谱面只取最高的一次，最多 30 张"
-                    : count + " 张谱面合计 " + ProfileCopy.Number(SumOfEntries(snapshot.Best30)) + "  ·  每张取最高一次";
+                    ? L.T("每张谱面只取最高的一次，最多 30 张")
+                    : L.N("{0} 张谱面合计 {1}", "{0} 张谱面合计 {1}", count, ProfileCopy.Number(SumOfEntries(snapshot.Best30)))
+                        + "  ·  " + L.T("每张取最高一次");
             }
             else
             {
                 count = _screen.HistoryCount;
-                _summary.text = count == 0 ? string.Empty : _screen.HistoryBackedUp ? "已备份" : "待备份";
+                _summary.text = count == 0 ? string.Empty : _screen.HistoryBackedUp ? L.T("已备份") : L.T("待备份");
             }
 
             _list.SetItemCount(count, keepScroll && !changed);
@@ -334,11 +337,11 @@ namespace OpenSekai.App.UI
             }
             else if (tab == ProfileTab.Best30)
             {
-                _status.ShowMessage("还没有计入 Best 30 的成绩\n手动通关 Ranked 谱面并达到 C 级，即可获得积分");
+                _status.ShowMessage(L.T("还没有计入 Best 30 的成绩\n手动通关 Ranked 谱面并达到 C 级，即可获得积分"));
             }
             else
             {
-                _status.ShowMessage("还没有游玩记录");
+                _status.ShowMessage(L.T("还没有游玩记录"));
             }
         }
 
@@ -448,7 +451,7 @@ namespace OpenSekai.App.UI
             row.SetSong(ProfileCopy.Title(play), ProfileCopy.Difficulty(play), ProfileCopy.DifficultyColor(play),
                 ProfileCopy.Number(play.TotalScore) + when);
             row.SetTag(ProfileCopy.AwardTag(entry.Award), ProfileCopy.AwardColor(entry.Award));
-            row.SetValue(ProfileCopy.Number(entry.Points), LibraryTheme.Colors.TextPrimary, "积分", LibraryTheme.Colors.TextMuted);
+            row.SetValue(ProfileCopy.Number(entry.Points), LibraryTheme.Colors.TextPrimary, L.T("积分"), LibraryTheme.Colors.TextMuted);
             _screen.RequestJacket(play.ScoreKey, row);
         }
 
@@ -464,9 +467,9 @@ namespace OpenSekai.App.UI
 
             ProfileCopy.TryWhen(play, out string date, out string time);
             row.SetLead(date, time, LibraryTheme.Colors.TextSecondary, date.Length > 5 ? 22f : 30f);
-            string mode = ProfileCopy.IsAuto(play) ? LibraryModes.AUTO_TITLE : LibraryModes.MANUAL_TITLE;
+            string mode = ProfileCopy.IsAuto(play) ? LibraryModes.AutoTitle : LibraryModes.ManualTitle;
             string combo = play.TotalComboCount > 0
-                ? "  ·  连击 " + ProfileCopy.Number(play.MaxCombo) + " / " + ProfileCopy.Number(play.TotalComboCount)
+                ? "  ·  " + L.T("连击 {0} / {1}", ProfileCopy.Number(play.MaxCombo), ProfileCopy.Number(play.TotalComboCount))
                 : string.Empty;
             row.SetSong(ProfileCopy.Title(play), ProfileCopy.Difficulty(play), ProfileCopy.DifficultyColor(play), mode + combo);
             string tag = ProfileCopy.EndTag(play, out Color32 tagColor);
@@ -476,7 +479,7 @@ namespace OpenSekai.App.UI
             Color32 captionColor;
             if (_screen.TryStanding(play.RecordId, out int position, out long points))
             {
-                caption = "Best 30 · 第 " + position + " 名 · " + ProfileCopy.Number(points) + " 分";
+                caption = L.T("Best 30 · 第 {0} 名", position) + " · " + L.N("{1} 积分", "{1} 积分", points, ProfileCopy.Number(points));
                 captionColor = _standing;
             }
             else

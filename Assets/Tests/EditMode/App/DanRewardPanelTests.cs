@@ -57,7 +57,7 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(Text("Title"), Is.EqualTo("段位奖励"));
             Assert.That(Text("Subtitle"), Is.EqualTo("「一段」  ·  2 首曲目连续挑战，初始生命值 10"));
             Assert.That(Text("Name"), Is.EqualTo("奖牌「一段 III」"));
-            Assert.That(Text("Note"), Is.EqualTo(MedalCopy.Tier(2) + "段位奖牌，可以佩戴在个人信息页和首页"));
+            Assert.That(Text("Note"), Is.EqualTo(MedalCopy.Tier(2) + "段位牌，可以佩戴在个人信息页和首页"));
             Assert.That(Text("RewardState"), Is.EqualTo("首次通过  ·  " + AchievementCopy.When(_first) + "  ·  共通过 2 次  ·  最高剩余生命值 9"),
                 "only this 段位's passes count");
 

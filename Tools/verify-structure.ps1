@@ -3,7 +3,10 @@ param(
     [switch]$RequireNoEmptyDirectories,
     [switch]$CheckProjects,
     [switch]$CheckAssemblies,
-    [switch]$UpdateGeneratedAssets
+    [switch]$UpdateGeneratedAssets,
+    [switch]$UpdateLocalizationBaseline,
+    # Pre-release gate: English and Japanese translations must be complete.
+    [switch]$Release
 )
 
 $ErrorActionPreference = 'Stop'
@@ -82,7 +85,7 @@ function Get-HeadingAnchors([string]$Path) {
     return ,$anchors[$Path]
 }
 
-$markdown = @(Get-Item -LiteralPath (Join-Path $root README.md))
+$markdown = @(Get-Item -LiteralPath (Join-Path $root README.md), (Join-Path $root README.en.md), (Join-Path $root README.ja.md))
 $markdown += Get-ChildItem -LiteralPath (Join-Path $root docs), (Join-Path $root Tools/fixtures) -File -Recurse -Filter '*.md'
 # Link targets inside the repository, by path relative to the root, with where they are linked from.
 # A target that exists on this machine but is git-ignored is missing from every other checkout.
@@ -326,7 +329,7 @@ $resourcesAllowlist = @{
     'Assets/Game/Runtime/OpenSekai.Game/Live/View/LiveViewFactory.cs' = 'view prefab chosen by config'
     'Assets/Game/Runtime/OpenSekai.Game/Live/View/LiveCompanionModel.cs' = 'installed companion prefab selected by the HUD pack model ID'
     'Assets/Game/Runtime/OpenSekai.Game/Live/View/LiveResultView.cs' = 'result prefab name'
-    'Assets/Game/Runtime/OpenSekai.Game/Data/WordingManager.cs' = 'wording table path'
+    'Assets/Game/Runtime/OpenSekai.Game/Shared/Localization/LocalizationStartup.cs' = 'translation file named by language'
     'Assets/Game/Runtime/OpenSekai.Game/Rendering/CameraUtility.cs' = 'camera prefab by path'
     'Assets/Game/Runtime/OpenSekai/App/UI/UiSound.cs' = 'interface sound clip named by its cue'
 }
@@ -345,6 +348,156 @@ if ($resourcesOffenders.Count -gt 0) {
     $resourcesOffenders | ForEach-Object { $issues.Add("  $_") }
 }
 Write-Host ("Checked {0} facade line limits and {1} allowlisted direct Resources.Load files." -f $lineLimits.Count, $resourcesAllowlist.Count)
+
+# ---- untranslated interface text --------------------------------------------------------------
+# Interface text goes through OpenSekai.Shared.Localization.L (docs/plans/localization.md). Chinese
+# string literals that do not are counted per file, and no file may hold more than
+# Tools/l10n-baseline.txt allows: the counts only go down as pages are moved over. Log lines, and
+# lines marked `// l10n-ignore`, are not counted. -UpdateLocalizationBaseline writes the current counts,
+# and refuses when the total went up.
+$l10nBaselinePath = Join-Path $root 'Tools/l10n-baseline.txt'
+$l10nLiteral = [regex]'\$?@?"(?:[^"\\\r\n]|\\.)*"'
+$l10nChinese = [regex]'[぀-ヿ㐀-䶿一-鿿]'
+$l10nWrapped = [regex]'\bL\.(?:T|TC|N|Eyebrow|Keep|Mark)\(\s*(?:"(?:[^"\\]|\\.)*"\s*,\s*)?$'
+$l10nSkipped = [regex]'^\s*(?://|\*|/\*)|l10n-ignore|\bDebug\.Log|\bLog(?:Warning|Error|Exception)\('
+$l10nCounts = [ordered]@{}
+$l10nRuntime = Join-Path $root 'Assets/Game/Runtime'
+foreach ($file in Get-ChildItem -LiteralPath $l10nRuntime -Recurse -File -Filter '*.cs' | Sort-Object FullName) {
+    $count = 0
+    $previous = ''
+    $chained = $false
+    $ignoring = $false
+    foreach ($line in [System.IO.File]::ReadAllLines($file.FullName)) {
+        # `// l10n-ignore-begin: <why>` ... `// l10n-ignore-end` leaves out a block, such as a data table.
+        if ($line -match '^\s*//\s*l10n-ignore-begin\b') { $ignoring = $true; continue }
+        if ($line -match '^\s*//\s*l10n-ignore-end\b') { $ignoring = $false; continue }
+        if ($ignoring) { continue }
+        # Blank lines and comments keep the state, so a note may sit inside a call.
+        if ($line -notmatch '\S' -or $line -match '^\s*//') { continue }
+        # A call broken after its parenthesis, L.Mark(<newline>"..."), or a wrapped literal
+        # followed on the next line: L.T("..." +<newline>"...").
+        $carried = $chained -or $l10nWrapped.IsMatch($previous)
+        $previous = $line
+        $skipped = $l10nSkipped.IsMatch($line)
+        $wrapped = $false
+        $end = 0
+        foreach ($match in $l10nLiteral.Matches($line)) {
+            $before = $line.Substring(0, $match.Index)
+            $between = $line.Substring($end, $match.Index - $end)
+            $wrapped = $l10nWrapped.IsMatch($before) -or ($carried -and $before -notmatch '\S') -or
+                ($wrapped -and $between -match '^\s*\+\s*$')
+            $end = $match.Index + $match.Length
+            if (!$wrapped -and !$skipped -and $l10nChinese.IsMatch($match.Value)) { $count++ }
+        }
+        # A wrapped literal ending its line with + or , carries on: L.N("…",<newline>"…", count).
+        $chained = $wrapped -and $line.Substring($end) -match '^\s*[+,]\s*$'
+    }
+    if ($count -gt 0) {
+        $l10nCounts[$file.FullName.Substring($root.Length + 1).Replace('\', '/')] = $count
+    }
+    if ($ignoring) {
+        $issues.Add("$($file.FullName.Substring($root.Length + 1)): // l10n-ignore-begin has no // l10n-ignore-end.")
+    }
+}
+$l10nTotal = 0
+foreach ($value in $l10nCounts.Values) { $l10nTotal += $value }
+$l10nBaseline = @{}
+$l10nBaselineTotal = 0
+if (Test-Path -LiteralPath $l10nBaselinePath) {
+    foreach ($line in Get-Content -LiteralPath $l10nBaselinePath -Encoding UTF8) {
+        if ($line -match '^\s*#' -or $line -notmatch '\S') { continue }
+        if ($line -match '^(?<count>\d+)\s+(?<path>.+?)\s*$') {
+            $l10nBaseline[$Matches['path']] = [int]$Matches['count']
+            $l10nBaselineTotal += [int]$Matches['count']
+        }
+        else {
+            $issues.Add("Tools/l10n-baseline.txt has a malformed line: $line")
+        }
+    }
+}
+if ($UpdateLocalizationBaseline) {
+    if ($l10nTotal -gt $l10nBaselineTotal -and $l10nBaselineTotal -gt 0) {
+        Write-Host "Untranslated Chinese literals went up from $l10nBaselineTotal to $l10nTotal; wrap the new text in L.T instead of raising the baseline."
+        exit 1
+    }
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $lines.Add('# Chinese string literals in Assets/Game/Runtime not yet passed through L (docs/plans/localization.md).')
+    $lines.Add('# Counts only go down. Regenerate: pwsh -File Tools/verify-structure.ps1 -UpdateLocalizationBaseline')
+    foreach ($entry in $l10nCounts.GetEnumerator()) { $lines.Add(('{0} {1}' -f $entry.Value, $entry.Key)) }
+    [System.IO.File]::WriteAllText($l10nBaselinePath, ($lines -join "`n") + "`n", [System.Text.UTF8Encoding]::new($false))
+    Write-Host "Wrote Tools/l10n-baseline.txt: $l10nTotal literals in $($l10nCounts.Count) files."
+    exit 0
+}
+$l10nGrown = [System.Collections.Generic.List[string]]::new()
+foreach ($entry in $l10nCounts.GetEnumerator()) {
+    $allowed = if ($l10nBaseline.ContainsKey($entry.Key)) { $l10nBaseline[$entry.Key] } else { 0 }
+    if ($entry.Value -gt $allowed) { $l10nGrown.Add("  $($entry.Key): $($entry.Value) (baseline $allowed)") }
+}
+if ($l10nGrown.Count -gt 0) {
+    $issues.Add('Chinese text that does not go through L.T / L.TC / L.N / L.Eyebrow (docs/plans/localization.md):')
+    $l10nGrown | ForEach-Object { $issues.Add($_) }
+    $issues.Add('  Wrap it, or mark a line that is not interface text with // l10n-ignore. After moving code between files,')
+    $issues.Add('  regenerate with -UpdateLocalizationBaseline (it refuses when the total goes up).')
+}
+Write-Host "Counted $l10nTotal untranslated Chinese literals in $($l10nCounts.Count) runtime files (baseline $l10nBaselineTotal)."
+
+# ---- translation template and translations ----------------------------------------------------
+# Tools/l10n/messages.pot and the PO files must match the code (Tools/l10n-extract.ps1 -Check), the
+# extractor must still give its expected output on Tools/fixtures/l10n-extract, and every translation
+# must keep its source's placeholders, rich-text tags and leading and trailing white space. English and
+# Japanese translations much wider than their source are reported as warnings. -Release also requires
+# English and Japanese to be complete, with nothing missing or fuzzy, and warns about the other languages.
+$l10nExtract = Join-Path $root 'Tools/l10n-extract.ps1'
+$l10nOutput = & pwsh -NoProfile -File $l10nExtract -Check 2>&1
+if ($LASTEXITCODE -ne 0) {
+    $issues.Add('The translation template or PO files are out of date with the code:')
+    $l10nOutput | ForEach-Object { $issues.Add("  $_") }
+}
+$l10nFixture = Join-Path $root 'Tools/fixtures/l10n-extract'
+$l10nScratch = Join-Path ([System.IO.Path]::GetTempPath()) ('l10n-extract-' + [guid]::NewGuid())
+try {
+    [void][System.IO.Directory]::CreateDirectory($l10nScratch)
+    Copy-Item -LiteralPath (Join-Path $l10nFixture 'po/en.po.txt') -Destination $l10nScratch
+    $fixtureOutput = & pwsh -NoProfile -File $l10nExtract -Source (Join-Path $l10nFixture 'code') `
+        -Template (Join-Path $l10nScratch 'messages.pot') -PoDirectory $l10nScratch 2>&1
+    foreach ($pair in @(@('messages.pot', 'expected.pot'), @('en.po.txt', 'expected-en.po.txt'))) {
+        $actualPath = Join-Path $l10nScratch $pair[0]
+        $actual = if (Test-Path -LiteralPath $actualPath) { [System.IO.File]::ReadAllText($actualPath).Replace("`r`n", "`n") } else { '' }
+        $expected = [System.IO.File]::ReadAllText((Join-Path $l10nFixture $pair[1])).Replace("`r`n", "`n")
+        if ($actual -cne $expected) {
+            $issues.Add("Tools/l10n-extract.ps1 no longer gives Tools/fixtures/l10n-extract/$($pair[1]) for the sample code.")
+            $fixtureOutput | ForEach-Object { $issues.Add("  $_") }
+        }
+    }
+}
+finally {
+    Remove-Item -LiteralPath $l10nScratch -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Import-Module (Join-Path $PSScriptRoot 'lib/Po.psm1') -Force
+$l10nPoFiles = @(Get-ChildItem -LiteralPath (Join-Path $root 'Assets/Game/Resources/Localization') -File -Filter '*.po.txt' | Sort-Object Name)
+$l10nWarnings = 0
+foreach ($po in $l10nPoFiles) {
+    $code = $po.Name.Substring(0, $po.Name.Length - '.po.txt'.Length)
+    try {
+        $catalog = Read-PoFile $po.FullName
+    }
+    catch {
+        $issues.Add("Assets/Game/Resources/Localization/$($po.Name) does not parse: $($_.Exception.Message)")
+        continue
+    }
+    $result = Test-PoTranslations -Entries @($catalog.Entries) -Name "$code.po" -CheckLength:($code -in 'en', 'ja')
+    $result.Errors | ForEach-Object { $issues.Add($_) }
+    $result.Warnings | ForEach-Object { Write-Host "warning: $_" }
+    $l10nWarnings += $result.Warnings.Count
+    if ($Release) {
+        $open = @($catalog.Entries | Where-Object { !$_.Obsolete -and !(Test-PoTranslated $_) })
+        if ($open.Count -and $code -in 'en', 'ja') { $issues.Add("$code.po has $($open.Count) untranslated or fuzzy messages; English and Japanese must be complete for a release.") }
+        # The other languages show those messages in their fallback language, so they only warn.
+        elseif ($open.Count) { Write-Host "warning: $code.po has $($open.Count) untranslated or fuzzy messages; they will show in the fallback language." }
+    }
+}
+Write-Host "Checked $($l10nPoFiles.Count) translation files ($l10nWarnings length warnings)."
 
 Write-Host "Checked $($markdown.Count) Markdown files and found $($empty.Count) empty runtime directories."
 if ($issues.Count -gt 0) {

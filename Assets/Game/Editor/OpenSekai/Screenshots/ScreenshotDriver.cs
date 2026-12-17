@@ -37,7 +37,7 @@ namespace OpenSekai.EditorTools.Screenshots
         private const float FAST_FORWARD_STEP = 0.1f;
         private const float REAL_TIMEOUT = 120f;
 
-        private static readonly ManualMotionDispatcher _motionClock = new ManualMotionDispatcher();
+        private static readonly CaptureMotionClock _motionClock = new CaptureMotionClock();
 
         private ShotRequest _request;
         private string _previewStoreRoot;
@@ -170,15 +170,24 @@ namespace OpenSekai.EditorTools.Screenshots
                 throw new InvalidOperationException("No theme is called " + _request.theme + ".");
             }
 
+            if (!string.IsNullOrEmpty(_request.language) && OpenSekai.Shared.Localization.Languages.Find(_request.language) == null)
+            {
+                throw new InvalidOperationException("No language has the code " + _request.language + ".");
+            }
+
             yield return WaitForLibrary();
-            if (string.IsNullOrEmpty(_request.theme)) yield break;
-            // Held for the whole run, lives included; the pages built so far are built again in it.
-            UiThemeCatalog.Pin(_request.theme);
+            bool themed = !string.IsNullOrEmpty(_request.theme);
+            bool translated = !string.IsNullOrEmpty(_request.language);
+            if (!themed && !translated) yield break;
+            // Held for the whole run, lives included; the pages built so far are built again in them.
+            if (themed) UiThemeCatalog.Pin(_request.theme);
+            if (translated) OpenSekai.Shared.Localization.LocalizationStartup.Pin(_request.language);
             HomeScreen.Current.Rebuild();
             yield return null;
             yield return null;
             yield return WaitForLibrary();
-            Log("theme " + _request.theme);
+            if (themed) Log("theme " + _request.theme);
+            if (translated) Log("language " + _request.language);
         }
 
         /// <summary>Runs <paramref name="body"/> with its nested steps; an exception ends it and goes to <paramref name="failed"/>.</summary>
@@ -676,6 +685,9 @@ namespace OpenSekai.EditorTools.Screenshots
             home.EnterServer();
             yield return WaitUntil(() => home.IsServerShown, "the server list after the hand-over");
             yield return new WaitForSecondsRealtime(1f);
+            // Whatever the player has copied is not offered over the shots.
+            if (home.Clipboard != null && home.Clipboard.Prompt != null) home.Clipboard.Prompt.Close();
+            yield return null;
             yield return Capture(shot, stem + "-list", "server list", null);
 
             ServerScreen screen = UnityEngine.Object.FindFirstObjectByType<ServerScreen>();
@@ -688,6 +700,22 @@ namespace OpenSekai.EditorTools.Screenshots
             yield return new WaitForSecondsRealtime(0.6f);
             yield return Capture(shot, stem + "-add", "add server card", null);
             list.CloseAddPanel();
+
+            // A stand-in link: the shot never shows what the player has copied.
+            Func<string> read = ClipboardImport.Read;
+            ClipboardImport.Read = () => "https://charts.example/levels/screenshot-level";
+            try
+            {
+                list.OpenPasteLink();
+            }
+            finally
+            {
+                ClipboardImport.Read = read;
+            }
+
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capture(shot, stem + "-paste-link", "paste chart link card", null);
+            list.PasteLink.Close();
 
             // Opened directly, not added: a screenshot run never changes the player's server list.
             // A sample workspace shows its own stand-in server instead of a live one.
@@ -876,7 +904,16 @@ namespace OpenSekai.EditorTools.Screenshots
             StartMotionClock(frame);
             yield return StartLive(shot, infoPage, null);
             SoloLiveController controller = null;
-            yield return WaitUntil(() => (controller = UnityEngine.Object.FindFirstObjectByType<SoloLiveController>()) != null, "the live controller");
+            OpenSekai.NextSekai.Live.NextSekaiLiveController stage = null;
+            yield return WaitUntil(() => (controller = UnityEngine.Object.FindFirstObjectByType<SoloLiveController>()) != null
+                || (stage = UnityEngine.Object.FindFirstObjectByType<OpenSekai.NextSekai.Live.NextSekaiLiveController>()) != null,
+                "the live controller");
+            if (stage != null)
+            {
+                if (infoPage) throw new InvalidOperationException("Info-page shots of a Next SEKAI live are not supported.");
+                yield return StageShot(shot, stage, frame);
+                yield break;
+            }
 
             if (infoPage)
             {
@@ -1058,6 +1095,7 @@ namespace OpenSekai.EditorTools.Screenshots
                 _seededParticles.Clear();
                 Time.captureDeltaTime = 0f;
             }
+            DisarmStageCapture();
         }
 
         bool IPlayerLoopItem.MoveNext()
@@ -1115,7 +1153,7 @@ namespace OpenSekai.EditorTools.Screenshots
 
         private async UniTask<MaterialPackStore> PrepareEditorPreview(ShotRequest.EditorPackPreview preview)
         {
-            _previewStoreRoot = Path.Combine(Application.temporaryCachePath, "OpenSekaiPreview", Guid.NewGuid().ToString("N"));
+            _previewStoreRoot = NewPreviewStoreRoot();
             var store = new MaterialPackStore(_previewStoreRoot);
             var pack = await store.ImportAsync(Path.Combine(preview.Directory, "pack.zip"));
             if (pack.PackId != preview.packId) throw new InvalidDataException("Resource pack ID differs from the request.");
@@ -1132,12 +1170,12 @@ namespace OpenSekai.EditorTools.Screenshots
             return store;
         }
 
-        private OpenSekai.Shared.Settings.PlaybackSettingsSnapshot PreviewSettings(ShotRequest.EditorPackPreview preview)
+        private OpenSekai.Shared.Settings.PlaybackSettingsSnapshot PreviewSettings(float noteSpeed, float brightness)
         {
             var settings = new OpenSekai.Shared.Settings.LiveSettingsStore(Path.Combine(_previewStoreRoot, "settings.json"));
             var live = settings.Load();
-            live.NoteSpeed = preview.noteSpeed;
-            live.Brightness = live.MovieBrightness = preview.brightness;
+            live.NoteSpeed = noteSpeed;
+            live.Brightness = live.MovieBrightness = brightness;
             return settings.CaptureSnapshot();
         }
 
@@ -1153,8 +1191,16 @@ namespace OpenSekai.EditorTools.Screenshots
             {
                 yield return PrepareEditorPreview(_request.editorPreview).ToCoroutine(s => store = s, e => error = e);
                 if (error != null) throw new InvalidOperationException("Preview pack could not be prepared.", error);
-                settings = PreviewSettings(_request.editorPreview);
+                settings = PreviewSettings(_request.editorPreview.noteSpeed, _request.editorPreview.brightness);
             }
+            else if (_request.playerPack != null)
+            {
+                yield return PreparePlayerPack(_request.playerPack).ToCoroutine(s => store = s, e => error = e);
+                if (error != null) throw new InvalidOperationException("Player pack could not be prepared.", error);
+                settings = PreviewSettings(_request.playerPack.noteSpeed, _request.playerPack.brightness);
+            }
+            // A chart the Next SEKAI engine plays goes to its own scene; its live takes these on its boot.
+            ArmStageCapture(shot, infoPage);
             yield return PlayService.Instance
                 .StartAsync(new PlayRequest(directory, true, SceneManager.Scene.Library), CancellationToken.None, null, store, settings)
                 .ToCoroutine(r => result = r, e => error = e);
@@ -1163,8 +1209,17 @@ namespace OpenSekai.EditorTools.Screenshots
                 throw new InvalidOperationException("The live did not start: " + (error?.Message ?? result?.Message));
             }
 
-            if (_request.editorPreview != null && result.MaterialPackDiagnostics.Count > 0)
+            if ((_request.editorPreview != null || _request.playerPack != null) && result.MaterialPackDiagnostics.Count > 0)
                 throw new InvalidDataException(string.Join(" / ", result.MaterialPackDiagnostics));
+            if (_stageTaken || OpenSekai.NextSekai.Live.NextSekaiBoot.Peek() != null)
+            {
+                if (!string.IsNullOrWhiteSpace(shot.difficulty))
+                    throw new InvalidOperationException("A Next SEKAI level has one difficulty; leave difficulty empty.");
+                if (finishAnimation != null)
+                    throw new InvalidOperationException("Finish shots of a Next SEKAI live are not supported.");
+                Log("live (Next SEKAI): " + Path.GetFileName(directory));
+                yield break;
+            }
             FreeLiveBootData boot = UserDataManager.Instance.FreeLiveBootData;
             if (!string.IsNullOrWhiteSpace(shot.difficulty))
             {
@@ -1176,8 +1231,20 @@ namespace OpenSekai.EditorTools.Screenshots
                 : LiveSettingData.MUSIC_INFO_DISPLAY_MODE_SKIP;
             boot.MusicData.PlayStartEffectEnabled = infoPage;
 
-            // The views read these options from the shared settings, not from the boot's copy. Only the
-            // in-memory settings change; they are put back when the shot leaves the live.
+            ApplySharedLiveOptions(shot, boot.LiveSettingData);
+            if (finishAnimation != null)
+            {
+                boot.ResultAnimationPreviewOverride = ResultAnimation(finishAnimation);
+            }
+            Log((infoPage ? "info" : "live") + ": " + Path.GetFileName(directory) + " " + boot.MusicData.DifficultyString);
+        }
+
+        /// <summary>
+        /// The views read these options from the shared settings, not from the boot's copy. Only the in-memory
+        /// settings change; they are put back when the shot leaves the live.
+        /// </summary>
+        private void ApplySharedLiveOptions(Shot shot, LiveSettingData bootSettings)
+        {
             int fakePerfect = shot.fakePerfect ? LiveSettingData.AUTO_FAKE_PERFECT_MODE_FAKE_PERFECT : LiveSettingData.AUTO_FAKE_PERFECT_MODE_AUTO;
             LiveSettingData shared = OpenSekai.Shared.Settings.LiveSettingsStore.Shared.Load();
             if (!_settingsChanged)
@@ -1187,22 +1254,17 @@ namespace OpenSekai.EditorTools.Screenshots
                 _settingsChanged = true;
             }
             shared.CustomMusicScoreAutoFakePerfectMode = fakePerfect;
-            boot.LiveSettingData.CustomMusicScoreAutoFakePerfectMode = fakePerfect;
+            bootSettings.CustomMusicScoreAutoFakePerfectMode = fakePerfect;
             if (shot.stage != null)
             {
                 if (shot.stage.Length != 3) throw new ArgumentException("stage takes [scale, offsetX, offsetY].");
-                foreach (LiveSettingData target in new[] { shared, boot.LiveSettingData })
+                foreach (LiveSettingData target in new[] { shared, bootSettings })
                 {
                     target.StageScale = shot.stage[0];
                     target.StageOffsetX = shot.stage[1];
                     target.StageOffsetY = shot.stage[2];
                 }
             }
-            if (finishAnimation != null)
-            {
-                boot.ResultAnimationPreviewOverride = ResultAnimation(finishAnimation);
-            }
-            Log((infoPage ? "info" : "live") + ": " + Path.GetFileName(directory) + " " + boot.MusicData.DifficultyString);
         }
 
         private static int ResultAnimation(string name)
@@ -1236,6 +1298,13 @@ namespace OpenSekai.EditorTools.Screenshots
         /// <summary>Leaves the live, if one is up, and waits for the library page again.</summary>
         private IEnumerator LeaveLive()
         {
+            var stageLive = UnityEngine.Object.FindFirstObjectByType<OpenSekai.NextSekai.Live.NextSekaiLiveController>();
+            if (stageLive != null)
+            {
+                Time.captureDeltaTime = FAST_FORWARD_STEP;
+                stageLive.CaptureQuit();
+                PlayResultHandoff.Clear();
+            }
             SoloLiveController controller = UnityEngine.Object.FindFirstObjectByType<SoloLiveController>();
             if (controller != null)
             {

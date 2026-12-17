@@ -6,6 +6,7 @@ using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Packages;
 using OpenSekai.Shared.Playback;
 using UnityEngine;
@@ -28,8 +29,8 @@ namespace OpenSekai.App.UI
         internal string LevelName { get; private set; }
         internal string PageUrl { get; private set; }
         internal bool RequiresLocalPackage { get; private set; }
-        internal string Availability => Installed ? "本机已有" : PageUrl != null ? "手动下载"
-            : RequiresLocalPackage ? "需要导入曲包" : "挑战前下载曲包";
+        internal string Availability => Installed ? L.T("本机已有") : PageUrl != null ? L.T("手动下载")
+            : RequiresLocalPackage ? L.T("需要导入曲包") : L.T("挑战前下载曲包");
         internal string ManualDownloadPage => Installed ? null : PageUrl;
 
         /// <summary>The song's title: the installed chart's, then one a past attempt saved, then the level's name.</summary>
@@ -54,14 +55,14 @@ namespace OpenSekai.App.UI
             bool local = DanLibrarySong.TryParse(link, out var librarySong);
             if (!local && (!SonolusServerAddress.TryParse(link, out server, out level, out _) || string.IsNullOrEmpty(level)))
             {
-                info.Title = string.IsNullOrWhiteSpace(link) ? "未填写链接" : link.Trim();
+                info.Title = string.IsNullOrWhiteSpace(link) ? L.T("未填写链接") : link.Trim();
                 return info;
             }
 
             info.Valid = true;
             info.RequiresLocalPackage = local;
             info.PageUrl = librarySong?.PageUrl;
-            info.Host = SongPackageSource.TryHttps(info.PageUrl, out Uri page) ? page.Host : server?.Host ?? "曲库";
+            info.Host = SongPackageSource.TryHttps(info.PageUrl, out Uri page) ? page.Host : server?.Host ?? L.T("曲库");
             info.LevelName = level;
             info.Title = !string.IsNullOrWhiteSpace(savedTitle) ? savedTitle : librarySong?.Title ?? level;
             try
@@ -160,7 +161,7 @@ namespace OpenSekai.App.UI
     /// <summary>The words, numbers and colors of the 段位 pages, kept apart from their layout.</summary>
     internal static class DanCopy
     {
-        internal const string BEST_REMAINING_LIFE = "最高剩余生命值";
+        internal static string BestRemainingLife => L.T("最高剩余生命值");
 
         internal static readonly string[] JudgeNames = { "PERFECT", "GREAT", "GOOD", "BAD", "MISS" };
 
@@ -215,20 +216,25 @@ namespace OpenSekai.App.UI
         {
             switch (outcome)
             {
-                case DanOutcome.Passed: return "通过";
-                case DanOutcome.Failed: return "未通过";
-                default: return "未完成";
+                case DanOutcome.Passed: return L.T("通过");
+                case DanOutcome.Failed: return L.T("未通过");
+                default: return L.T("未完成");
             }
         }
 
+        /// <summary>The spaced-caps stamp beside <see cref="Outcome"/>; empty where the verdict already reads the same
+        /// (English "Passed PASSED").</summary>
         internal static string OutcomeLatin(DanOutcome outcome)
         {
+            string latin;
             switch (outcome)
             {
-                case DanOutcome.Passed: return "PASSED";
-                case DanOutcome.Failed: return "FAILED";
-                default: return "INCOMPLETE";
+                case DanOutcome.Passed: latin = "PASSED"; break;
+                case DanOutcome.Failed: latin = "FAILED"; break;
+                default: latin = "INCOMPLETE"; break;
             }
+
+            return string.Equals(Outcome(outcome), latin, StringComparison.OrdinalIgnoreCase) ? string.Empty : latin;
         }
 
         internal static Color32 OutcomeColor(DanOutcome outcome)
@@ -246,9 +252,9 @@ namespace OpenSekai.App.UI
         {
             switch (kind)
             {
-                case PlayResultKind.Completed: return "完成";
-                case PlayResultKind.Failed: return "生命耗尽";
-                default: return "中途退出";
+                case PlayResultKind.Completed: return L.T("完成");
+                case PlayResultKind.Failed: return L.T("生命耗尽");
+                default: return L.T("中途退出");
             }
         }
 
@@ -281,7 +287,7 @@ namespace OpenSekai.App.UI
 
         /// <summary>"3 首  ·  生命值 100".</summary>
         internal static string Shape(DanDefinition definition) =>
-            definition.Songs.Count + " 首  ·  生命值 " + Number(definition.InitialLife);
+            L.N("{0} 首", "{0} 首", definition.Songs.Count) + "  ·  " + L.T("生命值 {0}", Number(definition.InitialLife));
 
         /// <summary>What the player has done with a 段位, for its list row.</summary>
         internal static string Status(DanRecord record)
@@ -290,18 +296,20 @@ namespace OpenSekai.App.UI
             if (record.Earned)
             {
                 return record.BestLife >= 0
-                    ? "已通过  ·  " + BEST_REMAINING_LIFE + " " + Number(record.BestLife)
-                    : "已通过";
+                    ? L.T("已通过") + "  ·  " + BestRemainingLife + " " + Number(record.BestLife)
+                    : L.T("已通过");
             }
 
-            if (record.Attempts.Count == 0) return "尚未挑战";
-            return "最远完成 " + record.FurthestCleared + " / " + count + " 首  ·  挑战 " + record.Attempts.Count + " 次";
+            if (record.Attempts.Count == 0) return L.T("尚未挑战");
+            return L.N("最远完成 {1} / {0} 首", "最远完成 {1} / {0} 首", count, record.FurthestCleared)
+                + "  ·  " + L.N("挑战 {0} 次", "挑战 {0} 次", record.Attempts.Count);
         }
 
         internal static string Rules(DanDefinition definition) => string.Join("  ·  ",
-            definition.AllowPause ? "允许暂停" : "禁止暂停",
-            definition.FailOnZero ? "生命耗尽时失败" : "生命耗尽后可打完整套",
-            definition.RestEnabled && definition.RestSeconds > 0 ? $"曲间休息 {definition.RestSeconds} 秒" : "无曲间休息");
+            definition.AllowPause ? L.T("允许暂停") : L.T("禁止暂停"),
+            definition.FailOnZero ? L.T("生命耗尽时失败") : L.T("生命耗尽后可打完整套"),
+            definition.RestEnabled && definition.RestSeconds > 0
+                ? L.T("曲间休息 {0} 秒", definition.RestSeconds) : L.T("无曲间休息"));
 
         /// <summary>One attempt in a line: how far it got and what was left.</summary>
         internal static string Attempt(DanAttempt attempt, DanDefinition definition)
@@ -311,13 +319,14 @@ namespace OpenSekai.App.UI
             switch (attempt.Outcome)
             {
                 case DanOutcome.Passed:
-                    return "完成全部 " + count + " 首  ·  剩余生命值 " + Number(life) + " / " + Number(definition.InitialLife);
+                    return L.N("完成全部 {0} 首", "完成全部 {0} 首", count)
+                        + "  ·  " + L.T("剩余生命值 {0} / {1}", Number(life), Number(definition.InitialLife));
                 case DanOutcome.Failed:
-                    return definition.FailOnZero ? "第 " + attempt.Songs.Count + " 首生命耗尽" : "已打完整套，剩余生命值为 0";
+                    return definition.FailOnZero ? L.T("第 {0} 首生命耗尽", attempt.Songs.Count) : L.T("已打完整套，剩余生命值为 0");
                 default:
                     return attempt.Songs.Count == 0 || attempt.Songs[attempt.Songs.Count - 1].Kind == PlayResultKind.Completed
-                        ? "完成 " + Cleared(attempt) + " / " + count + " 首后中断"
-                        : "第 " + attempt.Songs.Count + " 首中途退出";
+                        ? L.N("完成 {1} / {0} 首后中断", "完成 {1} / {0} 首后中断", count, Cleared(attempt))
+                        : L.T("第 {0} 首中途退出", attempt.Songs.Count);
             }
         }
 
@@ -333,23 +342,23 @@ namespace OpenSekai.App.UI
                 int close = field.IndexOf(']');
                 if (close > 6 && int.TryParse(field.Substring(6, close - 6), NumberStyles.None, CultureInfo.InvariantCulture, out int index))
                 {
-                    return "第 " + (index + 1) + " 首的链接无法识别，请使用谱面的分享链接";
+                    return L.T("第 {0} 首的链接无法识别，请使用谱面的分享链接", index + 1);
                 }
             }
 
             switch (field)
             {
-                case "version": return "无法识别 OpenSekai 段位分享文本的版本";
-                case "json": return "分享文本不完整或已损坏，请重新复制";
-                case "initialLife": return "初始生命值需要是大于 0 的整数";
-                case "damage": return "缺少生命值扣减表";
-                case "songs": return songCount < 2 ? "段位至少需要两首曲目" : "曲目列表无效";
-                case "style": return "缺少段位牌样式";
-                case "style.label": return "段位名不能为空，也不能包含控制字符";
-                case "style.emblem": return "段位牌图案无效";
-                case "style.color": return "颜色需要写成 #RRGGBB，例如 #526DC8";
-                case "style.tier": return "段位牌的阶位无效";
-                case "style.grade": return "段位牌的等级需要是 I 到 X 或 α 到 ω";
+                case "version": return L.T("无法识别 Open Sekai 段位分享文本的版本");
+                case "json": return L.T("分享文本不完整或已损坏，请重新复制");
+                case "initialLife": return L.T("初始生命值需要是大于 0 的整数");
+                case "damage": return L.T("缺少生命值扣减表");
+                case "songs": return songCount < 2 ? L.T("段位至少需要两首曲目") : L.T("曲目列表无效");
+                case "style": return L.T("缺少段位牌样式");
+                case "style.label": return L.T("段位名不能为空，也不能包含控制字符");
+                case "style.emblem": return L.T("段位牌图案无效");
+                case "style.color": return L.T("颜色需要写成 #RRGGBB，例如 #526DC8");
+                case "style.tier": return L.T("段位牌的阶位无效");
+                case "style.grade": return L.T("段位牌的级别需要是 I 到 X 或 α 到 ω");
             }
 
             if (field.StartsWith("damage.", StringComparison.Ordinal))
@@ -357,11 +366,11 @@ namespace OpenSekai.App.UI
                 string judge = field.Substring(7);
                 int at = Array.IndexOf(JudgeNames, judge.ToUpperInvariant());
                 return at >= 0
-                    ? JudgeNames[at] + " 的生命值扣减需要是不小于 0 的整数"
-                    : "生命值扣减表里有无法识别的项目：" + judge;
+                    ? L.T("{0} 的生命值扣减需要是不小于 0 的整数", JudgeNames[at])
+                    : L.T("生命值扣减表里有无法识别的项目：{0}", judge);
             }
 
-            return "分享文本里有无法识别的字段：" + field;
+            return L.T("分享文本里有无法识别的字段：{0}", field);
         }
 
         /// <summary>The lines of a pasted text that name a level, in order: for adding many songs at once.</summary>

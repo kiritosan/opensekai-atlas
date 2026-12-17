@@ -33,18 +33,18 @@
 | live UI 预制 | `Assets/Graphics/Resources/live` | 10 | 3.82 MB | 自制（画包 `new_effects`） | 现行 |
 | HUD sprite | `Assets/Graphics/Sprites` | 14 | 0.09 MB | 自制（画包 `new_hud` + 程序化替身） | 现行 |
 | 图集精灵 | `Assets/Graphics/Textures/sactx-*.png` | — | — | 自制 / CC0 | 已删除，精灵迁入 SpriteAtlases（见[材质包导入](material-pack-import.md)） |
-| 示例封面 | `ArtSource/SampleCovers` | 22 | 2.4 MB | 自制，用几何图形画出（生成脚本不在仓库里）；只用于截图和宣传片，不进安装包 | 现行 |
+| 示例封面 | `ArtSource/SampleCovers` | 22 | 48.93 MB | ChatGPT 生图后由作者手动调整；只用于截图和宣传片，不进安装包 | 现行 |
 | 打歌素材 | `ArtSource` 下的五个打歌素材目录 | 220 | 15.83 MB | 自制，`ArtSource/Tools/render.ps1` 按界面风格绘制，两套皮肤各含紫色 Damage 键身和节点。字形取自 Barlow Condensed（OFL）。预览目录另存 3 张示例工作区截图和 3 张音符预览 | 现行 |
 | 文档截图 | `docs/images/ui-style` | 81 | 6.2 MB | 自制界面与示例封面的截图，不含第三方素材，见[截图工具](screenshot-tools.md#示例工作区) | 现行 |
-| README 宣传 GIF | `docs/images/promo` | 6 | 26.15 MB | 自制，剪自 Open Sekai Atlas 项目宣传片（提交 `40df8e53`、`c799eab7`），仅在项目文档中分发 | 现行 |
+| README 宣传动画 | `docs/images/promo` | 18 | 12.68 MB | 自制，剪自 Open Sekai Atlas 项目宣传片：中文 6 段剪自成片，英语、日语各 6 段（`en/`、`ja/`）是同一段落换成对应语言界面重新渲染的。动画 WebP，仅在项目文档中分发 | 现行 |
 | 应用图标 | `Assets/Graphics/Icons` | 3 | 0.95 MB | 程序生成（`BrandArt`，菜单 `OpenSekai/Brand/Export App Icons`；原 398 B 占位图已删） | 现行 |
-| 字体 | `Assets/Game/Resources/Fonts` | 5 | 32.07 MB | OFL（思源黑体 SC；Barlow Condensed SemiBold，许可见 `BarlowCondensed-OFL.txt`） | 保留 |
+| 字体 | `Assets/Game/Resources/Fonts` | 7 | 36.13 MB | OFL（思源黑体 SC；OpenSekai Sans JP，即思源黑体 JP 的子集修改版，因保留字体名「Source」而改名，说明见 `OFL.txt`；Barlow Condensed SemiBold，许可见 `BarlowCondensed-OFL.txt`） | 保留 |
 | 补字字体 | `Assets/Graphics/Fonts` | 3 | 0.06 MB | OFL（Noto Sans Armenian Bold，取自 notofonts，许可见 `NotoSansArmenian-OFL.txt`）。只把 ֎ 烘进 128×128 的静态 SDF 图集，挂在 TMP Settings 的全局后备字体上，用作真·皆传第 13 级的文字等级；静态图集不引用 ttf，ttf 不进安装包 | 现行 |
 | 代码 | `Assets/Game/Runtime` | 796 | 2.12 MB | MIT | 保留 |
 | Next SEKAI 引擎 | `Assets/Game/Resources/NextSekai` | 4 | 1.8 MB | MIT，Next SEKAI 官方引擎（github.com/Next-SEKAI/sonolus-next-sekai-engine，提交见 `Tools/next-sekai-baseline/upstream.json`）编译出的游玩模式节点与配置，许可见同目录 `LICENSE.txt`，生成方法见[动态舞台基准](next-sekai-baseline.md) | 现行 |
 | 动态舞台测试关卡与基准 | `Tools/fixtures/next-sekai-stage` | — | 3.0 MB | MIT，同一上游仓库自带的 8 张测试关卡及由它生成的基准，许可见同目录 `LICENSE.txt`；只用于测试，不进安装包 | 现行 |
 
-字体 33 MB 与代码 2 MB 按许可保留；主界面音乐按「限本项目」条款随包；其余素材均为自制或 CC0。
+字体 36 MB 与代码 2 MB 按许可保留；主界面音乐按「限本项目」条款随包；其余素材均为自制或 CC0。
 
 ## 维护规则
 

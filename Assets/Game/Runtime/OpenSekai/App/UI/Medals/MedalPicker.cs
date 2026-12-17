@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -27,6 +28,8 @@ namespace OpenSekai.App.UI
         private const float GAP = 16f;
         private const float ROW_PITCH = TILE_HEIGHT + GAP;
         private const int COLUMNS = 2;
+        private const float SIDE_WIDTH = 112f;
+        private const float STATE_HEIGHT = 30f;
 
         /// <summary>Rows kept drawn past each edge of the viewport, so a fling never shows a gap.</summary>
         private const int BUFFER_ROWS = 1;
@@ -63,9 +66,9 @@ namespace OpenSekai.App.UI
             _onInspect = onInspect;
             _root = LibraryUi.CreateRect("MedalPicker", layer);
             LibraryUi.Stretch(_root);
-            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), "选择奖牌", Close, withSubtitle: true, stayAwake: true);
+            _modal = new LibraryModal(_root, new Vector2(CARD_WIDTH, CARD_HEIGHT), L.T("选择奖牌"), Close, withSubtitle: true, stayAwake: true);
             _modal.AddRefreshButton(() => refresh(_slot));
-            _modal.Subtitle.text = "部分成就授予成就奖牌，首次通过段位取得段位牌。可佩戴两块奖牌，在个人信息和首页展示。";
+            _modal.Subtitle.text = L.T("部分成就授予成就奖牌，首次通过段位取得段位牌。可佩戴两块奖牌，在个人信息和首页展示。");
             _tabs = new HomePageTabs(_modal.Body, Enumerable.Range(0, Medal.SLOTS).Select(MedalCopy.Slot).ToArray(), index => ShowSlot(index, true), 170f, TABS_HEIGHT, 21f);
             LibraryWidgets.Place(_tabs.Root, new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, _tabs.Root.sizeDelta);
             RectTransform area = LibraryUi.CreateRect("Area", _modal.Body);
@@ -311,6 +314,7 @@ namespace OpenSekai.App.UI
             private Medal _medal;
             private Color32 _tint;
             private int _row = -1;
+            private string _drawnKind;
 
             /// <param name="place">Its place in the pool, which fixes its column.</param>
             internal Tile(RectTransform content, int place, MedalPicker owner)
@@ -332,12 +336,16 @@ namespace OpenSekai.App.UI
                 Vector2 right = new Vector2(1f, 0.5f);
                 _plate = new MedalPlate(Root, "Plate", new Vector2(400f, 80f), shadow: false);
                 LibraryWidgets.Place(_plate.Root, left, left, new Vector2(24f, 0f), _plate.Root.sizeDelta);
+                // Two lines at most: Achievement Medal and Médaille de succès do not fit on one beside the plate.
                 _kind = LibraryWidgets.Label("Kind", Root, string.Empty, 17f, LibraryTheme.Colors.TextMuted,
-                    alignment: TextAlignmentOptions.Right);
-                LibraryWidgets.Place(_kind.rectTransform, right, right, new Vector2(-20f, 16f), new Vector2(112f, 28f));
+                    alignment: TextAlignmentOptions.BottomRight);
+                _kind.textWrappingMode = TextWrappingModes.Normal;
+                _kind.maxVisibleLines = 2;
+                // The CJK font's line gap leaves two short lines looking like two labels; pull them together.
+                _kind.lineSpacing = -40f;
                 _state = LibraryWidgets.Label("State", Root, string.Empty, 18f, LibraryTheme.Colors.TextMuted, FontStyles.Bold,
                     TextAlignmentOptions.Right);
-                LibraryWidgets.Place(_state.rectTransform, right, right, new Vector2(-20f, -14f), new Vector2(112f, 30f));
+                LayOutSide(string.Empty);
                 // Shown once a row is given to it.
                 Root.gameObject.SetActive(false);
             }
@@ -365,7 +373,7 @@ namespace OpenSekai.App.UI
                 bool here = medal == null ? empty : wornIn == slot;
                 _ring.color = here ? (Color)DanStyles.Light(_tint) : Color.clear;
                 _background.color = here ? HomeTheme.Colors.WithAlpha(_tint, 30) : LibraryTheme.Colors.Control;
-                _state.text = medal == null || wornIn < 0 ? string.Empty : here ? "佩戴中" : MedalCopy.Slot(wornIn);
+                _state.text = medal == null || wornIn < 0 ? string.Empty : here ? L.T("佩戴中") : MedalCopy.Slot(wornIn);
                 _state.color = here ? DanStyles.Light(_tint) : LibraryTheme.Colors.TextMuted;
             }
 
@@ -386,8 +394,8 @@ namespace OpenSekai.App.UI
                 if (medal == null)
                 {
                     _tint = LibraryTheme.Colors.TextMuted;
-                    _plate.SetEmpty("不佩戴");
-                    _kind.text = string.Empty;
+                    _plate.SetEmpty(L.T("不佩戴"));
+                    LayOutSide(string.Empty);
                     return;
                 }
 
@@ -396,7 +404,28 @@ namespace OpenSekai.App.UI
                 // Unlocked before the look, so a plate that showed 不佩戴 is drawn once, as this medal.
                 _plate.SetLocked(false);
                 _plate.SetLook(look);
-                _kind.text = MedalCopy.Describe(medal);
+                LayOutSide(MedalCopy.Describe(medal));
+            }
+
+            /// <summary>
+            /// Sets the kind and centers it with the state line under it: a kind that wraps to two lines pushes the pair
+            /// down rather than running into the state.
+            /// </summary>
+            private void LayOutSide(string kind)
+            {
+                if (_drawnKind == kind) return;
+                _drawnKind = kind;
+                _kind.text = kind;
+                // Measured, not a multiple of one line: the font's line gap makes a second line taller than the first.
+                float line = _kind.GetPreferredValues("M", SIDE_WIDTH, 0f).y;
+                float most = _kind.GetPreferredValues("M\nM", SIDE_WIDTH, 0f).y;
+                float height = kind.Length == 0 ? line : Mathf.Clamp(_kind.GetPreferredValues(kind, SIDE_WIDTH, 0f).y, line, most);
+                float bottom = -(STATE_HEIGHT + height) * 0.5f;
+                Vector2 right = new Vector2(1f, 0.5f);
+                LibraryWidgets.Place(_state.rectTransform, right, right, new Vector2(-20f, bottom + STATE_HEIGHT * 0.5f),
+                    new Vector2(SIDE_WIDTH, STATE_HEIGHT));
+                LibraryWidgets.Place(_kind.rectTransform, right, right, new Vector2(-20f, bottom + STATE_HEIGHT + height * 0.5f),
+                    new Vector2(SIDE_WIDTH, height));
             }
         }
     }

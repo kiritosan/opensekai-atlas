@@ -8,8 +8,8 @@ namespace OpenSekai.App.UI
 {
     internal sealed class LibraryCollections
     {
-        internal const string FAVORITES = "我的收藏";
-        internal const string PINNED = "置顶";
+        internal const string FAVORITES = "我的收藏"; // l10n-ignore: serialized built-in collection key
+        internal const string PINNED = "置顶"; // l10n-ignore: serialized built-in collection key
         private readonly Dictionary<string, HashSet<string>> _lists;
 
         internal LibraryCollections(string json = null)
@@ -22,7 +22,7 @@ namespace OpenSekai.App.UI
 
         internal string Serialize() => JsonConvert.SerializeObject(_lists);
         internal IEnumerable<string> Names => _lists.Keys.Where(IsCustom).OrderBy(name => name, StringComparer.Ordinal);
-        private static bool IsCustom(string name) => name != FAVORITES && name != PINNED && name != "全部";
+        private static bool IsCustom(string name) => name != FAVORITES && name != PINNED && name != "全部"; // l10n-ignore: reserved collection key
 
         internal static string Key(SongPackageItem song) => string.IsNullOrEmpty(song.ScoreKey)
             ? "folder:" + song.Entry.RootDirectory : song.ScoreKey;

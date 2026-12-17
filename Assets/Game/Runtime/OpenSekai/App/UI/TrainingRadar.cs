@@ -1,14 +1,16 @@
+using System.Globalization;
 using System.Linq;
 using OpenSekai.Shared.Scoring;
 using TMPro;
 using UnityEngine;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
     internal sealed class TrainingRadar
     {
-        private static readonly string[] _names = { "点按", "划键", "长条", "摩擦", "尾段" };
-        private static readonly string[] _advanced = { "速度", "多指", "耐力", "位移", "重复落点" };
+        private static readonly string[] _names = { L.Mark("点按"), L.Mark("划键"), L.Mark("长条"), L.Mark("摩擦"), L.Mark("尾段") };
+        private static readonly string[] _advanced = { L.Mark("速度"), L.Mark("多指"), L.Mark("耐力"), L.Mark("位移"), L.Mark("重复落点") };
         private readonly RectTransform _root;
         private readonly VectorGraphic _chart;
         private readonly TextMeshProUGUI[] _labels = new TextMeshProUGUI[SkillCounts.AXES];
@@ -22,7 +24,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_chart.rectTransform, Vector2.up, new Vector2(.5f, .5f), new Vector2(228, -163), new Vector2(250, 250));
             for (int i = 0; i < _labels.Length; i++)
             {
-                var label = LibraryWidgets.Label("Axis", _root, _names[i], 20, LibraryTheme.Colors.TextPrimary,
+                var label = LibraryWidgets.Label("Axis", _root, "", 20, LibraryTheme.Colors.TextPrimary,
                     alignment: TextAlignmentOptions.Center);
                 _labels[i] = label;
                 var d = Direction(i);
@@ -51,12 +53,15 @@ namespace OpenSekai.App.UI
             int weak = -1;
             for (int i = 0; i < rates.Length; i++)
             {
-                _labels[i].text = names[i] + "  " + (rates[i]?.ToString("P1") ?? "—");
+                _labels[i].text = L.T("{0}  {1}", L.T(names[i]),
+                    rates[i]?.ToString("P1", CultureInfo.InvariantCulture) ?? "—");
                 if (rates[i].HasValue && (weak < 0 || rates[i].Value < rates[weak].Value)) weak = i;
             }
-            string suggestion = weak < 0 ? "数据积累中" : rates[weak] >= 1 ? "已统计项目均为全 Perfect" : "建议复习 · " + names[weak];
-            _hint.text = suggestion + (advanced ? "\n\n每个等级单独算 Perfect 率，再对等级取平均。单级至少 5 个样本。" : "\n\n按最近 30 局实际判定统计，尾段覆盖最后四分之一时间。")
-                + "标有「—」的项目表示样本不足。\n\n回到错题本，优先练反复入选的片段。";
+            string suggestion = weak < 0 ? L.T("数据积累中") :
+                rates[weak] >= 1 ? L.T("已统计项目均为全 Perfect") : L.T("建议复习 · {0}", L.T(names[weak]));
+            string method = advanced ? L.T("每个等级单独算 Perfect 率，再对等级取平均。单级至少 5 个样本。") :
+                L.T("按最近 30 局实际判定统计，尾段覆盖最后四分之一时间。");
+            _hint.text = L.T("{0}\n\n{1}标有「—」的项目表示样本不足。\n\n回到错题本，优先练反复入选的片段。", suggestion, method);
             _chart.Show((mesh, _) => Draw(mesh, rates), 1f);
         }
 

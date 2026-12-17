@@ -1,10 +1,12 @@
 using System;
 using System.Linq;
 using System.Collections.Generic;
+using System.Globalization;
 using OpenSekai.MaterialPacks;
 using OpenSekai.Shared.Scoring;
 using Sekai;
 using Sekai.Live;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -163,14 +165,15 @@ namespace OpenSekai.App.UI
         internal static string Feedback(TrainingProgress log, DateTime day)
         {
             if (log.MasteryDay == day && log.MasteredToday > 0)
-                return $"今天已经掌握 {log.MasteredToday} 个片段，试试放回整曲吧。";
+                return L.T("今天已经掌握 {0} 个片段，试试放回整曲吧。", log.MasteredToday);
             var recent = log.Recent.FirstOrDefault();
-            if (recent == null) return "完成一次普通手动演奏，我就能给你训练建议。";
+            if (recent == null) return L.T("完成一次普通手动演奏，我就能给你训练建议。");
             if (recent.TimingCount >= 30 && Math.Abs(recent.Mean) >= 5)
-                return $"上一局平均偏{(recent.Mean < 0 ? "早" : "晚")} {Math.Abs(recent.Mean):F1} ms，先看看偏移趋势吧。";
+                return L.T("上一局平均偏{0} {1} ms，先看看偏移趋势吧。",
+                    recent.Mean < 0 ? L.T("早") : L.T("晚"), Math.Abs(recent.Mean).ToString("F1", CultureInfo.InvariantCulture));
             var problem = log.Problems().FirstOrDefault(x => !x.Latest.Mastered && x.Times > 1);
-            return problem.Latest == null ? "看看今天的训练清单，选一个目标吧。" :
-                $"有片段已入选错题本 {problem.Times} 次，试试自适应练习吧。";
+            return problem.Latest == null ? L.T("看看今天的训练清单，选一个目标吧。") :
+                L.T("有片段已入选错题本 {0} 次，试试自适应练习吧。", problem.Times);
         }
     }
 

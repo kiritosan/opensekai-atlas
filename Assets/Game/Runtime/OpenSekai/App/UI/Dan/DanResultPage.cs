@@ -4,6 +4,7 @@ using System.Globalization;
 using LitMotion;
 using OpenSekai.App.Library;
 using OpenSekai.App.Playback;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using TMPro;
 using UnityEngine;
@@ -138,7 +139,7 @@ namespace OpenSekai.App.UI
             float control = LibraryTheme.Layout.CONTROL_HEIGHT;
             Button back = ServerWidgets.IconButton(bar, "Back", LibraryIcon.Back, () => _onBack?.Invoke(), UiCue.Back);
             LibraryWidgets.Place((RectTransform)back.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(control, control));
-            TextMeshProUGUI title = LibraryWidgets.Label("Title", bar, "段位结算", LibraryTheme.FontSize.PAGE_TITLE, LibraryTheme.Colors.TextPrimary,
+            TextMeshProUGUI title = LibraryWidgets.Label("Title", bar, L.T("段位结算"), LibraryTheme.FontSize.PAGE_TITLE, LibraryTheme.Colors.TextPrimary,
                 FontStyles.Bold);
             LibraryWidgets.Place(title.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(control + 20f, -6f), new Vector2(800f, 52f));
             _subtitle = LibraryWidgets.Label("Subtitle", bar, string.Empty, LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
@@ -177,7 +178,7 @@ namespace OpenSekai.App.UI
             _reason.richText = false;
             LibraryWidgets.TopStrip(_reason.rectTransform, 12f, 0f, 272f, 32f);
 
-            DanWidgets.Caption(left, "剩余生命值", 12f, 330f);
+            DanWidgets.Caption(left, L.T("剩余生命值"), 12f, 330f);
             _life = LibraryWidgets.Label("Life", left, "0", 96f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(_life);
             _life.overflowMode = TextOverflowModes.Overflow;
@@ -200,7 +201,7 @@ namespace OpenSekai.App.UI
             _award.richText = false;
             LibraryWidgets.TopStrip(_award.rectTransform, 12f, 0f, 508f, 32f);
             const float EQUIP_HEIGHT = 56f;
-            _equip = ServerWidgets.LabelledButton(left, "Equip", "佩戴段位牌", LibraryIcon.Tag, OnEquip, 220f, EQUIP_HEIGHT,
+            _equip = ServerWidgets.LabelledButton(left, "Equip", L.T("佩戴段位牌"), LibraryIcon.Tag, OnEquip, 220f, EQUIP_HEIGHT,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, UiCue.None, 19f);
             LibraryWidgets.Outline((Image)_equip.targetGraphic, EQUIP_HEIGHT * 0.5f);
             LibraryWidgets.Place((RectTransform)_equip.transform, topLeft, topLeft, new Vector2(12f, -550f), new Vector2(220f, EQUIP_HEIGHT));
@@ -210,10 +211,10 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(_error.rectTransform, 12f, 20f, 508f, 60f);
 
             float height = LibraryTheme.Layout.PRIMARY_BUTTON_HEIGHT;
-            Button retry = ServerWidgets.LabelledButton(left, "Retry", "再次挑战", LibraryIcon.Refresh, () => _onRetry?.Invoke(_model?.Definition),
+            Button retry = ServerWidgets.LabelledButton(left, "Retry", L.T("再次挑战"), LibraryIcon.Refresh, () => _onRetry?.Invoke(_model?.Definition),
                 300f, height, LibraryTheme.Colors.TextPrimary, LibraryTheme.Colors.TextOnAccent, UiCue.Retry, 24f);
             LibraryWidgets.Place((RectTransform)retry.transform, Vector2.zero, Vector2.zero, new Vector2(10f, 0f), new Vector2(300f, height));
-            Button leave = LibraryWidgets.PillButton("Leave", left, "返回段位", () => _onBack?.Invoke(), 230f, height,
+            Button leave = LibraryWidgets.PillButton("Leave", left, L.T("返回段位"), () => _onBack?.Invoke(), 230f, height,
                 LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 22f, FontStyles.Bold, UiCue.Back);
             LibraryWidgets.Outline((Image)leave.targetGraphic, height * 0.5f);
             LibraryWidgets.Place((RectTransform)leave.transform, Vector2.zero, Vector2.zero, new Vector2(326f, 0f), new Vector2(230f, height));
@@ -226,7 +227,7 @@ namespace OpenSekai.App.UI
             Image card = LibraryWidgets.Panel("Card", right, 30f, HomeTheme.Colors.Card);
             LibraryUi.Stretch(card.rectTransform);
             LibraryWidgets.Outline(card, 30f);
-            TextMeshProUGUI listTitle = LibraryWidgets.Label("ListTitle", card.transform, "逐曲成绩", 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            TextMeshProUGUI listTitle = LibraryWidgets.Label("ListTitle", card.transform, L.T("逐曲成绩"), 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(listTitle.rectTransform, 32f, 32f, 26f, 40f);
             _listSummary = LibraryWidgets.Label("ListSummary", card.transform, string.Empty, 18f, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.Right);
@@ -401,8 +402,9 @@ namespace OpenSekai.App.UI
             _lifeMax.text = "/ " + DanCopy.Number(definition.InitialLife);
             _error.text = model.Error ?? string.Empty;
             int cleared = DanCopy.Cleared(attempt);
-            _listSummary.text = "完成 " + cleared + " / " + definition.Songs.Count + " 首  ·  共 "
-                + DanCopy.Number(TotalScore(attempt)) + " 分";
+            long total = TotalScore(attempt);
+            _listSummary.text = L.N("完成 {1} / {0} 首", "完成 {1} / {0} 首", definition.Songs.Count, cleared)
+                + "  ·  " + L.N("共 {1} 分", "共 {1} 分", total, DanCopy.Number(total));
             BindAward();
             BindRows();
         }
@@ -413,8 +415,8 @@ namespace OpenSekai.App.UI
             _award.gameObject.SetActive(passed);
             _equip.gameObject.SetActive(passed);
             if (!passed) return;
-            _award.text = _model.NewlyAwarded ? "首次取得这块段位牌" : "再次通过 · 已拥有这块段位牌";
-            ServerWidgets.SetLabelledButton(_equip, _model.Equipped ? "已佩戴" : "佩戴段位牌", _model.Equipped ? LibraryIcon.Check : LibraryIcon.Tag,
+            _award.text = _model.NewlyAwarded ? L.T("首次取得这块段位牌") : L.T("再次通过 · 已拥有这块段位牌");
+            ServerWidgets.SetLabelledButton(_equip, _model.Equipped ? L.T("已佩戴") : L.T("佩戴段位牌"), _model.Equipped ? LibraryIcon.Check : LibraryIcon.Tag,
                 LibraryTheme.Colors.Control, _model.Equipped ? DanCopy.Pass : LibraryTheme.Colors.TextPrimary);
             PackWidgets.SetEnabled(_equip, !_model.Equipped);
         }
@@ -489,24 +491,24 @@ namespace OpenSekai.App.UI
             switch (attempt.Outcome)
             {
                 case DanOutcome.Passed:
-                    return "完成全部 " + count + " 首";
+                    return L.N("完成全部 {0} 首", "完成全部 {0} 首", count);
                 case DanOutcome.Failed:
                 {
-                    if (!model.Definition.FailOnZero) return "已打完全部 " + count + " 首，剩余生命值为 0";
+                    if (!model.Definition.FailOnZero) return L.N("已打完全部 {0} 首，剩余生命值为 0", "已打完全部 {0} 首，剩余生命值为 0", count);
                     DanSongResult last = attempt.Songs[attempt.Songs.Count - 1];
-                    return "第 " + attempt.Songs.Count + " 首「" + last.Title + "」生命耗尽  ·  " + DanCopy.Clock(last.PositionMs);
+                    return L.T("第 {0} 首「{1}」生命耗尽", attempt.Songs.Count, last.Title) + "  ·  " + DanCopy.Clock(last.PositionMs);
                 }
                 default:
                 {
                     if (attempt.Songs.Count > 0 && attempt.Songs[attempt.Songs.Count - 1].Kind != PlayResultKind.Completed)
                     {
                         DanSongResult last = attempt.Songs[attempt.Songs.Count - 1];
-                        return "第 " + attempt.Songs.Count + " 首中途退出  ·  " + DanCopy.Clock(last.PositionMs);
+                        return L.T("第 {0} 首中途退出", attempt.Songs.Count) + "  ·  " + DanCopy.Clock(last.PositionMs);
                     }
 
                     return model.Error != null
-                        ? "完成 " + attempt.Songs.Count + " / " + count + " 首后中断"
-                        : "完成 " + attempt.Songs.Count + " / " + count + " 首后退出挑战";
+                        ? L.N("完成 {1} / {0} 首后中断", "完成 {1} / {0} 首后中断", count, attempt.Songs.Count)
+                        : L.N("完成 {1} / {0} 首后退出挑战", "完成 {1} / {0} 首后退出挑战", count, attempt.Songs.Count);
                 }
             }
         }
@@ -629,7 +631,7 @@ namespace OpenSekai.App.UI
             {
                 _number.text = number.ToString(CultureInfo.InvariantCulture);
                 _played = song != null;
-                string title = song?.Title ?? info?.Title ?? "第 " + number + " 首";
+                string title = song?.Title ?? info?.Title ?? L.T("第 {0} 首", number);
                 _title.text = title;
                 _title.color = _played ? LibraryTheme.Colors.TextPrimary : LibraryTheme.Colors.TextMuted;
                 string difficulty = info?.Difficulty != null ? info.Difficulty + "  ·  " : string.Empty;
@@ -639,7 +641,7 @@ namespace OpenSekai.App.UI
                     difficulty += "<color=#" + ColorUtility.ToHtmlStringRGB(RateCopy.Color(false)) + ">" + RateCopy.Format(rate) + "</color>  ·  ";
                 if (!_played)
                 {
-                    _meta.text = difficulty + "未开始";
+                    _meta.text = difficulty + L.T("未开始");
                     _score.text = "—";
                     _score.color = LibraryTheme.Colors.TextMuted;
                     _change.text = string.Empty;
@@ -655,7 +657,7 @@ namespace OpenSekai.App.UI
                 Color32 endColor = DanCopy.SongEndColor(song.Kind);
                 string end = DanCopy.SongEnd(song.Kind);
                 if (song.Kind != PlayResultKind.Completed) end += " " + DanCopy.Clock(song.PositionMs);
-                _meta.text = difficulty + "<color=#" + ColorUtility.ToHtmlStringRGB(endColor) + ">" + end + "</color>  ·  最大连击 "
+                _meta.text = difficulty + "<color=#" + ColorUtility.ToHtmlStringRGB(endColor) + ">" + end + "</color>  ·  " + L.T("最大连击") + " "
                     + DanCopy.Number(song.Score.maxCombo);
                 _score.text = DanCopy.Number(song.Score.totalScore);
                 _score.color = LibraryTheme.Colors.TextPrimary;

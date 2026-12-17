@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using LitMotion;
 using OpenSekai.App.Library;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -93,9 +94,9 @@ namespace OpenSekai.App.UI
         {
             var screen = _screen;
 
-            RectTransform bar = ServerWidgets.TopBar(_root, ShopCopy.TITLE, screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out float rightInset);
+            RectTransform bar = ServerWidgets.TopBar(_root, ShopCopy.Title, screen.Back, screen.OpenSettings, out _, out TextMeshProUGUI subtitle, out float rightInset);
             LibraryView.AddBarButton(bar, "Refresh", LibraryIcon.Refresh, screen.RefreshCoins, rightInset);
-            subtitle.text = ShopCopy.SUBTITLE;
+            subtitle.text = ShopCopy.Subtitle;
 
             float margin = LibraryTheme.Spacing.PAGE_MARGIN;
             RectTransform body = LibraryUi.CreateRect("Body", _root);
@@ -113,7 +114,7 @@ namespace OpenSekai.App.UI
             _leftGroup = left.gameObject.AddComponent<CanvasGroup>();
             _leftCard = left;
             RectTransform wallet = Card(left, "WalletCard");
-            TextMeshProUGUI walletTitle = LibraryWidgets.Label("Title", wallet, ShopCopy.WALLET, 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
+            TextMeshProUGUI walletTitle = LibraryWidgets.Label("Title", wallet, ShopCopy.Wallet, 26f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
             LibraryWidgets.TopStrip(walletTitle.rectTransform, PAD, PAD, 26f, 40f);
 
             yield return null;
@@ -122,7 +123,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_coin.Root, topLeft, new Vector2(0.5f, 0.5f), new Vector2(PAD + 8f + COIN * 0.5f, -(HERO_TOP + HERO_HEIGHT * 0.5f)),
                 new Vector2(COIN, COIN));
             float textLeft = PAD + 8f + COIN + 36f;
-            TextMeshProUGUI balanceCaption = LibraryWidgets.Label("BalanceCaption", wallet, ShopCopy.BALANCE, 18f, LibraryTheme.Colors.TextMuted);
+            TextMeshProUGUI balanceCaption = LibraryWidgets.Label("BalanceCaption", wallet, ShopCopy.Balance, 18f, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(balanceCaption.rectTransform, textLeft, PAD, HERO_TOP + 18f, 26f);
             _balance = LibraryWidgets.Label("Balance", wallet, "0", 88f, LibraryTheme.Colors.TextPrimary);
             LibraryUi.UseCondensedFont(_balance);
@@ -138,7 +139,7 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(_stats[i].Root, topLeft, topLeft, new Vector2(PAD + i * (statWidth + 16f), -STAT_TOP), new Vector2(statWidth, STAT_HEIGHT));
             }
 
-            DanWidgets.Caption(wallet, ShopCopy.HISTORY, PAD + 2f, HISTORY_TOP);
+            DanWidgets.Caption(wallet, ShopCopy.History, PAD + 2f, HISTORY_TOP);
             RectTransform historyArea = LibraryUi.CreateRect("HistoryArea", wallet);
             LibraryWidgets.Inset(historyArea, 16f, 16f, 16f, HISTORY_TOP + 38f);
             _historyContent = PackWidgets.Scroll(historyArea, out _historyScroll);
@@ -462,8 +463,8 @@ namespace OpenSekai.App.UI
                 if (counted.Add(purchase.Item)) bought++;
             }
 
-            _stats[0].Bind(failed ? "—" : ProfileCopy.Number(_screen.Spent), ShopCopy.SPENT, HomeTheme.Colors.Gold);
-            _stats[1].Bind(failed ? "—" : bought.ToString(CultureInfo.InvariantCulture), "已兑换", HomeTheme.Colors.Violet);
+            _stats[0].Bind(failed ? "—" : ProfileCopy.Number(_screen.Spent), ShopCopy.SpentTitle, HomeTheme.Colors.Gold);
+            _stats[1].Bind(failed ? "—" : bought.ToString(CultureInfo.InvariantCulture), L.T("已兑换"), HomeTheme.Colors.Violet);
             BindHistory(failed);
         }
 
@@ -519,7 +520,7 @@ namespace OpenSekai.App.UI
             _historyContent.anchoredPosition = Vector2.zero;
             _historyScroll.StopMovement();
             _historyEmpty.gameObject.SetActive(failed || purchases.Count == 0);
-            _historyEmpty.text = _screen.LoadError ?? ShopCopy.HISTORY_EMPTY;
+            _historyEmpty.text = _screen.LoadError ?? ShopCopy.HistoryEmpty;
         }
 
         /// <summary>

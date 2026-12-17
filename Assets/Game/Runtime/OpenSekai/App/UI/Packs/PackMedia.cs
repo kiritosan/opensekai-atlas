@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Localization;
 using Sekai;
 using Sekai.Live;
 using UnityEngine;
@@ -198,7 +199,7 @@ namespace OpenSekai.App.UI
         {
             long bytes = (long)width * height * 4;
             if (_previewBytes + bytes > PREVIEW_DECODE_BUDGET)
-                throw new InvalidDataException($"预览图合计超出 {PREVIEW_DECODE_BUDGET / (1024 * 1024)} MB，其余不再预览。");
+                throw new InvalidDataException(L.T("预览图合计超出 {0} MB，其余不再预览。", PREVIEW_DECODE_BUDGET / (1024 * 1024)));
             _previewBytes += bytes;
         }
 

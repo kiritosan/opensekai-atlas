@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 
 namespace OpenSekai.App.UI
@@ -26,7 +27,7 @@ namespace OpenSekai.App.UI
                 return minutes * 60d + rest;
             }
 
-            throw new FormatException("请输入有效的时间，例如 62.5 或 1:02.5。");
+            throw new FormatException(L.T("请输入有效的时间，例如 62.5 或 1:02.5。"));
         }
 
         /// <summary>
@@ -44,11 +45,11 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>A clip's range for a line of text: "1:02.4 – 1:15.8", or "– 谱尾" when it plays to the end.</summary>
-        internal static string Range(double from, double? to) => Time(from) + " – " + (to.HasValue ? Time(to.Value) : "谱尾");
+        internal static string Range(double from, double? to) => Time(from) + " – " + (to.HasValue ? Time(to.Value) : L.T("谱尾"));
 
         /// <summary>How long a range lasts, "13.4 秒"; null when it plays to the end.</summary>
         internal static string Length(double from, double? to) =>
-            to.HasValue ? (to.Value - from).ToString("0.#", CultureInfo.InvariantCulture) + " 秒" : null;
+            to.HasValue ? L.T("{0} 秒", (to.Value - from).ToString("0.#", CultureInfo.InvariantCulture)) : null;
 
         /// <summary>
         /// A template's passes for a line of text: "0.5x → 0.7x → 1x". A rest saved by an older
@@ -69,13 +70,13 @@ namespace OpenSekai.App.UI
         {
             double start = string.IsNullOrWhiteSpace(from) ? 0d : Seconds(from);
             double? end = string.IsNullOrWhiteSpace(to) ? null : Seconds(to);
-            if (end.HasValue && end.Value <= start) throw new FormatException("结束时间必须晚于开始时间。");
+            if (end.HasValue && end.Value <= start) throw new FormatException(L.T("结束时间必须晚于开始时间。"));
             if (songSeconds > 0d)
             {
                 if (start >= songSeconds.Value)
-                    throw new FormatException("开始时间超出了歌曲长度（" + Time(songSeconds.Value) + "）。");
+                    throw new FormatException(L.T("开始时间超出了歌曲长度（{0}）。", Time(songSeconds.Value)));
                 if (end > songSeconds.Value + SONG_END_GRACE)
-                    throw new FormatException("结束时间超出了歌曲长度（" + Time(songSeconds.Value) + "），留空即练到谱尾。");
+                    throw new FormatException(L.T("结束时间超出了歌曲长度（{0}），留空即练到谱尾。", Time(songSeconds.Value)));
             }
 
             return (start, end);
@@ -85,7 +86,7 @@ namespace OpenSekai.App.UI
         {
             if (float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float speed)
                 && speed >= PracticeStep.MIN_SPEED && speed <= PracticeStep.MAX_SPEED) return speed;
-            throw new FormatException($"倍速范围为 {PracticeStep.MIN_SPEED} 至 {PracticeStep.MAX_SPEED}。");
+            throw new FormatException(L.T("倍速范围为 {0} 至 {1}。", PracticeStep.MIN_SPEED, PracticeStep.MAX_SPEED));
         }
 
         internal static PracticeTemplate ReadSequence(string name, string sequence)
@@ -94,7 +95,7 @@ namespace OpenSekai.App.UI
             foreach (string field in sequence.Split(',', '，'))
             {
                 string token = field.Trim();
-                if (token.Length < 2) throw new FormatException("请用逗号分隔每一遍的倍速，例如 0.5x, 0.7x, 1x。");
+                if (token.Length < 2) throw new FormatException(L.T("请用逗号分隔每一遍的倍速，例如 0.5x, 0.7x, 1x。"));
                 string value = token.Substring(0, token.Length - 1);
                 switch (char.ToLowerInvariant(token[token.Length - 1]))
                 {
@@ -103,9 +104,9 @@ namespace OpenSekai.App.UI
                         steps.Add(PracticeStep.Play(Speed(value)));
                         break;
                     case 's':
-                        throw new FormatException("每遍练习前会自动倒计时，请从练习序列移除以 s 结尾的休息步骤。");
+                        throw new FormatException(L.T("每遍练习前会自动倒计时，请从练习序列移除以 s 结尾的休息步骤。"));
                     default:
-                        throw new FormatException("每一遍写成倍速并以 x 结尾，例如 0.7x。");
+                        throw new FormatException(L.T("每一遍写成倍速并以 x 结尾，例如 0.7x。"));
                 }
             }
             return new PracticeTemplate(name, steps);

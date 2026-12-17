@@ -76,7 +76,7 @@ namespace OpenSekai.App.Playback
                 default: throw new ArgumentOutOfRangeException(nameof(example));
             }
 
-            string title = "联调谱面 · " + level;
+            string title = "联调谱面 · " + level; // l10n-ignore: a sample run for screenshots
             var record = Record(playId, key, title, level, score, kind);
             IReadOnlyList<string> reached = Array.Empty<string>();
             if (state == HistorySaveState.Saved)

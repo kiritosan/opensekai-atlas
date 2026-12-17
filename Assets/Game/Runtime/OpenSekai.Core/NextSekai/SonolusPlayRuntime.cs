@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.NextSekai
 {
@@ -80,7 +81,7 @@ namespace OpenSekai.NextSekai
         private const int UI_CONFIGURATION_SIZE = 64;
         private const int ENVIRONMENT_INPUT_OFFSET = 3;
         private const string BPM_CHANGE = "#BPM_CHANGE";
-        private const string NOTE_LAYOUT_MISMATCH = "Next SEKAI 引擎的音符数据布局与本播放器不一致（判定时间、判定区间或判定框不在约定位置），无法游玩。";
+        private static string NoteLayoutMismatch => L.T("Next SEKAI 引擎的音符数据布局与本播放器不一致（判定时间、判定区间或判定框不在约定位置），无法游玩。");
         // Loop iterations one callback may run. Upstream walks chains at most a few entities long per step; a level
         // whose references form a cycle would loop forever, and this turns that into a load or play error.
         private const int LOOP_BUDGET = 1 << 24;
@@ -418,7 +419,8 @@ namespace OpenSekai.NextSekai
                     if (_dataLength <= Math.Max(SonolusAutoplay.NOTE_TARGET_TIME, NOTE_UNADJUSTED_INPUT_INTERVAL_END)
                         || _sharedLength < SonolusAutoplay.NOTE_HITBOX_BOUNDS + 8)
                     {
-                        throw new InvalidDataException(NOTE_LAYOUT_MISMATCH + $"（entityDataLength {_dataLength}、entitySharedMemoryLength {_sharedLength}）");
+                        // L10N: {0} is the sentence above, saying the engine's note data is laid out differently.
+                        throw new InvalidDataException(L.T("{0}（entityDataLength {1}、entitySharedMemoryLength {2}）", NoteLayoutMismatch, _dataLength, _sharedLength));
                     }
 
                     checkedArchetypes = new bool[_engine.Archetypes.Count];
@@ -432,7 +434,8 @@ namespace OpenSekai.NextSekai
                     if (index == SonolusAutoplay.NOTE_TARGET_TIME
                         || index >= NOTE_INPUT_INTERVAL_START && index <= NOTE_UNADJUSTED_INPUT_INTERVAL_END)
                     {
-                        throw new InvalidDataException(NOTE_LAYOUT_MISMATCH + $"（{archetype.Name} 把 {import.Key} 导入到第 {index} 项）");
+                        // L10N: {0} is the sentence above; {1} is an archetype of the engine, {2} the value it imports, {3} where it puts it.
+                    throw new InvalidDataException(L.T("{0}（{1} 把 {2} 导入到第 {3} 项）", NoteLayoutMismatch, archetype.Name, import.Key, index));
                     }
                 }
             }
@@ -443,7 +446,7 @@ namespace OpenSekai.NextSekai
                 if (_engine.Archetypes[_archetypes[e]].HasInput && HasPinnedNoteLayout(e)) return;
             }
 
-            throw new InvalidDataException(NOTE_LAYOUT_MISMATCH);
+            throw new InvalidDataException(NoteLayoutMismatch);
         }
 
         private bool HasPinnedNoteLayout(int entity)

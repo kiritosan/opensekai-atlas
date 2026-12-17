@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Scoring;
 using Sekai;
 using Sekai.Core.Live;
@@ -174,10 +175,10 @@ namespace OpenSekai.Shared.Playback
             {
                 switch (Kind)
                 {
-                    case PlayResultKind.Completed: return !IsAuto && Life > 0 ? "通关" : "完成";
-                    case PlayResultKind.Retired: return "中途退出";
-                    case PlayResultKind.LoadError: return "加载失败";
-                    default: return "失败";
+                    case PlayResultKind.Completed: return !IsAuto && Life > 0 ? L.T("通关") : L.T("完成");
+                    case PlayResultKind.Retired: return L.T("中途退出");
+                    case PlayResultKind.LoadError: return L.T("加载失败");
+                    default: return L.T("失败");
                 }
             }
         }
@@ -194,7 +195,7 @@ namespace OpenSekai.Shared.Playback
             Kind = kind;
             IsAuto = isAuto;
             PackageDirectory = packageDirectory ?? string.Empty;
-            Title = string.IsNullOrWhiteSpace(title) ? "未命名曲目" : title;
+            Title = string.IsNullOrWhiteSpace(title) ? L.T("未命名曲目") : title;
             PlayLevel = playLevel;
             Difficulty = difficulty ?? string.Empty;
             Message = message ?? string.Empty;

@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
 
@@ -143,7 +144,7 @@ namespace OpenSekai.Shared.Diagnostics
             lock (_disk)
             {
                 Flush();
-                if (!File.Exists(_path)) throw new FileNotFoundException("系统日志是空的。");
+                if (!File.Exists(_path)) throw new FileNotFoundException(L.T("系统日志是空的。"));
                 read(_path);
             }
         }
@@ -365,7 +366,7 @@ namespace OpenSekai.Shared.Diagnostics
             lock (PlayGate)
             {
                 var group = Groups(source).FirstOrDefault(g => g.Key == id)
-                    ?? throw new FileNotFoundException("这一局的日志已经被清理。");
+                    ?? throw new FileNotFoundException(L.T("这一局的日志已经被清理。"));
                 if (id == LiveTrace.RoundId) LiveTrace.Flush();
                 string archive = Path.Combine(directory, "OpenSekai-play-log-" + id.Substring(0, 15) + ".zip");
                 WriteArchive(archive, group.Select(file => file.FullName));

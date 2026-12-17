@@ -11,6 +11,7 @@ using OpenSekai.MaterialPacks;
 using OpenSekai.Shared.Storage;
 using TMPro;
 using UnityEngine;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -30,12 +31,12 @@ namespace OpenSekai.App.UI
         {
             var root = LibraryUi.CreateRect("Customization", parent);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(960, 596), "资源备份", Close, withSubtitle: true);
-            _modal.Subtitle.text = "每项单独保存为 ZIP。仅备份自己有权使用的资源。";
-            Row(Section.Gallery, 0, "图库与绑定", "合并图片、主页壁纸与打歌背景，本机已有设置优先。");
-            Row(Section.Settings, 104, "伙伴设置", "包含布局、互动台词和三个预设。恢复时替换，不影响生日与成长。");
-            Row(Section.Partner, 208, "伙伴资源包", "导出当前伙伴所在的完整资源包，含包内其他素材。导入后需手动启用。");
-            var subtitles = LibraryWidgets.PillButton("Subtitles", _modal.Body, "导入语音字幕", () =>
+            _modal = new LibraryModal(root, new Vector2(960, 596), L.T("资源备份"), Close, withSubtitle: true);
+            _modal.Subtitle.text = L.T("每项单独保存为 ZIP。仅备份自己有权使用的资源。");
+            Row(Section.Gallery, 0, L.T("图库与绑定"), L.T("合并图片、主页壁纸与打歌背景，本机已有设置优先。"));
+            Row(Section.Settings, 104, L.T("伙伴设置"), L.T("包含布局、互动台词和三个预设。恢复时替换，不影响生日与成长。"));
+            Row(Section.Partner, 208, L.T("伙伴资源包"), L.T("导出当前伙伴所在的完整资源包，含包内其他素材。导入后需手动启用。"));
+            var subtitles = LibraryWidgets.PillButton("Subtitles", _modal.Body, L.T("导入语音字幕"), () =>
                 Run(Section.Subtitles, true).Forget(), 208, 54, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 21);
             LibraryWidgets.Place((RectTransform)subtitles.transform, Vector2.up, Vector2.up,
                 new Vector2(672, -316), new Vector2(208, 54));
@@ -60,14 +61,14 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place((RectTransform)button.transform, Vector2.up, Vector2.up,
                     new Vector2(left, -top), new Vector2(208, 54));
             }
-            Button("导出", 450, false);
-            Button("导入", 672, true);
+            Button(L.T("导出"), 450, false);
+            Button(L.T("导入"), 672, true);
         }
 
         internal void Open()
         {
             _pending = null;
-            _notice.text = "换机时先导入伙伴资源包，再恢复设置。玩家档案请在档案页单独备份。";
+            _notice.text = L.T("换机时先导入伙伴资源包，再恢复设置。玩家档案请在档案页单独备份。");
             _modal.Open();
         }
 
@@ -93,10 +94,10 @@ namespace OpenSekai.App.UI
                     current.Rotation = pending.Rotation;
                     current.Rotation.Reset(DateTime.Now);
                     profile.SaveCompanions(current);
-                    _notice.text = "已恢复伙伴设置与三个预设。需要切换资源组合时，请在伙伴面板应用预设。";
+                    _notice.text = L.T("已恢复伙伴设置与三个预设。需要切换资源组合时，请在伙伴面板应用预设。");
                     return;
                 }
-                _progress.Show(import ? "导入资源" : "导出资源", "请勿关闭游戏", "准备文件…", source.Cancel);
+                _progress.Show(import ? L.T("导入资源") : L.T("导出资源"), L.T("请勿关闭游戏"), L.T("准备文件…"), source.Cancel);
                 await FileTaskPanel.DrawnAsync(token);
                 Directory.CreateDirectory(folder);
                 string root = BackgroundGallery.Root;
@@ -105,7 +106,7 @@ namespace OpenSekai.App.UI
                     picked = await Pick(section, token);
                     token.ThrowIfCancellationRequested();
                     if (string.IsNullOrEmpty(picked)) throw new OperationCanceledException();
-                    _progress.SetStatus("正在校验备份…");
+                    _progress.SetStatus(L.T("正在校验备份…"));
                     if (section == Section.Subtitles)
                     {
                         var path = CompanionVoices.IndexPath;
@@ -117,39 +118,39 @@ namespace OpenSekai.App.UI
                             return data;
                         }, token);
                         CompanionVoices.SetIndex(entries);
-                        if (!_disposed) _notice.text = $"已更新 {entries.Count} 条语音标记和字幕，手动绑定优先";
+                        if (!_disposed) _notice.text = L.N("已更新 {0} 条语音标记和字幕，手动绑定优先", "已更新 {0} 条语音标记和字幕，手动绑定优先", entries.Count);
                     }
                     else if (section == Section.Settings)
                     {
                         var settings = await Task.Run(() => CustomizationArchive.ReadSettings(picked), token);
                         token.ThrowIfCancellationRequested();
                         _pending = settings;
-                        _notice.text = "已校验。再次点「伙伴设置 → 导入」将覆盖全部伙伴布局、互动、轮换和三个预设。关闭或选择其他操作可取消。";
+                        _notice.text = L.T("已校验。再次点「伙伴设置 → 导入」将覆盖全部伙伴布局、互动、轮换和三个预设。关闭或选择其他操作可取消。");
                     }
                     else if (section == Section.Gallery)
                     {
                         long? available = SafeZipExtractor.GetAvailableBytes(root);
                         int count = await Task.Run(() => CustomizationArchive.MergeGallery(picked, root, token, available), token);
-                        if (!_disposed) _notice.text = $"已合并图库，写入 {count} 张图片。原有绑定优先。";
+                        if (!_disposed) _notice.text = L.N("已合并图库，写入 {0} 张图片。原有绑定优先。", "已合并图库，写入 {0} 张图片。原有绑定优先。", count);
                     }
                     else
                     {
                         var store = await MaterialPackStore.OpenSharedAsync();
                         await Task.Run(() =>
                         {
-                            if (new FileInfo(picked).Length > MaterialPackArchive.MAX_ZIP_BYTES) throw new InvalidDataException("资源包过大");
+                            if (new FileInfo(picked).Length > MaterialPackArchive.MAX_ZIP_BYTES) throw new InvalidDataException(L.T("资源包过大"));
                             File.Copy(picked, temp);
                         }, token);
                         var pack = await store.ValidateAsync(temp, token);
                         if (!pack.Groups.Any(g => g.Sprites.ContainsKey(MaterialHudSlots.COMPANION_IDLE)))
-                            throw new InvalidDataException("资源包没有伙伴待机形象");
+                            throw new InvalidDataException(L.T("资源包没有伙伴待机形象"));
                         await store.ImportAsync(temp, token);
-                        if (!_disposed) _notice.text = "伙伴包已安装，请在资源包页启用或应用已有预设。";
+                        if (!_disposed) _notice.text = L.T("伙伴包已安装，请在资源包页启用或应用已有预设。");
                     }
                     return;
                 }
 
-                _progress.SetStatus("正在打包…");
+                _progress.SetStatus(L.T("正在打包…"));
                 if (section == Section.Gallery)
                     await Task.Run(() => CustomizationArchive.ExportGallery(temp, root, token), token);
                 else if (section == Section.Settings)
@@ -163,15 +164,15 @@ namespace OpenSekai.App.UI
                     var files = store.ActiveCompanionFiles();
                     await Task.Run(() => CustomizationArchive.ExportPack(temp, files.Root, files.Digest, token), token);
                     if ((await store.ValidateAsync(temp, token)).Digest != files.Digest)
-                        throw new InvalidDataException("打包期间资源发生变化，请重试");
+                        throw new InvalidDataException(L.T("打包期间资源发生变化，请重试"));
                 }
                 token.ThrowIfCancellationRequested();
-                _progress.Show("导出资源", "请选择保存位置", "等待系统保存…", null);
+                _progress.Show(L.T("导出资源"), L.T("请选择保存位置"), L.T("等待系统保存…"), null);
                 bool saved = await Save(temp);
-                if (!_disposed) _notice.text = saved ? "资源备份已导出" : "已取消";
+                if (!_disposed) _notice.text = saved ? L.T("资源备份已导出") : L.T("已取消");
             }
-            catch (OperationCanceledException) { if (!_disposed) _notice.text = "已取消"; }
-            catch (Exception error) { if (!_disposed) _notice.text = "操作失败 · " + error.Message; }
+            catch (OperationCanceledException) { if (!_disposed) _notice.text = L.T("已取消"); }
+            catch (Exception error) { if (!_disposed) _notice.text = L.T("操作失败 · {0}", error.Message); }
             finally
             {
                 if (!_disposed) _progress.Hide();
@@ -187,7 +188,7 @@ namespace OpenSekai.App.UI
         {
 #if UNITY_EDITOR
             await Task.CompletedTask;
-            return UnityEditor.EditorUtility.OpenFilePanel("选择对应的资源备份", "", "zip");
+            return UnityEditor.EditorUtility.OpenFilePanel(L.T("选择对应的资源备份"), "", "zip");
 #elif UNITY_ANDROID
             long limit = section == Section.Gallery ? CustomizationArchive.MAX_ZIP :
                 section == Section.Partner ? MaterialPackArchive.MAX_ZIP_BYTES : CompanionBook.LIMIT * 2;
@@ -202,7 +203,7 @@ namespace OpenSekai.App.UI
         private static async Task<bool> Save(string temp)
         {
 #if UNITY_EDITOR
-            string path = UnityEditor.EditorUtility.SaveFilePanel("保存资源备份", "", Path.GetFileNameWithoutExtension(temp), "zip");
+            string path = UnityEditor.EditorUtility.SaveFilePanel(L.T("保存资源备份"), "", Path.GetFileNameWithoutExtension(temp), "zip");
             if (string.IsNullOrEmpty(path)) return false;
             await Task.Run(() => AtomicFile.Write(path, copy => File.Copy(temp, copy)));
             return true;

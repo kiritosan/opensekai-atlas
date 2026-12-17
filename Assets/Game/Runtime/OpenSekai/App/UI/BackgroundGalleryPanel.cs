@@ -10,6 +10,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.App.UI
 {
@@ -32,28 +33,28 @@ namespace OpenSekai.App.UI
         {
             var root = LibraryUi.CreateRect("BackgroundGallery", parent);
             LibraryUi.Stretch(root);
-            _modal = new LibraryModal(root, new Vector2(1120, 636), "背景图库", Close, withSubtitle: true);
+            _modal = new LibraryModal(root, new Vector2(1120, 636), L.T("背景图库"), Close, withSubtitle: true);
             var frame = LibraryWidgets.Panel("Photo", _modal.Body, 20, LibraryTheme.Colors.Control);
             LibraryWidgets.Place(frame.rectTransform, Vector2.up, Vector2.up, Vector2.zero, new Vector2(620, 310));
             _preview = LibraryUi.CreateRect("Crop", frame.transform).gameObject.AddComponent<RawImage>();
             _preview.enabled = false;
             _preview.raycastTarget = false;
-            Add("上一张", 0, 322, 144, () => Move(-1));
-            Add("下一张", 158, 322, 144, () => Move(1));
-            _zoom = Add("缩放", 316, 322, 144, () => Edit(p => p.Zoom = (p.Zoom + 1) % 5));
-            _light = Add("亮度", 474, 322, 146, () => Edit(p => p.Brightness = p.Brightness % 10 + 1));
-            Add("向左", 0, 387, 115, () => Edit(p => p.X = Mathf.Max(0, p.X - .1f)));
-            Add("向右", 126, 387, 115, () => Edit(p => p.X = Mathf.Min(1, p.X + .1f)));
-            Add("向上", 252, 387, 115, () => Edit(p => p.Y = Mathf.Max(0, p.Y - .1f)));
-            Add("向下", 378, 387, 115, () => Edit(p => p.Y = Mathf.Min(1, p.Y + .1f)));
-            Add("重置", 504, 387, 116, () => Edit(p => { p.X = p.Y = .5f; p.Zoom = 0; p.Brightness = 7; }));
-            Add("导入 PNG / JPEG", 650, 0, 390, () => Load(true).Forget());
-            _binding = Add("绑定当前谱面", 650, 65, 390, Bind);
-            Add("设为全局背景", 650, 130, 390, () => Edit(p => { _gallery.Global = p.Id; _gallery.Shuffle = false; }));
-            _shuffle = Add("随机轮换", 650, 195, 390, () => Edit(p => _gallery.Shuffle = !_gallery.Shuffle));
-            Add("关闭全局", 650, 260, 188, () => Edit(p => { _gallery.Global = null; _gallery.Shuffle = false; }));
-            Add("删除图片", 852, 260, 188, Delete);
-            _wallpaper = Add("设为主页壁纸", 650, 325, 390, () =>
+            Add(L.T("上一张"), 0, 322, 144, () => Move(-1));
+            Add(L.T("下一张"), 158, 322, 144, () => Move(1));
+            _zoom = Add(L.T("缩放"), 316, 322, 144, () => Edit(p => p.Zoom = (p.Zoom + 1) % 5));
+            _light = Add(L.T("亮度"), 474, 322, 146, () => Edit(p => p.Brightness = p.Brightness % 10 + 1));
+            Add(L.T("向左"), 0, 387, 115, () => Edit(p => p.X = Mathf.Max(0, p.X - .1f)));
+            Add(L.T("向右"), 126, 387, 115, () => Edit(p => p.X = Mathf.Min(1, p.X + .1f)));
+            Add(L.T("向上"), 252, 387, 115, () => Edit(p => p.Y = Mathf.Max(0, p.Y - .1f)));
+            Add(L.T("向下"), 378, 387, 115, () => Edit(p => p.Y = Mathf.Min(1, p.Y + .1f)));
+            Add(L.T("重置"), 504, 387, 116, () => Edit(p => { p.X = p.Y = .5f; p.Zoom = 0; p.Brightness = 7; }));
+            Add(L.T("导入 PNG / JPEG"), 650, 0, 390, () => Load(true).Forget());
+            _binding = Add(L.T("绑定当前谱面"), 650, 65, 390, Bind);
+            Add(L.T("设为全局背景"), 650, 130, 390, () => Edit(p => { _gallery.Global = p.Id; _gallery.Shuffle = false; }));
+            _shuffle = Add(L.T("随机轮换"), 650, 195, 390, () => Edit(p => _gallery.Shuffle = !_gallery.Shuffle));
+            Add(L.T("关闭全局"), 650, 260, 188, () => Edit(p => { _gallery.Global = null; _gallery.Shuffle = false; }));
+            Add(L.T("删除图片"), 852, 260, 188, Delete, destructive: true);
+            _wallpaper = Add(L.T("设为主页壁纸"), 650, 325, 390, () =>
                 Edit(p => _gallery.Wallpaper = _gallery.Wallpaper == p.Id ? null : p.Id));
             _status = LibraryWidgets.Label("Status", _modal.Body, "", 20, LibraryTheme.Colors.TextSecondary);
             LibraryWidgets.TopStrip(_status.rectTransform, 652, 0, 383, 67);
@@ -62,12 +63,12 @@ namespace OpenSekai.App.UI
             _modal.Close();
         }
 
-        private TextMeshProUGUI Add(string text, float x, float y, float width, Action action)
+        private TextMeshProUGUI Add(string text, float x, float y, float width, Action action, bool destructive = false)
         {
             var button = LibraryWidgets.PillButton(text, _modal.Body, text, () =>
             {
                 if (_busy || _gallery == null) return;
-                if (text != "删除图片") _armed = false;
+                if (!destructive) _armed = false;
                 try { action(); }
                 catch (Exception error) { _status.text = error.Message; }
             }, width, 53, LibraryTheme.Colors.Control, LibraryTheme.Colors.TextPrimary, 20);
@@ -103,7 +104,7 @@ namespace OpenSekai.App.UI
 
         private void Bind()
         {
-            if (string.IsNullOrEmpty(_chart)) { _status.text = "当前谱面缺少标识"; return; }
+            if (string.IsNullOrEmpty(_chart)) { _status.text = L.T("当前谱面缺少标识"); return; }
             Edit(p =>
             {
                 if (_gallery.Bindings.TryGetValue(_chart, out string id) && id == p.Id) _gallery.Bindings.Remove(_chart);
@@ -114,7 +115,7 @@ namespace OpenSekai.App.UI
         private void Delete()
         {
             if (Current == null) return;
-            if (!_armed) { _armed = true; _status.text = "再次点击删除这张图库副本及全部关联。不会删除原图。"; return; }
+            if (!_armed) { _armed = true; _status.text = L.T("再次点击删除这张图库副本及全部关联。不会删除原图。"); return; }
             _armed = false;
             var path = Current.FileAt(_root);
             _gallery.Remove(Current);
@@ -132,7 +133,7 @@ namespace OpenSekai.App.UI
             var token = source.Token;
             string picked = null;
             Texture2D fresh = null;
-            _status.text = "正在准备图片…";
+            _status.text = L.T("正在准备图片…");
             try
             {
                 if (_gallery == null)
@@ -145,13 +146,13 @@ namespace OpenSekai.App.UI
                 }
                 if (import)
                 {
-                    if (_gallery.Images.Count >= BackgroundGallery.MAX_IMAGES) throw new InvalidDataException("最多保存 40 张图片");
+                    if (_gallery.Images.Count >= BackgroundGallery.MAX_IMAGES) throw new InvalidDataException(L.T("最多保存 40 张图片"));
 #if UNITY_ANDROID && !UNITY_EDITOR
                     picked = await AndroidDocumentPicker.OpenBackgroundAsync(BackgroundGallery.MAX_BYTES, token);
 #elif UNITY_IOS && !UNITY_EDITOR
                     picked = await IosDocumentPicker.OpenBackgroundAsync(token);
 #elif UNITY_EDITOR
-                    picked = UnityEditor.EditorUtility.OpenFilePanelWithFilters("选择背景", "", new[] { "图片", "png,jpg,jpeg" });
+                    picked = UnityEditor.EditorUtility.OpenFilePanelWithFilters(L.T("选择背景"), "", new[] { L.T("图片"), "png,jpg,jpeg" });
 #endif
                     await UniTask.SwitchToMainThread();
                     token.ThrowIfCancellationRequested();
@@ -199,17 +200,19 @@ namespace OpenSekai.App.UI
         {
             var photo = Current;
             bool bound = _chart != null && _gallery.Bindings.TryGetValue(_chart, out string id) && id == photo?.Id;
-            _wallpaper.text = photo != null && _gallery.Wallpaper == photo.Id ? "恢复默认主页" : "设为主页壁纸";
-            _binding.text = bound ? "解除当前谱面绑定" : "绑定当前谱面";
-            _shuffle.text = _gallery.Shuffle ? "随机轮换 · 开" : "随机轮换 · 关";
-            string mode = _gallery.Shuffle ? "随机轮换" : _gallery.Global == null ? "原有背景" :
-                "全局第 " + (_gallery.Images.FindIndex(p => p.Id == _gallery.Global) + 1) + " 张";
-            _modal.Subtitle.text = photo == null ? "暂无图片" : $"第 {_index + 1} / {_gallery.Images.Count} 张   ·   {mode}" +
-                (bound ? "   ·   当前谱面已绑定此图" : "");
-            _status.text = photo == null ? "可导入最多 40 张本机图片，每张不超过 12 MiB。" :
-                "裁剪和亮度自动保存。单谱绑定优先于全局背景。关闭全局不会解除单谱绑定。";
-            _zoom.text = $"缩放 {100 + 25 * (photo?.Zoom ?? 0)}%";
-            _light.text = $"亮度 {10 * (photo?.Brightness ?? 7)}%";
+            _wallpaper.text = photo != null && _gallery.Wallpaper == photo.Id ? L.T("恢复默认主页") : L.T("设为主页壁纸");
+            _binding.text = bound ? L.T("解除当前谱面绑定") : L.T("绑定当前谱面");
+            _shuffle.text = _gallery.Shuffle ? L.T("随机轮换 · 开") : L.T("随机轮换 · 关");
+            string mode = _gallery.Shuffle ? L.T("随机轮换") : _gallery.Global == null ? L.T("原有背景") :
+                L.T("全局第 {0} 张", _gallery.Images.FindIndex(p => p.Id == _gallery.Global) + 1);
+            string position = L.T("第 {0} / {1} 张", _index + 1, _gallery.Images.Count);
+            _modal.Subtitle.text = photo == null ? L.T("暂无图片") : bound
+                ? L.T("{0}   ·   {1}   ·   当前谱面已绑定此图", position, mode)
+                : L.T("{0}   ·   {1}", position, mode);
+            _status.text = photo == null ? L.T("可导入最多 40 张本机图片，每张不超过 12 MiB。") :
+                L.T("裁剪和亮度自动保存。单谱绑定优先于全局背景。关闭全局不会解除单谱绑定。");
+            _zoom.text = L.T("缩放 {0}%", 100 + 25 * (photo?.Zoom ?? 0));
+            _light.text = L.T("亮度 {0}%", 10 * (photo?.Brightness ?? 7));
             if (_texture == null || photo == null) return;
             float aspect = Screen.width / (float)Math.Max(1, Screen.height);
             var size = new Vector2(Mathf.Min(620, 310 * aspect), Mathf.Min(310, 620 / aspect));

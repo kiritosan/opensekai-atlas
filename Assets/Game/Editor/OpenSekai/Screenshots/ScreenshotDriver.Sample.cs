@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using OpenSekai.App.Library;
 using OpenSekai.App.Server;
 using OpenSekai.App.UI;
@@ -23,8 +24,7 @@ namespace OpenSekai.EditorTools.Screenshots
         {
             yield return WaitForLibrary();
             SampleLibrary.WritePackages();
-            Resync();
-            yield return new WaitForSecondsRealtime(2f);
+            yield return Resync();
             SampleLibrary.SeedRecords();
             CustomMusicScorePlayHistoryStorage.ReloadSummaries();
 
@@ -41,9 +41,8 @@ namespace OpenSekai.EditorTools.Screenshots
                 Log("the sample resource pack was not imported: " + import.Exception.GetBaseException().Message);
             }
 
-            Resync();
-            // New songs are scanned for loudness, which the status line reports; let the scan finish.
-            yield return new WaitForSecondsRealtime(6f);
+            // New songs are measured for loudness under the refresh's progress card; it goes once they are.
+            yield return Resync();
             _sampleLibraryReady = true;
             Log("sample library: " + SampleLibrary.Songs.Count + " songs");
         }
@@ -70,11 +69,15 @@ namespace OpenSekai.EditorTools.Screenshots
             yield return WaitForLibrary();
         }
 
-        private static void Resync()
+        /// <summary>刷新 as its card confirms it, keeping measured loudness, and waits for its progress card to go.</summary>
+        private IEnumerator Resync()
         {
             LibraryScreen screen = UnityEngine.Object.FindFirstObjectByType<LibraryScreen>();
             object presenter = screen.GetType().GetField("_presenter", ANY).GetValue(screen);
-            presenter.GetType().GetMethod("Resync", ANY).Invoke(presenter, null);
+            presenter.GetType().GetMethod("Resync", ANY).Invoke(presenter, new object[] { false });
+            PropertyInfo resyncing = presenter.GetType().GetProperty("IsResyncing", ANY);
+            yield return WaitUntil(() => !(bool)resyncing.GetValue(presenter), "the library refresh");
+            yield return new WaitForSecondsRealtime(0.5f);
         }
 
         /// <summary>

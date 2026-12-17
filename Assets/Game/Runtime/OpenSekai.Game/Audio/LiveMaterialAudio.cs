@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using CriWare;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 
 namespace Sekai
@@ -18,10 +19,10 @@ namespace Sekai
         public AudioClip CreateClip(string name, int frames, int channels, int rate, float[] samples)
         {
             var clip = AudioClip.Create(name, frames, channels, rate, false);
-            if (clip == null) throw new InvalidDataException("无法创建音效 clip。");
+            if (clip == null) throw new InvalidDataException(L.T("无法创建音效 clip。"));
             try
             {
-                if (!clip.SetData(samples, 0)) throw new InvalidDataException("无法写入音效采样。");
+                if (!clip.SetData(samples, 0)) throw new InvalidDataException(L.T("无法写入音效采样。"));
             }
             catch
             {

@@ -1,3 +1,4 @@
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Storage;
 using System;
 using System.Collections.Generic;
@@ -78,11 +79,14 @@ namespace OpenSekai.Infrastructure.Packages
 		}
 
 		/// <summary>Walks every package folder again and replaces the cache: the refresh button's resync.</summary>
-		public IReadOnlyList<SongPackageItem> RescanItems()
+		/// <param name="keepLoudness">
+		/// Keep each song's measured loudness while its audio file is unchanged; otherwise every song is measured again.
+		/// </param>
+		public IReadOnlyList<SongPackageItem> RescanItems(bool keepLoudness = false)
 		{
 			SongPackageStorage.RejectReparsePoint(RootDirectory);
 			Directory.CreateDirectory(RootDirectory);
-			_cache.Rescan();
+			_cache.Rescan(keepLoudness);
 			return LearnSameCharts(_cache.Items());
 		}
 
@@ -134,8 +138,8 @@ namespace OpenSekai.Infrastructure.Packages
 			{
 				id = SongPackageStorage.GenerateShortId(),
 				importedAtUtc = DateTimeOffset.UtcNow,
-				title = "未命名",
-				scoreTitle = "未命名谱面",
+				title = L.T("未命名"),
+				scoreTitle = L.T("未命名谱面"),
 				userName = Environment.UserName,
 				composer = string.Empty,
 				lyricist = string.Empty,
@@ -171,7 +175,8 @@ namespace OpenSekai.Infrastructure.Packages
 			SongPackageManifest manifest = CloneManifest(source.Manifest);
 			manifest.id = SongPackageStorage.GenerateShortId();
 			manifest.importedAtUtc = DateTimeOffset.UtcNow;
-			manifest.scoreTitle = string.IsNullOrWhiteSpace(manifest.scoreTitle) ? "副本" : manifest.scoreTitle + " 副本";
+			// L10N: The title a copied chart takes; {0} is the original's title.
+			manifest.scoreTitle = string.IsNullOrWhiteSpace(manifest.scoreTitle) ? L.T("副本") : L.T("{0} 副本", manifest.scoreTitle);
 			manifest.Normalize();
 
 			var planned = new SongPackage(NewPackageDirectory(manifest), manifest);
@@ -216,7 +221,7 @@ namespace OpenSekai.Infrastructure.Packages
 		{
 			SongPackageStorage.ValidateManifestPaths(planned.Manifest);
 			if (PathsEqual(sourceDirectory, RootDirectory) || IsPathInsideDirectory(sourceDirectory, RootDirectory))
-				throw new InvalidDataException("不能将曲库目录或它的上级目录作为曲包导入。");
+				throw new InvalidDataException(L.T("不能将曲库目录或它的上级目录作为曲包导入。"));
 
 			string destination = RequirePackageDirectory(planned.RootDirectory);
 			string staging = ImportStagingPath(operation);
@@ -238,7 +243,7 @@ namespace OpenSekai.Infrastructure.Packages
 		private static SongPackageManifest ReadImportManifest(string path)
 		{
 			var manifest = JsonConvert.DeserializeObject<SongPackageManifest>(File.ReadAllText(path));
-			if (manifest == null) throw new InvalidDataException("曲包清单无效。");
+			if (manifest == null) throw new InvalidDataException(L.T("曲包清单无效。"));
 			manifest.Normalize();
 			SongPackageStorage.ValidateManifestPaths(manifest);
 			return manifest;
@@ -306,7 +311,7 @@ namespace OpenSekai.Infrastructure.Packages
             string installed = RequirePackageDirectory(Path.Combine(RootDirectory, receipt));
             if (File.Exists(Path.Combine(installed, SongPackageStorage.MANIFEST_FILE_NAME)))
             {
-                var existing = SongPackageStorage.LoadEntry(installed) ?? throw new InvalidDataException("已安装曲包的清单无效。");
+                var existing = SongPackageStorage.LoadEntry(installed) ?? throw new InvalidDataException(L.T("已安装曲包的清单无效。"));
                 source?.WriteWeb(installed);
                 return Track(existing);
             }
@@ -334,15 +339,15 @@ namespace OpenSekai.Infrastructure.Packages
             {
                 SafeZipExtractor.Extract(zipPath, staging, progress, availableBytes);
                 string folder = FindEntryRoot(staging);
-                if (folder == null) throw new InvalidDataException("曲包缺少 manifest.json。");
+                if (folder == null) throw new InvalidDataException(L.T("曲包缺少 manifest.json。"));
                 var manifest = ReadImportManifest(Path.Combine(folder, SongPackageStorage.MANIFEST_FILE_NAME));
                 var entry = new SongPackage(folder, manifest);
                 string score = entry.ScorePath;
-                if (!File.Exists(score)) throw new InvalidDataException("曲包缺少谱面文件。");
+                if (!File.Exists(score)) throw new InvalidDataException(L.T("曲包缺少谱面文件。"));
                 bool native = RuntimeChartLoader.IsNextRushChart(entry);
                 bool needsSusConversion = !native && !Path.GetExtension(score).Equals(".json", StringComparison.OrdinalIgnoreCase);
                 if (native) NextRushChartLoader.ReadFile(score);
-                else if (!needsSusConversion && ChartFileReader.Read(entry) == null) throw new InvalidDataException("谱面内容无效。");
+                else if (!needsSusConversion && ChartFileReader.Read(entry) == null) throw new InvalidDataException(L.T("谱面内容无效。"));
                 manifest.importedAtUtc = DateTimeOffset.UtcNow;
                 WriteManifest(folder, manifest);
                 source?.WriteWeb(folder);
@@ -365,13 +370,13 @@ namespace OpenSekai.Infrastructure.Packages
 				string safeTitle = SanitizeFileName(entry.Manifest.scoreTitle);
 				if (string.IsNullOrEmpty(safeTitle))
 				{
-					safeTitle = "未命名";
+					safeTitle = L.T("未命名");
 				}
 				destinationPath = GetDefaultExportPath(safeTitle + "_" + entry.Manifest.id + ".zip");
 			}
 
 			if (PathsEqual(entry.RootDirectory, destinationPath) || IsPathInsideDirectory(entry.RootDirectory, destinationPath))
-				throw new InvalidDataException("导出文件不能位于曲包目录内。");
+				throw new InvalidDataException(L.T("导出文件不能位于曲包目录内。"));
 			SongPackageStorage.RejectReparsePoint(destinationPath);
 			WalkPackageTree(entry.RootDirectory, null);
 			string directory = Path.GetDirectoryName(destinationPath);
@@ -459,7 +464,7 @@ namespace OpenSekai.Infrastructure.Packages
 			string extension = Path.GetExtension(sourcePath);
 			if (string.IsNullOrEmpty(extension) || !_scoreExtensions.Contains(extension))
 			{
-				throw new InvalidOperationException("不支持的谱面文件扩展名：" + extension);
+				throw new InvalidOperationException(L.T("不支持的谱面文件扩展名：{0}", extension));
 			}
 
 			Directory.CreateDirectory(entry.RootDirectory);
@@ -467,7 +472,7 @@ namespace OpenSekai.Infrastructure.Packages
 			string destinationPath = Path.Combine(entry.RootDirectory, "score.json");
 			SongPackageStorage.RejectReparsePoint(destinationPath);
 			var data = ChartFileReader.ReadFile(sourcePath, entry.MusicId);
-			if (data == null) throw new InvalidDataException("无法读取谱面文件。");
+			if (data == null) throw new InvalidDataException(L.T("无法读取谱面文件。"));
 			string previous = manifest.scoreFileName;
 			manifest.scoreFileName = "score.json";
 			manifest.chartFormat = null;
@@ -557,7 +562,7 @@ namespace OpenSekai.Infrastructure.Packages
 			string extension = ResolveSupportedExtension(sourcePath, allowedExtensions);
 			if (string.IsNullOrEmpty(extension) || !allowedExtensions.Contains(extension))
 			{
-				throw new InvalidOperationException("不支持的文件扩展名：" + extension);
+				throw new InvalidOperationException(L.T("不支持的文件扩展名：{0}", extension));
 			}
 
 			Directory.CreateDirectory(entry.RootDirectory);
@@ -814,7 +819,7 @@ namespace OpenSekai.Infrastructure.Packages
 				foreach (FileSystemInfo item in pending.Pop().EnumerateFileSystemInfos())
 				{
 					if ((item.Attributes & FileAttributes.ReparsePoint) != 0)
-						throw new InvalidDataException("曲包不支持符号链接或目录联接。");
+						throw new InvalidDataException(L.T("曲包不支持符号链接或目录联接。"));
 					visit?.Invoke(item);
 					if (item is DirectoryInfo directory) pending.Push(directory);
 				}
@@ -832,7 +837,7 @@ namespace OpenSekai.Infrastructure.Packages
 			string fullPath = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 			string parent = Path.GetDirectoryName(fullPath);
 			if (parent == null || !PathsEqual(parent, RootDirectory))
-				throw new InvalidOperationException("曲包目录必须位于曲库根目录下。");
+				throw new InvalidOperationException(L.T("曲包目录必须位于曲库根目录下。"));
 			SongPackageStorage.RejectReparsePoint(RootDirectory);
 			SongPackageStorage.RejectReparsePoint(fullPath);
 			return fullPath;

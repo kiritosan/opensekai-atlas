@@ -3,7 +3,7 @@
 > 目的：记录打歌画面以外全部界面的美术风格、数值和现成部件，写新界面时照着做就能和现有界面一致。
 > 适用读者：写界面的开发者（含 AI 助手）、画界面素材的美术。
 > 前置条件：能读 C#；知道界面由代码构建，见 [页面系统](../architecture/screen-system.md)。
-> 最后更新：2026-12-06
+> 最后更新：2026-12-12（「文案」加「多语言」一节，自查加两条译文相关的项）
 
 ## 概述
 
@@ -330,6 +330,19 @@
 - 跨页面的用词查阅[玩家可见术语](glossary.md#玩家可见术语)。
 - 一个部分的文案集中放在 `*Copy.cs`（`ResultCopy`、`DanCopy`、`ProfileCopy`、`AchievementCopy`）。
 
+### 多语言
+
+界面有十二种译文，中文原文就是键（[ADR 0008](../decisions/0008-gettext-localization.md)）。写新文案时照下面几条，完整规则和原因见[多语言支持计划](../plans/localization.md#文案写法规范)。
+
+- 文案走 `L.T` / `L.TC` / `L.N` / `L.Eyebrow`，不在静态字段初始化器里调用（那时语言还没加载）。
+- 不拼句子：`"共" + n + "首"` 写成 `L.T("共 {0} 首", n)`；一句话不拆进两个标签。数量用 `L.N`，中文不分单复数也要用。
+- 列表、分句逗号、冒号、括号不写死中文标点，用 `UiText.List`、`UiText.Quoted` 和 `Punctuation`。译文不能在首尾加空格，拼接处的空格只能由代码按语言给。
+- 同一个中文词在两处意思不同时（「收藏」作动作和作标签），改用两个不同的词，或用 `L.TC` 加上下文；否则所有语言只能译成同一个词。
+- 眉题的英文单词走 `L.Eyebrow`，见[多语言支持计划](../plans/localization.md#英文点缀眉题)。
+- 宽度按最长的译文留：固定宽度的按钮、页签、标题接 `LibraryUi.FitWidth`（放不下先缩到 75%，再省略），改字号用 `LibraryUi.SetFontSize`。图标挨着文字时按文字的实际宽度放，不写死偏移（曲库开始按钮的 ▶ 就是这样修的）。德语、法语和俄语通常比中文宽一倍以上。
+- 字距只走 `LibraryUi.SetTextSpacing` 或 `SetLetterSpacing`：前者在拉丁、西里尔字母语言里自动归零。
+- 改完跑 `Tools/l10n-extract.ps1` 更新译文文件，再按[翻译工作流](../operations/l10n-translation-workflow.md)补译。
+
 ## 插画与徽章
 
 ![个人评级徽章](../images/ui-style/ranking-badges.jpg)
@@ -480,6 +493,8 @@ internal sealed class ExamplePanel : IDisposable
 - [ ] 返回键、点遮罩、切后台都处理了，`MotionHandle` 都会取消
 - [ ] 画布高 872 时没有重叠
 - [ ] 截图里没有第三方封面
+- [ ] 文案都走了 `L.*`，没有拼接句子；`Tools/l10n-extract.ps1 -Check` 通过
+- [ ] 用 `Tools/capture-screens.ps1 -Language en`（和 `ja`）截过图，英语、日语不溢出、不重叠
 
 ## 已知的不一致
 
@@ -496,7 +511,7 @@ internal sealed class ExamplePanel : IDisposable
 
 ## 截图
 
-`docs/images/ui-style/` 里的图全部来自示例工作区：歌曲、作者、网址是虚构的，封面由 `ArtSource/Tools/SampleCovers/render_covers.js` 画出，服务器画面由编辑器内的示例服务器应答，不联网。**不要用自己的曲库或线上服务器截图替换**，那里有第三方封面。
+`docs/images/ui-style/` 里的图全部来自示例工作区：歌曲、作者、网址是虚构的，封面是 `ArtSource/SampleCovers/` 里为本项目生成的虚构封面，服务器画面由编辑器内的示例服务器应答，不联网。**不要用自己的曲库或线上服务器截图替换**，那里有第三方封面。
 
 更新步骤：
 

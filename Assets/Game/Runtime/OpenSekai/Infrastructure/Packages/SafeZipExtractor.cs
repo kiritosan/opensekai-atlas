@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.Infrastructure.Packages
 {
@@ -69,17 +70,17 @@ namespace OpenSekai.Infrastructure.Packages
         {
             string root = Path.GetFullPath(destination).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             Directory.CreateDirectory(root);
-            if (archive.Entries.Count > MAX_FILES) throw new InvalidDataException("曲包文件数量超过限制。");
+            if (archive.Entries.Count > MAX_FILES) throw new InvalidDataException(L.T("曲包文件数量超过限制。"));
             long expected = 0;
             foreach (var entry in archive.Entries)
             {
                 if (entry.Length > MAX_FILE_BYTES || entry.Length < 0 || entry.Length > MAX_TOTAL_BYTES - expected)
-                    throw new InvalidDataException("曲包解压大小超过限制。");
+                    throw new InvalidDataException(L.T("曲包解压大小超过限制。"));
                 expected += entry.Length;
             }
             long? freeBytes = availableBytes ?? GetAvailableBytes(root);
             if (freeBytes.HasValue && freeBytes.Value < expected + FREE_SPACE_RESERVE_BYTES)
-                throw new IOException("存储空间不足。");
+                throw new IOException(L.T("存储空间不足。"));
             long total = 0;
             byte[] buffer = new byte[81920];
             foreach (var entry in archive.Entries)
@@ -88,9 +89,9 @@ namespace OpenSekai.Infrastructure.Packages
                 if (name.Length > 512 || name.Contains(":") || name.StartsWith("/") ||
                     Array.Exists(name.Split('/'), part => part == "..") ||
                     ((entry.ExternalAttributes >> 16) & 0xF000) == 0xA000)
-                    throw new InvalidDataException("曲包包含不安全的路径。");
+                    throw new InvalidDataException(L.T("曲包包含不安全的路径。"));
                 string path = Path.GetFullPath(Path.Combine(root, name));
-                if (!path.StartsWith(root, StringComparison.Ordinal)) throw new InvalidDataException("曲包路径越界。");
+                if (!path.StartsWith(root, StringComparison.Ordinal)) throw new InvalidDataException(L.T("曲包路径越界。"));
                 if (name.EndsWith("/")) { Directory.CreateDirectory(path); continue; }
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 using var input = entry.Open();
@@ -102,11 +103,11 @@ namespace OpenSekai.Infrastructure.Packages
                     written += count;
                     total += count;
                     if (written > entry.Length || written > MAX_FILE_BYTES || total > MAX_TOTAL_BYTES)
-                        throw new InvalidDataException("曲包实际解压大小超过限制。");
+                        throw new InvalidDataException(L.T("曲包实际解压大小超过限制。"));
                     output.Write(buffer, 0, count);
                     progress?.Invoke(expected == 0 ? 1f : (float)total / expected);
                 }
-                if (written != entry.Length) throw new InvalidDataException("曲包文件不完整。");
+                if (written != entry.Length) throw new InvalidDataException(L.T("曲包文件不完整。"));
             }
             progress?.Invoke(1f);
         }

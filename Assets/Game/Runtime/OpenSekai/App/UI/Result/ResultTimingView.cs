@@ -1,5 +1,6 @@
 using System;
 using LitMotion;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
 using TMPro;
@@ -76,24 +77,24 @@ namespace OpenSekai.App.UI
             Image strip = LibraryWidgets.Panel("Counts", page, LibraryTheme.Radius.ROW, LibraryTheme.Colors.Control);
             LibraryWidgets.TopStrip(strip.rectTransform, 0f, 0f, 0f, STRIP_HEIGHT);
             LibraryWidgets.Outline(strip, LibraryTheme.Radius.ROW);
-            _early = Stat(strip.transform, 0, "偏早", LibraryTheme.Colors.TimingEarly);
-            _late = Stat(strip.transform, 1, "偏晚", LibraryTheme.Colors.TimingLate);
-            _mean = Stat(strip.transform, 2, "平均偏移", null);
-            _spread = Stat(strip.transform, 3, "标准差", null);
-            _wrongFlicks = Stat(strip.transform, 4, "滑反", null);
-            _hits = Stat(strip.transform, -1, "统计键数", null);
+            _early = Stat(strip.transform, 0, L.T("偏早"), LibraryTheme.Colors.TimingEarly);
+            _late = Stat(strip.transform, 1, L.T("偏晚"), LibraryTheme.Colors.TimingLate);
+            _mean = Stat(strip.transform, 2, L.T("平均偏移"), null);
+            _spread = Stat(strip.transform, 3, L.T("标准差"), null);
+            _wrongFlicks = Stat(strip.transform, 4, L.T("滑反"), null);
+            _hits = Stat(strip.transform, -1, L.T("统计键数"), null);
 
             Image card = LibraryWidgets.Panel("Histogram", page, LibraryTheme.Radius.PANEL, LibraryTheme.Colors.Surface);
             LibraryWidgets.Inset(card.rectTransform, 0f, 0f, 0f, STRIP_HEIGHT + GAP);
             LibraryWidgets.Outline(card, LibraryTheme.Radius.PANEL);
-            TextMeshProUGUI caption = LibraryWidgets.Label("Caption", card.transform, "命中偏移（毫秒）", 17f, LibraryTheme.Colors.TextMuted);
+            TextMeshProUGUI caption = LibraryWidgets.Label("Caption", card.transform, L.T("命中偏移（毫秒）"), 17f, LibraryTheme.Colors.TextMuted);
             LibraryUi.UseSpacedCondensedFont(caption, 3f);
             LibraryWidgets.TopStrip(caption.rectTransform, PADDING, PADDING, 28f, 26f);
             _advice = LibraryWidgets.Label("Advice", card.transform, string.Empty, LibraryTheme.FontSize.BODY,
                 LibraryTheme.Colors.TextSecondary, FontStyles.Normal, TextAlignmentOptions.Right);
             LibraryWidgets.TopStrip(_advice.rectTransform, PADDING + 260f, PADDING, 24f, 32f);
 
-            _empty = LibraryWidgets.Label("Empty", card.transform, "这一局没有可统计的命中", 24f, LibraryTheme.Colors.TextMuted,
+            _empty = LibraryWidgets.Label("Empty", card.transform, L.T("这一局没有可统计的命中"), 24f, LibraryTheme.Colors.TextMuted,
                 FontStyles.Normal, TextAlignmentOptions.Center).gameObject;
             LibraryUi.Stretch((RectTransform)_empty.transform);
 
@@ -215,7 +216,7 @@ namespace OpenSekai.App.UI
             float meanAt = Mathf.Clamp01((timing.Mean / BIN_MS + half + 0.5f) / _bins);
             _meanLine.anchorMin = new Vector2(meanAt, 0f);
             _meanLine.anchorMax = new Vector2(meanAt, 1f);
-            _meanLabel.text = "平均 " + ResultCopy.Signed(Mathf.RoundToInt(timing.Mean));
+            _meanLabel.text = L.T("平均 {0}", ResultCopy.Signed(Mathf.RoundToInt(timing.Mean)));
             Grow(0f);
         }
 
@@ -242,14 +243,14 @@ namespace OpenSekai.App.UI
         internal static string AdviceFor(PlayResult result, HitTimingSummary timing)
         {
             if (timing.IsEmpty) return string.Empty;
-            if (timing.Count < ADVICE_MIN_HITS) return "命中较少，还看不出偏向";
+            if (timing.Count < ADVICE_MIN_HITS) return L.T("命中较少，还看不出偏向");
             // At another rate an offset is in the chart's time, not the player's.
             if (result != null && result.HasRate) return string.Empty;
             int ms = Mathf.RoundToInt(Mathf.Abs(timing.Mean));
-            if (Mathf.Abs(timing.Mean) < ADVICE_MIN_MS) return "整体准时，判定延迟不用调整";
+            if (Mathf.Abs(timing.Mean) < ADVICE_MIN_MS) return L.T("整体准时，判定延迟不用调整");
             return timing.Mean > 0f
-                ? "整体偏晚 " + ms + " ms，可在设置 → 判定 → 详细设置中调大判定延迟"
-                : "整体偏早 " + ms + " ms，可在设置 → 判定 → 详细设置中调小判定延迟";
+                ? L.T("整体偏晚 {0} ms，可在设置 → 判定 →「通过预览进行详细设置」里调大判定延迟", ms)
+                : L.T("整体偏早 {0} ms，可在设置 → 判定 →「通过预览进行详细设置」里调小判定延迟", ms);
         }
 
         /// <summary>The bars as they are <paramref name="time"/> seconds into growing, from the centre out.</summary>

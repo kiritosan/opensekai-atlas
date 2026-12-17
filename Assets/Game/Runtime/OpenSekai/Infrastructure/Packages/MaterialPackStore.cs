@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OpenSekai.MaterialPacks;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Settings;
 using OpenSekai.Shared.Storage;
 using UnityEngine;
@@ -69,7 +70,7 @@ namespace OpenSekai.Infrastructure.Packages
             MaterialCategories.BACKGROUND => Background,
             MaterialCategories.HUD => Hud,
             MaterialCategories.RESULT_FX => ResultFx,
-            _ => throw new InvalidDataException("未知资源类别 " + category)
+            _ => throw new InvalidDataException(L.T("未知资源类别 {0}", category))
         };
 
         /// <summary>A detached copy of the 混搭 configuration: the nine selections and the built-in sets.</summary>
@@ -86,9 +87,9 @@ namespace OpenSekai.Infrastructure.Packages
 
         internal MaterialPackConfiguration BundleConfiguration(MaterialPresetChoice choice)
         {
-            if (choice == null || !choice.IsValid()) throw new InvalidDataException("预设选择无效。");
+            if (choice == null || !choice.IsValid()) throw new InvalidDataException(L.T("预设选择无效。"));
             if (choice.IsBuiltin) return new MaterialPackConfiguration { Builtin = choice.GetBuiltinSets() };
-            var pack = FindPack(choice.PackId, choice.Digest) ?? throw new InvalidDataException("找不到已安装的资源包修订。");
+            var pack = FindPack(choice.PackId, choice.Digest) ?? throw new InvalidDataException(L.T("找不到已安装的资源包修订。"));
             return MaterialPresets.Build(pack, Preset.GetBuiltinSets(), BundleGroupsOf(pack.PackId, pack.Digest));
         }
 
@@ -136,13 +137,13 @@ namespace OpenSekai.Infrastructure.Packages
     /// <summary>Another live holds the configuration; writes wait until it ends.</summary>
     public sealed class MaterialPackBusyException : InvalidOperationException
     {
-        public MaterialPackBusyException() : base("本局进行中。") { }
+        public MaterialPackBusyException() : base(L.T("本局进行中。")) { }
     }
 
     /// <summary>The configuration changed since the caller read it.</summary>
     public sealed class MaterialPackConflictException : InvalidOperationException
     {
-        public MaterialPackConflictException(long current) : base("资源包选择已改变，当前修订 " + current) => CurrentRevision = current;
+        public MaterialPackConflictException(long current) : base(L.T("资源包选择已改变，当前修订 {0}", current)) => CurrentRevision = current;
         public long CurrentRevision { get; }
     }
 
@@ -298,7 +299,7 @@ namespace OpenSekai.Infrastructure.Packages
             lock (_sharedGate)
             {
                 if (_shared != null && string.Equals(_shared._root, root, StringComparison.Ordinal))
-                    throw new InvalidOperationException("资源包索引正在使用。");
+                    throw new InvalidOperationException(L.T("资源包索引正在使用。"));
                 string aside = Path.Combine(root, "broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
                 Directory.CreateDirectory(aside);
                 foreach (string name in new[] { "state.json", "state.json.bak" })
@@ -453,37 +454,37 @@ namespace OpenSekai.Infrastructure.Packages
             if (!File.Exists(path)) return null;
             var state = JsonConvert.DeserializeObject<MaterialPackState>(File.ReadAllText(path));
             if (state?.Installed == null || state.Revision < 0 || state.Audio?.Groups == null || state.Audio.Overrides == null)
-                throw new InvalidDataException("资源包索引无效。");
-            if (state.Builtin != null && !state.Builtin.IsValid()) throw new InvalidDataException("内置套装索引无效。");
+                throw new InvalidDataException(L.T("资源包索引无效。"));
+            if (state.Builtin != null && !state.Builtin.IsValid()) throw new InvalidDataException(L.T("内置套装索引无效。"));
             var versions = new HashSet<string>(StringComparer.Ordinal);
             foreach (var pack in state.Installed)
             {
                 if (pack?.Groups == null || !versions.Add(VersionPath(pack)))
-                    throw new InvalidDataException("资源包修订索引无效。");
+                    throw new InvalidDataException(L.T("资源包修订索引无效。"));
                 if (pack.Icon != null)
                 {
-                    if (!pack.Icon.IsValid()) throw new InvalidDataException("资源包图标索引无效：" + pack.PackId);
+                    if (!pack.Icon.IsValid()) throw new InvalidDataException(L.T("资源包图标索引无效：{0}", pack.PackId));
                     MaterialPackManifest.CheckPath(pack.Icon.File);
                 }
                 var ids = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var group in pack.Groups)
                 {
                     if (group?.Slots == null || string.IsNullOrEmpty(group.Id) || !ids.Add(group.Id))
-                        throw new InvalidDataException("资源组索引无效。");
+                        throw new InvalidDataException(L.T("资源组索引无效。"));
                     if (group.Category is not ("audio" or "combo" or "judgment" or "hitFx" or "notes" or "lane" or "hud" or "resultFx" or "background") || group.Sprites == null
                         || (group.Category == "background" ? group.Background?.IsValid() != true || group.Sprites.Count != 0 : group.Background != null)
                         || group.Layout != null && (group.Category != "combo" || !group.Layout.IsValid())
                         || group.Category != "audio" && group.Slots.Count != 0 || group.Category == "audio" && group.Sprites.Count != 0)
-                        throw new InvalidDataException("资源包类别无效：" + group.Id);
-                    if (group.VoiceLibrary != null && (group.Category != "audio" || group.VoiceLibrary.Length is < 1 or > 255 ||
-                        group.VoiceLibrary.Any(v => v?.Valid() != true))) throw new InvalidDataException("语音库配置无效");
+                    throw new InvalidDataException(L.T("资源包类别无效：{0}", group.Id));
+                if (group.VoiceLibrary != null && (group.Category != "audio" || group.VoiceLibrary.Length is < 1 or > 255 ||
+                    group.VoiceLibrary.Any(v => v?.Valid() != true))) throw new InvalidDataException(L.T("语音库配置无效"));
                     foreach (var item in group.Sprites)
                     {
                         var media = item.Value;
                         bool known = MaterialPackManifest.HasSpriteSlot(group.Category, item.Key);
                         if (known && MaterialSpriteSlot.IsLayout(item.Key) && media?.IsValid(item.Key) == true) continue;
                         if (!known || media?.Hash?.Length != 64 || !media.Hash.All(Uri.IsHexDigit)
-                            || !media.IsValid(item.Key)) throw new InvalidDataException(group.Category + " 槽位索引无效：" + item.Key);
+                            || !media.IsValid(item.Key)) throw new InvalidDataException(L.T("{0} 槽位索引无效：{1}", group.Category, item.Key));
                         MaterialPackManifest.CheckPath(media.File);
                     }
                     foreach (var item in group.Slots)
@@ -491,7 +492,7 @@ namespace OpenSekai.Infrastructure.Packages
                         var media = item.Value;
                         if (!MaterialPackAudio.HasSlot(item.Key) || media?.Hash?.Length != 64 || !media.Hash.All(Uri.IsHexDigit)
                             || media.Channels is not (1 or 2) || media.Start < 0 || media.Start >= media.End || media.End > media.Frames)
-                            throw new InvalidDataException("资源包槽位索引无效：" + item.Key);
+                            throw new InvalidDataException(L.T("资源包槽位索引无效：{0}", item.Key));
                         MaterialPackManifest.CheckPath(media.File);
                     }
                 }
@@ -507,8 +508,8 @@ namespace OpenSekai.Infrastructure.Packages
             MaterialPackResolver.ResolveLane(state.Installed, state.Lane, InstalledRoot);
             MaterialPackResolver.ResolveNotes(state.Installed, state.Notes, InstalledRoot);
             MaterialPackResolver.ResolveHitFx(state.Installed, state.HitFx, InstalledRoot);
-            if (state.Mode != null && !MaterialPackModes.IsKnown(state.Mode)) throw new InvalidDataException("资源包模式无效。");
-            if (state.Preset == null || !state.Preset.IsValid()) throw new InvalidDataException("预设选择无效。");
+            if (state.Mode != null && !MaterialPackModes.IsKnown(state.Mode)) throw new InvalidDataException(L.T("资源包模式无效。"));
+            if (state.Preset == null || !state.Preset.IsValid()) throw new InvalidDataException(L.T("预设选择无效。"));
             if (!state.Preset.IsBuiltin && state.PresetPack?.Preset == null)
                 state.Preset = MaterialPresetChoice.Builtin(state.Preset.GetBuiltinSets());
             // A choice that no longer matches the bundle's groups is ignored where it is read.
@@ -540,14 +541,14 @@ namespace OpenSekai.Infrastructure.Packages
         private InstalledMaterialPack[] ImportCollection(string path, long? free, CancellationToken token)
         {
             using var file = File.OpenRead(path);
-            if (file.Length > MAX_COLLECTION_BYTES) throw new InvalidDataException("角色合集超过 256 MiB。");
+            if (file.Length > MAX_COLLECTION_BYTES) throw new InvalidDataException(L.T("角色合集超过 256 MiB。"));
             MaterialPackArchive.CheckDirectory(file);
             file.Position = 0;
             using var zip = new ZipArchive(file, ZipArchiveMode.Read);
             if (zip.GetEntry("pack.json") != null) return null;
             if (zip.Entries.Count is < 1 or > 8 || zip.Entries.Any(e => e.Length > MaterialPackArchive.MAX_ZIP_BYTES)
                 || zip.Entries.Sum(e => e.Length) > MAX_COLLECTION_BYTES)
-                throw new InvalidDataException("角色合集最多包含 8 个资源包，总计不超过 256 MiB。");
+                throw new InvalidDataException(L.T("角色合集最多包含 8 个资源包，总计不超过 256 MiB。"));
 
             string root = Path.Combine(_root, "staging", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
@@ -561,9 +562,9 @@ namespace OpenSekai.Infrastructure.Packages
                     string index = parts.Count.ToString("D2", System.Globalization.CultureInfo.InvariantCulture);
                     string prefix = "atlas-v1/" + index + "-";
                     if (!entry.FullName.StartsWith(prefix, StringComparison.Ordinal))
-                        throw new InvalidDataException("请选择资源包或角色合集 ZIP。");
+                        throw new InvalidDataException(L.T("请选择资源包或角色合集 ZIP。"));
                     if (free < entry.Length + SafeZipExtractor.FREE_SPACE_RESERVE_BYTES)
-                        throw new IOException("角色合集安装空间不足。");
+                        throw new IOException(L.T("角色合集安装空间不足。"));
                     string nested = Path.Combine(root, "part.zip");
                     using (var input = entry.Open())
                     using (var output = File.Create(nested))
@@ -573,18 +574,18 @@ namespace OpenSekai.Infrastructure.Packages
                         while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
                         {
                             token.ThrowIfCancellationRequested();
-                            if (output.Length + read > entry.Length) throw new InvalidDataException("分包长度异常。");
+                            if (output.Length + read > entry.Length) throw new InvalidDataException(L.T("分包长度异常。"));
                             sha.TransformBlock(buffer, 0, read, buffer, 0);
                             output.Write(buffer, 0, read);
                         }
                         sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
                         if (output.Length != entry.Length || entry.FullName != prefix + MaterialPackArchive.Hex(sha.Hash) + ".zip")
-                            throw new InvalidDataException("角色合集中第 " + (parts.Count + 1) + " 个分包校验失败。");
+                            throw new InvalidDataException(L.T("角色合集中第 {0} 个分包校验失败。", parts.Count + 1));
                     }
                     string stage = Path.Combine(root, index);
                     var pack = MaterialPackArchive.Unpack(nested, stage, free - entry.Length, token);
                     File.Delete(nested);
-                    if (parts.Any(p => p.Pack.PackId == pack.PackId)) throw new InvalidDataException("合集内资源包 ID 重复。");
+                    if (parts.Any(p => p.Pack.PackId == pack.PackId)) throw new InvalidDataException(L.T("合集内资源包 ID 重复。"));
                     VerifyImages(stage, token);
                     free -= Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
                     parts.Add((pack, stage));
@@ -779,7 +780,7 @@ namespace OpenSekai.Infrastructure.Packages
                 var source = next.FindPack(id, from);
                 var target = next.FindPack(id, to);
                 if (source == null || target == null || source == target)
-                    throw new InvalidDataException("请重新选择资源包版本。");
+                    throw new InvalidDataException(L.T("请重新选择资源包版本。"));
                 ReplaceRevision(next, source, target);
                 MaterialPackResolver.Validate(next.Installed, next.MixConfiguration(), InstalledRoot);
                 MaterialPackResolver.Validate(next.Installed, next.ActiveConfiguration(), InstalledRoot);
@@ -799,7 +800,7 @@ namespace OpenSekai.Infrastructure.Packages
         internal static void ReplaceRevision(MaterialPackState next, InstalledMaterialPack source, InstalledMaterialPack target)
         {
             if (source.PackId != target.PackId || !References(next, source))
-                throw new InvalidDataException("原版本没有可切换的配置。");
+                throw new InvalidDataException(L.T("原版本没有可切换的配置。"));
             string prefix = source.GroupReference("");
             foreach (string category in MaterialCategories.All)
             {
@@ -809,7 +810,7 @@ namespace OpenSekai.Infrastructure.Packages
                     string id = reference.Substring(prefix.Length);
                     var group = target.Groups.Find(g => g.Category == category && g.Id == id);
                     if (group == null || slot != null && !group.Provides(slot))
-                        throw new InvalidDataException("目标版本缺少当前使用的资源 " + (slot ?? id));
+                        throw new InvalidDataException(L.T("目标版本缺少当前使用的资源 {0}", slot ?? id));
                     return target.GroupReference(id);
                 }
 
@@ -819,13 +820,13 @@ namespace OpenSekai.Infrastructure.Packages
                     selection.Overrides[slot] = Replace(selection.Overrides[slot], slot);
             }
             if (next.PresetPack != source) return;
-            if (target.Preset == null) throw new InvalidDataException("目标版本没有整合包预设。");
+            if (target.Preset == null) throw new InvalidDataException(L.T("目标版本没有整合包预设。"));
             var choices = new Dictionary<string, string>();
             foreach (string category in source.Preset.Categories.Keys)
             {
                 string id = MaterialPresets.MainGroup(source, category, next.BundleGroupsOf(source.PackId, source.Digest));
                 if (!MaterialPresets.Options(target, category).Any(g => g.Id == id))
-                    throw new InvalidDataException("目标预设缺少资源组 " + id);
+                    throw new InvalidDataException(L.T("目标预设缺少资源组 {0}", id));
                 if (target.Preset.Categories[category].Groups[0] != id) choices[category] = id;
             }
             next.BundleGroups ??= new Dictionary<string, Dictionary<string, string>>();
@@ -882,7 +883,7 @@ namespace OpenSekai.Infrastructure.Packages
         /// </summary>
         public long SetMode(string mode, long expectedRevision)
         {
-            if (!MaterialPackModes.IsKnown(mode)) throw new ArgumentException("未知模式 " + mode, nameof(mode));
+            if (!MaterialPackModes.IsKnown(mode)) throw new ArgumentException(L.T("未知模式 {0}", mode), nameof(mode));
             lock (_gate)
             {
                 CheckWritable(expectedRevision);
@@ -912,7 +913,7 @@ namespace OpenSekai.Infrastructure.Packages
             lock (_gate)
             {
                 CheckWritable(expectedRevision);
-                if (sets?.IsValid() != true) throw new InvalidDataException("内置整合包的套装选择无效。");
+                if (sets?.IsValid() != true) throw new InvalidDataException(L.T("内置整合包的套装选择无效。"));
                 if (_state.Preset.GetBuiltinSets().SameAs(sets) && (_state.Builtin ?? new MaterialBuiltinSelection()).SameAs(sets))
                     return _state.Revision;
                 var next = Copy(_state);
@@ -935,10 +936,10 @@ namespace OpenSekai.Infrastructure.Packages
             lock (_gate)
             {
                 CheckWritable(expectedRevision);
-                var pack = _state.FindPack(packId, digest) ?? throw new InvalidDataException("找不到已安装的资源包修订。");
-                if (pack.Preset == null) throw new InvalidDataException("此资源包没有随包预设。");
+                var pack = _state.FindPack(packId, digest) ?? throw new InvalidDataException(L.T("找不到已安装的资源包修订。"));
+                if (pack.Preset == null) throw new InvalidDataException(L.T("此资源包没有随包预设。"));
                 if (!MaterialPresets.Options(pack, category).Any(g => g.Id == groupId))
-                    throw new InvalidDataException("资源组 " + groupId + " 不是此整合包在 " + category + " 中的可选项。");
+                    throw new InvalidDataException(L.T("资源组 {0} 不是此整合包在 {1} 中的可选项。", groupId, category));
                 if (MaterialPresets.MainGroup(pack, category, _state.BundleGroupsOf(packId, digest)) == groupId) return _state.Revision;
 
                 var next = Copy(_state);
@@ -1011,7 +1012,7 @@ namespace OpenSekai.Infrastructure.Packages
 
         private static MaterialUninstallImpact Remove(MaterialPackState next, string packId, string digest, string installedRoot)
         {
-            var pack = next.FindPack(packId, digest) ?? throw new InvalidDataException("找不到已安装的资源包修订。");
+            var pack = next.FindPack(packId, digest) ?? throw new InvalidDataException(L.T("找不到已安装的资源包修订。"));
             var impact = new MaterialUninstallImpact { Pack = pack };
             var removed = new HashSet<string>(pack.Groups.Select(g => pack.GroupReference(g.Id)), StringComparer.Ordinal);
             foreach (string category in MaterialCategories.All)
@@ -1078,8 +1079,8 @@ namespace OpenSekai.Infrastructure.Packages
         {
             lock (_gate)
             {
-                var pack = _state.FindPack(packId, digest) ?? throw new InvalidDataException("找不到已安装的资源包修订。");
-                var group = pack.Groups.Find(g => g.Id == groupId) ?? throw new InvalidDataException("找不到资源组 " + groupId);
+                var pack = _state.FindPack(packId, digest) ?? throw new InvalidDataException(L.T("找不到已安装的资源包修订。"));
+                var group = pack.Groups.Find(g => g.Id == groupId) ?? throw new InvalidDataException(L.T("找不到资源组 {0}", groupId));
                 string root = VersionPath(pack);
                 var preview = new MaterialGroupPreview { Pack = Copy(pack), Group = Copy(group) };
                 var slots = MaterialCategories.Slots(group.Category).ToArray();
@@ -1283,7 +1284,7 @@ namespace OpenSekai.Infrastructure.Packages
             var snapshot = List();
             var idle = Bind(snapshot.ActiveConfiguration()).Hud.FirstOrDefault(b => b.Slot == MaterialHudSlots.COMPANION_IDLE);
             if (idle?.Source == null || !InstalledMaterialPack.TryParseReference(idle.Source, out var id, out var digest, out _))
-                throw new InvalidOperationException("请先在资源包页启用自定义伙伴");
+                throw new InvalidOperationException(L.T("请先在资源包页启用自定义伙伴"));
             var pack = snapshot.Installed.Single(p => p.PackId == id && p.Digest == digest);
             return (VersionPath(pack), pack.Digest);
         }

@@ -3,16 +3,17 @@
 目的：说明项目里用到的字体、它们各自的角色、许可，以及如何重新生成 TMP 字体资产。
 适用读者：需要改 UI 文案、替换字体或排查「文字空白 / 方块 / 大小异常」的开发者。
 前置条件：Unity 6000.7.0f1，项目已打开一次（`Library/` 已生成）。
-> 最后更新：2026-11-12
+> 最后更新：2026-12-12（加「各语言的字形」：十二种界面语言各用哪套字体、缺什么；此前 2026-12-11：日语子集）
 
 ## 概述
 
-项目自带两套字体：
+项目自带三套字体：
 
 | 用途 | 字体 | 位置 | 许可 |
 | --- | --- | --- | --- |
 | 曲库页面（`LibraryScreen`） | 思源黑体 SC Medium（`SourceHanSansSC-Medium SDF_Dynamic`） | `Assets/Game/Resources/Fonts/SourceHanSansSC-Medium.otf` | SIL OFL 1.1（`OFL.txt` 同目录） |
 | 打歌与其余 UI | 思源黑体 Source Han Sans SC（Medium / Bold） | `Assets/Game/Resources/Fonts/SourceHanSansSC-{Medium,Bold}.otf` | SIL OFL 1.1 |
+| 日语界面的汉字、假名和全角标点 | OpenSekai Sans JP（Medium / Bold），思源黑体 JP 的子集，见[日语字形](#日语字形) | `Assets/Game/Resources/Fonts/OpenSekaiSansJP-{Medium,Bold}.otf` | SIL OFL 1.1（修改版，`OFL.txt` 同目录） |
 
 TMP 侧有 4 个字体资产（`Assets/Graphics/Resources/font/`）：
 
@@ -45,14 +46,51 @@ Medium 和 Bold 两份 SDF_Dynamic 随包提供曲库常用字形，包括省略
 - `m_FaceInfo` 的行高/升降部按被替换的 Rodin 资产对齐（lineHeight 70、ascent 30.8、descent −4.2…），避免换代后行距与基线位置漂移
 - 一个 2048 图集在 35pt 下大约容纳 1600 个字形；用满后 TMP 会开新页
 
+### 日语字形
+
+SC 也能显示假名和绝大多数日文汉字，但用的是简体中文的字形：「直」「骨」「角」的笔画，「。」「、」在字身里的位置都和日本的写法不同。日语界面因此在 SC 前面放一套日语字形（[多语言计划](../plans/localization.md)）。
+
+- **字体**：`OpenSekaiSansJP-{Medium,Bold}.otf`，由 `Tools/subset-ui-font.ps1` 从思源黑体 JP 的地区子集裁出：JIS X 0208 的两级汉字、假名、全角标点和符号，加半角片假名和几个假名扩展，每个字重 6,918 个字符。拉丁、希腊、西里尔字母不收：思源黑体在各地区版本里画法相同，留给 SC，它们已经烘在 SC 的图集里，日语界面里也不会在运行时现烘。
+- **改名**：思源黑体的许可把「Source」列为保留字体名，子集属于修改版，不能再叫这个名字，所以脚本把名称表和 CFF 里的名字都改成 OpenSekai Sans JP，并删掉日文本地化名。原有的版权和商标声明保留。
+- **大小（2026-12-11 实测）**：两个 OTF 分别为 2,052 KB 和 2,102 KB，合计约 4.0 MB，都放在 `Resources` 下，会随包。TMP 资产 `OpenSekaiSansJP-{Medium,Bold} SDF_Dynamic` 预烘后各约 8.8 MB（2048×2048 图集占大头，和 SC 的两份一样），行高、基线、采样字号和图集尺寸照抄同字重的 SC 资产，混排时行距不跳。安装包实测（2026-12-12，1.1.5 的 ARM64 包，和多语言之前的同版本包比）：APK 从 97.1 MB 增到 103.3 MB（+6.2 MB）。其中两个 OTF 进包压缩后 +3.7 MB（字形数据本身已压缩，几乎压不动），两份 SDF 资产 +1.6 MB（图集大半是空白，压得很小），十二种语言的 PO 文件合计约 +0.85 MB，代码 +0.07 MB。
+- **接法**：`LanguageFonts`（`OpenSekai.Game/Shared/Localization/`）按当前语言给出动态字体。日语界面里是 JP 资产，它的 fallback 是同字重的 SC；其他语言直接用 SC，JP 字体不加载。`LocalizationStartup` 每次应用语言后调用 `LanguageFonts.Relink()`，把两个 `SDF_Base` 空壳的 fallback 指向当前语言的动态字体；`FontAssetManager` 启动时也这样接。曲库页的 `LibraryUi` 记着字体是按哪种语言解析的，语言变了就重新解析，暂停层每次建立时取一次。
+- **字形预烘（2026-12-12 起）**：菜单 `OpenSekai/Dev/Fonts/Bake Japanese Glyphs`（命令行 `-batchmode -quit -executeMethod OpenSekai.EditorTools.FontAssetRebuilder.BakeJapaneseGlyphsFromCommandLine`）把 `ja.po.txt` 全部译文用到的字、两段假名和常用全角标点烘进两份 JP 资产，各 838 字，一张图集用了约四成，剩下的留给曲名在运行时现烘。子集里没有的 `±·×αω—` 留给 SC。两份资产和 SC 的一样关掉 Clear Dynamic Data on Build，`ResourceCatalogTests.TheShippedJapaneseFontsCarryTheInterfaceText` 守住这一点。日语译文大批更新后重跑一次，再按下面的步骤更新清单。
+
+### 各语言的字形
+
+界面有十三种语言（简体中文加十二种译文，见[多语言支持计划](../plans/localization.md#语言与档位)）。只有日语多带一套字体，其余都由思源黑体 SC 画：
+
+| 语言 | 正文字形 | 眉题和数字（Barlow Condensed） | 已知差异 |
+| --- | --- | --- | --- |
+| 简体中文、英语 | SC | 有 | 无 |
+| 日语 | OpenSekai Sans JP，子集外的字回退到 SC | 有 | 曲名里子集外的汉字用简体字形 |
+| 繁体中文 | SC | 有 | 汉字是 SC 的字形，和台湾、香港的标准写法有细微差别 |
+| 韩语 | SC 的韩文字形（11172 个音节全有） | 有 | 无 |
+| 西、葡（巴西）、法、德、意、印尼、越南语 | SC 的拉丁字形（基于 Source Sans） | 有，含越南语的叠加符号 | 无 |
+| 俄语 | SC 的西里尔字形 | **没有**西里尔字母 | 俄语的眉题和带字母的数字标签回退到 SC，风格和其他语言不一致 |
+
+- 判断一种新语言能不能加：先用 fontTools 查 SC 是否覆盖它的全部字母。乌克兰语（`іїєґ`）、波兰语和土耳其语（`ąćęłśźżğışİ`）、带重音的希腊字母 SC 都缺，要加 Source Sans 3（OFL，几百 KB）做 fallback；阿拉伯文、希伯来文、天城文、泰文不支持，原因见[多语言支持计划](../plans/localization.md#已定的决定)。
+- 二档语言的截图检查做过一次（2026-12-12，韩、俄、越、德的曲库、设置和结算页），字形都正确；之后发布只检查英语和日语。
+
+### 断行与排版
+
+- **禁则**：TMP 的行首、行尾禁则字符在 `Assets/TextMesh Pro/Resources/LineBreaking {Leading,Following} Characters.txt`。行首禁则（不能出现在行首的字）已覆盖日语的句读点、长音、小写假名和右括号，2026-12-11 补了「ゝゞ‥…」。
+- **韩语**：`LocalizationStartup` 在韩语界面打开 `TMP_Settings.useModernHangulLineBreakingRules`，按词断行；其他语言关闭，韩文按字断行。
+- **日语**（2026-12-12）：按词组断行，不再断在「くだ / さい」中间。TMP 只认空白和零宽空格（U+200B）这类断点，所以分两半做：
+  - `L` 载入 `ja.po` 时由 `JapaneseLineBreaks.Mark`（Core）在每个词组边界插零宽空格。边界只看字的种类，不查词典：句读点之后、左括号之前、平假名接汉字或片假名处。最后这条要求平假名至少两个，或者是助词（を、に、の等），这样「引き継ぐ」「取り消し」这类送假名不会被拆开；右括号之后的助词跟着括号（「…」を）。占位符和富文本标签不拆。`Punctuation` 在日语里拼接列表、分句、冒号和句子时也带上零宽空格。
+  - `PhraseLineBreaking`（Game）在日语界面把所有假名和汉字加进 TMP 的行首禁则表，切走时去掉，所以只剩零宽空格和空白能断行。没有标记的文字（曲名、服务器描述）一行里找不到断点时，TMP 仍然逐字断开，和以前一样。
+  - 规则漏掉的边界只会让一行稍早断开，不会断在词中间。要手动指定断点时在译文里写零宽空格，不要用 `<nobr>`：61 处文字关了富文本。
+- **固定宽度控件**：`LibraryUi.FitWidth` 让文字放不下时先缩小，最小到原字号的 75%，仍放不下再省略。`LibraryWidgets.PillButton`、首页页签和首页卡片标题已经接上；药丸按钮的文字离两端留出边距（高度的 30%，近圆形按钮按宽度的 12%），缩小时不会顶到圆角。按钮文字在某些语言里明显更长时（「导出」→「エクスポート」），用 `LibraryWidgets.FitPill` 或 `ServerWidgets.FitLabelledButton` 让按钮在上下限之间按文字加宽，旁边的内容跟着让位。放得下时字号不变，只排一遍版。列表行不接，原因见 [UI 帧预算](../coding-standards/12-ui-frame-budget.md)。接了 `FitWidth` 的标签改字号要用 `LibraryUi.SetFontSize`，直接改 `fontSize` 会被自动缩放忽略。
+- **字距**：给中文正文调的字距走 `LibraryUi.SetTextSpacing`，中日韩语言保留，其他语言归零。大写点缀和字标仍用 `SetLetterSpacing`，所有语言都保留。
+
 ### 材质
 
 `Assets/Graphics/Resources/font/` 下还有若干「带描边 / 带阴影」的 TMP 材质子集（`musicdifficulty/`、`scenario/`、`musicscoremaker/`）。它们由对应字重的主材质克隆而来，`_MainTex` 指向该字重字体资产的图集纹理。重新烘字后需要重新克隆一次（见下）。
 
 ### 重新生成字体资产
 
-1. 用 `Tools/subset-ui-font.ps1` 或直接放 OTF 到 `Assets/Game/Resources/Fonts/`。
-2. 菜单 `OpenSekai/Dev/Fonts/Build Source Han Sans Assets` 生成 4 个资产（同一路径重建会保留 GUID，引用不会断）。
+1. 直接放 OTF 到 `Assets/Game/Resources/Fonts/`。日语子集用 `Tools/subset-ui-font.ps1 -Source <思源黑体 JP 所在目录>` 重新生成，需要装了 fontTools 的 Python。
+2. 菜单 `OpenSekai/Dev/Fonts/Build Source Han Sans Assets` 生成 SC 的 4 个资产（同一路径重建会保留 GUID，引用不会断）；`OpenSekai/Dev/Fonts/Build Japanese Assets` 生成 JP 的 2 个资产，字形指标照抄 SC，生成的是空图集，之后要跑 `Bake Japanese Glyphs`。两者重建后都要跑 `verify-structure.ps1 -UpdateGeneratedAssets`，把清单和资产一起提交。
 3. 若行高不对，用 SerializedObject 把 `m_FaceInfo` 的 `m_LineHeight` / `m_AscentLine` / `m_DescentLine` 设成目标值。
 4. 材质子集：以新字体资产的主材质为模板 `new Material(target.material)`，`CopyPropertiesFromMaterial(old)` 后把 `_MainTex` 指到 `target.atlasTextures[0]`，覆盖原 `.mat`。
 
@@ -104,7 +142,7 @@ TMP 的 `TextOverflowModes.Ellipsis` 只做 `HasCharacter('…')`，不会自己
 受管清单只有一处：[`Tools/generated-assets.txt`](../../Tools/generated-assets.txt)（sha256 + 字节数 + 路径）。两道闸门：
 
 ```powershell
-# 资产在磁盘上变脏（有了保存拦截后一般不会发生）：还原（只会动真正脏了的条目）
+# 资产在磁盘上变脏（有了保存拦截后一般不会发生）：还原（只会动真正脏了的条目；和清单哈希一致的文件是还没提交的有意重烘，保留不动）
 pwsh -NoProfile -File Tools/restore-generated-assets.ps1
 
 # 确实要重新烘（菜单 OpenSekai/Dev/Fonts/Build Source Han Sans Assets 之后）

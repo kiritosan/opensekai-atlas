@@ -138,6 +138,8 @@ namespace Sekai.Live
 		protected Func<(NoteResult result, NoteResultDescription description), (NoteResult result, NoteResultDescription description)> onUpdateResult;
 
 				private Func<NoteBase, float> _calcTimeOffset;
+		internal Func<NoteBase, float, float> CalcViewOffset { get; set; }
+
 		public Func<NoteBase, float> CalcTimeOffset
 		{
 		    get => _calcTimeOffset;

@@ -485,11 +485,13 @@ namespace Sekai
 			if (startNoteBase.NativeScroll != null && endNoteBase.NativeScroll != null)
 				return SampleNativeSegment(time, startNoteBase, endNoteBase, probe);
 
-			float startOffset = startNoteBase.CalcTimeOffset(startNoteBase);
-			// The final segment follows the chart's scroll timing even after its key stops ticking.
-			float endOffset = isTail
-				? endNoteBase.CalcTimeOffset(endNoteBase)
-				: OpenSekai.Shared.Live.NoteLineProgress.SampleOffset(endNoteBase);
+			// A reversal can leave an interior key outside the update window too.
+			// Sample both ends on the same clock even when a key stopped ticking.
+			float startOffset = startNoteBase.CalcViewOffset?.Invoke(startNoteBase, time)
+				?? startNoteBase.CalcTimeOffset(startNoteBase);
+			float endOffset = endNoteBase.CalcViewOffset?.Invoke(endNoteBase, time)
+				?? (isTail ? endNoteBase.CalcTimeOffset(endNoteBase)
+					: OpenSekai.Shared.Live.NoteLineProgress.SampleOffset(endNoteBase));
 			float duration = endNote.MusicScoreInfo.time - startNote.MusicScoreInfo.time;
 			if (Mathf.Approximately(startOffset, 0f) || Mathf.Approximately(endOffset, 0f) || Mathf.Approximately(duration, 0f))
 			{

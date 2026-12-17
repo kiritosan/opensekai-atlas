@@ -1,4 +1,5 @@
 using System;
+using OpenSekai.Shared.Localization;
 using UnityEngine;
 using Sekai;
 
@@ -71,7 +72,7 @@ namespace Sekai.Live
 
 		public static string GetResolutionLabel(int resolution)
 		{
-			return resolution == RESOLUTION_AUTO ? "自动" : resolution == RESOLUTION_NATIVE ? "原生" : resolution + "p";
+			return resolution == RESOLUTION_AUTO ? L.T("自动") : resolution == RESOLUTION_NATIVE ? L.T("原生") : resolution + "p";
 		}
 
 		/// <summary>

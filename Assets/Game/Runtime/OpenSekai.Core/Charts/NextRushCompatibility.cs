@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using OpenSekai.Shared.Localization;
 
 namespace OpenSekai.Charts
 {
@@ -111,7 +112,7 @@ namespace OpenSekai.Charts
             var unsupported = new List<string>();
             var invalid = new List<string>();
             if (Math.Abs(source.BgmOffset) > NextRushChart.MAX_ABSOLUTE_TIME_SECONDS)
-                invalid.Add("bgmOffset 超出播放时间范围");
+                invalid.Add(L.T("bgmOffset 超出播放时间范围"));
 
             foreach (var group in source.Entities.GroupBy(e => e.Archetype, StringComparer.Ordinal))
             {
@@ -120,10 +121,10 @@ namespace OpenSekai.Charts
                 switch (status)
                 {
                     case NextRushEntityStatus.RuntimeOnly:
-                        unsupported.Add(group.Key + " 是引擎内部实体");
+                        unsupported.Add(L.T("{0} 是引擎内部实体", group.Key));
                         break;
                     case NextRushEntityStatus.Unknown:
-                        unsupported.Add("未知实体 " + group.Key);
+                        unsupported.Add(L.T("未知实体 {0}", group.Key));
                         break;
                     case NextRushEntityStatus.Unsupported:
                         unsupported.Add(group.Key);
@@ -136,7 +137,7 @@ namespace OpenSekai.Charts
             // Every Initialization runs upstream and each sets the same configuration, so the last one decides.
             var initialization = source.Entities.LastOrDefault(e => e.Archetype == "Initialization");
             if (initialization == null)
-                invalid.Add("缺少 Initialization");
+                invalid.Add(L.T("缺少 Initialization"));
             else
                 revision = AnalyzeInitialization(source, initialization, unsupported, ref initialLife);
 

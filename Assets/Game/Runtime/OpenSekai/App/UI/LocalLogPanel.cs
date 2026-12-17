@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using OpenSekai.Shared.Diagnostics;
+using OpenSekai.Shared.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -18,11 +19,12 @@ namespace OpenSekai.App.UI
     /// </summary>
     internal sealed class LocalLogPanel
     {
-        private const string HINT = "旧版追踪和延迟采样缺少局标识，每个文件按一局计入。";
-        private const string NO_SONG = "未记录歌曲";
         private const float STATUS_GAP = 20f;
         private const float STATUS_HEIGHT = 32f;
         private const float ROUND_HEIGHT = 76f;
+        // Each round's 导出 button grows with its label (エクスポート) between these widths.
+        private const float ROUND_EXPORT_MIN = 112f;
+        private const float ROUND_EXPORT_MAX = 176f;
         private const int MAX_LISTED_ROUNDS = 50;
 
         private static readonly Vector2 _right = new Vector2(1f, 0.5f);
@@ -41,26 +43,26 @@ namespace OpenSekai.App.UI
 
         internal LocalLogPanel(RectTransform content, RectTransform controls, LibrarySettingRows rows, float rightColumn)
         {
-            _refreshSystem = AddGroup(controls, rows, "系统日志", "保留行数", 3, 0f, LocalLogs.MAX_LINES,
+            _refreshSystem = AddGroup(controls, rows, L.T("系统日志"), L.T("保留行数"), 3, 0f, LocalLogs.MAX_LINES,
                 () => LocalLogs.LineLimit, LocalLogs.SetLineLimit, () => LocalLogs.SystemBytes, LocalLogs.ClearSystem,
                 out LibrarySettingRows.Section system);
-            RectTransform exportRow = system.AddRow("导出系统日志", out _);
-            Button export = LibraryWidgets.PillButton("Export", exportRow, "导出", () => Export(LocalLogs.WriteSystemArchive, "系统日志"),
+            RectTransform exportRow = system.AddRow(L.T("导出系统日志"), out _);
+            Button export = LibraryWidgets.PillButton("Export", exportRow, L.T("导出"), () => Export(LocalLogs.WriteSystemArchive, L.T("系统日志")),
                 160f, 50f, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
             LibraryWidgets.Place((RectTransform)export.transform, _right, _right, new Vector2(-16f, 0f), new Vector2(160f, 50f));
 
             float top = LibrarySettingRows.SectionHeight(3) + LibraryTheme.Layout.SECTION_GAP;
-            _refreshPlay = AddGroup(controls, rows, "游玩测试日志", "保留局数", 2, top, LocalLogs.MAX_ROUNDS,
+            _refreshPlay = AddGroup(controls, rows, L.T("游玩测试日志"), L.T("保留局数"), 2, top, LocalLogs.MAX_ROUNDS,
                 () => LocalLogs.RoundLimit, LocalLogs.SetRoundLimit, () => LocalLogs.PlayBytes, LocalLogs.ClearPlay, out _);
 
             top += LibrarySettingRows.SectionHeight(2) + STATUS_GAP;
-            _status = LibraryWidgets.Label("Status", controls, HINT, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
+            _status = LibraryWidgets.Label("Status", controls, Hint, LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(_status.rectTransform, 8f, 0f, top, STATUS_HEIGHT);
             ControlsHeight = top + STATUS_HEIGHT;
 
             // The list scrolls on its own, so the limits beside it stay in place.
             float caption = LibraryTheme.Layout.SECTION_CAPTION_HEIGHT;
-            TextMeshProUGUI captionText = LibraryWidgets.Label("Caption-游玩日志", content, "游玩日志",
+            TextMeshProUGUI captionText = LibraryWidgets.Label("Caption-游玩日志", content, L.T("游玩日志"), // l10n-ignore: the object name stays in Chinese
                 LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted, FontStyles.Bold);
             LibraryWidgets.TopStrip(captionText.rectTransform, rightColumn + 8f, 0f, 0f, caption - 10f);
             captionText.alignment = TextAlignmentOptions.BottomLeft;
@@ -68,7 +70,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.TopStrip(area, rightColumn, 0f, caption, ControlsHeight + 8f - caption);
             _list = LibrarySettingsPanel.ScrollBody(area, out _);
 
-            _empty = LibraryWidgets.Label("Empty", area, "还没有游玩日志。开启测试模式后，每次开局记录一份。",
+            _empty = LibraryWidgets.Label("Empty", area, L.T("还没有游玩日志。开启测试模式后，每次开局记录一份。"),
                 LibraryTheme.FontSize.BODY, LibraryTheme.Colors.TextMuted);
             LibraryWidgets.TopStrip(_empty.rectTransform, 8f, 0f, 12f, STATUS_HEIGHT);
         }
@@ -77,7 +79,7 @@ namespace OpenSekai.App.UI
         internal void Refresh()
         {
             _pendingClear = null;
-            _status.text = HINT;
+            _status.text = Hint;
             using (FrameSpans.Measure("logs.sizes"))
             {
                 _refreshSystem();
@@ -96,11 +98,11 @@ namespace OpenSekai.App.UI
             field.contentType = TMP_InputField.ContentType.IntegerNumber;
             field.characterLimit = 9;
             LibraryWidgets.Place((RectTransform)field.transform, _right, _right, new Vector2(-16f, 0f), new Vector2(180f, 50f));
-            var usage = section.AddRow("占用空间", out _);
+            var usage = section.AddRow(L.T("占用空间"), out _);
             var size = LibraryWidgets.Label("Size", usage, "", 22f, LibraryTheme.Colors.TextSecondary,
                 alignment: TextAlignmentOptions.Right);
             LibraryWidgets.Place(size.rectTransform, _right, _right, new Vector2(-194f, 0f), new Vector2(240f, 50f));
-            var button = LibraryWidgets.PillButton("Clear", usage, "清空", null, 160f, 50f,
+            var button = LibraryWidgets.PillButton("Clear", usage, L.T("清空"), null, 160f, 50f,
                 LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
             LibraryWidgets.Place((RectTransform)button.transform, _right, _right, new Vector2(-16f, 0f), new Vector2(160f, 50f));
             var label = button.GetComponentInChildren<TextMeshProUGUI>(true);
@@ -110,7 +112,7 @@ namespace OpenSekai.App.UI
                 if (!int.TryParse(text, out int value) || value < 1 || value > maximum)
                 {
                     Refresh();
-                    _status.text = $"请输入 1 到 {maximum} 之间的整数。";
+                    _status.text = L.T("请输入 1 到 {0} 之间的整数。", maximum);
                     return;
                 }
                 if (value != getLimit()) Apply(() => setLimit(value));
@@ -125,23 +127,26 @@ namespace OpenSekai.App.UI
                 }
                 Refresh();
                 _pendingClear = button;
-                label.text = "确认清空";
-                _status.text = $"再次点击将删除全部{title}。";
+                label.text = L.T("确认清空");
+                // L10N: {0} 是「系统日志」或「游玩测试日志」
+                _status.text = L.T("再次点击将删除全部{0}。", title);
             });
             return () =>
             {
                 field.SetTextWithoutNotify(getLimit().ToString());
-                label.text = "清空";
+                label.text = L.T("清空");
                 try
                 {
                     size.text = FormatBytes(bytes());
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    size.text = "读取失败";
+                    size.text = L.T("读取失败");
                 }
             };
         }
+
+        private static string Hint => L.T("旧版追踪和延迟采样缺少局标识，每个文件按一局计入。");
 
         private static string FormatBytes(long n) =>
             n < 1024 ? $"{n} B" : n < 1048576 ? $"{n / 1024d:0.#} KiB" : $"{n / 1048576d:0.##} MiB";
@@ -156,7 +161,7 @@ namespace OpenSekai.App.UI
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 Refresh();
-                _status.text = "无法更新日志，请刷新后重试。";
+                _status.text = L.T("无法更新日志，请刷新后重试。");
             }
         }
 
@@ -224,19 +229,23 @@ namespace OpenSekai.App.UI
             }
 
             bool named = !string.IsNullOrEmpty(round.Song);
-            TextMeshProUGUI song = LibraryWidgets.Label("Song", row, named ? round.Song : NO_SONG, 22f,
+            TextMeshProUGUI song = LibraryWidgets.Label("Song", row, named ? round.Song : L.T("未记录歌曲"), 22f,
                 named ? LibraryTheme.Colors.TextPrimary : LibraryTheme.Colors.TextSecondary);
-            LibraryWidgets.Inset(song.rectTransform, 24f, 36f, 148f, 10f);
+            Button export = LibraryWidgets.PillButton("Export", row, L.T("导出"), null, ROUND_EXPORT_MAX, 50f,
+                LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
+            float exportWidth = LibraryWidgets.FitPill(export, ROUND_EXPORT_MIN, ROUND_EXPORT_MAX);
+            LibraryWidgets.Place((RectTransform)export.transform, _right, _right, new Vector2(-16f, 0f), new Vector2(exportWidth, 50f));
+            float textRight = exportWidth + 36f;
+            LibraryWidgets.Inset(song.rectTransform, 24f, 36f, textRight, 10f);
             TextMeshProUGUI detail = LibraryWidgets.Label("Detail", row,
                 round.StartedAt.ToString("yyyy-MM-dd HH:mm:ss") + "  ·  " + FormatBytes(round.Bytes),
                 LibraryTheme.FontSize.CAPTION, LibraryTheme.Colors.TextMuted);
-            LibraryWidgets.Inset(detail.rectTransform, 24f, 10f, 148f, 42f);
+            LibraryWidgets.Inset(detail.rectTransform, 24f, 10f, textRight, 42f);
 
             string id = round.Id;
-            string what = named ? "「" + round.Song + "」的日志" : "这一局的日志";
-            Button export = LibraryWidgets.PillButton("Export", row, "导出", () => Export(directory => LocalLogs.WriteRoundArchive(id, directory), what),
-                112f, 50f, LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary);
-            LibraryWidgets.Place((RectTransform)export.transform, _right, _right, new Vector2(-16f, 0f), new Vector2(112f, 50f));
+            // L10N: 填进「正在导出{0}…」「已导出{0}。」里的名词短语
+            string what = named ? L.T("「{0}」的日志", round.Song) : L.T("这一局的日志");
+            export.onClick.AddListener(() => Export(directory => LocalLogs.WriteRoundArchive(id, directory), what));
         }
 
         /// <summary>Packs what <paramref name="write"/> collects and hands it to the system's save dialog.</summary>
@@ -249,21 +258,24 @@ namespace OpenSekai.App.UI
 
             _exporting = true;
             Refresh();
-            _status.text = "正在导出" + what + "…";
+            // L10N: {0} 是「系统日志」或「这一局的日志」这类名词短语
+            _status.text = L.T("正在导出{0}…", what);
             try
             {
                 bool saved = await LocalLogExport.ExportAsync(write);
                 // The card may be gone by the time the dialog closes.
                 if (_status == null) return;
                 Refresh();
-                if (saved) _status.text = "已导出" + what + "。";
+                // L10N: {0} 是「系统日志」或「这一局的日志」这类名词短语
+                if (saved) _status.text = L.T("已导出{0}。", what);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException)
             {
                 Debug.LogWarning("[Logs] Export failed: " + e.Message);
                 if (_status == null) return;
                 Refresh();
-                _status.text = "导出失败：" + e.Message;
+                // L10N: {0} 是系统给出的错误信息，通常是英文
+                _status.text = L.T("导出失败：{0}", e.Message);
             }
             finally
             {

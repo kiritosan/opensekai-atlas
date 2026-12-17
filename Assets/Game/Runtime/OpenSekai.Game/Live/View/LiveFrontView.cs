@@ -150,7 +150,8 @@ namespace Sekai.Live
 			RemoveCompanion();
 			_companion = LiveCompanionView.Create(liveRoot, skin, audio, _baseController?.Settings);
 			var dan = (_baseController?.BootData as FreeLiveBootData)?.DanSong;
-			lifeView?.Setup(dan?.AllowPause == false ? null : OnPause, dan?.InitialLife);
+			lifeView?.Setup(dan?.AllowPause == false ? null : OnPause, dan?.InitialLife,
+				_baseController?.Settings?.DoubleTapToPause == true);
 			scoreView?.Setup(musicData, skin);
 		}
 

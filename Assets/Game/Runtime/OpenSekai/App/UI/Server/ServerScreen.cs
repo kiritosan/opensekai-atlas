@@ -9,6 +9,7 @@ using Newtonsoft.Json.Linq;
 using OpenSekai.App.Server;
 using OpenSekai.App.Playback;
 using OpenSekai.Infrastructure.Sonolus;
+using OpenSekai.Shared.Localization;
 using OpenSekai.Shared.Playback;
 using Sekai;
 using UnityEngine;
@@ -30,7 +31,10 @@ namespace OpenSekai.App.UI
         private const float PUSH_OFFSET = 64f;
 
         /// <summary>Said once per server, after <see cref="ServerSupportHints.HINT_DAY"/> days of use; no link, the server's own announcements say how.</summary>
-        internal static readonly string SUPPORT_HINT = "这已经是你第 " + ServerSupportHints.HINT_DAY + " 天访问这个服务器了，它由第三方运营，维持服务需要成本。\n如果你喜欢这里，可以点开首页顶部的公告，了解怎样支持他们。";
+        internal static string SupportHint => L.N(
+            "这已经是你第 {0} 天访问这个服务器了，它由第三方运营，维持服务需要成本。\n如果你喜欢这里，可以点开首页顶部的公告，了解怎样支持他们。",
+            "这已经是你第 {0} 天访问这个服务器了，它由第三方运营，维持服务需要成本。\n如果你喜欢这里，可以点开首页顶部的公告，了解怎样支持他们。",
+            ServerSupportHints.HINT_DAY);
         private const float SUPPORT_HINT_SECONDS = 9f;
 
         private readonly List<ServerPage> _pages = new List<ServerPage>();
@@ -333,7 +337,7 @@ namespace OpenSekai.App.UI
             bool allowed = ApplicationLocalSettings.LoadFromStorage().ShowServerSupportHints;
             if (SupportHints.RecordVisit(entry.Address, DateTime.Now, allowed))
             {
-                _toast.Show(SUPPORT_HINT, SUPPORT_HINT_SECONDS);
+                _toast.Show(SupportHint, SUPPORT_HINT_SECONDS);
             }
         }
 
@@ -442,10 +446,10 @@ namespace OpenSekai.App.UI
             if (_result == null)
             {
                 _result = ResultPage.Create(ModalLayer,
-                    retry => RaisePlayRequested(new PlayRequest(retry.PackageDirectory, retry.Title, retry.IsAuto, _temporaryPlay, retry.Settlement)),
-                    "返回服务器",
-                    (original, plan) => RaisePlayRequested(new PlayRequest(original.PackageDirectory, original.Title, false, _temporaryPlay,
-                        practice: plan)));
+                retry => RaisePlayRequested(new PlayRequest(retry.PackageDirectory, retry.Title, retry.IsAuto, _temporaryPlay, retry.Settlement)),
+                L.T("返回服务器"),
+                (original, plan) => RaisePlayRequested(new PlayRequest(original.PackageDirectory, original.Title, false, _temporaryPlay,
+                    practice: plan)));
                 _result.OnClose = () => _temporaryPlay = null;
             }
 
@@ -696,15 +700,15 @@ namespace OpenSekai.App.UI
         protected bool MayRefresh(SonolusSession session, string list)
         {
             if (session.CanRefresh(list, out int secondsLeft)) return true;
-            Screen.ShowToast("刚刚刷新过，" + secondsLeft + " 秒后才能再刷新。");
+            Screen.ShowToast(L.N("刚刚刷新过，{0} 秒后才能再刷新。", "刚刚刷新过，{0} 秒后才能再刷新。", secondsLeft));
             return false;
         }
 
         /// <summary>A refresh went out. What it replaces stays on screen until the answer comes, so this is all that shows.</summary>
-        protected void ShowRefreshing() => Screen.ShowToast("正在刷新…");
+        protected void ShowRefreshing() => Screen.ShowToast(L.T("正在刷新…"));
 
         /// <summary>A refresh failed, and what was on screen stayed. Nothing asks again by itself.</summary>
-        protected void ShowRefreshFailed(string message) => Screen.ShowToast("没能刷新：" + message);
+        protected void ShowRefreshFailed(string message) => Screen.ShowToast(L.T("没能刷新：{0}", message));
 
         public void Dispose()
         {
