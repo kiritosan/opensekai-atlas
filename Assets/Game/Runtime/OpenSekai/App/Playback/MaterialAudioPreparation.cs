@@ -225,7 +225,7 @@ namespace OpenSekai.App.Playback
                             }
                             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
                             {
-                                diagnostics.Add(L.T("陪伴模型读取失败：{0}", e.Message));
+                                diagnostics.Add(L.T("伙伴模型读取失败：{0}", e.Message));
                             }
                         }
                     }

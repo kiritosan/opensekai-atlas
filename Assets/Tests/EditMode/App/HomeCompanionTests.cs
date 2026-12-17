@@ -82,6 +82,17 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void VoiceStatusUsesTheSameLabelForLegacyAndStableKeys()
+        {
+            foreach (var pair in new[] { ("-silent", "-静音"), ("-needs_review", "-待复核"), ("-preview_only", "-仅试听") })
+            {
+                Assert.AreEqual(CompanionVoices.StatusLabel(pair.Item1), CompanionVoices.StatusLabel(pair.Item2));
+                Assert.IsFalse(CompanionVoices.Eligible(11, "comp / comp03", pair.Item1));
+            }
+            Assert.AreEqual("custom", CompanionVoices.StatusLabel("-custom"));
+        }
+
+        [Test]
         public void VoiceIndexFiltersUncertainClipsWithoutChangingResultSemantics()
         {
             Assert.IsFalse(CompanionVoices.Eligible(11, "comp / comp03", "-待复核"));

@@ -264,7 +264,7 @@ msgid "连击布局数值越界"
 msgstr "Combo layout values are out of range"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "需要槽位、连击布局或陪伴角色"
+msgid "需要槽位、连击布局或伙伴"
 msgstr "A slot, combo layout, or companion is required"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
@@ -331,16 +331,16 @@ msgid "伙伴模型需要待机图和模型对象"
 msgstr "Companion models require an idle image and a model object"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "陪伴模型需要指定内置 ID 或包内 Cubism 文件"
+msgid "伙伴模型需要指定内置 ID 或包内 Cubism 文件"
 msgstr "Specify a built-in ID or a Cubism file in the pack for the companion model"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 #, csharp-format
-msgid "陪伴伙伴语音组无效：{0}"
+msgid "伙伴语音组无效：{0}"
 msgstr "Invalid companion voice group: {0}"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "需要列出陪伴模型的文件"
+msgid "需要列出伙伴模型的文件"
 msgstr "List the files for the companion model"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
@@ -566,7 +566,7 @@ msgstr "{0} textures need {1} bytes. The limit is {2} bytes."
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
 #, csharp-format
-msgid "陪伴角色 Live2D 纹理需要 {0} 字节，预算 {1} 字节。"
+msgid "伙伴 Live2D 纹理需要 {0} 字节，预算 {1} 字节。"
 msgstr "Live2D companion textures need {0} bytes. The limit is {1} bytes."
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
@@ -1388,7 +1388,7 @@ msgstr "This version can't load external Live2D models. It'll try the idle image
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
 #, csharp-format
-msgid "陪伴模型读取失败：{0}"
+msgid "伙伴模型读取失败：{0}"
 msgstr "Couldn't load the companion model: {0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
@@ -5949,7 +5949,7 @@ msgstr "Bundled greeting · Cycle through poses on the right to preview them"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "请先启用伙伴语音"
-msgstr "Enable buddy voices first."
+msgstr "Enable companion voices first."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "上个语音库"
@@ -6014,7 +6014,7 @@ msgstr "Next Look"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "当前形象不可用，请检查伙伴设置"
-msgstr "This look is unavailable. Check your buddy settings."
+msgstr "This look is unavailable. Check your companion settings."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid " · 共享档案"
@@ -6108,7 +6108,7 @@ msgstr "Apply"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "设为首页伙伴"
-msgstr "Set as Home Buddy"
+msgstr "Set as Home Companion"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
 msgid "开曲"
@@ -6117,6 +6117,18 @@ msgstr "Song Start"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "连击"
 msgstr "Combo"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "仅试听"
+msgstr "Preview Only"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "待复核"
+msgstr "Needs Review"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "无声"
+msgstr "Silent"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
 msgid "智能匹配"
@@ -6205,7 +6217,7 @@ msgstr "Favorites / All"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
 msgid "请启用伙伴和伙伴语音，并检查音量"
-msgstr "Enable your buddy and their voice, then check the volume."
+msgstr "Enable your companion and their voice, then check the volume."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
 msgid "保存字幕"
@@ -6467,9 +6479,9 @@ msgid_plural "已解锁 {1} / {2}  ·  {0} 项可解锁"
 msgstr[0] "{1}/{2}  ·  {0} ready"
 msgstr[1] "{1}/{2}  ·  {0} ready"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 msgid "伙伴"
-msgstr "Buddy"
+msgstr "Companion"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LanguageSwitchPanel.cs
 msgid "切换到{0}"
@@ -7556,11 +7568,11 @@ msgstr "Server Support Hints"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "打歌时显示伙伴"
-msgstr "Show Buddy During Play"
+msgstr "Show Companion During Play"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "伙伴详细设置"
-msgstr "Buddy Settings"
+msgstr "Companion Settings"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "跟随系统"
@@ -7612,7 +7624,7 @@ msgstr "Normalize Loudness"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "播放伙伴语音"
-msgstr "Play Buddy Voices"
+msgstr "Play Companion Voices"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "诊断"
@@ -8569,10 +8581,6 @@ msgstr "Full-Screen FX"
 msgid "问候姿态"
 msgstr "Greeting Pose"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "陪伴角色"
-msgstr "Buddy"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "指导姿态"
 msgstr "Coaching Pose"
@@ -8700,8 +8708,8 @@ msgid "按已启用的 HUD 顺序选择角色"
 msgstr "Choose a character in the order of enabled HUDs."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "关闭陪伴角色和语音"
-msgstr "Hide your buddy and mute their voice."
+msgid "关闭伙伴和语音"
+msgstr "Hide your companion and mute their voice."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 msgid "已选择"
@@ -8712,8 +8720,8 @@ msgid "选用"
 msgstr "Select"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "已保存陪伴角色，下一次开局生效"
-msgstr "Buddy saved. Changes take effect next time you play."
+msgid "已保存伙伴，下一次开局生效"
+msgstr "Companion saved. Changes take effect next time you play."
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 #, csharp-format
@@ -9263,11 +9271,11 @@ msgid "未选用资源包"
 msgstr "No resource pack selected"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "陪伴角色 · 不显示"
+msgid "伙伴 · 不显示"
 msgstr "Companion · Hidden"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "陪伴角色 · 已单独指定"
+msgid "伙伴 · 已单独指定"
 msgstr "Companion · Set Separately"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
@@ -13743,6 +13751,9 @@ msgstr "Soon"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "The chart contains a loop in its note connections."
+
+#~ msgid "陪伴角色"
+#~ msgstr "Companion"
 
 #~ msgid "月"
 #~ msgstr "mo"

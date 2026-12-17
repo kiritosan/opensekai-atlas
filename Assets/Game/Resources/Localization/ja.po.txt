@@ -264,7 +264,7 @@ msgid "连击布局数值越界"
 msgstr "コンボのレイアウトの数値が範囲外です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "需要槽位、连击布局或陪伴角色"
+msgid "需要槽位、连击布局或伙伴"
 msgstr "スロット、コンボのレイアウト、相棒のいずれかが必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
@@ -331,16 +331,16 @@ msgid "伙伴模型需要待机图和模型对象"
 msgstr "相棒モデルには待機画像とモデルオブジェクトが必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "陪伴模型需要指定内置 ID 或包内 Cubism 文件"
+msgid "伙伴模型需要指定内置 ID 或包内 Cubism 文件"
 msgstr "相棒モデルには内蔵モデルのIDかパック内のCubismファイルを指定してください"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 #, csharp-format
-msgid "陪伴伙伴语音组无效：{0}"
+msgid "伙伴语音组无效：{0}"
 msgstr "相棒のボイスグループが無効です：{0}"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "需要列出陪伴模型的文件"
+msgid "需要列出伙伴模型的文件"
 msgstr "相棒モデルのファイルを一覧で指定してください"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
@@ -563,7 +563,7 @@ msgstr "{0}のテクスチャには{1}バイト必要です。上限は{2}バイ
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
 #, csharp-format
-msgid "陪伴角色 Live2D 纹理需要 {0} 字节，预算 {1} 字节。"
+msgid "伙伴 Live2D 纹理需要 {0} 字节，预算 {1} 字节。"
 msgstr "相棒のLive2Dテクスチャには{0}バイト必要です。上限は{1}バイトです。"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
@@ -1385,7 +1385,7 @@ msgstr "このバージョンでは外部のLive2Dモデルを読み込めませ
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
 #, csharp-format
-msgid "陪伴模型读取失败：{0}"
+msgid "伙伴模型读取失败：{0}"
 msgstr "相棒モデルの読み込みに失敗しました：{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
@@ -6032,6 +6032,18 @@ msgid "连击"
 msgstr "コンボ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "仅试听"
+msgstr "試聴のみ"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "待复核"
+msgstr "要確認"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "无声"
+msgstr "無音"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
 msgid "智能匹配"
 msgstr "自動選択"
 
@@ -6375,7 +6387,7 @@ msgid "已解锁 {1} / {2}  ·  {0} 项可解锁"
 msgid_plural "已解锁 {1} / {2}  ·  {0} 项可解锁"
 msgstr[0] "解除{1}/{2}  ·  解除可{0}"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 msgid "伙伴"
 msgstr "相棒"
 
@@ -8473,10 +8485,6 @@ msgstr "全画面演出"
 msgid "问候姿态"
 msgstr "挨拶ポーズ"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "陪伴角色"
-msgstr "相棒キャラ"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "指导姿态"
 msgstr "指導ポーズ"
@@ -8603,7 +8611,7 @@ msgid "按已启用的 HUD 顺序选择角色"
 msgstr "有効なHUDの並び順に従ってキャラを選びます"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "关闭陪伴角色和语音"
+msgid "关闭伙伴和语音"
 msgstr "相棒キャラとボイスをオフにする"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
@@ -8615,7 +8623,7 @@ msgid "选用"
 msgstr "選択"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "已保存陪伴角色，下一次开局生效"
+msgid "已保存伙伴，下一次开局生效"
 msgstr "相棒キャラを保存しました。次のプレイから有効です"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
@@ -9157,11 +9165,11 @@ msgid "未选用资源包"
 msgstr "リソースパック未選択"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "陪伴角色 · 不显示"
+msgid "伙伴 · 不显示"
 msgstr "相棒 · 非表示"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "陪伴角色 · 已单独指定"
+msgid "伙伴 · 已单独指定"
 msgstr "相棒 · 個別指定済み"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
@@ -13567,6 +13575,9 @@ msgstr "まもなく"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "譜面内のノーツの接続がループしています。"
+
+#~ msgid "陪伴角色"
+#~ msgstr "相棒キャラ"
 
 #~ msgid "月"
 #~ msgstr "月"

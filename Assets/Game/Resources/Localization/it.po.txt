@@ -264,7 +264,7 @@ msgid "连击布局数值越界"
 msgstr "Valori del layout della combo fuori intervallo"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "需要槽位、连击布局或陪伴角色"
+msgid "需要槽位、连击布局或伙伴"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
@@ -331,16 +331,16 @@ msgid "伙伴模型需要待机图和模型对象"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "陪伴模型需要指定内置 ID 或包内 Cubism 文件"
+msgid "伙伴模型需要指定内置 ID 或包内 Cubism 文件"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 #, csharp-format
-msgid "陪伴伙伴语音组无效：{0}"
+msgid "伙伴语音组无效：{0}"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "需要列出陪伴模型的文件"
+msgid "需要列出伙伴模型的文件"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
@@ -566,7 +566,7 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
 #, csharp-format
-msgid "陪伴角色 Live2D 纹理需要 {0} 字节，预算 {1} 字节。"
+msgid "伙伴 Live2D 纹理需要 {0} 字节，预算 {1} 字节。"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackResolver.cs
@@ -1388,7 +1388,7 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
 #, csharp-format
-msgid "陪伴模型读取失败：{0}"
+msgid "伙伴模型读取失败：{0}"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/Playback/MaterialAudioPreparation.cs
@@ -6106,6 +6106,18 @@ msgid "连击"
 msgstr "Combo"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "仅试听"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "待复核"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
+msgid "无声"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Voices.cs
 msgid "智能匹配"
 msgstr ""
 
@@ -6454,7 +6466,7 @@ msgid_plural "已解锁 {1} / {2}  ·  {0} 项可解锁"
 msgstr[0] "{1}/{2}  ·  {0} pronto"
 msgstr[1] "{1}/{2}  ·  {0} pronti"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeView.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 msgid "伙伴"
 msgstr ""
 
@@ -8552,10 +8564,6 @@ msgstr "Effetti a schermo intero"
 msgid "问候姿态"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "陪伴角色"
-msgstr ""
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "指导姿态"
 msgstr ""
@@ -8683,7 +8691,7 @@ msgid "按已启用的 HUD 顺序选择角色"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "关闭陪伴角色和语音"
+msgid "关闭伙伴和语音"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
@@ -8695,7 +8703,7 @@ msgid "选用"
 msgstr "Scegli"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "已保存陪伴角色，下一次开局生效"
+msgid "已保存伙伴，下一次开局生效"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
@@ -9246,11 +9254,11 @@ msgid "未选用资源包"
 msgstr "Nessun Pacchetto risorse scelto"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "陪伴角色 · 不显示"
+msgid "伙伴 · 不显示"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "陪伴角色 · 已单独指定"
+msgid "伙伴 · 已单独指定"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs

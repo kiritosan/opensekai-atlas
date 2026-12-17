@@ -165,7 +165,7 @@ namespace OpenSekai.MaterialPacks
                 var companion = result.Category == MaterialCategories.HUD ? group["extensions"]?["opensekai.companion"] : null;
                 var slots = group["slots"] as JObject;
             if (group["slots"] != null && slots == null || slots?.HasValues != true && result.Layout == null && companion == null)
-                throw Error(group, L.T("需要槽位、连击布局或陪伴角色"));
+                throw Error(group, L.T("需要槽位、连击布局或伙伴"));
                 foreach (var property in slots?.Properties() ?? Enumerable.Empty<JProperty>())
                 {
                     if (result.Category != "audio")
@@ -246,7 +246,7 @@ namespace OpenSekai.MaterialPacks
                     if (spec["file"] == null && (spec["files"] != null || spec["motions"] != null || spec["idleStages"] != null)
                         || spec["file"] != null && spec["id"] != null
                         || spec["file"] == null && spec["id"] == null && spec["voiceGroup"] == null)
-                        throw Error(spec, L.T("陪伴模型需要指定内置 ID 或包内 Cubism 文件"));
+                        throw Error(spec, L.T("伙伴模型需要指定内置 ID 或包内 Cubism 文件"));
                     if (spec["voiceGroup"] != null) idle.CompanionVoiceGroup = Id(spec, "voiceGroup");
                 }
                 pack.Groups.Add(result);
@@ -264,7 +264,7 @@ namespace OpenSekai.MaterialPacks
                 if (!group.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle) || idle.CompanionVoiceGroup == null) continue;
                 if (!pack.Groups.Any(g => g.Id == idle.CompanionVoiceGroup && g.Category == MaterialCategories.AUDIO
                     && MaterialPackAudio.CompanionSlots.Any(g.Provides)))
-                    throw new InvalidDataException(L.T("陪伴伙伴语音组无效：{0}", idle.CompanionVoiceGroup));
+                    throw new InvalidDataException(L.T("伙伴语音组无效：{0}", idle.CompanionVoiceGroup));
             }
         }
 
@@ -273,7 +273,7 @@ namespace OpenSekai.MaterialPacks
         {
             var asset = new MaterialCompanionAsset { File = Required(spec, "file") };
             if (spec["files"] is not JArray names || names.Count is < 2 or > MaterialCompanionAsset.MAX_FILES)
-                throw Error(spec, L.T("需要列出陪伴模型的文件"));
+                throw Error(spec, L.T("需要列出伙伴模型的文件"));
             long textureBytes = 0;
             foreach (var item in names)
             {

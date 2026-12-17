@@ -82,7 +82,21 @@ namespace OpenSekai.App.UI
                 Sekai.Live.CrewSpeech.BREAK => L.T("断连"),
                 _ => L.T("低生命")
             };
-            return tag == null ? "" : tag[0] == '+' ? L.T("自动") : tag.Substring(1);
+            return StatusLabel(tag);
+        }
+
+        internal static string StatusLabel(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return "";
+            if (tag[0] == '+') return L.T("自动");
+            // Earlier private indexes stored the Chinese label as the status code.
+            return tag switch
+            {
+                "-preview_only" or "-仅试听" => L.T("仅试听"), // l10n-ignore: legacy index key
+                "-needs_review" or "-待复核" => L.T("待复核"), // l10n-ignore: legacy index key
+                "-silent" or "-静音" => L.T("无声"), // l10n-ignore: legacy index key
+                _ => tag.Substring(1)
+            };
         }
 
         internal static bool Eligible(int index, string name, string tag)

@@ -194,7 +194,7 @@ namespace OpenSekai.MaterialPacks
             if (costs.SpriteMode > MAX_DECODED_BYTES)
                 throw new InvalidDataException(L.T("{0} 纹理需要 {1} 字节，预算 {2} 字节。", MaterialCategories.HUD, costs.SpriteMode, MAX_DECODED_BYTES));
             if (costs.Model > MAX_COMPANION_TEXTURE_BYTES)
-                throw new InvalidDataException(L.T("陪伴角色 Live2D 纹理需要 {0} 字节，预算 {1} 字节。", costs.Model, MAX_COMPANION_TEXTURE_BYTES));
+                throw new InvalidDataException(L.T("伙伴 Live2D 纹理需要 {0} 字节，预算 {1} 字节。", costs.Model, MAX_COMPANION_TEXTURE_BYTES));
             return bindings;
         }
 

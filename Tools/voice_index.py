@@ -33,21 +33,21 @@ def classify(row):
     label = row["label"]
     jp = row["japanese"].strip()
     if row["silent"] != "False" or not jp:
-        return "-静音"
+        return "-silent"
     if row["uncertain"] != "False" or row["asr_ok"] != "True":
-        return "-待复核"
+        return "-needs_review"
     if any(word in jp for word in ("クレジット", "アリーナ", "コナミ", "ボルテックス")):
-        return "-仅试听"
+        return "-preview_only"
     if label in LIVE:
         event, phrases, caption = LIVE[label]
         if (0 < float(row.get("duration_seconds") or 0) <= 6 and any(w in jp for w in phrases)
                 and not any(w in jp for w in ("次", "また", "練習", "リベンジ", "勝負", "クリア", "失敗", "合格", "再挑戦", "負け", "勝利", "終了", "UC", "チェーン"))):
             return f"+@{event}|" + (row.get("chinese") or caption).strip()[:60]
     if label not in CAPTIONS:
-        return "-仅试听"
+        return "-preview_only"
     token = jp.upper().replace(".", "").replace(" ", "")
     if (label == "comp03" and ("UC" not in token or "PUC" in token)) or (label == "comp05" and "PUC" not in token):
-        return "-待复核"
+        return "-needs_review"
     return "+" + (row.get("chinese") or CAPTIONS[label]).strip()[:60]
 
 
