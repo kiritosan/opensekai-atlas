@@ -118,6 +118,10 @@ namespace Sekai.Live
     {
         public const string START = "crew.start";
         public const string COMBO = "crew.combo";
+        public const string ENCORE = "crew.encore";
+        internal bool Active { get; set; }
+        private int _praisedAt;
+        private bool _encore;
         public const string BREAK = "crew.break";
         public const string LOW = "crew.low";
         private bool _started, _low, _praised, _encouraged, _warned;
@@ -127,7 +131,7 @@ namespace Sekai.Live
         {
             _combo = combo;
             _started = combo != 0;
-            _low = _praised = _encouraged = _warned = false;
+            _low = _praised = _encouraged = _warned = _encore = false;
         }
 
         internal string Start(float time)
@@ -142,7 +146,11 @@ namespace Sekai.Live
             int old = _combo;
             _combo = value;
             if (value < old && old >= 50 && !_low && !_encouraged) return BREAK;
-            if (value / 50 > old / 50 && !_low && !_praised) return COMBO;
+            if (value / 50 > old / 50 && !_low)
+            {
+                if (!_praised) return COMBO;
+                if (Active && !_encore && value - _praisedAt >= 200) return ENCORE;
+            }
             return null;
         }
 
@@ -155,7 +163,8 @@ namespace Sekai.Live
 
         internal void Played(string cue)
         {
-            if (cue == COMBO) _praised = true;
+            if (cue == COMBO) { _praised = true; _praisedAt = _combo; }
+            if (cue == ENCORE) _encore = true;
             if (cue == BREAK) _encouraged = true;
             if (cue == LOW) _warned = true;
         }
@@ -199,6 +208,7 @@ namespace Sekai.Live
             LiveMaterialAudio audio, LiveSettingData settings)
         {
             _settings = settings ?? new LiveSettingData();
+            _speech.Active = _settings.CompanionInteraction == LiveSettingData.InteractionStyle.Active;
             _voiceAudio = audio;
             _poses = poses;
             _packModel = skin.CompanionAsset != null;
@@ -283,7 +293,7 @@ namespace Sekai.Live
             if (_voicePlayback.id == 0) return;
             _speech.Played(cue);
             LastVoice = cue;
-            _voiceReadyAt = State.Time + 12f;
+            _voiceReadyAt = State.Time + (_speech.Active ? 8f : 12f);
         }
 
         public string LastVoice { get; private set; }

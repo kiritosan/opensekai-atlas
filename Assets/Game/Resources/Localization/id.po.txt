@@ -3534,6 +3534,22 @@ msgid "语音音量"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "局内互动"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "安静"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "自然"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "活跃"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
 msgid "角色布局"
 msgstr ""
 

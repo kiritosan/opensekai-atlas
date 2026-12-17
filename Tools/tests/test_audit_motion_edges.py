@@ -31,6 +31,8 @@ class MotionAuditTests(unittest.TestCase):
         self.assertFalse(tag("result18", "クリア、その調子").startswith("+@"))
         self.assertFalse(tag("result18", "その調子", "True").startswith("+"))
         self.assertFalse(tag("result22", "気を落とすな、練習").startswith("+@"))
+        self.assertTrue(tag("arena03", "順調です。").startswith("+@combo|"))
+        self.assertFalse(tag("arena03", "いい感じ！このまま一位").startswith("+"))
         self.assertFalse(tag("comp03", "PUC").startswith("+"))
         self.assertFalse(tag("comp05", "UC").startswith("+"))
         self.assertTrue(tag("comp03", "U.C.").startswith("+"))

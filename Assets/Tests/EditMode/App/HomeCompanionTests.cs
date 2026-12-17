@@ -215,6 +215,24 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void InteractionStylesRespectMuteAndOnlyOfferOneExtraMilestone()
+        {
+            var settings = JsonConvert.DeserializeObject<LiveSettingData>("{}");
+            Assert.AreEqual(LiveSettingData.InteractionStyle.Natural, settings.CompanionInteraction);
+            settings.CompanionInteraction = LiveSettingData.InteractionStyle.Quiet;
+            settings.ApplyCompanionScene(false, 8192, 8);
+            Assert.IsFalse(settings.CompanionVoiceEnabled);
+            Assert.IsTrue(settings.CompanionResultVoice);
+            var speech = new CrewSpeech { Active = true };
+            Assert.AreEqual(CrewSpeech.COMBO, speech.Combo(50));
+            speech.Played(CrewSpeech.COMBO);
+            Assert.IsNull(speech.Combo(200));
+            Assert.AreEqual(CrewSpeech.ENCORE, speech.Combo(250));
+            speech.Played(CrewSpeech.ENCORE);
+            Assert.IsNull(speech.Combo(500));
+        }
+
+        [Test]
         public void CompanionVisibilityDefaultsToOnAndRoundTripsSeparatelyFromVoice()
         {
             var settings = JsonConvert.DeserializeObject<LiveSettingData>("{}");

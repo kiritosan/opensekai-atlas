@@ -54,17 +54,17 @@ namespace OpenSekai.App.UI
             return name switch
             {
                 "megamix / mm02" or "modeselect / mode05" when tag.StartsWith("+@start|", StringComparison.Ordinal) => Sekai.Live.CrewSpeech.START,
-                "result / result18" when tag.StartsWith("+@combo|", StringComparison.Ordinal) => Sekai.Live.CrewSpeech.COMBO,
+                "result / result18" or "arena / arena03" when tag.StartsWith("+@combo|", StringComparison.Ordinal) => Sekai.Live.CrewSpeech.COMBO,
                 "result / result22" or "tutorial / tt04" when tag.StartsWith("+@break|", StringComparison.Ordinal) => Sekai.Live.CrewSpeech.BREAK,
                 "arena / arena04" or "arena / arena06" when tag.StartsWith("+@low|", StringComparison.Ordinal) => Sekai.Live.CrewSpeech.LOW,
                 _ => null
             };
         }
 
-        internal CompanionVoice PickLive(CompanionVoice[] clips, string cue, System.Random random)
+        internal CompanionVoice PickLive(CompanionVoice[] clips, string cue, System.Random random, string exclude = null)
         {
             if (clips == null || cue == null) return null;
-            var candidates = clips.Where(c => Scene(c.Name, Tag(c)) == cue && Get(c.Clip).Volume > 0).ToArray();
+            var candidates = clips.Where(c => c.Clip != exclude && Scene(c.Name, Tag(c)) == cue && Get(c.Clip).Volume > 0).ToArray();
             if (candidates.Length == 0) return null;
             var clip = candidates[random.Next(candidates.Length)];
             var tune = Get(clip.Clip);

@@ -25,6 +25,7 @@ LIVE = {
     "mm02": ("start", ("この曲で", "この楽曲で"), "就选这首！"),
     "result18": ("combo", ("いい感じ", "その調子", "この調子", "順調", "やるじゃ", "ナイスプレイ", "やるわね", "素敵です"), "状态不错！"),
     "result22": ("break", ("切り替え", "気を落と", "元気出", "落ち込ま"), "别灰心，调整一下！"),
+    "arena03": ("combo", ("順調", "いい調子", "いい感じ", "乗ってる", "最高じゃん"), "保持节奏！"),
     "arena04": ("low", ("最後まで", "油断", "慎重", "集中して", "気合い"), "稳住，坚持到底！"),
 }
 
@@ -41,7 +42,7 @@ def classify(row):
     if label in LIVE:
         event, phrases, caption = LIVE[label]
         if (0 < float(row.get("duration_seconds") or 0) <= 6 and any(w in jp for w in phrases)
-                and not any(w in jp for w in ("次", "また", "練習", "リベンジ", "勝負", "クリア", "失敗", "合格", "再挑戦", "負け", "勝利", "終了", "UC", "チェーン"))):
+                and not any(w in jp for w in ("次", "また", "練習", "リベンジ", "勝負", "クリア", "失敗", "合格", "再挑戦", "負け", "勝", "一位", "終了", "UC", "チェーン"))):
             return f"+@{event}|" + (row.get("chinese") or caption).strip()[:60]
     if label not in CAPTIONS:
         return "-preview_only"

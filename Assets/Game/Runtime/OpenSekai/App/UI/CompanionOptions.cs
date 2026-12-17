@@ -131,14 +131,29 @@ namespace OpenSekai.App.UI
 
         private void BuildCompanionPage(RectTransform content)
         {
-            var voice = _rows.AddSection(content, L.T("伙伴语音"), 2, 0f, RightColumn, 0f);
+            var voice = _rows.AddSection(content, L.T("伙伴语音"), 3, 0f, RightColumn, 0f);
             _rows.AddSwitch(voice, L.T("播放语音"), () => _settings.CompanionVoiceEnabled,
                 value => { _settings.CompanionVoiceEnabled = value; SaveSettings(); });
             _rows.AddStepper(voice, L.T("语音音量"), () => _settings.CompanionVoiceVolume,
                 value => { _settings.CompanionVoiceVolume = value; SaveSettings(); },
                 0f, 1f, .1f, "0.0", Percent);
 
-            float layoutTop = LibrarySettingRows.SectionHeight(2) + LibraryTheme.Layout.SECTION_GAP;
+            _rows.AddSegmented(voice, L.T("局内互动"), new[] { L.T("安静"), L.T("自然"), L.T("活跃") },
+                () => _settings.CompanionInteraction switch
+                {
+                    LiveSettingData.InteractionStyle.Quiet => 0, LiveSettingData.InteractionStyle.Active => 2, _ => 1
+                },
+                index =>
+                {
+                    _settings.CompanionInteraction = index switch
+                    {
+                        0 => LiveSettingData.InteractionStyle.Quiet, 2 => LiveSettingData.InteractionStyle.Active,
+                        _ => LiveSettingData.InteractionStyle.Natural
+                    };
+                    SaveSettings();
+                }, segmentWidth: 91f);
+
+            float layoutTop = LibrarySettingRows.SectionHeight(3) + LibraryTheme.Layout.SECTION_GAP;
             var layout = _rows.AddSection(content, L.T("角色布局"), 6, 0f, RightColumn, layoutTop);
             _rows.AddStepper(layout, L.T("大小"), () => _settings.CompanionScale,
                 value => { _settings.CompanionScale = value; SaveSettings(); RefreshCompanionPreview(); },

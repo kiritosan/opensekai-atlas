@@ -104,6 +104,9 @@ namespace Sekai
 
 		public bool CompanionHomeVoice { get; set; }
 		public bool CompanionLiveVoice { get; set; } = true;
+
+		public enum InteractionStyle { Natural, Quiet, Active }
+		public InteractionStyle CompanionInteraction { get; set; }
 		public bool CompanionPracticeVoice { get; set; } = true;
 		public bool CompanionPracticeVisible { get; set; } = true;
 		public bool CompanionResultVoice { get; set; } = true;
@@ -117,7 +120,7 @@ namespace Sekai
 		public void ApplyCompanionScene(bool practice, int memory, int processors)
 		{
 			if (practice) CompanionLiveVisible = CompanionPracticeVisible;
-			CompanionVoiceEnabled &= CompanionLiveVisible && (practice ? CompanionPracticeVoice : CompanionLiveVoice);
+			CompanionVoiceEnabled &= CompanionInteraction != InteractionStyle.Quiet && CompanionLiveVisible && (practice ? CompanionPracticeVoice : CompanionLiveVoice);
 			if (LightCompanion(memory, processors)) CompanionDisplay = CompanionDisplayType.Sprites;
 		}
 

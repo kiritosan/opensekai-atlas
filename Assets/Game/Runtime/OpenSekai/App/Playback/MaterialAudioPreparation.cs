@@ -245,7 +245,7 @@ namespace OpenSekai.App.Playback
                     }
                     bool crew = IsCrew(companion.Source);
                     if (crew && _voiceStore != null && settings?.CompanionVoiceEnabled == true && settings.CompanionVoiceVolume > 0)
-                        await PrepareCrewAsync(companion.Source, idle.Script, diagnostics, token);
+                        await PrepareCrewAsync(companion.Source, idle.Script, settings.CompanionInteraction == LiveSettingData.InteractionStyle.Active, diagnostics, token);
                     bool performance = model?.IdleStages.Length > 0 || crew && companion.Source.EndsWith(".fixed", StringComparison.Ordinal);
                     if (model?.IdleStages.Length > 0 &&
                         InstalledMaterialPack.TryParseReference(companion.Source, out var packId, out _, out var group))
@@ -342,7 +342,7 @@ namespace OpenSekai.App.Playback
             }
         }
 
-        private async Task PrepareCrewAsync(string source, CompanionScript script, List<string> diagnostics, CancellationToken token)
+        private async Task PrepareCrewAsync(string source, CompanionScript script, bool active, List<string> diagnostics, CancellationToken token)
         {
             try
             {
@@ -355,10 +355,14 @@ namespace OpenSekai.App.Playback
                 if (bank.Clips == null) return;
                 await CompanionVoices.LoadIndex();
                 var random = new System.Random();
-                foreach (string cue in new[] { CrewSpeech.START, CrewSpeech.COMBO, CrewSpeech.BREAK, CrewSpeech.LOW })
+                string praise = null;
+                foreach (string cue in new[] { CrewSpeech.START, CrewSpeech.COMBO, CrewSpeech.BREAK, CrewSpeech.LOW, CrewSpeech.ENCORE })
                 {
                     token.ThrowIfCancellationRequested();
-                    var clip = prefs.PickLive(bank.Clips, cue, random);
+                    if (cue == CrewSpeech.ENCORE && (!active || praise == null)) continue;
+                    var clip = cue == CrewSpeech.ENCORE
+                        ? prefs.PickLive(bank.Clips, CrewSpeech.COMBO, random, praise)
+                        : prefs.PickLive(bank.Clips, cue, random);
                     if (clip == null) continue;
                     int volume = prefs.Get(clip.Clip).Volume;
                     string path = Path.Combine(bank.Root, CompanionScript.ClipFile(clip.Clip));
@@ -376,6 +380,7 @@ namespace OpenSekai.App.Playback
                         }, token);
                         token.ThrowIfCancellationRequested();
                         Audio.Bind(cue, false, Audio.CreateClip(clip.Name, wave.Frames, wave.Channels, wave.Rate, samples));
+                        if (cue == CrewSpeech.COMBO) praise = clip.Clip;
                     }
                     catch (Exception error) when (error is not OperationCanceledException)
                     {
