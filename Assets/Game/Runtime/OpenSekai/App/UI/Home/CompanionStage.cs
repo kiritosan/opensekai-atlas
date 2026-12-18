@@ -279,20 +279,22 @@ namespace OpenSekai.App.UI
             return true;
         }
 
+        internal static Task<(MaterialPackWave wave, float[] samples)> DecodeVoice(string root, string id, bool cache) =>
+            Task.Run(() =>
+            {
+                string path = Path.Combine(root, CompanionScript.ClipFile(id));
+                var bytes = cache ? CompanionMediaCache.Voice.Read(path, id) : MaterialPackArchive.ReadVerified(path, id);
+                var wave = MaterialPackWave.Read(bytes);
+                return (wave, wave.Decode(bytes, 0, wave.Frames));
+            });
+
         private async Task PlayClipAsync(string id, int request)
         {
             await _decoder.WaitAsync();
             try
             {
                 if (request != _request) return;
-                string path = Path.Combine(_idle.PackRoot, CompanionScript.ClipFile(id));
-                var (wave, samples) = await Task.Run(() =>
-                {
-                    var bytes = _cacheVoice ? CompanionMediaCache.Voice.Read(path, id) : MaterialPackArchive.ReadVerified(path, id);
-                    var info = MaterialPackWave.Read(bytes);
-                    var pcm = info.Decode(bytes, 0, info.Frames);
-                    return (info, pcm);
-                });
+                var (wave, samples) = await DecodeVoice(_idle.PackRoot, id, _cacheVoice);
                 if (request != _request) return;
                 _custom = new LiveMaterialAudio(null);
                 _custom.Bind(id, false, _custom.CreateClip(id, wave.Frames, wave.Channels, wave.Rate, samples));

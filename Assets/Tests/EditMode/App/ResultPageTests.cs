@@ -17,6 +17,33 @@ namespace OpenSekai.Tests.EditMode
 {
     public sealed class ResultPageTests
     {
+        [Test]
+        public void ResultVoiceIsIndependentOfModelVisibilityAndHonorsMute()
+        {
+            var settings = new Sekai.LiveSettingData { CompanionResultVisible = false };
+            Assert.IsTrue(ResultCompanion.VoiceEnabled(settings));
+            settings.CompanionResultVoice = false;
+            Assert.IsFalse(ResultCompanion.VoiceEnabled(settings));
+            settings.CompanionResultVoice = true;
+            settings.CompanionVoiceEnabled = false;
+            Assert.IsFalse(ResultCompanion.VoiceEnabled(settings));
+            settings.CompanionVoiceEnabled = true;
+            settings.CompanionVoiceVolume = 0;
+            Assert.IsFalse(ResultCompanion.VoiceEnabled(settings));
+        }
+
+        [Test]
+        public void AnnounceOnlyScoredManualResults()
+        {
+            PlayResult Make(PlayResultKind kind, bool auto = false) =>
+                new PlayResult(kind, auto, "", "Stage", 1, default);
+            Assert.IsTrue(ResultCompanion.Eligible(Make(PlayResultKind.Completed)));
+            Assert.IsTrue(ResultCompanion.Eligible(Make(PlayResultKind.Failed)));
+            Assert.IsFalse(ResultCompanion.Eligible(Make(PlayResultKind.LoadError)));
+            Assert.IsFalse(ResultCompanion.Eligible(Make(PlayResultKind.Completed, true)));
+            Assert.IsFalse(ResultCompanion.Eligible(Make(PlayResultKind.Completed).WithModes(true, false, false, false)));
+        }
+
         private static readonly Color32 _accent = new Color32(200, 120, 255, 255);
 
         private GameObject _canvas;

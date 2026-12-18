@@ -11,6 +11,9 @@ using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
 using NUnit.Framework;
 using OpenSekai.App.Playback;
+using OpenSekai.App.UI;
+using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Settings;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
 using Sekai;
@@ -25,6 +28,56 @@ namespace OpenSekai.Tests.PlayMode
 {
     public sealed class MaterialPackHudTests
     {
+        [UnityTest]
+        public IEnumerator ResultVoiceStartsWithoutOpeningThePartnerPanel() => UniTask.ToCoroutine(async () =>
+        {
+            string directory = Environment.GetEnvironmentVariable("ATLAS_EXTERNAL_COMPANION_DIR");
+            if (string.IsNullOrEmpty(directory) || !File.Exists(Path.Combine(directory, "konoha.zip")))
+                Assert.Ignore("External result voice fixture is local.");
+            var shared = typeof(MaterialPackStore).GetField("_shared", BindingFlags.Static | BindingFlags.NonPublic);
+            var previous = shared.GetValue(null);
+            var settings = LiveSettingsStore.Shared.Load();
+            var saved = (settings.CompanionVoiceEnabled, settings.CompanionResultVoice, settings.CompanionVoiceVolume);
+            string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N").Substring(0, 16));
+            Directory.CreateDirectory(root);
+            var cover = new GameObject("Cover", typeof(RectTransform));
+            ResultCompanion partner = null;
+            try
+            {
+                var store = new MaterialPackStore(root);
+                var packs = await store.ImportSelectionAsync(Path.Combine(directory, "konoha.zip"), CancellationToken.None);
+                var pack = packs.Single();
+                var outfit = pack.Groups.First(g => g.Provides(MaterialHudSlots.COMPANION_IDLE));
+                var config = new MaterialPackConfiguration();
+                config.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = pack.GroupReference(outfit.Id);
+                store.SaveConfiguration(config, store.List().Revision);
+                shared.SetValue(null, store);
+                settings.CompanionVoiceEnabled = settings.CompanionResultVoice = true;
+                settings.CompanionVoiceVolume = 1;
+                partner = new ResultCompanion((RectTransform)cover.transform);
+                var result = new PlayResult(PlayResultKind.Completed, false, "", "Stage", 1, default);
+                partner.Bind(result, null);
+                var voice = typeof(ResultCompanion).GetField("_announcement", BindingFlags.Instance | BindingFlags.NonPublic);
+                var task = (System.Threading.Tasks.Task<CompanionVoice>)voice.GetValue(partner);
+                Assert.NotNull(task);
+                var played = await task;
+                Assert.IsNotNull(played, "The audio system did not start the result clip.");
+                Assert.IsTrue(played.Events.Any(e => e >= 10 && e <= 14));
+                partner.Bind(result, null);
+                Assert.AreSame(task, voice.GetValue(partner));
+                partner.Close();
+                Assert.IsNull(voice.GetValue(partner));
+            }
+            finally
+            {
+                partner?.Close();
+                Object.Destroy(cover);
+                shared.SetValue(null, previous);
+                (settings.CompanionVoiceEnabled, settings.CompanionResultVoice, settings.CompanionVoiceVolume) = saved;
+                Directory.Delete(root, true);
+            }
+        });
+
         [UnityTest]
         public IEnumerator LayoutAndDynamicGlyphsSurviveRetryAndFallback() => Exercise(false);
 

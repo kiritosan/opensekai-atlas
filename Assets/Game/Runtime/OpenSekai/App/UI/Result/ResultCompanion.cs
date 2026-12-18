@@ -1,5 +1,8 @@
 using System;
 using System.Threading;
+using System.Threading.Tasks;
+using System.Linq;
+using OpenSekai.MaterialPacks;
 using Cysharp.Threading.Tasks;
 using OpenSekai.App.Library;
 using OpenSekai.Infrastructure.Packages;
@@ -23,6 +26,10 @@ namespace OpenSekai.App.UI
         private readonly RawImage _image;
         private CancellationTokenSource _loading;
         private CompanionStage _stage;
+        private CancellationTokenSource _voiceLifetime;
+        private Task<CompanionVoice> _announcement;
+        private LiveMaterialAudio _audio;
+        private readonly System.Random _random = new();
         private (string Source, int Stage) _completed;
         private WeakReference<PlayResult> _boundResult;
         private int _eventIndex;
@@ -97,16 +104,18 @@ namespace OpenSekai.App.UI
 
         internal void Bind(PlayResult result, RankingSettlement ranking)
         {
-            Close();
-            if (_boundResult == null || !_boundResult.TryGetTarget(out var bound) || bound != result)
+            bool fresh = _boundResult == null || !_boundResult.TryGetTarget(out var bound) || bound != result;
+            if (fresh)
             {
+                Close();
                 _boundResult = new WeakReference<PlayResult>(result);
                 _completed = LiveHudSkin.TakeCompletedStage();
             }
-            bool show = LiveSettingsStore.Shared.Load().CompanionResultVisible && !result.IsAuto && result.AutoCount == 0 && !result.IsPractice &&
-                result.Kind is PlayResultKind.Completed or PlayResultKind.Failed;
-            _button.gameObject.SetActive(show);
-            if (!show) return;
+            else HidePanel();
+            var settings = LiveSettingsStore.Shared.Load();
+            bool eligible = Eligible(result);
+            _button.gameObject.SetActive(eligible && settings.CompanionResultVisible);
+            if (!eligible) return;
             string chart = ranking?.ScoreKey ?? result.MistakeChartHash ?? result.PackageDirectory;
             if (_last == null || !_last.TryGetTarget(out var previous) || previous != result)
             {
@@ -125,6 +134,48 @@ namespace OpenSekai.App.UI
             _eventIndex = EventIndex(result.Award, record, _failures, breaks);
             _reaction = Reaction(result.Award, record, _failures, breaks);
             _caption.text = L.T("伙伴 · {0}", _reaction.Caption);
+            if (fresh && VoiceEnabled(settings))
+            {
+                _voiceLifetime = new CancellationTokenSource();
+                _announcement = Announce(_voiceLifetime.Token);
+            }
+        }
+
+        internal static bool Eligible(PlayResult result) =>
+            !result.IsAuto && result.AutoCount == 0 && !result.IsPractice &&
+            result.Kind is PlayResultKind.Completed or PlayResultKind.Failed;
+
+        internal static bool VoiceEnabled(LiveSettingData settings) =>
+            settings.CompanionVoiceEnabled && settings.CompanionResultVoice && settings.CompanionVoiceVolume > 0f;
+
+        // Keep the jacket visible. Only the selected recording is needed until the player opens the panel.
+        private async Task<CompanionVoice> Announce(CancellationToken token)
+        {
+            try
+            {
+                await UniTask.NextFrame(cancellationToken: token);
+                var store = await MaterialPackStore.OpenSharedAsync();
+                token.ThrowIfCancellationRequested();
+                var idle = store.Bind(store.List().ActiveConfiguration()).Hud
+                    .FirstOrDefault(x => x.Slot == MaterialHudSlots.COMPANION_IDLE);
+                var model = idle?.Media?.CompanionAsset;
+                if (model == null || model.Speech.Length == 0) return null;
+                int stage = CompanionStage.ResultStage(_completed, idle.Source, model.IdleStages.Length);
+                var bank = model.SpeechAt(Math.Max(0, stage));
+                var clip = CompanionVoices.PickEvent(bank?.Clips, _eventIndex, _random);
+                if (clip == null) return null;
+                var (wave, samples) = await CompanionStage.DecodeVoice(idle.PackRoot, clip.Clip, false);
+                token.ThrowIfCancellationRequested();
+                var settings = LiveSettingsStore.Shared.Load();
+                if (!VoiceEnabled(settings)) return null;
+                _audio = new LiveMaterialAudio(null);
+                _audio.Bind(clip.Clip, false, _audio.CreateClip(clip.Clip, wave.Frames, wave.Channels, wave.Rate, samples));
+                if (SoundManager.Instance.TryPlayCompanionVoice(_audio, clip.Clip, settings.CompanionVoiceVolume))
+                    return clip;
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception error) { Debug.LogWarning("[Result] Companion voice: " + error.Message); }
+            return null;
         }
 
         private static CompanionPreferences ReadPreferences(string identity)
@@ -135,7 +186,7 @@ namespace OpenSekai.App.UI
 
         private void Toggle()
         {
-            if (_panel.gameObject.activeSelf) { Close(); return; }
+            if (_panel.gameObject.activeSelf) { HidePanel(); return; }
             _panel.gameObject.SetActive(true);
             _caption.text = L.T("收起 · 查看封面");
             _line.text = _reaction.Line;
@@ -165,7 +216,15 @@ namespace OpenSekai.App.UI
                     _stage.FrameLimit = prefs.PreviewFps;
                     pending = null;
 
-                    if (!_stage.PlayBank(_eventIndex, action.Pose, out var subtitle))
+                    var announced = _announcement == null ? null : await _announcement;
+                    token.ThrowIfCancellationRequested();
+                    if (announced != null)
+                    {
+                        _stage.React(CompanionStage.ResultPose(_eventIndex, action.Pose), 0);
+                        string text = CompanionVoices.Subtitle(announced);
+                        if (!string.IsNullOrWhiteSpace(text)) _line.text = text;
+                    }
+                    else if (!_stage.PlayBank(_eventIndex, action.Pose, out var subtitle))
                         _stage.ReactEvent(prefs, _eventIndex, action.Pose, action.Voice, action.Clip);
                     else if (!string.IsNullOrWhiteSpace(subtitle)) _line.text = subtitle;
                     return;
@@ -180,6 +239,17 @@ namespace OpenSekai.App.UI
         internal void Tick() => _stage?.Tick();
 
         internal void Close()
+        {
+            _voiceLifetime?.Cancel();
+            _voiceLifetime?.Dispose();
+            _voiceLifetime = null;
+            _announcement = null;
+            _audio?.Dispose();
+            _audio = null;
+            HidePanel();
+        }
+
+        private void HidePanel()
         {
             _loading?.Cancel();
             _loading?.Dispose();
