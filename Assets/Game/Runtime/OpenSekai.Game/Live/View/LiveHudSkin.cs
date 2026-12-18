@@ -25,11 +25,11 @@ namespace Sekai
         public string CompanionSource { get; set; }
         internal static (string Source, int Stage) CompletedStage { get; set; }
 
-        public static int TakeCompletedStage(string source)
+        public static (string Source, int Stage) TakeCompletedStage()
         {
             var completed = CompletedStage;
             CompletedStage = default;
-            return source != null && source == completed.Source ? completed.Stage : -1;
+            return completed;
         }
         public int InitialStage { get; set; }
         internal bool ResultsOnly { get; private set; }

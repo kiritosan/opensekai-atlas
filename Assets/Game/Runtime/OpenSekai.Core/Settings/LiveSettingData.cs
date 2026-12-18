@@ -123,6 +123,14 @@ namespace Sekai
 			CompanionVoiceEnabled &= CompanionInteraction != InteractionStyle.Quiet && CompanionLiveVisible && (practice ? CompanionPracticeVoice : CompanionLiveVoice);
 		}
 
+		public enum SubtitleMode { Automatic, Chinese, Japanese, English, Off }
+		private SubtitleMode _companionSubtitles;
+		public SubtitleMode CompanionSubtitles
+		{
+			get => _companionSubtitles;
+			set => _companionSubtitles = (uint)value <= (uint)SubtitleMode.Off ? value : SubtitleMode.Automatic;
+		}
+
 		public bool CompanionVoiceEnabled { get; set; } = true;
 
 		private CompanionDisplayType _companionDisplay;

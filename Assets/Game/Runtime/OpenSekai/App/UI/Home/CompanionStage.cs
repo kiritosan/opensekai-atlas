@@ -22,7 +22,12 @@ namespace OpenSekai.App.UI
         private MaterialAudioPreparation _assets;
         private LiveCompanionView _view;
         internal string MotionInfo => _view?.MotionInfo;
-        private string _voiceName;
+        private string _voiceName, _lastClip;
+        private int _resultStage = -1;
+
+        internal static int ResultStage((string Source, int Stage) completed, string source, int count) =>
+            completed.Source != null && completed.Source == source && (uint)completed.Stage <= (uint)count
+                ? completed.Stage : -1;
         internal string LastVoice => _view?.LastVoice == null ? null : _voiceName ?? _view.LastVoice;
         internal void Rehearse(LiveCompanionPose trigger)
         {
@@ -69,7 +74,8 @@ namespace OpenSekai.App.UI
         private bool _voiceEnabled;
         private readonly System.Threading.SemaphoreSlim _decoder = new(1, 1);
 
-        internal async Task<bool> Load(MaterialPackBindings source, RawImage screen, bool light, CancellationToken token, bool voice = true, CompanionPreferences preferences = null)
+        internal async Task<bool> Load(MaterialPackBindings source, RawImage screen, bool light, CancellationToken token, bool voice = true,
+            CompanionPreferences preferences = null, (string Source, int Stage) completed = default)
         {
             token.ThrowIfCancellationRequested();
             var live = LiveSettingsStore.Shared.Load();
@@ -119,7 +125,13 @@ namespace OpenSekai.App.UI
             }
             Light = light;
             _camera.targetTexture = _texture;
-            if (preferences != null && _assets.PerformanceKey != null)
+            _resultStage = ResultStage(completed, _idle?.Source, _assets.StageCount);
+            if (_resultStage >= 0)
+            {
+                _assets.Hud.InitialStage = _resultStage;
+                _assets.Hud.PerformanceMode = CompanionPerformanceMode.Fixed;
+            }
+            else if (preferences != null && _assets.PerformanceKey != null)
             {
                 var plan = preferences.ForOutfit(_assets.PerformanceKey, _assets.StageCount);
                 _assets.Hud.InitialStage = plan.Start;
@@ -238,15 +250,17 @@ namespace OpenSekai.App.UI
             return CompanionVoices.Subtitle(clip);
         }
 
-        internal bool PlayBank(int index, LiveCompanionPose pose, out string subtitle, bool completed = false)
+        internal bool PlayBank(int index, LiveCompanionPose pose, out string subtitle)
         {
             subtitle = null;
-            int stage = completed ? LiveHudSkin.TakeCompletedStage(_idle?.Source) : -1;
-            var bank = _idle?.Media?.CompanionAsset?.SpeechAt(stage < 0 ? CurrentStage : stage);
-            var clip = CompanionVoices.PickEvent(bank?.Clips, index, _random);
+            // Result speech can start before the first animation sample.
+            int stage = _resultStage >= 0 ? _resultStage : CurrentStage;
+            var bank = _idle?.Media?.CompanionAsset?.SpeechAt(stage);
+            var clip = CompanionVoices.PickEvent(bank?.Clips, index, _random, _lastClip);
             if (clip == null) return false;
+            if (!TryVoice(clip, ResultPose(index, pose))) return false;
             subtitle = CompanionVoices.Subtitle(clip);
-            return TryVoice(clip, ResultPose(index, pose));
+            return true;
         }
 
         internal bool TryVoice(CompanionVoice clip, LiveCompanionPose pose)
@@ -254,6 +268,7 @@ namespace OpenSekai.App.UI
             if (!_voiceEnabled || !CompanionScript.IsClip(clip?.Clip)) return false;
             Silence();
             _view.Preview(pose, 0);
+            _lastClip = clip.Clip;
             _voiceName = clip.Name;
             _ = PlayClipAsync(clip.Clip, _request);
             return true;

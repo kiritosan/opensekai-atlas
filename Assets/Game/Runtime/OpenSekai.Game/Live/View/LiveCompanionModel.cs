@@ -138,7 +138,7 @@ namespace Sekai.Live
             try { model = PackLoader?.Invoke(parent, skin.CompanionAsset, skin.CompanionFiles); }
             catch (Exception error)
             {
-                Debug.LogWarning("[Companion] Live2D 加载失败：" + error.Message);
+                Debug.LogWarning("[Companion] Live2D 加载失败：" + error);
                 return null;
             }
             if (model == null) return null;

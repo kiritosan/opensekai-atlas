@@ -17,6 +17,15 @@ namespace OpenSekai.LocalLive2D
     {
         private const string ROOT = "pack/";
 
+        // Cubism groups identical masks independent of order. A single atlas holds 36
+        // groups, multiple atlases hold 32 each. Compute this once at model creation.
+        private static int MaskBuffers(IEnumerable<CubismDrawable[]> masks)
+        {
+            int groups = masks.Select(set => string.Join("\0", set.Select(d => d.Id).OrderBy(id => id, StringComparer.Ordinal)))
+                .Distinct().Count();
+            return groups <= 36 ? 1 : (groups + 31) / 32;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Register() => LiveCompanionModel.PackLoader = Create;
 
@@ -65,6 +74,12 @@ namespace OpenSekai.LocalLive2D
                 }
                 player.Controller = model.GetComponent<CubismRenderController>();
                 if (player.Controller == null) throw new InvalidDataException("Cubism 模型缺少渲染组件：" + spec.File);
+                int drawableBuffers = MaskBuffers(model.Drawables.Where(d => d.IsMasked).Select(d => d.Masks));
+                int offscreenBuffers = model.Offscreens == null ? 1 :
+                    MaskBuffers(model.Offscreens.Where(o => o.IsMasked).Select(o => o.Masks));
+                // Mask-free models have no mask controller. Keep the SDK default for one atlas.
+                int buffers = Math.Max(drawableBuffers, offscreenBuffers);
+                if (buffers > 1) player.Controller.MaskTextureController.RenderTextureCount = buffers;
                 if (model.TryGetComponent<Animator>(out var animator)) animator.enabled = false;
                 var rest = new AnimationClip { name = "Companion rest", legacy = true };
                 assets.Add(rest);

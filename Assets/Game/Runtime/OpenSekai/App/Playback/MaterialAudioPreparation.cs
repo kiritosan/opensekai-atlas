@@ -121,7 +121,7 @@ namespace OpenSekai.App.Playback
         internal MaterialAudioPreparation(MaterialPackStore store) : this(store.Capture(), store.Release)
         {
             _live = true;
-            LiveHudSkin.TakeCompletedStage(null);
+            LiveHudSkin.TakeCompletedStage();
         }
 
         /// <summary>

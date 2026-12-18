@@ -74,10 +74,6 @@ def performance(model, suit):
     motions = model.get("motions", {})
     seq = model.get("idleStages", [])
     rule = CATALOG["repairs"].get(suit, {})
-    if "idle" in rule:
-        start, end = rule["idle"]
-        motions["idle"] = {"entry": motions[start]["entry"], "exit": motions[end]["entry"]}
-        model["continuousIdle"] = True
     if "entries" in rule:
         sources = rule["entries"]
         if len(sources) != len(seq):
@@ -216,6 +212,12 @@ def publish(source, lab, guest, output):
         index = json.loads(archive.read("voice-index.json"))
     audit = {}
     for path in sorted(source.glob("*/Characters/*.zip")):
+        reason = CATALOG["characters"].get(path.stem, {}).get("exclude")
+        if reason:
+            if (output / path.name).exists():
+                raise ValueError(f"Stale excluded character {path.name}. Use a fresh output directory.")
+            print(f"Skipping {path.name}: {reason}")
+            continue
         banks = {p.stem: p for p in (path.parent.parent / "Voices").glob("*.zip")}
         with ZipFile(path) as z:
             data = convert(z, banks, index, audit, path.stem)

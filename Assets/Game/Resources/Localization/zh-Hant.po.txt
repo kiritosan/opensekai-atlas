@@ -3538,6 +3538,14 @@ msgid "活跃"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
+msgid "语音字幕"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "关"
+msgstr "關"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs
 msgid "角色布局"
 msgstr ""
 
@@ -12652,10 +12660,6 @@ msgstr "按讚數"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "开"
 msgstr "開"
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "关"
-msgstr "關"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "是"

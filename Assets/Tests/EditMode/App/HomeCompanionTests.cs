@@ -189,6 +189,42 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void ResultStageRequiresTheSameOutfitAndAnAvailableStage()
+        {
+            Assert.AreEqual(-1, CompanionStage.ResultStage(default, null, 1));
+            Assert.AreEqual(0, CompanionStage.ResultStage(("outfit", 0), "outfit", 2));
+            Assert.AreEqual(2, CompanionStage.ResultStage(("outfit", 2), "outfit", 2));
+            Assert.AreEqual(-1, CompanionStage.ResultStage(("outfit", 2), "outfit", 1));
+            Assert.AreEqual(-1, CompanionStage.ResultStage(("outfit", 1), "another", 1));
+        }
+
+        [Test]
+        public void PackSubtitlesRespectPreferenceAndSkipMissingText()
+        {
+            var clip = new CompanionVoice { Caption = "base", Ja = "jp", En = "en" };
+            Assert.AreEqual("jp", CompanionVoices.Subtitle(clip, LiveSettingData.SubtitleMode.Automatic, "ja"));
+            Assert.AreEqual("base", CompanionVoices.Subtitle(clip, LiveSettingData.SubtitleMode.Chinese, "ja"));
+            Assert.IsNull(CompanionVoices.Subtitle(clip, LiveSettingData.SubtitleMode.Off, "ja"));
+            clip.En = " ";
+            clip.Caption = null;
+            Assert.AreEqual("jp", CompanionVoices.Subtitle(clip, LiveSettingData.SubtitleMode.English, "en"));
+            var settings = new LiveSettingData { CompanionSubtitles = (LiveSettingData.SubtitleMode)99 };
+            Assert.AreEqual(LiveSettingData.SubtitleMode.Automatic, settings.CompanionSubtitles);
+        }
+
+        [Test]
+        public void EventSpeechAvoidsRepeatsWithoutBorrowingOtherEvents()
+        {
+            var first = new CompanionVoice { Clip = "first", Events = new[] { 1, 2 } };
+            var second = new CompanionVoice { Clip = "second", Events = new[] { 2 } };
+            var clips = new[] { first, second };
+            var random = new System.Random(5);
+            Assert.AreSame(second, CompanionVoices.PickEvent(clips, 2, random, first.Clip));
+            Assert.AreSame(first, CompanionVoices.PickEvent(clips, 1, random, first.Clip));
+            Assert.IsNull(CompanionVoices.PickEvent(clips, 3, random, first.Clip));
+        }
+
+        [Test]
         public void ResultAndGameplayVoicesHaveDisjointEligibility()
         {
             var result = new CompanionVoice { Clip = new string('a', 64), Name = "UC", Events = new[] { 11 } };

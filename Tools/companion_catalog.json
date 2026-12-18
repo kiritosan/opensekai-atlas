@@ -56,12 +56,6 @@
     }
   },
   "repairs": {
-    "usagi-saihate-game": {
-      "idle": [
-        "hello",
-        "fullCombo"
-      ]
-    },
     "rasis-hexathlon-game": {
       "entries": [
         "fullCombo",
@@ -445,6 +439,7 @@
     },
     "usagi": {
       "name": "Usagi",
+      "exclude": "Entrance and exit effects only. No persistent idle motion.",
       "outfits": {}
     }
   }

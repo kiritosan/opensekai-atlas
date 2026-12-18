@@ -131,7 +131,7 @@ namespace OpenSekai.App.UI
 
         private void BuildCompanionPage(RectTransform content)
         {
-            var voice = _rows.AddSection(content, L.T("伙伴语音"), 3, 0f, RightColumn, 0f);
+            var voice = _rows.AddSection(content, L.T("伙伴语音"), 4, 0f, RightColumn, 0f);
             _rows.AddSwitch(voice, L.T("播放语音"), () => _settings.CompanionVoiceEnabled,
                 value => { _settings.CompanionVoiceEnabled = value; SaveSettings(); });
             _rows.AddStepper(voice, L.T("语音音量"), () => _settings.CompanionVoiceVolume,
@@ -153,7 +153,12 @@ namespace OpenSekai.App.UI
                     SaveSettings();
                 }, segmentWidth: 91f);
 
-            float layoutTop = LibrarySettingRows.SectionHeight(3) + LibraryTheme.Layout.SECTION_GAP;
+            _rows.AddSegmented(voice, L.T("语音字幕"), new[] { L.T("自动"), "ZH", "JA", "EN", L.T("关") },
+                () => (int)_settings.CompanionSubtitles,
+                index => { _settings.CompanionSubtitles = (LiveSettingData.SubtitleMode)index; SaveSettings(); },
+                segmentWidth: 64f);
+
+            float layoutTop = LibrarySettingRows.SectionHeight(4) + LibraryTheme.Layout.SECTION_GAP;
             var layout = _rows.AddSection(content, L.T("角色布局"), 6, 0f, RightColumn, layoutTop);
             _rows.AddStepper(layout, L.T("大小"), () => _settings.CompanionScale,
                 value => { _settings.CompanionScale = value; SaveSettings(); RefreshCompanionPreview(); },

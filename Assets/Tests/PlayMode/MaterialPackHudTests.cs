@@ -86,7 +86,8 @@ namespace OpenSekai.Tests.PlayMode
                 Assert.Ignore("External Cubism models are local fixtures.");
             var archives = Directory.GetFiles(directory, "*.zip");
             Assert.That(archives.Length, Is.GreaterThanOrEqualTo(2));
-            string root = Path.Combine(Application.temporaryCachePath, Guid.NewGuid().ToString("N"));
+            // Cubism file paths include two SHA-256 hashes. Leave headroom for Windows MAX_PATH.
+            string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N").Substring(0, 16));
             Directory.CreateDirectory(root);
             var store = new MaterialPackStore(root);
             var view = Object.Instantiate(Resources.Load<GameObject>("live/view/FrontUIView")).GetComponent<LiveFrontView>();
@@ -98,6 +99,9 @@ namespace OpenSekai.Tests.PlayMode
             {
                 view.enabled = false;
                 camera.targetTexture = target;
+                // Isolate the model. An opaque lane hides small poses and unrelated HUD
+                // animations can otherwise pass a pixel difference check on their own.
+                foreach (var renderer in view.GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
                 var imported = new List<InstalledMaterialPack>();
                 foreach (string path in archives) imported.AddRange(await store.ImportSelectionAsync(path, CancellationToken.None));
                 foreach (var pack in imported)
@@ -116,6 +120,7 @@ namespace OpenSekai.Tests.PlayMode
                         Assert.That(prep.Hud.CompanionFiles, Is.Not.Empty);
                         view.SetupHud(prep.Hud, null, prep.Audio);
                         var companion = (LiveCompanionView)companionField.GetValue(view);
+                        Assert.That(companion, Is.Not.Null, group.Id);
                         companion.Place(camera, camera.pixelRect);
                         var model = view.GetComponentInChildren<LiveCompanionModel>();
                         Assert.That(model, Is.Not.Null, group.Id);
@@ -130,7 +135,15 @@ namespace OpenSekai.Tests.PlayMode
                         await UniTask.DelayFrame(2);
                         bool crew = prep.Hud.CompanionAsset.ResultsOnly;
                         Assert.That(companion.State.Pose, Is.EqualTo(crew ? LiveCompanionPose.Idle : LiveCompanionPose.Celebrate));
-                        Assert.That(ChangedPixels(idle, CaptureCompanion(camera, target)), Is.GreaterThan(8), group.Id);
+                        // Some long intros hold the first pose. Still require visible motion.
+                        int changed = ChangedPixels(idle, CaptureCompanion(camera, target));
+                        for (int step = 0; changed <= 8 && step < 6; step++)
+                        {
+                            companion.Draw(.5f);
+                            await UniTask.DelayFrame(2);
+                            changed = ChangedPixels(idle, CaptureCompanion(camera, target));
+                        }
+                        Assert.That(changed, Is.GreaterThan(8), group.Id);
                         Assert.IsFalse(bindings.Audio.Any(b => b.Source != null && MaterialPackAudio.CompanionSlots.Contains(b.Slot)));
                         Debug.Log("ATLAS_EXTERNAL_COMPANION_VERIFIED " + group.Id);
                     }

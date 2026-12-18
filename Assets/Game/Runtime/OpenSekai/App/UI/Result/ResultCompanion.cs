@@ -6,6 +6,7 @@ using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Playback;
 using OpenSekai.Shared.Scoring;
 using OpenSekai.Shared.Settings;
+using Sekai;
 using Sekai.Live;
 using TMPro;
 using UnityEngine;
@@ -22,6 +23,8 @@ namespace OpenSekai.App.UI
         private readonly RawImage _image;
         private CancellationTokenSource _loading;
         private CompanionStage _stage;
+        private (string Source, int Stage) _completed;
+        private WeakReference<PlayResult> _boundResult;
         private int _eventIndex;
         private static int _attempts, _priorFailures;
         private int _score;
@@ -95,6 +98,11 @@ namespace OpenSekai.App.UI
         internal void Bind(PlayResult result, RankingSettlement ranking)
         {
             Close();
+            if (_boundResult == null || !_boundResult.TryGetTarget(out var bound) || bound != result)
+            {
+                _boundResult = new WeakReference<PlayResult>(result);
+                _completed = LiveHudSkin.TakeCompletedStage();
+            }
             bool show = LiveSettingsStore.Shared.Load().CompanionResultVisible && !result.IsAuto && result.AutoCount == 0 && !result.IsPractice &&
                 result.Kind is PlayResultKind.Completed or PlayResultKind.Failed;
             _button.gameObject.SetActive(show);
@@ -150,14 +158,14 @@ namespace OpenSekai.App.UI
                 _line.text = string.IsNullOrWhiteSpace(action.Line) ? _reaction.Line : action.Line;
                 bool light = LiveSettingsStore.Shared.Load().LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 pending = new CompanionStage();
-                if (await pending.Load(bindings, _image, light, token, LiveSettingsStore.Shared.Load().CompanionResultVoice, prefs))
+                if (await pending.Load(bindings, _image, light, token, LiveSettingsStore.Shared.Load().CompanionResultVoice, prefs, _completed))
                 {
                     token.ThrowIfCancellationRequested();
                     _stage = pending;
                     _stage.FrameLimit = prefs.PreviewFps;
                     pending = null;
 
-                    if (!_stage.PlayBank(_eventIndex, action.Pose, out var subtitle, completed: true))
+                    if (!_stage.PlayBank(_eventIndex, action.Pose, out var subtitle))
                         _stage.ReactEvent(prefs, _eventIndex, action.Pose, action.Voice, action.Clip);
                     else if (!string.IsNullOrWhiteSpace(subtitle)) _line.text = subtitle;
                     return;

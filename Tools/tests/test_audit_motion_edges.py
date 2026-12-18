@@ -27,7 +27,7 @@ class MotionAuditTests(unittest.TestCase):
         self.assertEqual([s["entry"] for s in model["idleStages"]], ["09", "11", "13"])
         solo = {"motions": {"hello": {"entry": "in"}, "fullCombo": {"entry": "out"}}}
         performance(solo, "usagi-saihate-game")
-        self.assertEqual(solo["motions"]["idle"], {"entry": "in", "exit": "out"})
+        self.assertNotIn("idle", solo["motions"])
 
     def test_report_only_emits_structured_events(self):
         prefix = "Unity [CompanionReport] ms=12000 stage=2 cue=crew.combo status="
