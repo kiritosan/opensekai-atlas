@@ -370,15 +370,15 @@ msgid "需要待机阶段对象"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "模型文件或动作映射无效"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要陪伴动作对象"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要进入或循环动作"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "模型文件或动作映射无效"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs

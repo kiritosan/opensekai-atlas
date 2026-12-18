@@ -370,16 +370,16 @@ msgid "需要待机阶段对象"
 msgstr "An idle stage object is required"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "模型文件或动作映射无效"
+msgstr "Invalid model file or motion mapping"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要陪伴动作对象"
 msgstr "A companion motion object is required"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要进入或循环动作"
 msgstr "An entry or loop motion is required"
-
-#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "模型文件或动作映射无效"
-msgstr "Invalid model file or motion mapping"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要元数据对象"

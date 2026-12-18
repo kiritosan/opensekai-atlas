@@ -370,16 +370,16 @@ msgid "需要待机阶段对象"
 msgstr "待機の各段階にはオブジェクトが必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
+msgid "模型文件或动作映射无效"
+msgstr "モデルファイルかモーションの割り当てが無効です"
+
+#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要陪伴动作对象"
 msgstr "相棒のモーションにはオブジェクトが必要です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要进入或循环动作"
 msgstr "開始モーションかループモーションが必要です"
-
-#: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
-msgid "模型文件或动作映射无效"
-msgstr "モデルファイルかモーションの割り当てが無効です"
 
 #: Assets/Game/Runtime/OpenSekai.Core/Packaging/MaterialPackManifest.cs
 msgid "需要元数据对象"
