@@ -14,7 +14,23 @@ namespace Sekai
         private MaterialSpriteSlot _companion;
         private MaterialSpriteSlot Companion => _companion ??
             (TryGetBinding(MaterialHudSlots.COMPANION_IDLE, out var binding) ? binding.slot : null);
-        internal MaterialCompanionAsset CompanionAsset => Companion?.CompanionAsset;
+        public bool HoldResult { get; set; }
+        private MaterialCompanionAsset _scene;
+        internal MaterialCompanionAsset CompanionAsset => _scene ?? Companion?.CompanionAsset;
+
+        // Called on a fresh preview skin only. Never rewrite the installed slot or the live model.
+        public bool SelectSceneActions(int stage)
+        {
+            var model = Companion?.CompanionAsset;
+            if (model == null || model.SceneMotions.Length == 0 || (uint)stage > model.IdleStages.Length)
+                return false;
+            _scene = model.ForScene(stage);
+            InitialStage = 0;
+            PerformanceMode = CompanionPerformanceMode.Fixed;
+            ContinuousIdle = false;
+            return true;
+        }
+
         internal IReadOnlyDictionary<string, byte[]> CompanionFiles { get; private set; }
         internal bool HasCompanion => CompanionAsset != null && CompanionFiles != null;
 
@@ -42,6 +58,7 @@ namespace Sekai
         {
             ResultsOnly = idle.CompanionAsset?.ResultsOnly == true;
             ContinuousIdle = idle.CompanionAsset?.ContinuousIdle == true || idle.CompanionAsset?.IdleStages.Length > 0;
+            _scene = null;
             _companion = idle;
             CompanionFiles = files;
         }

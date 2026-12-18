@@ -35,7 +35,7 @@ namespace OpenSekai.App.UI
             _view?.Rehearse(trigger);
         }
         internal void PreviewFinish() => _view?.PreviewFinish();
-        internal int CurrentStage => _view?.CurrentStage ?? 0;
+        internal int CurrentStage => _resultStage >= 0 ? _resultStage : _view?.CurrentStage ?? 0;
         internal void Configure(CompanionPreferences.Performance plan) =>
             _view?.ConfigureStages(plan.Mode, plan.Start);
         internal bool ShowingModel => _view?.ShowingModel == true;
@@ -75,7 +75,7 @@ namespace OpenSekai.App.UI
         private readonly System.Threading.SemaphoreSlim _decoder = new(1, 1);
 
         internal async Task<bool> Load(MaterialPackBindings source, RawImage screen, bool light, CancellationToken token, bool voice = true,
-            CompanionPreferences preferences = null, (string Source, int Stage) completed = default)
+            CompanionPreferences preferences = null, (string Source, int Stage) completed = default, bool sceneActions = false, bool result = false)
         {
             token.ThrowIfCancellationRequested();
             var live = LiveSettingsStore.Shared.Load();
@@ -136,6 +136,12 @@ namespace OpenSekai.App.UI
                 var plan = preferences.ForOutfit(_assets.PerformanceKey, _assets.StageCount);
                 _assets.Hud.InitialStage = plan.Start;
                 _assets.Hud.PerformanceMode = plan.Mode;
+            }
+            _assets.Hud.HoldResult = result;
+            if (sceneActions || result)
+            {
+                int phase = _assets.Hud.InitialStage;
+                if (_assets.Hud.SelectSceneActions(phase)) _resultStage = phase;
             }
             _view = LiveCompanionView.Create(_host.transform, _assets.Hud, _assets.Audio, settings);
             _assets.Hud.ReleasePreviewFiles();
@@ -254,8 +260,7 @@ namespace OpenSekai.App.UI
         {
             subtitle = null;
             // Result speech can start before the first animation sample.
-            int stage = _resultStage >= 0 ? _resultStage : CurrentStage;
-            var bank = _idle?.Media?.CompanionAsset?.SpeechAt(stage);
+            var bank = _idle?.Media?.CompanionAsset?.SpeechAt(CurrentStage);
             var clip = CompanionVoices.PickEvent(bank?.Clips, index, _random, _lastClip);
             if (clip == null) return false;
             if (!TryVoice(clip, ResultPose(index, pose))) return false;

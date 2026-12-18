@@ -158,7 +158,7 @@ namespace OpenSekai.App.UI
                 _line.text = string.IsNullOrWhiteSpace(action.Line) ? _reaction.Line : action.Line;
                 bool light = LiveSettingsStore.Shared.Load().LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 pending = new CompanionStage();
-                if (await pending.Load(bindings, _image, light, token, LiveSettingsStore.Shared.Load().CompanionResultVoice, prefs, _completed))
+                if (await pending.Load(bindings, _image, light, token, LiveSettingsStore.Shared.Load().CompanionResultVoice, prefs, _completed, result: true))
                 {
                     token.ThrowIfCancellationRequested();
                     _stage = pending;

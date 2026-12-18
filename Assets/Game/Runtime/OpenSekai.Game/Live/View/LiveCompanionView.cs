@@ -356,7 +356,9 @@ namespace Sekai.Live
             if (!State.ContinuousIdle)
             {
                 _shown = null;
-                State.React(pose, Mathf.Max(2f, _model != null ? _model.ReactionDuration(pose) : 0f));
+                bool holdResult = _skin.HoldResult && _skin.ResultsOnly && pose is (LiveCompanionPose.Clear or LiveCompanionPose.FullCombo
+                    or LiveCompanionPose.AllPerfect or LiveCompanionPose.Failure);
+                State.React(pose, holdResult ? float.PositiveInfinity : Mathf.Max(2f, _model.ReactionDuration(pose)));
                 Draw(0f);
             }
             if (voice == 0) return;

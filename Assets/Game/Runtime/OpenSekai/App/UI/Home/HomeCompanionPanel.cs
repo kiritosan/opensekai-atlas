@@ -609,7 +609,7 @@ namespace OpenSekai.App.UI
                 var live = LiveSettingsStore.Shared.Load();
                 bool light = (live.CompanionDisplay == 0 && _reduced) || live.LightCompanion(SystemInfo.systemMemorySize, SystemInfo.processorCount);
                 pending = new CompanionStage();
-                if (await pending.Load(source, IsOpen ? _screen : _dock, light, token, preferences: _preferences))
+                if (await pending.Load(source, IsOpen ? _screen : _dock, light, token, preferences: _preferences, sceneActions: true))
                 {
                     token.ThrowIfCancellationRequested();
                     _stage = pending;
