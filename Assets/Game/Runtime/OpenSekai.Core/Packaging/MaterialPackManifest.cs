@@ -255,7 +255,7 @@ namespace OpenSekai.MaterialPacks
                 {
                     if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))
                         throw Error(model, L.T("伙伴模型需要待机图和模型对象"));
-                    Fields(spec, "file", "files", "motions", "idleStages", "speech", "resultsOnly", "continuousIdle");
+                    Fields(spec, "file", "files", "motions", "idleStages", "sceneMotions", "speech", "resultsOnly", "continuousIdle");
                     idle.CompanionAsset = ParseCompanionAsset(spec, cubismFiles, images);
                     if (spec["resultsOnly"]?.Type is not (null or JTokenType.Boolean) ||
                         spec["continuousIdle"]?.Type is not (null or JTokenType.Boolean))
@@ -328,14 +328,24 @@ namespace OpenSekai.MaterialPacks
                     };
                 }
             }
-            if (spec["motions"] != null)
+            if (spec["motions"] != null) asset.Motions = ParseActions(spec["motions"]);
+            if (spec["sceneMotions"] != null)
             {
-                if (spec["motions"] is not JObject motions) throw Error(spec["motions"], L.T("需要陪伴动作对象"));
+                if (spec["sceneMotions"] is not JArray sets || sets.Count < 1 ||
+                    sets.Count != 1 && sets.Count != asset.IdleStages.Length + 1)
+                    throw Error(spec, L.T("模型文件或动作映射无效"));
+                asset.SceneMotions = sets.Select(ParseActions).ToArray();
+            }
+
+            static Dictionary<string, MaterialCompanionMotion> ParseActions(JToken token)
+            {
+                var actions = new Dictionary<string, MaterialCompanionMotion>(StringComparer.Ordinal);
+                if (token is not JObject motions) throw Error(token, L.T("需要陪伴动作对象"));
                 foreach (var pose in motions.Properties())
                 {
                     if (pose.Value is not JObject motion) throw Error(pose, L.T("需要进入或循环动作"));
                     Fields(motion, "entry", "loop", "expression", "exit");
-                    asset.Motions.Add(pose.Name, new MaterialCompanionMotion
+                    actions.Add(pose.Name, new MaterialCompanionMotion
                     {
                         Exit = motion["exit"] == null ? null : Required(motion, "exit"),
                         Entry = motion["entry"] == null ? null : Required(motion, "entry"),
@@ -343,6 +353,7 @@ namespace OpenSekai.MaterialPacks
                         Expression = motion["expression"] == null ? null : Required(motion, "expression")
                     });
                 }
+                return actions;
             }
             if (!asset.IsValid()) throw Error(spec, L.T("模型文件或动作映射无效"));
             return asset;

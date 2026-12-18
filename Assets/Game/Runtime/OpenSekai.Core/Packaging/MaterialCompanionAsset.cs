@@ -24,6 +24,22 @@ namespace OpenSekai.MaterialPacks
 
         public MaterialCompanionMotion[] IdleStages { get; set; } = Array.Empty<MaterialCompanionMotion>();
 
+        // One shared set or one per gameplay stage, including stage zero.
+        public Dictionary<string, MaterialCompanionMotion>[] SceneMotions { get; set; } =
+            Array.Empty<Dictionary<string, MaterialCompanionMotion>>();
+
+        public MaterialCompanionAsset ForScene(int stage)
+        {
+            if (SceneMotions.Length == 0 || (uint)stage > IdleStages.Length) return this;
+            var scene = (MaterialCompanionAsset)MemberwiseClone();
+            scene.Motions = SceneMotions[SceneMotions.Length == 1 ? 0 : stage];
+            scene.IdleStages = Array.Empty<MaterialCompanionMotion>();
+            scene.SceneMotions = Array.Empty<Dictionary<string, MaterialCompanionMotion>>();
+            scene.ContinuousIdle = false;
+            scene.Speech = Speech.Length == 0 ? Speech : new[] { SpeechAt(stage) };
+            return scene;
+        }
+
         public bool ResultsOnly { get; set; }
         public bool ContinuousIdle { get; set; }
         public CompanionSpeech[] Speech { get; set; } = Array.Empty<CompanionSpeech>();
@@ -48,7 +64,10 @@ namespace OpenSekai.MaterialPacks
             if (Speech == null || Speech.Length > 1 && Speech.Length != IdleStages.Length + 1 ||
                 Speech.Any(bank => string.IsNullOrWhiteSpace(bank?.Id) || bank.Clips == null ||
                     bank.Clips.Length is < 1 or > 255 || bank.Clips.Any(c => c?.Valid() != true))) return false;
-            return Motions.All(item => MaterialHudSlots.IsCompanion("hud.companion." + item.Key)
+            if (SceneMotions == null || SceneMotions.Length > 1 && SceneMotions.Length != IdleStages.Length + 1 ||
+                SceneMotions.Any(set => set == null || !set.TryGetValue("idle", out var idle) || idle?.Loop == null))
+                return false;
+            return Motions.Concat(SceneMotions.SelectMany(set => set)).All(item => MaterialHudSlots.IsCompanion("hud.companion." + item.Key)
                 && item.Value != null && (item.Value.Exit == null || item.Key == "idle" && IsMotion(item.Value.Exit))
                 && IsMotion(item.Value.Entry) && IsMotion(item.Value.Loop)
                 && (item.Value.Expression == null || item.Value.Expression.EndsWith(".exp3.json", StringComparison.OrdinalIgnoreCase)

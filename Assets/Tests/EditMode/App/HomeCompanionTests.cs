@@ -189,6 +189,31 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void SceneActionsReuseFilesWithoutChangingGameplayOrCrossingVoiceStages()
+        {
+            var asset = new MaterialCompanionAsset
+            {
+                IdleStages = new[] { new MaterialCompanionMotion { Loop = "stage2" } },
+                SceneMotions = new System.Collections.Generic.Dictionary<string, MaterialCompanionMotion>[]
+                {
+                    new() { ["idle"] = new MaterialCompanionMotion { Loop = "A" } },
+                    new() { ["idle"] = new MaterialCompanionMotion { Loop = "B" } }
+                },
+                Speech = new[] { new CompanionSpeech { Id = "before" }, new CompanionSpeech { Id = "after" } }
+            };
+            var result = asset.ForScene(1);
+            Assert.AreEqual("B", result.Motions["idle"].Loop);
+            Assert.AreEqual("after", result.SpeechAt(0).Id);
+            Assert.AreSame(asset.Files, result.Files);
+            Assert.IsEmpty(result.IdleStages);
+            Assert.AreEqual("A", asset.ForScene(0).Motions["idle"].Loop);
+            Assert.AreEqual(1, asset.IdleStages.Length);
+            Assert.AreSame(asset, asset.ForScene(2));
+            asset.SceneMotions = asset.SceneMotions.Take(1).ToArray();
+            Assert.AreEqual("A", asset.ForScene(1).Motions["idle"].Loop);
+        }
+
+        [Test]
         public void ResultStageRequiresTheSameOutfitAndAnAvailableStage()
         {
             Assert.AreEqual(-1, CompanionStage.ResultStage(default, null, 1));
