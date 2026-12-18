@@ -201,7 +201,9 @@ namespace OpenSekai.App.Playback
                     {
                         PerformanceKey = packId + "/" + group;
                         StageCount = model.IdleStages.Length;
-                        if (!_homePreview)
+                        if (model.SceneMotions.Length > 0)
+                            Hud.PerformanceMode = CompanionPerformanceMode.Song;
+                        else if (!_homePreview)
                         {
                             try
                             {

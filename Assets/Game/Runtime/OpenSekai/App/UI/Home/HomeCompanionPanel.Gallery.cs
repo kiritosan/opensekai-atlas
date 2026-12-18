@@ -37,6 +37,7 @@ namespace OpenSekai.App.UI
             internal string Id => Pack.PackId + "/" + Group.Id;
             internal string Source => Pack.GroupReference(Group.Id);
             internal string Role { get; }
+            internal bool Directed => Art.CompanionAsset.SceneMotions.Length > 0;
             internal string Suit => Art.Script?.CostumeId ?? Group.Id;
             internal int Stages => Art.CompanionAsset?.IdleStages.Length ?? 0;
             internal string CharacterName => Art.Script?.CharacterName ?? Name;
@@ -226,8 +227,8 @@ namespace OpenSekai.App.UI
                 _book.Bonds.TryGetValue(selected.Role, out var bond);
                 bool staged = selected.Stages > 0;
                 previous.interactable = next.interactable = roleOutfits.Length > 1;
-                playMode.gameObject.SetActive(staged);
-                startStage.gameObject.SetActive(staged);
+                playMode.gameObject.SetActive(staged && !selected.Directed);
+                startStage.gameObject.SetActive(staged && !selected.Directed);
                 previousStage.gameObject.SetActive(staged);
                 nextStage.gameObject.SetActive(staged);
                 Title(playMode, plan.Mode switch
@@ -447,7 +448,9 @@ namespace OpenSekai.App.UI
                 clip = 0;
                 if (item != null)
                 {
-                    plan = _book.SettingsFor(item.Role).ForOutfit(item.Id, item.Stages);
+                    plan = item.Directed
+                        ? new CompanionPreferences.Performance { Mode = CompanionPerformanceMode.Song }
+                        : _book.SettingsFor(item.Role).ForOutfit(item.Id, item.Stages);
                 }
                 UpdatePool();
                 favoriteButton.interactable = detail.interactable = pool.interactable = item != null;
@@ -576,7 +579,7 @@ namespace OpenSekai.App.UI
                     config.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = selected.Source;
                     _store.SaveConfiguration(config, state.Revision);
                     var prefs = _book.SettingsFor(selected.Role);
-                    if (selected.Stages > 0) prefs.Performances[selected.Id] = plan.Copy();
+                    if (selected.Stages > 0 && !selected.Directed) prefs.Performances[selected.Id] = plan.Copy();
                     if (pin) prefs.Pinned = true;
                     _book.SetSettings(selected.Role, prefs);
                     _book.Remember(selected.Id);

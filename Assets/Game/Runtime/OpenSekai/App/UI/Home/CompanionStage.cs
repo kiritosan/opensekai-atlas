@@ -131,7 +131,7 @@ namespace OpenSekai.App.UI
                 _assets.Hud.InitialStage = _resultStage;
                 _assets.Hud.PerformanceMode = CompanionPerformanceMode.Fixed;
             }
-            else if (preferences != null && _assets.PerformanceKey != null)
+            else if (preferences != null && _assets.PerformanceKey != null && _idle?.Media?.CompanionAsset?.SceneMotions.Length == 0)
             {
                 var plan = preferences.ForOutfit(_assets.PerformanceKey, _assets.StageCount);
                 _assets.Hud.InitialStage = plan.Start;
