@@ -55,6 +55,61 @@
       "outfits": {}
     }
   },
+  "compose": {
+    "konoha": {
+      "konoha-kiskil-lilla": {
+        "name": "KISKIL-LILLA",
+        "game": "konoha-kiskil-game",
+        "scenes": [
+          "konoha-kiskil-a",
+          "konoha-kiskil-b"
+        ],
+        "omit": [
+          "konoha-kiskil"
+        ]
+      }
+    },
+    "pilica": {
+      "pilica-saihate": {
+        "name": "Saihate",
+        "game": "pilica-saihate-game",
+        "scenes": [
+          "pilica-saihate-a",
+          "pilica-saihate-b"
+        ]
+      }
+    },
+    "rasis": {
+      "rasis-hexathlon": {
+        "name": "Hexathlon",
+        "game": "rasis-hexathlon-game",
+        "scenes": [
+          "rasis-hexathlon"
+        ],
+        "omit": [
+          "rasis-hexathlon-bpl"
+        ]
+      }
+    },
+    "left-right": {
+      "left-right-hexathlon": {
+        "name": "Hexathlon",
+        "game": "left-right-hexathlon-game",
+        "omit": [
+          "left-right-hexathlon-bpl"
+        ]
+      }
+    },
+    "ortlinde": {
+      "ortlinde-akasha": {
+        "name": "Akasha",
+        "game": "ortlinde-akasha-game",
+        "omit": [
+          "ortlinde-akasha-kac"
+        ]
+      }
+    }
+  },
   "repairs": {
     "rasis-hexathlon-game": {
       "entries": [
@@ -205,10 +260,10 @@
     "konoha": {
       "name": "KONOHA",
       "outfits": {
-        "konoha-kiskil": "KILL KISS",
-        "konoha-kiskil-a": "KILL KISS A",
-        "konoha-kiskil-b": "KILL KISS B",
-        "konoha-kiskil-game": "KILL KISS Game",
+        "konoha-kiskil": "KISKIL-LILLA",
+        "konoha-kiskil-a": "KISKIL-LILLA A",
+        "konoha-kiskil-b": "KISKIL-LILLA B",
+        "konoha-kiskil-game": "KISKIL-LILLA Game",
         "konoha-ver5-0101": "Ver. 5"
       }
     },

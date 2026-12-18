@@ -145,6 +145,32 @@ namespace OpenSekai.Tests.PlayMode
                         }
                         Assert.That(changed, Is.GreaterThan(8), group.Id);
                         Assert.IsFalse(bindings.Audio.Any(b => b.Source != null && MaterialPackAudio.CompanionSlots.Contains(b.Slot)));
+                        var original = prep.Hud.CompanionAsset;
+                        if (original.SceneMotions.Length > 0)
+                        {
+                            for (int stage = 0; stage <= original.IdleStages.Length; stage++)
+                            {
+                                view.SetupHud(null, null);
+                                await UniTask.NextFrame();
+                                Assert.IsTrue(prep.Hud.SelectSceneActions(stage), group.Id);
+                                Assert.AreSame(original.SpeechAt(stage), prep.Hud.CompanionAsset.SpeechAt(0));
+                                prep.Hud.HoldResult = true;
+                                view.SetupHud(prep.Hud, null, prep.Audio);
+                                var result = (LiveCompanionView)companionField.GetValue(view);
+                                Assert.IsNotNull(result, group.Id);
+                                result.Place(camera, camera.pixelRect);
+                                Assert.IsFalse(result.ContinuousIdle);
+                                foreach (var pose in new[] { LiveCompanionPose.Clear, LiveCompanionPose.FullCombo,
+                                    LiveCompanionPose.AllPerfect, LiveCompanionPose.Failure })
+                                {
+                                    result.Preview(pose, 0);
+                                    result.Draw(15f);
+                                    await UniTask.NextFrame();
+                                    Assert.AreEqual(pose, result.State.Pose, group.Id);
+                                }
+                                Debug.Log($"ATLAS_SCENE_VERIFIED {group.Id} stage={stage}");
+                            }
+                        }
                         Debug.Log("ATLAS_EXTERNAL_COMPANION_VERIFIED " + group.Id);
                     }
                     finally

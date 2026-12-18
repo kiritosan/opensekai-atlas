@@ -8,11 +8,12 @@ import zipfile
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 from voice_index import build
+from compose_outfits import combine
 from companion_models import BUDGET, png_size, texture_copy
 
 CATALOG = json.loads(Path(__file__).with_name("companion_catalog.json").read_text(encoding="utf8"))
 ROUTES = CATALOG["routes"]
-VERSION = "6.2.0"
+VERSION = "7.0.0"
 EVENTS = {"entry01": [0], "entry02": [0], "cus03": [1], "cus05": [1],
           "comp01": [12, 13, 14], "comp02": [11], "comp03": [11],
           "comp04": [10], "comp05": [10], "comp07": [15, 16],
@@ -142,9 +143,6 @@ def convert(z, banks, index, audit, catalog_id, external=False):
             script.pop("events", None)
             performance(model, script["costumeId"])
         role, suit = script["characterId"], script["costumeId"]
-        key = m["packId"] + "/" + role + "/" + suit
-        if key in audit:
-            raise ValueError(key)
         stages = len(model.get("idleStages", []))
         keys = route(role, suit, stages, banks) if not external else []
         if keys:
@@ -154,12 +152,27 @@ def convert(z, banks, index, audit, catalog_id, external=False):
                     sets[bank] = {"characterId": role, "clips": speech(banks[bank], index, files)}
         script["characterName"] = labels["name"]
         g["displayName"] = labels["outfits"][suit] if labels["outfits"] else labels["name"]
-        audit[key] = keys
+
         groups.append(g)
     m["groups"] = groups
     if sets:
         m.setdefault("extensions", {})["opensekai.speech"] = sets
+    finalize(m, files, catalog_id, audit)
     return write_pack(m, files)
+
+
+def finalize(m, files, catalog_id, audit):
+    m["version"] = VERSION
+    combine(m, files, CATALOG["compose"].get(catalog_id, {}))
+    for group in m["groups"]:
+        ext = group.get("extensions", {})
+        if "opensekai.companionModel" not in ext:
+            continue
+        script = ext["opensekai.companionScript"]
+        key = "/".join((m["packId"], script["characterId"], script["costumeId"]))
+        if key in audit:
+            raise ValueError(key)
+        audit[key] = ext["opensekai.companionModel"].get("speech", [])
 
 
 def lab_packs(src, audit):
@@ -229,6 +242,23 @@ def publish(source, lab, guest, output):
             (output / name).write_bytes(data)
     (output / "routes.json").write_text(json.dumps(audit, indent=2), encoding="utf8")
     print(len(audit), "outfits", sum(bool(v) for v in audit.values()), "voiced")
+
+
+def compose_directory(source, output):
+    """Rebuild a fresh directory from reviewed, self-contained authoring packs."""
+    output.mkdir(parents=True, exist_ok=False)
+    audit, hashes = {}, []
+    for path in sorted(source.glob("*.zip")):
+        with ZipFile(path) as z:
+            manifest = json.loads(z.read("pack.json"))
+            files = {n: z.read(n) for n in z.namelist() if n != "pack.json" and not n.endswith("/")}
+        finalize(manifest, files, path.stem, audit)
+        data = write_pack(manifest, files)
+        (output / path.name).write_bytes(data)
+        hashes.append(f"{hashlib.sha256(data).hexdigest()}  {path.name}")
+    (output / "routes.json").write_text(json.dumps(audit, indent=2), encoding="utf8")
+    (output / "SHA256SUMS.txt").write_text("\n".join(hashes) + "\n", encoding="utf8")
+    print(len(hashes), "packs", len(audit), "outfits", sum(bool(v) for v in audit.values()), "voiced")
 
 
 if __name__ == "__main__":
