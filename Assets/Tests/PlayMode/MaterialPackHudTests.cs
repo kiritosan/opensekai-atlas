@@ -72,6 +72,7 @@ namespace OpenSekai.Tests.PlayMode
                     .GetField("_stage", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(partner);
                 await UniTask.NextFrame();
                 Assert.IsTrue(stage.ShowingModel);
+                Assert.AreEqual(played.Clip, stage.LastVoice);
                 if (outfit.Id == "role.konoha.konoha-kiskil-lilla")
                     StringAssert.StartsWith("Clear ", stage.MotionInfo);
                 partner.Bind(result, null);
@@ -211,15 +212,15 @@ namespace OpenSekai.Tests.PlayMode
                         Assert.That(changed, Is.GreaterThan(8), group.Id);
                         Assert.IsFalse(bindings.Audio.Any(b => b.Source != null && MaterialPackAudio.CompanionSlots.Contains(b.Slot)));
                         var original = prep.Hud.CompanionAsset;
-                        if (group.Id == "role.konoha.konoha-kiskil-lilla")
+                        if (group.Id == "role.konoha.konoha-kiskil-lilla" && pack.Version == "8.0.0")
                         {
-                            Assert.IsTrue(LiveCompanionModel.HasStagePerformance(original));
+                            Assert.IsNotEmpty(original.Triggers);
                             companion.ConfigureStages(CompanionPerformanceMode.Fixed, 0);
                             Assert.IsTrue(companion.PreviewNextStage());
                             companion.Draw(24f);
                             var sampled = model.GetType().GetField("_sampled", FIELDS);
-                            var entries = (AnimationClip[])model.GetType().GetField("Entry").GetValue(model);
-                            var performance = entries[(int)LiveCompanionPose.FullCombo];
+                            var clips = (Dictionary<string, AnimationClip>)model.GetType().GetField("_performances", FIELDS).GetValue(model);
+                            var performance = clips[original.Triggers.Single(t => t.Stage == 1).Steps[0].Motion];
                             Assert.IsNotNull(performance);
                             Assert.AreSame(performance, sampled.GetValue(model));
                             companion.Draw(18f);

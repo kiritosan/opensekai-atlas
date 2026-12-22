@@ -262,9 +262,10 @@ namespace OpenSekai.App.Playback
                 cancellationToken.ThrowIfCancellationRequested();
                 double audioDuration = request.Practice != null || request.DanSong is { Rate: not 1f } ? await _audio.PreparePracticeAsync(cancellationToken) : 0;
                 if (material != null) await material.PrepareAsync(materialDiagnostics, cancellationToken, settings.ToLegacyData(), previewStore == null ? chartHash : null);
-                if (material?.Hud?.PerformanceMode == CompanionPerformanceMode.Song && material.StageCount > material.Hud.InitialStage)
+                if (material?.Hud != null && (material.Hud.PerformanceMode == CompanionPerformanceMode.Song || material.Hud.UsesSongClock))
                 {
                     var patterns = ChartPatternAnalysis.Measure(chart.Score, out var judgments);
+                    if (patterns != null) material.Hud.SongEnd = (float)(patterns.FirstSecond + patterns.DurationSeconds);
                     material.Hud.PerformanceCues = CompanionTimeline.Build(patterns, material.StageCount - material.Hud.InitialStage, judgments);
                 }
                 PlaySession session;

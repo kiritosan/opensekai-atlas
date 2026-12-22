@@ -131,7 +131,7 @@ namespace OpenSekai.App.UI
                 _assets.Hud.InitialStage = _resultStage;
                 _assets.Hud.PerformanceMode = CompanionPerformanceMode.Fixed;
             }
-            else if (preferences != null && _assets.PerformanceKey != null && _idle?.Media?.CompanionAsset?.SceneMotions.Length == 0)
+            else if (preferences != null && _assets.PerformanceKey != null && _idle?.Media?.CompanionAsset?.SongStages == false)
             {
                 var plan = preferences.ForOutfit(_assets.PerformanceKey, _assets.StageCount);
                 _assets.Hud.InitialStage = plan.Start;
@@ -232,6 +232,10 @@ namespace OpenSekai.App.UI
             }
             React(pose, voice, clip);
         }
+
+        internal bool PlayPreparedVoice(LiveMaterialAudio audio, string cue) => _view.PreviewVoice(audio, cue);
+
+        internal void ShowPose(LiveCompanionPose pose) => _view.Preview(pose, 0);
 
         internal void React(LiveCompanionPose pose, int voice, string clip = null)
         {

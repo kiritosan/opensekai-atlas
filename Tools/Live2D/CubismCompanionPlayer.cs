@@ -167,6 +167,7 @@ namespace OpenSekai.LocalLive2D
 
         public override void ConfigureStages(CompanionPerformanceMode mode, int start)
         {
+            Director?.Reset();
             _finish = false;
             _mode = mode;
             _initial = Mathf.Clamp(start, 0, _stages.Count);
@@ -180,7 +181,25 @@ namespace OpenSekai.LocalLive2D
         private float _blendStart = -1f;
         private float _fromOpacity;
 
-        internal AnimationClip StagePerformance { get; set; }
+        private readonly Dictionary<string, AnimationClip> _performances = new();
+        private string _voice;
+
+        internal void ConfigureDirector(CompanionTrigger[] rules, Func<string, AnimationClip> load)
+        {
+            Director = new CompanionDirector(rules, path =>
+            {
+                var clip = load(path);
+                _performances[path] = clip;
+                return clip.length;
+            }, Environment.TickCount);
+        }
+
+        public override string TakeVoice()
+        {
+            string cue = _voice;
+            _voice = null;
+            return cue;
+        }
 
         internal void AddIdleStage(AnimationClip entry, AnimationClip loop, AnimationClip exit)
         {
@@ -225,14 +244,6 @@ namespace OpenSekai.LocalLive2D
             }
             elapsed -= Length(exit);
             (intro, hold, _) = _stages[_clock.Index];
-            // Play once after a full loop, then resume the loop. Derive this from
-            // stage time so a practice seek lands on the same animation frame.
-            float performanceAt = Length(intro) + Length(hold);
-            if (StagePerformance != null && elapsed >= performanceAt)
-            {
-                elapsed -= performanceAt;
-                intro = StagePerformance;
-            }
         }
 
         private AnimationClip ExitAt(int index) => index < 0 ? BaseExit : _stages[index].Exit;
@@ -321,6 +332,13 @@ namespace OpenSekai.LocalLive2D
                     elapsed -= _finishAt;
                 }
                 else if (_stages.Count != 0) SampleIdle(ref elapsed, ref intro, ref hold, entered);
+            }
+            if (Director != null && pose == LiveCompanionPose.Idle && hold != null && elapsed >= Length(intro))
+            {
+                var sample = Director.Sample(CurrentStage, elapsed - Length(intro), Length(hold), _finish);
+                _voice = sample.Voice;
+                intro = sample.Motion == null ? null : _performances[sample.Motion];
+                elapsed = sample.Time;
             }
             var clip = intro;
             float time = elapsed;

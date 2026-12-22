@@ -87,7 +87,14 @@ def audit(root, output):
                                 errors.append([pack, "", "合集路径与哈希不符", name])
                     continue
                 standalone.add(file_hash(path))
-                groups = json.loads(z.read("pack.json"))["groups"]
+                manifest = json.loads(z.read("pack.json"))
+                groups = manifest["groups"]
+                banks = manifest.get("extensions", {}).get("opensekai.speech", {})
+                for bank_id, speech in banks.items():
+                    voices.append([pack, bank_id, len(speech["clips"])])
+                    for clip in speech["clips"]:
+                        if f'voices/custom/{clip["clip"]}.wav' not in names:
+                            errors.append([pack, bank_id, "缺少录音", clip["clip"]])
                 counts["包"] += 1
                 for name in sorted(names):
                     digest = PurePosixPath(name).name.split(".")[0]
@@ -114,14 +121,24 @@ def audit(root, output):
                     if not model:
                         rows.append([pack, group_id, "无外置模型", 0, "", ""])
                         continue
-                    stages = [model["motions"].get("idle", {}), *model.get("idleStages", [])]
+                    crew = model.get("crew")
+                    if crew:
+                        for phase in crew["stages"]:
+                            if "voiceBank" in phase and phase["voiceBank"] not in banks:
+                                errors.append([pack, group_id, "缺少语音库", phase["voiceBank"]])
+                        stages = [{field: crew["assets"][key] for field, key in stage["idle"].items()}
+                                  for stage in crew["stages"]]
+                    else:
+                        stages = [model["motions"].get("idle", {}), *model.get("idleStages", [])]
                     files = set(model["files"])
                     refs = json.loads(z.read(model["file"]))["FileReferences"]
                     moc = str(PurePosixPath(model["file"]).parent / refs["Moc"])
                     required = {model["file"], moc}
                     for texture in refs["Textures"]:
                         required.add(str(PurePosixPath(model["file"]).parent / texture))
-                    for action in [*model["motions"].values(), *stages]:
+                    if crew:
+                        required.update(crew["assets"].values())
+                    for action in [*model.get("motions", {}).values(), *stages]:
                         required.update(action[k] for k in ("entry", "loop", "exit") if action.get(k))
                     for name in sorted((files - names) | (required - files)):
                         errors.append([pack, group_id, "缺失或未声明", name])

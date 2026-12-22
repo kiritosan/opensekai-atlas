@@ -28,6 +28,7 @@ namespace OpenSekai.App.UI
         private CompanionStage _stage;
         private CancellationTokenSource _voiceLifetime;
         private Task<CompanionVoice> _announcement;
+        private TaskCompletionSource<bool> _portraitReady;
         private LiveMaterialAudio _audio;
         private readonly System.Random _random = new();
         private (string Source, int Stage) _completed;
@@ -137,6 +138,7 @@ namespace OpenSekai.App.UI
             if (fresh && VoiceEnabled(settings))
             {
                 _voiceLifetime = new CancellationTokenSource();
+                if (settings.CompanionResultVisible) _portraitReady = new TaskCompletionSource<bool>();
                 _announcement = Announce(_voiceLifetime.Token);
             }
             if (fresh && settings.CompanionResultVisible) BeginLoad(true);
@@ -149,7 +151,7 @@ namespace OpenSekai.App.UI
         internal static bool VoiceEnabled(LiveSettingData settings) =>
             settings.CompanionVoiceEnabled && settings.CompanionResultVoice && settings.CompanionVoiceVolume > 0f;
 
-        // Audio can start while Cubism loads, even when the portrait is disabled.
+        // Decode alongside Cubism. Start the recorded line and result pose together.
         private async Task<CompanionVoice> Announce(CancellationToken token)
         {
             try
@@ -167,11 +169,14 @@ namespace OpenSekai.App.UI
                 if (clip == null) return null;
                 var (wave, samples) = await CompanionStage.DecodeVoice(idle.PackRoot, clip.Clip, false);
                 token.ThrowIfCancellationRequested();
+                if (_portraitReady != null) await _portraitReady.Task;
+                token.ThrowIfCancellationRequested();
                 var settings = LiveSettingsStore.Shared.Load();
                 if (!VoiceEnabled(settings)) return null;
                 _audio = new LiveMaterialAudio(null);
                 _audio.Bind(clip.Clip, false, _audio.CreateClip(clip.Clip, wave.Frames, wave.Channels, wave.Rate, samples));
-                if (SoundManager.Instance.TryPlayCompanionVoice(_audio, clip.Clip, settings.CompanionVoiceVolume))
+                if (_stage != null ? _stage.PlayPreparedVoice(_audio, clip.Clip) :
+                    SoundManager.Instance.TryPlayCompanionVoice(_audio, clip.Clip, settings.CompanionVoiceVolume))
                     return clip;
             }
             catch (OperationCanceledException) { }
@@ -231,11 +236,12 @@ namespace OpenSekai.App.UI
                     _stage.FrameLimit = prefs.PreviewFps;
                     pending = null;
 
+                    _portraitReady?.TrySetResult(true);
                     var announced = _announcement == null ? null : await _announcement;
                     token.ThrowIfCancellationRequested();
                     if (announced != null)
                     {
-                        _stage.React(CompanionStage.ResultPose(_eventIndex, action.Pose), 0);
+                        _stage.ShowPose(CompanionStage.ResultPose(_eventIndex, action.Pose));
                         string text = CompanionVoices.Subtitle(announced);
                         if (!string.IsNullOrWhiteSpace(text)) _line.text = text;
                     }
@@ -263,13 +269,15 @@ namespace OpenSekai.App.UI
             _voiceLifetime?.Dispose();
             _voiceLifetime = null;
             _announcement = null;
+            HidePanel();
             _audio?.Dispose();
             _audio = null;
-            HidePanel();
         }
 
         private void HidePanel()
         {
+            _portraitReady?.TrySetResult(false);
+            _portraitReady = null;
             _loading?.Cancel();
             _loading?.Dispose();
             _loading = null;

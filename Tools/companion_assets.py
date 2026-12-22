@@ -57,7 +57,12 @@ def share_model(spec, source, output, *, studio=False):
             for item in items:
                 check(not item.get("Sound"), "不支持外部动作音频引用")
                 item["File"] = relative(item["File"], suffix)
-    for phases in [*spec.get("motions", {}).values(), *spec.get("idleStages", [])]:
+    if "crew" in spec:
+        assets = spec["crew"]["assets"]
+        for key, old in assets.items():
+            assets[key] = paths[old]
+    for phases in [*spec.get("motions", {}).values(), *spec.get("idleStages", []),
+                   *(action for scene in spec.get("sceneMotions", []) for action in scene.values())]:
         for key, old in phases.items():
             suffix = ".exp3.json" if key == "expression" else ".motion3.json"
             check(old in paths and paths[old].endswith(suffix), "无效的动作引用 " + str(old))

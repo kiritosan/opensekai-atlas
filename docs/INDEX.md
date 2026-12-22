@@ -34,6 +34,7 @@
 - [NextRUSH+ 兼容基线](architecture/next-rush-compatibility.md)
 - [开局数据契约](architecture/play-session.md)
 - [资源包页面](architecture/resource-pack-screen.md)
+- [Crew v8 演出配置](architecture/crew-v8.md)
 - [页面系统](architecture/screen-system.md)
 - [服务器页面](architecture/server-screen.md)
 

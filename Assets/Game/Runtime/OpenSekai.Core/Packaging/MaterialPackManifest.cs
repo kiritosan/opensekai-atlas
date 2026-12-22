@@ -98,7 +98,7 @@ namespace OpenSekai.MaterialPacks
         }
     }
 
-    public static class MaterialPackManifest
+    public static partial class MaterialPackManifest
     {
         public const string METADATA_EXTENSION = "opensekai.metadata";
         public const string PRESET_EXTENSION = "opensekai.preset";
@@ -255,8 +255,16 @@ namespace OpenSekai.MaterialPacks
                 {
                     if (model is not JObject spec || !result.Sprites.TryGetValue(MaterialHudSlots.COMPANION_IDLE, out var idle))
                         throw Error(model, L.T("伙伴模型需要待机图和模型对象"));
+                    if (spec["crew"] != null) spec = ExpandCrew(spec);
                     Fields(spec, "file", "files", "motions", "idleStages", "sceneMotions", "speech", "resultsOnly", "continuousIdle");
                     idle.CompanionAsset = ParseCompanionAsset(spec, cubismFiles, images);
+                    if (model["crew"] is JObject crew)
+                    {
+                        idle.CompanionAsset.Triggers = ParseTriggers(crew);
+                        idle.CompanionAsset.SongStages = (string)crew["clock"] == "song";
+                        if (!idle.CompanionAsset.IsValid()) throw CrewError(crew);
+                    }
+                    else idle.CompanionAsset.SongStages = idle.CompanionAsset.SceneMotions.Length > 0;
                     if (spec["resultsOnly"]?.Type is not (null or JTokenType.Boolean) ||
                         spec["continuousIdle"]?.Type is not (null or JTokenType.Boolean))
                         throw Error(spec, L.T("伙伴互动格式无效"));
@@ -596,6 +604,8 @@ namespace OpenSekai.MaterialPacks
             if (obj[field] is not JArray values || values.Count != 2) throw Error(obj[field], L.T("需要两个数值"));
             return values.Select(Number).ToArray();
         }
+
+        private static InvalidDataException CrewError(JToken token) => Error(token, L.T("模型文件或动作映射无效"));
 
         private static float Number(JToken token)
         {

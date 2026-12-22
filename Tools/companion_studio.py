@@ -332,6 +332,7 @@ def import_pack(path, destination):
             require(pose in POSES and set(item) == {"file"}, "暂不支持图集裁剪或变换，请使用独立姿态图")
             project[pose + ".png"] = media(item["file"])
         model = ext.get("opensekai.companionModel", {})
+        require("crew" not in model, "请用 build_crew_v8.py --definitions 编辑 v8 演出，避免丢失阶段和触发器")
         require("id" not in model, "内置模型没有可还原的模型源文件")
         if "file" in model:
             project["model"] = media(model["file"])

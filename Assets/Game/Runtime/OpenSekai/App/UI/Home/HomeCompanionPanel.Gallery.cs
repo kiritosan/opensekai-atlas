@@ -37,7 +37,7 @@ namespace OpenSekai.App.UI
             internal string Id => Pack.PackId + "/" + Group.Id;
             internal string Source => Pack.GroupReference(Group.Id);
             internal string Role { get; }
-            internal bool Directed => Art.CompanionAsset.SceneMotions.Length > 0;
+            internal bool Directed => Art.CompanionAsset.SongStages;
             internal string Suit => Art.Script?.CostumeId ?? Group.Id;
             internal int Stages => Art.CompanionAsset?.IdleStages.Length ?? 0;
             internal string CharacterName => Art.Script?.CharacterName ?? Name;

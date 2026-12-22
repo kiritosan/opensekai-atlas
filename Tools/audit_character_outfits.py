@@ -24,10 +24,14 @@ def audit(folder):
                 if not model:
                     continue
                 script = ext["opensekai.companionScript"]
+                crew = model.get("crew")
+                stages = crew["stages"] if crew else []
                 artwork[identity(z, model)].append({
                     "pack": path.name, "role": script["characterId"], "outfit": script["costumeId"],
-                    "stages": 1 + len(model.get("idleStages", [])), "speech": model.get("speech", []),
-                    "actions": sorted(model["motions"]), "scenes": len(model.get("sceneMotions", []))})
+                    "stages": len(stages) or 1 + len(model.get("idleStages", [])),
+                    "speech": [s["voiceBank"] for s in stages if "voiceBank" in s] if crew else model.get("speech", []),
+                    "actions": sorted(set(stages[0]["home"]) | set(stages[0]["result"])) if crew else sorted(model["motions"]),
+                    "scenes": len(stages) or len(model.get("sceneMotions", []))})
     return list(artwork.values())
 
 

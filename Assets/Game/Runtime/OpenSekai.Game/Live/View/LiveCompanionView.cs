@@ -212,6 +212,8 @@ namespace Sekai.Live
                 Report("stage", _showModel ? "model" : "hidden");
             }
             if (_skin.CompanionAsset.Speech.Length > 0 && !State.Paused && !State.Finished) SpeakCrew(_speech.Start(time));
+            if (!State.Paused && !State.Finished && float.IsFinite(time))
+                _model.Director?.Sync(Mathf.Max(0f, time), _skin.SongEnd);
             if (_songDriven && !State.Paused && !State.Finished && float.IsFinite(time))
                 _chartTime = Mathf.Max(0f, time);
         }
@@ -263,6 +265,7 @@ namespace Sekai.Live
 
         internal void Combo(int value)
         {
+            if (!State.Paused && !State.Finished) _model.Director?.Combo(value);
             var reaction = State.Combo(value);
             if (_skin.CompanionAsset.Speech.Length > 0) SpeakCrew(_speech.Combo(value));
             else Speak(reaction);
@@ -271,6 +274,8 @@ namespace Sekai.Live
         internal void Life(int value, int full)
         {
             State.Life(value, full);
+            if (!State.Paused && !State.Finished)
+                _model.Director?.Life(value > 0 && full > 0 && (long)value * 4 <= full);
             if (_skin.CompanionAsset.Speech.Length > 0) SpeakCrew(_speech.Life(value, full));
         }
 
@@ -356,7 +361,7 @@ namespace Sekai.Live
             if (!State.ContinuousIdle)
             {
                 _shown = null;
-                bool holdResult = _skin.HoldResult && _skin.ResultsOnly && pose is (LiveCompanionPose.Clear or LiveCompanionPose.FullCombo
+                bool holdResult = _skin.HoldResult && pose is (LiveCompanionPose.Clear or LiveCompanionPose.FullCombo
                     or LiveCompanionPose.AllPerfect or LiveCompanionPose.Failure);
                 State.React(pose, holdResult ? float.PositiveInfinity : Mathf.Max(2f, _model.ReactionDuration(pose)));
                 Draw(0f);
@@ -406,15 +411,18 @@ namespace Sekai.Live
             _liveCadence = default;
             _reportedStage = -1;
             _speech.Reset(combo);
+            _model.Director?.Reset(combo);
             State.Reset(combo);
         }
 
-        public void PreviewVoice(LiveMaterialAudio audio, string cue)
+        public bool PreviewVoice(LiveMaterialAudio audio, string cue)
         {
-            if (!_settings.CompanionVoiceEnabled || _settings.CompanionVoiceVolume <= 0 || !Visible) return;
+            if (!_settings.CompanionVoiceEnabled || _settings.CompanionVoiceVolume <= 0 || !Visible) return false;
             StopVoice();
             _voicePlayback = SoundManager.Instance.PlayCompanionVoice(audio, cue, _settings.CompanionVoiceVolume);
-            if (_voicePlayback.id != 0) LastVoice = cue;
+            if (_voicePlayback.id == 0) return false;
+            LastVoice = cue;
+            return true;
         }
 
         public void StopPreviewVoice()
@@ -510,6 +518,7 @@ namespace Sekai.Live
                     }
                     if (ContinuousIdle && State.Finished) _model.FinishPerformance();
                     _model.Sample(pose, elapsed, _alpha, entered);
+                    if (_model.TakeVoice() is string cue) SpeakCrew(cue);
                     _model.Mouth(CriAtomAudioRuntime.VoiceLevel(_voicePlayback.id, _levels));
                 }
                 return;

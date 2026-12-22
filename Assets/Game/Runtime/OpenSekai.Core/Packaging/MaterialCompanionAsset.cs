@@ -28,6 +28,9 @@ namespace OpenSekai.MaterialPacks
         public Dictionary<string, MaterialCompanionMotion>[] SceneMotions { get; set; } =
             Array.Empty<Dictionary<string, MaterialCompanionMotion>>();
 
+        public CompanionTrigger[] Triggers { get; set; } = Array.Empty<CompanionTrigger>();
+        public bool SongStages { get; set; }
+
         public MaterialCompanionAsset ForScene(int stage)
         {
             if (SceneMotions.Length == 0 || (uint)stage > IdleStages.Length) return this;
@@ -35,6 +38,7 @@ namespace OpenSekai.MaterialPacks
             scene.Motions = SceneMotions[SceneMotions.Length == 1 ? 0 : stage];
             scene.IdleStages = Array.Empty<MaterialCompanionMotion>();
             scene.SceneMotions = Array.Empty<Dictionary<string, MaterialCompanionMotion>>();
+            scene.Triggers = Array.Empty<CompanionTrigger>();
             scene.ContinuousIdle = false;
             scene.Speech = Speech.Length == 0 ? Speech : new[] { SpeechAt(stage) };
             return scene;
@@ -61,6 +65,7 @@ namespace OpenSekai.MaterialPacks
             }
             if (IdleStages == null || IdleStages.Length > 8 || IdleStages.Any(stage => stage?.Loop == null ||
                 !IsMotion(stage.Exit) || !IsMotion(stage.Entry) || !IsMotion(stage.Loop) || stage.Expression != null)) return false;
+            if (Triggers == null || Triggers.Length > 32 || Triggers.Any(t => t?.Valid(this) != true)) return false;
             if (Speech == null || Speech.Length > 1 && Speech.Length != IdleStages.Length + 1 ||
                 Speech.Any(bank => string.IsNullOrWhiteSpace(bank?.Id) || bank.Clips == null ||
                     bank.Clips.Length is < 1 or > 255 || bank.Clips.Any(c => c?.Valid() != true))) return false;

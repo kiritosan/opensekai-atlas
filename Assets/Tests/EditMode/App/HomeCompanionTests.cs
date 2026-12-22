@@ -189,6 +189,80 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void DirectedSequenceFollowsStageTimeAcrossSeeksAndResumesIdle()
+        {
+            var trigger = new CompanionTrigger
+            {
+                Stage = 1, When = "idleLoops", Value = 1,
+                Steps = new[]
+                {
+                    new CompanionStep { Motion = "a", Loops = 2 },
+                    new CompanionStep { Motion = "b", Voice = "crew.combo", VoiceDelay = .2f }
+                }
+            };
+            var director = new CompanionDirector(new[] { trigger }, _ => 2f);
+            Assert.IsNull(director.Sample(0, 4, 3, false).Motion);
+            Assert.IsNull(director.Sample(1, 2, 3, false).Motion);
+            Assert.AreEqual(("a", 1f, (string)null), director.Sample(1, 6, 3, false));
+            Assert.AreEqual("crew.combo", director.Sample(1, 7.3f, 3, false).Voice);
+            Assert.IsNull(director.Sample(1, 7.4f, 3, false).Voice);
+            Assert.AreEqual(((string)null, 1f, (string)null), director.Sample(1, 10, 3, false));
+            Assert.AreEqual("a", director.Sample(1, 4, 3, false).Motion);
+            Assert.IsNull(director.Sample(1, 4, 3, true).Motion);
+        }
+
+        [Test]
+        public void ProgressUsesSongPositionAndOffsetWithoutRepeatingVoiceOnEveryFrame()
+        {
+            var step = new CompanionStep { Motion = "intro", Offset = 2, Voice = "crew.start" };
+            var trigger = new CompanionTrigger
+            {
+                When = "songProgress", Value = .5f, Steps = new[] { step }, MaxPlays = 2
+            };
+            var director = new CompanionDirector(new[] { trigger }, _ => 5);
+            director.Sync(49, 100);
+            Assert.IsNull(director.Sample(0, 9, 1, false).Motion);
+            director.Sync(50, 100);
+            Assert.AreEqual(("intro", 2f, "crew.start"), director.Sample(0, 10, 1, false));
+            Assert.IsNull(director.Sample(0, 10, 1, false).Voice);
+            director.Sync(53, 100);
+            Assert.AreEqual(("intro", 2f, "crew.start"), director.Sample(0, 13, 1, false));
+            director.Sync(56, 100);
+            Assert.IsNull(director.Sample(0, 16, 1, false).Motion);
+            director.Reset();
+            Assert.IsNull(director.Sample(0, 0, 1, false).Motion);
+            Assert.Throws<ArgumentException>(() => new CompanionDirector(new[] { trigger }, _ => 2));
+        }
+
+        [Test]
+        public void DirectedEventsRespectPriorityLimitsAndSongPosition()
+        {
+            CompanionTrigger Rule(string when, int value, int priority) => new()
+            {
+                When = when, Value = value, Priority = priority,
+                Steps = new[] { new CompanionStep { Motion = when } }
+            };
+            var director = new CompanionDirector(new[]
+            {
+                Rule("songProgress", 0, 0), Rule("combo", 10, 1), Rule("comboBreak", 0, 2),
+                Rule("lifeLow", 0, 3), Rule("sceneExit", 0, 4)
+            }, _ => 1);
+            director.Sync(0, 10);
+            Assert.AreEqual("songProgress", director.Sample(0, 0, 1, false).Motion);
+            director.Combo(10);
+            Assert.AreEqual("combo", director.Sample(0, .1f, 1, false).Motion);
+            director.Combo(0);
+            Assert.AreEqual("comboBreak", director.Sample(0, .2f, 1, false).Motion);
+            director.Life(true);
+            Assert.AreEqual("lifeLow", director.Sample(0, .3f, 1, false).Motion);
+            director.Sync(2, 10);
+            director.Sample(0, 2, 1, false);
+            director.Combo(10);
+            Assert.IsNull(director.Sample(0, 2, 1, false).Motion);
+            Assert.AreEqual("sceneExit", director.Sample(0, 2, 1, true).Motion);
+        }
+
+        [Test]
         public void SceneActionsReuseFilesWithoutChangingGameplayOrCrossingVoiceStages()
         {
             var asset = new MaterialCompanionAsset

@@ -1,0 +1,35 @@
+{
+  "role.konoha.konoha-kiskil-lilla": {
+    "performances": {
+      "entrance": [{"motion":"hello.entry","offset":6.3}],
+      "special": [{"motion":"fullCombo.entry"}]
+    },
+    "triggers": [
+      {"stage":0,"when":"sceneEnter","play":"entrance"},
+      {"stage":1,"when":"idleLoops","value":1,"play":"special"}
+    ]
+  },
+  "role.pilica.pilica-saihate": {
+    "performances": {
+      "entrance": [{"motion":"hello.entry"}],
+      "special": [{"motion":"fullCombo.entry"}]
+    },
+    "triggers": [
+      {"stage":0,"when":"sceneEnter","play":"entrance"},
+      {"stage":1,"when":"idleLoops","value":1,"play":"special"}
+    ]
+  },
+  "role.rasis.rasis-hexathlon": {
+    "performances": {
+      "entrance": [{"motion":"hello.entry"}],
+      "cheer": [{"motion":"celebrate.entry"}]
+    },
+    "triggers": [
+      {"stage":0,"when":"sceneEnter","play":"entrance"},
+      {"stage":3,"when":"idleLoops","value":1,"play":"cheer"}
+    ]
+  },
+  "role.left-right.left-right-hexathlon": {
+    "patches": [{"stage":2,"field":"exit","file":"models/890b7a0411aa03406167c731f7ecb8e54a7cb1e96b95489b1f83a0f686258c8a.motion3.json"}]
+  }
+}

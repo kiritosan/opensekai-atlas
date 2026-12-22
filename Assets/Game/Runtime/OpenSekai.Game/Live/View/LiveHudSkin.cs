@@ -35,6 +35,8 @@ namespace Sekai
         internal bool HasCompanion => CompanionAsset != null && CompanionFiles != null;
 
         public CompanionPerformanceMode PerformanceMode { get; set; }
+        public bool UsesSongClock => CompanionAsset?.Triggers.Length > 0;
+        public float SongEnd { get; set; }
         public float[] PerformanceCues { get; set; }
         public Dictionary<string, string>[] StageCues { get; set; }
         public Dictionary<string, string> CrewClipIds { get; } = new();
