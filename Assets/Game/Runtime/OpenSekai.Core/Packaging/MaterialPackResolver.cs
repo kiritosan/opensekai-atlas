@@ -189,8 +189,19 @@ namespace OpenSekai.MaterialPacks
             return bindings;
         }
 
-        public static List<MaterialSpriteBinding> ResolveDj(IEnumerable<InstalledMaterialPack> packs, MaterialGroupSelection selection, string installedRoot) =>
-            ResolveSprites(packs, selection, installedRoot, MaterialCategories.DJ, MaterialCategories.DjSlots);
+        public static List<MaterialSpriteBinding> ResolveDj(IEnumerable<InstalledMaterialPack> packs, MaterialGroupSelection selection, string installedRoot)
+        {
+            var slots = MaterialCategories.DjSlots.Concat(MaterialCategories.DjParts).ToArray();
+            var result = ResolveSlots<MaterialSpriteSlot, MaterialSpriteBinding>(packs, selection, installedRoot,
+                MaterialCategories.DJ, slots, g => g.Sprites, slot =>
+                {
+                    int dot = slot.IndexOf('.', 3);
+                    return dot < 0 ? slot : slot.Substring(0, dot);
+                });
+            result.RemoveAll(b => b.Source == null && MaterialCategories.DjParts.Contains(b.Slot));
+            CheckTextureBudget(MaterialCategories.DJ, result.Where(b => b.Source != null));
+            return result;
+        }
 
         public static List<MaterialSpriteBinding> ResolveResultFx(IEnumerable<InstalledMaterialPack> packs, MaterialGroupSelection selection, string installedRoot)
         {

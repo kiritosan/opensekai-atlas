@@ -26,11 +26,16 @@ namespace OpenSekai.App.UI
 
         internal void Clear()
         {
+            if (_items.Count == 0) return;
             _items.Clear();
             SetVerticesDirty();
         }
 
-        internal void Add(Rect rect, Color32 tint) => _items.Add((rect, tint));
+        internal void Add(Rect rect, Color32 tint)
+        {
+            if (_items.Count == 0) SetVerticesDirty();
+            _items.Add((rect, tint));
+        }
 
         protected override void OnPopulateMesh(VertexHelper mesh)
         {

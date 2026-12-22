@@ -51,6 +51,7 @@ namespace OpenSekai.App.UI
                         }
                     }
                 }, cancellationToken: token);
+                int decoded = 0;
                 foreach (var image in images)
                 {
                     token.ThrowIfCancellationRequested();
@@ -63,7 +64,7 @@ namespace OpenSekai.App.UI
                             continue;
                         }
                         theme._textures.Add(image.Hash, texture);
-                        await UniTask.NextFrame(cancellationToken: token);
+                        if (++decoded % 3 == 0) await UniTask.NextFrame(cancellationToken: token);
                     }
                     theme._slots[image.Slot] = texture;
                 }

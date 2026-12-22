@@ -44,6 +44,18 @@ DjRun 每条只结算一次，长条按头部精度计分，提前断开记 Miss
 
 唱盘中央使用曲包封面。音效跟随局内音效音量。加载时损坏的素材逐项回退到内置资源。运行 `python ArtSource/Tools/build_dj.py` 可重新生成内置图形和示例包。
 
+### 可选的分层轨道与动画
+
+同一 dj 组内可额外声明以下 PNG，写法与主槽相同。附加图层跟随主槽的来源，切换或恢复主槽不会混入其他组的图层。旧版客户端无法导入带附加槽的 ZIP。
+
+| 主槽 | 附加槽 | 用途 |
+| --- | --- | --- |
+| `dj.lane` | `dj.lane.panel`、`dj.lane.line` | 同时提供时启用底部面板和判定线 |
+| `dj.lane` | `dj.lane.left`、`dj.lane.right`、`dj.lane.base` | 左右边框、面板底图 |
+| `dj.lane` | `dj.lane.up`、`dj.lane.down` | 每个键的待机和触发图 |
+| `dj.tap` | `dj.tap.alt` | 第 2、4 列的替代音符 |
+| `dj.impact` | `dj.impact.1` 至 `dj.impact.13` | 主图为第 0 帧，提供第 1 帧时按 14 帧播放，共 240 毫秒，缺帧回退主图 |
+
 ## 验证
 
 运行 `pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter DjModeTests`。用 `Tools/fixtures/baseline_tap` 检查自动演奏，2K 为 65 个 Perfect，4K 为 93 个 Perfect，均为 1,000,000 分。真机重点检查多指同时按键和滑盘、长条中途暂停、应用切后台、横屏安全区以及曲间切换。

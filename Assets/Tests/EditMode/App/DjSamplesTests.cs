@@ -24,6 +24,29 @@ namespace OpenSekai.Tests.EditMode
         public void TearDown() => Directory.Delete(_folder, true);
 
         [Test]
+        public async Task GearPartsFollowPrimarySlotAcrossOverrides()
+        {
+            string path = Path.Combine(_folder, "gear.zip");
+            File.Copy("Tools/fixtures/Atlas-DJ-Solar.zip", path);
+            using (var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Update))
+            {
+                var entry = zip.GetEntry("pack.json");
+                string json;
+                using (var reader = new StreamReader(entry.Open())) json = reader.ReadToEnd();
+                entry.Delete();
+                using var writer = new StreamWriter(zip.CreateEntry("pack.json").Open());
+                writer.Write(json.Replace("\"dj.lane\":", "\"dj.lane.panel\":{\"file\":\"record.png\"},\"dj.lane\":"));
+            }
+            var store = new MaterialPackStore(Path.Combine(_folder, "store"));
+            var pack = await store.ImportAsync(path);
+            store.ApplyPreset(pack.PackId, pack.Digest, store.List().Revision);
+            Assert.That(store.BindDj().Art.Any(b => b.Slot == "dj.lane.panel" && b.Source != null));
+            var mix = store.List().ActiveConfiguration();
+            mix.Dj.Overrides["dj.lane"] = null;
+            Assert.That(store.BindDj(mix).Art.Any(b => b.Slot == "dj.lane.panel"), Is.False);
+        }
+
+        [Test]
         public async Task ImportedPresetSupportsMixedSlotsRestartAndUninstall()
         {
             var store = new MaterialPackStore(_folder);

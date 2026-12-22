@@ -27,6 +27,10 @@ namespace OpenSekai.App.UI
         private DjOverlay _scratch;
         private DjOverlay _impactArt;
         private bool _customLane;
+        private DjOverlay _alternate;
+        private DjOverlay[] _frames;
+        private DjGear _gear;
+        internal bool HasPanel => _gear != null;
 
         internal static DjBoard Create(RectTransform parent, DjArrangement chart, DjRun run, DjTheme theme, Sprite cover)
         {
@@ -67,9 +71,18 @@ namespace OpenSekai.App.UI
             board.Bind(chart, run, labels);
             board._platter = platter;
             board._customLane = theme["dj.lane"] != null;
+            board._gear = DjGear.Create(root, theme);
+            board._alternate = DjOverlay.Create(root, "Alternate", theme["dj.tap.alt"]);
             board._tap = DjOverlay.Create(root, "Tap", theme["dj.tap"]);
             board._scratch = DjOverlay.Create(root, "Scratch", theme["dj.scratch"]);
             board._impactArt = DjOverlay.Create(root, "Impact", theme["dj.impact"]);
+            if (theme["dj.impact.1"] != null)
+            {
+                board._frames = new DjOverlay[14];
+                board._frames[0] = board._impactArt;
+                for (int i = 1; i < board._frames.Length; i++)
+                    board._frames[i] = DjOverlay.Create(root, "Impact" + i, theme["dj.impact." + i]);
+            }
             return board;
         }
         private readonly double[] _impact = new double[5];
@@ -127,25 +140,29 @@ namespace OpenSekai.App.UI
         {
             _tap?.Clear();
             _scratch?.Clear();
-            _impactArt?.Clear();
+            _alternate?.Clear();
+            if (_frames == null) _impactArt?.Clear();
+            else foreach (var frame in _frames) frame?.Clear();
             var r = rectTransform.rect;
             float side = r.width * Layout.Width, step = r.width * Layout.Track / _chart.Keys;
             float line = r.height * Layout.Line;
+            _gear?.Draw(r, Layout, _chart.Keys, _flash);
             var notes = _chart.Notes;
             for (int i = _first; i < notes.Count && notes[i].Start <= _time + Travel; i++)
             {
                 var note = notes[i];
                 bool deck = note.Lane == _chart.Keys;
-                var layer = deck ? _scratch : _tap;
+                var layer = deck ? _scratch : note.Lane % 2 == 1 && _alternate != null ? _alternate : _tap;
                 var state = _run.State(i);
                 if (layer == null || state > DjGrade.Holding) continue;
                 float y = state == DjGrade.Holding ? line : line + Distance(note.Start - _time, r.height);
                 if (y < 0 || y > r.height) continue;
-                float width = deck ? side * .57f : step - 18;
+                float width = deck ? side * .57f : _gear != null ? step * .83f : step - 18;
                 for (int j = 0; j < (deck ? Layout.Count : 1); j++)
                 {
                     float x = deck ? r.width * Layout.Center(j) : r.width * Layout.Left + step * (note.Lane + .5f);
-                    layer.Add(new Rect(x - width / 2, y - 15, width, 30), Color.white);
+                    float height = _alternate != null ? Mathf.Clamp(width * .32f, 26, 52) : 30;
+                    layer.Add(new Rect(x - width / 2, y - height / 2, width, height), Color.white);
                 }
             }
             if (_impactArt == null) return;
@@ -158,10 +175,14 @@ namespace OpenSekai.App.UI
                 for (int j = 0; j < (deck ? Layout.Count : 1); j++)
                 {
                     float x = deck ? r.width * Layout.Center(j) : r.width * Layout.Left + step * (i + .5f);
-                    _impactArt.Add(new Rect(x - size / 2, line - size / 2, size, size), new Color(1, 1, 1, 1 - age));
+                    var fx = _frames == null ? _impactArt : _frames[Mathf.Clamp((int)(age * 14), 0, 13)] ?? _impactArt;
+                    fx.Add(new Rect(x - size / 2, line - size / 2, size, size), new Color(1, 1, 1, 1 - age));
                 }
             }
         }
+
+        private Color32 LaneColor(int lane) => _alternate == null ? Mint :
+            lane % 2 == 0 ? new Color32(75, 194, 255, 255) : new Color32(240, 106, 255, 255);
 
         internal int Lane(float x) => Layout.Lane(x, _chart.Keys);
 
@@ -178,11 +199,11 @@ namespace OpenSekai.App.UI
                 float x = w * Layout.Left + i * step;
                 Box(mesh, r, x + 2, 0, step - 4, h, new Color32(23, 35, 56, _customLane ? (byte)55 : (byte)255));
                 float intensity = Mathf.Clamp01((float)(_flash[i] - now) / .095f);
-                Box(mesh, r, x + 2, 0, step - 4, line, Color.Lerp(new Color32(36, 69, 84, 255), new Color32(27, 145, 138, 255), intensity));
+                if (_gear == null) Box(mesh, r, x + 2, 0, step - 4, line, Color.Lerp(new Color32(36, 69, 84, 255), new Color32(27, 145, 138, 255), intensity));
                 if (intensity > 0)
-                    Box(mesh, r, x + 2, line, step - 4, h * .12f * intensity, new Color32(71, 243, 205, (byte)(90 * intensity)));
-                Box(mesh, r, x + 2, line - 3, step - 4, 6, Mint);
-                Burst(mesh, r, new Vector2(x + step * .5f, line), Mathf.Min(step * .4f, 96), now - _impact[i], Mint);
+                    Box(mesh, r, x + 2, line, step - 4, h * .12f * intensity, Color.Lerp(Color.clear, LaneColor(i), intensity * .35f));
+                if (_gear == null) Box(mesh, r, x + 2, line - 3, step - 4, 6, Mint);
+                if (_frames == null) Burst(mesh, r, new Vector2(x + step * .5f, line), Mathf.Min(step * .4f, 96), now - _impact[i], Mint);
             }
             for (int i = 0; i < Layout.Count; i++)
             {
@@ -211,7 +232,7 @@ namespace OpenSekai.App.UI
                         j % 4 == 0 ? Pink : new Color32(140, 146, 176, 255));
                 }
                 Ring(mesh, r, center + new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * radius * .72f, 7, 7, Color.white);
-                Burst(mesh, r, center, radius * 1.13f, now - _impact[_chart.Keys], Pink);
+                if (_frames == null) Burst(mesh, r, center, radius * 1.13f, now - _impact[_chart.Keys], Pink);
             }
 
             Box(mesh, r, 0, h - 5, w, 5, new Color32(51, 68, 92, 255));
@@ -227,11 +248,11 @@ namespace OpenSekai.App.UI
                 float top = Mathf.Min(h, line + Distance(n.End - _time, h));
                 if (y > h || y < 0) continue;
                 bool deck = n.Lane == _chart.Keys;
-                float width = deck ? side * .57f : step - 18;
+                float width = deck ? side * .57f : _gear != null ? step * .83f : step - 18;
                 for (int j = 0; j < (deck ? Layout.Count : 1); j++)
                 {
                     float x = deck ? w * Layout.Center(j) : w * Layout.Left + step * (n.Lane + .5f);
-                    Color32 tint = deck ? Pink : Mint;
+                    Color32 tint = deck ? Pink : LaneColor(n.Lane);
                     if (top > y)
                     {
                         var body = tint;

@@ -184,6 +184,7 @@ namespace OpenSekai.App.UI
             Button(_stage, "Pause", L.T("暂停"), Pause, .82f, .887f, .14f);
             var layout = _board.Layout;
             _feedback = Label(highway, "", layout.Left, .65f, layout.Right, .78f, 35, DjBoard.Mint);
+            if (_board.HasPanel) return;
             string keys = _keys == 2 ? "FJ" : "DFJK";
             float step = layout.Track / _keys;
             for (int i = 0; i < _keys; i++)

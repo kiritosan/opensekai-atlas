@@ -25,6 +25,13 @@ namespace OpenSekai.MaterialPacks
         {
             "dj.record", "dj.tap", "dj.scratch", "dj.lane", "dj.background", "dj.impact"
         };
+        // Secondary pieces inherit their primary slot's source, even when pinned to built-in.
+        internal static readonly string[] DjParts = new[]
+        {
+            "dj.lane.left", "dj.lane.right", "dj.lane.panel", "dj.lane.base", "dj.lane.line",
+            "dj.lane.up", "dj.lane.down", "dj.tap.alt"
+        }.Concat(Enumerable.Range(1, 13).Select(i => "dj.impact." + i)).ToArray();
+
         public const string RESULT_FX = "resultFx";
 
         /// <summary>Built-in set numbers run from 1 to this, matching <c>templateSet</c> and a preset's <c>builtinSet</c>.</summary>

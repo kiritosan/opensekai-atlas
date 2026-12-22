@@ -432,7 +432,7 @@ namespace OpenSekai.MaterialPacks
 
         internal static bool HasSpriteSlot(string category, string slot) => category switch
         {
-            MaterialCategories.DJ => MaterialCategories.DjSlots.Contains(slot),
+            MaterialCategories.DJ => MaterialCategories.DjSlots.Contains(slot) || MaterialCategories.DjParts.Contains(slot),
             "combo" => MaterialComboSlots.HasSlot(slot),
             "judgment" => MaterialJudgmentSlots.HasSlot(slot),
             "notes" => MaterialNoteSlots.HasSlot(slot),
