@@ -49,6 +49,33 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(run.LastStrike, Is.EqualTo(expected));
         }
 
+        [Test]
+        public void FrameMarginsExtendOutsideKeysButNeverMoveDeckBoundary()
+        {
+            foreach (var deck in new[] { DjDeck.Left, DjDeck.Right, DjDeck.Dual })
+            {
+                var layout = new DjLayout(deck, 35, true);
+                Assert.That(layout.Lane(layout.Left + .001f, 4), Is.Zero);
+                Assert.That(layout.Lane(layout.Right - .001f, 4), Is.EqualTo(3));
+                Assert.That(layout.Lane(layout.Center(0), 4), Is.EqualTo(4));
+                for (int i = 0; i < 4; i++)
+                    Assert.That(layout.Lane(layout.KeyLeft + layout.KeyWidth * (i + .5f) / 4, 4), Is.EqualTo(i));
+            }
+        }
+
+        [Test]
+        public void ScratchWaveUsesOneShotEndpointsAndEaseOut()
+        {
+            var start = DjDeckMotion.Ripple(0);
+            Assert.That(start.Scale, Is.EqualTo(.17f).Within(.0001));
+            Assert.That(start.Alpha, Is.EqualTo(1));
+            var quarter = DjDeckMotion.Ripple(.33333f / 4);
+            Assert.That(quarter.Scale, Is.EqualTo(.3275f).Within(.0001));
+            Assert.That(quarter.Alpha, Is.EqualTo(.84375f).Within(.0001));
+            Assert.That(DjDeckMotion.Ripple(.33333f).Alpha, Is.Zero);
+            Assert.That(DjDeckMotion.Ripple(1).Scale, Is.EqualTo(.8f).Within(.0001));
+        }
+
         [TestCase(2, 65)]
         [TestCase(4, 93)]
         public void BaselineEveryCueScoresExactlyOnce(int keys, int expected)

@@ -10,11 +10,28 @@ namespace OpenSekai.App.UI
     {
         private TextMeshProUGUI _combo;
         private RectTransform _verdict;
+        private RawImage _gradeArt;
 
         private void BuildHud(RectTransform highway, DjLayout layout)
         {
             _combo = null;
             _verdict = null;
+            _gradeArt = null;
+            if (_theme["dj.lane.perfect"] != null)
+            {
+                Art(_stage, "dj.lane.score", .45f, .869f, .805f, .998f);
+                Label(_stage, L.Keep("SCORE"), .47f, .943f, .65f, .986f, 18, _muted);
+                Label(_stage, L.Keep("COMBO"), .66f, .943f, .79f, .986f, 18, DjBoard.Pink);
+                _score = Label(_stage, "0", .47f, .878f, .65f, .949f, 38, Color.white);
+                _combo = Label(_stage, "0", .66f, .878f, .79f, .949f, 38, Color.white);
+                _verdict = LibraryUi.CreateRect("Grade", _stage);
+                Area(_verdict, .20f, .89f, .44f, .977f);
+                _gradeArt = _verdict.gameObject.AddComponent<RawImage>();
+                _gradeArt.raycastTarget = false;
+                _feedback = Label(_verdict, "", 0, 0, 1, 1, 34, Color.white);
+                _verdict.gameObject.SetActive(false);
+                return;
+            }
             if (_theme["dj.lane.hud"] == null)
             {
                 Label(_stage, L.Keep("SCORE   /   COMBO"), .46f, .949f, .8f, .992f, 18, _muted);
@@ -84,6 +101,26 @@ namespace OpenSekai.App.UI
             _score.SetText("{0}", (float)_run.Score);
             _combo.SetText("{0}", (float)_run.Combo);
             _verdict.gameObject.SetActive(true);
+            if (_gradeArt != null)
+            {
+                var texture = _theme[_run.Last switch
+                {
+                    DjGrade.Perfect => "dj.lane.perfect",
+                    DjGrade.Great => "dj.lane.great",
+                    DjGrade.Good => "dj.lane.good",
+                    _ => "dj.lane.miss"
+                }];
+                _gradeArt.enabled = texture != null;
+                _feedback.enabled = texture == null;
+                if (texture != null)
+                {
+                    _gradeArt.texture = texture;
+                    float width = Mathf.Min(.24f, .038f * texture.width / texture.height);
+                    float height = width * texture.height / texture.width * _stage.rect.width / _stage.rect.height;
+                    Area(_verdict, .32f - width / 2, .933f - height / 2, .32f + width / 2, .933f + height / 2);
+                }
+                return;
+            }
             Gradient(_feedback, _run.Last switch
             {
                 DjGrade.Perfect => new Color32(255, 153, 252, 255),

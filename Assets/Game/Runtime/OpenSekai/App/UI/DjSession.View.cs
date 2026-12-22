@@ -177,7 +177,7 @@ namespace OpenSekai.App.UI
             var highway = (RectTransform)_board.transform.parent;
             Area(highway, .02f, .015f, .98f, .865f);
             string mode = _auto ? "AUTO" : "DJ";
-            bool themed = _theme["dj.lane.hud"] != null;
+            bool themed = _theme["dj.lane.hud"] != null || _theme["dj.lane.perfect"] != null;
             if (themed)
             {
                 Label(_stage, $"{mode}   /   {_keys}K", .023f, .94f, .191f, .99f, 21, new Color32(202, 187, 255, 255), TextAlignmentOptions.Left);
@@ -193,10 +193,10 @@ namespace OpenSekai.App.UI
             var layout = _board.Layout;
             if (_board.HasPanel) return;
             string keys = _keys == 2 ? "FJ" : "DFJK";
-            float step = layout.Track / _keys;
+            float step = layout.KeyWidth / _keys;
             for (int i = 0; i < _keys; i++)
             {
-                float x = layout.Left + step * i;
+                float x = layout.KeyLeft + step * i;
                 Label(highway, keys[i].ToString(), x, .02f, x + step, .155f, 34, Color.white);
             }
         }

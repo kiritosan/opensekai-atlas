@@ -30,6 +30,9 @@ namespace OpenSekai.MaterialPacks
         {
             "dj.lane.left", "dj.lane.right", "dj.lane.panel", "dj.lane.base", "dj.lane.line",
             "dj.lane.up", "dj.lane.down", "dj.tap.alt",
+            "dj.record.rest", "dj.record.left", "dj.record.right", "dj.record.release", "dj.record.ripple",
+            "dj.lane.perfect", "dj.lane.great", "dj.lane.good", "dj.lane.miss", "dj.lane.score",
+            "dj.lane.beam", "dj.lane.accent", "dj.tap.body", "dj.tap.tail", "dj.tap.altBody", "dj.tap.altTail",
             "dj.record.badge", "dj.record.glow", "dj.record.star",
             "dj.lane.hud", "dj.lane.gem", "dj.lane.badge", "dj.lane.trim"
         }.Concat(Enumerable.Range(1, 13).Select(i => "dj.impact." + i))

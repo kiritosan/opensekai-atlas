@@ -68,6 +68,15 @@ DjRun 每条只结算一次，长条按头部精度计分，提前断开记 Miss
 | `dj.tap` | `light.1` 至 `light.29`、`dark.1` 至 `dark.29` | 普通列与交替列的动画，每秒 24 帧，第 0 帧分别取主槽与 alt |
 | `dj.impact` | `soft.0` 至 `soft.13` | Great 和 Good 起击的备选动画，Perfect 及自动演奏沿用主序列。长条按起点反馈，最终判定独立结算 |
 
+### 手势唱盘、长条和判定图片
+
+在同一个 DJ 组中可用以下附加槽。手势反馈仅用于演奏画面，不读取或修改判定窗口。
+
+- `dj.record.rest` 启用手势唱盘，左右滑动使用 `dj.record.left`、`dj.record.right`，抬手使用 `dj.record.release`。缺少某个姿势时回退到静止图。每次起划或换向触发 `dj.record.ripple`，最多叠加五个波纹。波纹按 0.33333 秒从 0.17 线性扩至 0.80，透明度从 1 平滑降为 0。
+- `dj.tap.body`、`dj.tap.tail` 为普通列长条主体和尾部，`dj.tap.altBody`、`dj.tap.altTail` 为交替列。起击光束使用 `dj.lane.beam` 和 `dj.lane.accent`。
+- `dj.lane.perfect` 启用判定图片，配套槽为 `dj.lane.great`、`dj.lane.good`、`dj.lane.miss`，缺图回退到对应文字。`dj.lane.score` 用作分数面板背景。图片仅改变显示，仍沿用四档判定。
+- 导入含音效的整合包后选用预设可同时切换图形与音效。仅启用 DJ 图形组时，音效仍由音频组和逐槽设置决定。
+
 ## 验证
 
 运行 `pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter DjModeTests`。用 `Tools/fixtures/baseline_tap` 检查自动演奏，2K 为 65 个 Perfect，4K 为 93 个 Perfect，均为 1,000,000 分。真机重点检查多指同时按键和滑盘、长条中途暂停、应用切后台、横屏安全区以及曲间切换。

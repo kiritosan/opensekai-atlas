@@ -99,7 +99,11 @@ namespace OpenSekai.App.UI
                     Through[_keys] = Math.Max(Through[_keys], stamp + .16);
                 }
             }
-            if (ended) p.Active = false;
+            if (ended)
+            {
+                p.Active = false;
+                if (p.Lane == _keys) _board.ReleaseDeck();
+            }
         }
 
         private void Scratch(double stamp, float spin)
