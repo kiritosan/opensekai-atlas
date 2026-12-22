@@ -147,7 +147,7 @@ namespace OpenSekai.App.UI
                 double first = _chart.Notes[0].Start;
                 _end = Math.Max(_source.clip.length - _offset, _chart.Notes.Max(n => n.End) + .65);
                 _feedbackUntil = double.NegativeInfinity;
-                Schedule(Math.Min(first - 1.65, -_offset - .55));
+                Schedule(Math.Min(first - Math.Max(1.65, _board.Travel + .3), -_offset - .55));
                 if (!Application.isFocused) Pause();
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }

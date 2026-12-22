@@ -683,7 +683,7 @@ msgstr ""
 "Эта попытка будет прервана, и вы вернётесь назад.\n"
 "Вы уверены?"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "自动"
 msgstr "Авто"
 
@@ -4912,10 +4912,6 @@ msgstr ""
 msgid "镜像 关"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
-msgid "点击中央按键，长条按住。粉色音符滑动任一唱盘，长条来回搓动。自动生成谱面，成绩独立记录。"
-msgstr "Нажимайте клавиши, длинные ноты держите. Для розовых ведите по диску, для длинных — туда-сюда. У автокарт отдельный счёт."
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "自动演奏"
 msgstr "Автоигра"
@@ -4923,6 +4919,14 @@ msgstr "Автоигра"
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 msgid "开始演奏"
 msgstr "Играть"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "布局"
+msgstr "Макет"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "音符流速"
+msgstr "Скорость нот"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "最高分"
@@ -5434,10 +5438,6 @@ msgstr ""
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "互动"
 msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
-msgid "布局"
-msgstr "Макет"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "演出设置"
@@ -7264,10 +7264,6 @@ msgstr "Калибровка задержки"
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 msgid "音频延迟"
 msgstr "Смещение звука"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
-msgid "音符流速"
-msgstr "Скорость нот"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "通过预览进行详细设置"
@@ -13617,6 +13613,9 @@ msgstr "Скоро"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "Связи нот в чарте образуют цикл."
+
+#~ msgid "点击中央按键，长条按住。粉色音符滑动任一唱盘，长条来回搓动。自动生成谱面，成绩独立记录。"
+#~ msgstr "Нажимайте клавиши, длинные ноты держите. Для розовых ведите по диску, для длинных — туда-сюда. У автокарт отдельный счёт."
 
 #~ msgid "演示播放混搭的全部九类，改动保存后重新演示。"
 #~ msgstr "Демо показывает все девять категорий «Микса» и перезапускается после сохранения изменений."

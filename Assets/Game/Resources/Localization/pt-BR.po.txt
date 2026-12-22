@@ -680,7 +680,7 @@ msgstr ""
 "Esta partida será interrompida e você voltará.\n"
 "Tem certeza?"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "自动"
 msgstr "Automático"
 
@@ -4837,10 +4837,6 @@ msgstr ""
 msgid "镜像 关"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
-msgid "点击中央按键，长条按住。粉色音符滑动任一唱盘，长条来回搓动。自动生成谱面，成绩独立记录。"
-msgstr "Toque nas teclas e segure notas longas. Nas rosas, deslize em um disco, indo e voltando nas longas. Mapas gerados têm pontuação separada."
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "自动演奏"
 msgstr "Autoplay"
@@ -4848,6 +4844,14 @@ msgstr "Autoplay"
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 msgid "开始演奏"
 msgstr "Jogar"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
+msgid "布局"
+msgstr "Layout"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+msgid "音符流速"
+msgstr "Velocidade das notas"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "最高分"
@@ -5357,10 +5361,6 @@ msgstr ""
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "互动"
 msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
-msgid "布局"
-msgstr "Layout"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "演出设置"
@@ -7172,10 +7172,6 @@ msgstr "Calibração"
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 msgid "音频延迟"
 msgstr "Offset de áudio"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
-msgid "音符流速"
-msgstr "Velocidade das notas"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "通过预览进行详细设置"
@@ -13444,6 +13440,9 @@ msgstr "Em breve"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "Chart inválido: as conexões de notas formam um ciclo."
+
+#~ msgid "点击中央按键，长条按住。粉色音符滑动任一唱盘，长条来回搓动。自动生成谱面，成绩独立记录。"
+#~ msgstr "Toque nas teclas e segure notas longas. Nas rosas, deslize em um disco, indo e voltando nas longas. Mapas gerados têm pontuação separada."
 
 #~ msgid "演示播放混搭的全部九类，改动保存后重新演示。"
 #~ msgstr "A demonstração mostra as nove categorias de \"Combinar\" e reinicia quando as alterações são salvas."

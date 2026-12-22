@@ -80,6 +80,49 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(run.Score, Is.EqualTo(1000000));
         }
 
+        [TestCase(2)]
+        [TestCase(4)]
+        public void LayoutMapsDeckAndKeyCentersToTheSameInputLanes(int keys)
+        {
+            foreach (var deck in new[] { DjDeck.Left, DjDeck.Right, DjDeck.Dual })
+            foreach (int width in new[] { 25, 35, 45 })
+            {
+                var layout = new DjLayout(deck, width);
+                Assert.That(layout.Count, Is.EqualTo(deck == DjDeck.Dual ? 2 : 1));
+                Assert.That(layout.Lane(.01f, keys), Is.EqualTo(deck == DjDeck.Right ? 0 : keys));
+                Assert.That(layout.Lane(.99f, keys), Is.EqualTo(deck == DjDeck.Left ? keys - 1 : keys));
+                for (int i = 0; i < layout.Count; i++)
+                    Assert.That(layout.Lane(layout.Center(i), keys), Is.EqualTo(keys));
+                for (int i = 0; i < keys; i++)
+                    Assert.That(layout.Lane(layout.Left + (i + .5f) * layout.Track / keys, keys), Is.EqualTo(i));
+                foreach (int w in new[] { 1200, 1440, 2000 })
+                {
+                    var rect = new Rect(0, 0, w, 900);
+                    Assert.That(layout.Radius(rect), Is.LessThan(rect.height * layout.Line));
+                    Assert.That(layout.Radius(rect), Is.LessThan(w * layout.Width / 2));
+                }
+            }
+        }
+
+        [Test]
+        public void AutomaticDeckUsesShortEdgeWithAspectFallbackAndHonorsOverride()
+        {
+            Assert.That(DjLayout.Resolve(DjDeck.Auto, 2560, 1600, 280), Is.EqualTo(DjDeck.Left));
+            Assert.That(DjLayout.Resolve(DjDeck.Auto, 2400, 1080, 420), Is.EqualTo(DjDeck.Dual));
+            Assert.That(DjLayout.Resolve(DjDeck.Auto, 2048, 1536, 0), Is.EqualTo(DjDeck.Left));
+            Assert.That(DjLayout.Resolve(DjDeck.Auto, 2400, 1080, 0), Is.EqualTo(DjDeck.Dual));
+            Assert.That(DjLayout.Resolve(DjDeck.Right, 2048, 1536, 264), Is.EqualTo(DjDeck.Right));
+        }
+
+        [Test]
+        public void ScrollMultiplierScalesVisibleTimeAndClampsAtLimits()
+        {
+            Assert.That(DjLayout.Travel(10), Is.EqualTo(.81f / .63f).Within(.0001));
+            Assert.That(DjLayout.Travel(20), Is.EqualTo(DjLayout.Travel(10) / 2));
+            Assert.That(DjLayout.Travel(0), Is.EqualTo(DjLayout.Travel(10) * 2));
+            Assert.That(DjLayout.Travel(99), Is.EqualTo(DjLayout.Travel(30)));
+        }
+
         [Test]
         public void RecordTicksAndSparksUseTheActualDeckCenters()
         {

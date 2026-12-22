@@ -133,7 +133,7 @@ namespace OpenSekai.App.UI
                 var local = Sekai.ApplicationLocalSettings.LoadFromStorage();
                 _mixer = new DjMixer(transform, theme.Samples, (local.LiveVolume ?? local.SystemVolume)?.Se ?? 1);
                 var chart = new DjArrangement(4);
-                for (int i = 0; i < 20; i++)
+                for (int i = 0; i < 24; i++)
                 {
                     double time = i * .4;
                     chart.Add(time, time + (i % 4 == 1 ? .65 : 0), (i * 3) % 12 + 1, i % 8 is 2 or 7);

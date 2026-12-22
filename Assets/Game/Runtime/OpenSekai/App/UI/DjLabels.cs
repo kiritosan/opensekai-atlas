@@ -9,14 +9,16 @@ namespace OpenSekai.App.UI
     {
         private Texture _cover;
         private float _scale;
+        private DjLayout _layout;
         private float _angle;
         public override Texture mainTexture => _cover != null ? _cover : base.mainTexture;
 
-        internal void Bind(Texture cover, float scale)
+        internal void Bind(Texture cover, float scale, DjLayout layout)
         {
             raycastTarget = false;
             _cover = cover;
             _scale = scale;
+            _layout = layout;
             SetAllDirty();
         }
 
@@ -31,14 +33,13 @@ namespace OpenSekai.App.UI
             mesh.Clear();
             if (_cover == null) return;
             var r = rectTransform.rect;
-            float side = r.width * DjBoard.SIDE;
-            float radius = DjBoard.Radius(r) * _scale;
+            float radius = _layout.Radius(r) * _scale;
             float crop = Mathf.Min(_cover.width, _cover.height) * .5f;
             Vector2 scale = new Vector2(crop / _cover.width, crop / _cover.height);
             Vector2 middle = new Vector2(.5f, .5f);
-            for (int j = 0; j < 2; j++)
+            for (int j = 0; j < _layout.Count; j++)
             {
-                var center = r.min + new Vector2(j == 0 ? side * .5f : r.width - side * .5f, r.height * DjBoard.LINE);
+                var center = r.min + new Vector2(r.width * _layout.Center(j), r.height * _layout.Line);
                 int start = mesh.currentVertCount;
                 mesh.AddVert(center, Color.white, middle);
                 for (int i = 0; i <= 64; i++)

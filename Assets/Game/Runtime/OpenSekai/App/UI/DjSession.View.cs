@@ -81,30 +81,84 @@ namespace OpenSekai.App.UI
                 Label(_page, L.T("请先在曲库中选择有音乐和谱面的歌曲。"), .1f, .4f, .9f, .6f, 32, Color.white);
                 return;
             }
-            Button(_page, "Single", "SINGLE", () => { _radio = false; Menu(); }, .06f, .69f, .18f, !_radio);
-            Button(_page, "Radio", "RADIO  /  " + L.T("今日歌单"), () => { _radio = true; Menu(); }, .25f, .69f, .22f, _radio);
-            Button(_page, "2K", "2K", () => { _keys = 2; Menu(); }, .55f, .69f, .09f, _keys == 2);
-            Button(_page, "4K", "4K", () => { _keys = 4; Menu(); }, .65f, .69f, .09f, _keys == 4);
+            Button(_page, "Single", "SINGLE", () => { _radio = false; Menu(); }, .06f, .735f, .18f, !_radio);
+            Button(_page, "Radio", "RADIO  /  " + L.T("今日歌单"), () => { _radio = true; Menu(); }, .25f, .735f, .22f, _radio);
+            Button(_page, "2K", "2K", () => { _keys = 2; Menu(); }, .55f, .735f, .09f, _keys == 2);
+            Button(_page, "4K", "4K", () => { _keys = 4; Menu(); }, .65f, .735f, .09f, _keys == 4);
             Button(_page, "Mirror", _mirror ? L.T("镜像 开") : L.T("镜像 关"),
-                () => { _mirror = !_mirror; Menu(); }, .75f, .69f, .19f, _mirror);
+                () => { _mirror = !_mirror; Menu(); }, .75f, .735f, .19f, _mirror);
             var card = LibraryWidgets.Panel("Set", _page, 26, _panel);
-            Area(card.rectTransform, .06f, .325f, .94f, .645f);
+            Area(card.rectTransform, .06f, .425f, .94f, .705f);
             for (int i = 0; i < (_radio ? _daily.Length : 1); i++)
             {
                 var song = _radio ? _daily[i] : _selected;
-                float y = _radio ? .535f - i * .093f : .435f;
+                float y = _radio ? .61f - i * .09f : .52f;
                 bool done = _radio && PlayerPrefs.GetString("dj.radio." + i) == _day + Id(song);
                 Label(_page, done ? L.T("完成") : $"0{i + 1}", .075f, y, .16f, y + .09f, 26, DjBoard.Pink);
                 Label(_page, LibraryModel.BuildTitle(song), .17f, y, .79f, y + .09f, _radio ? 29 : 41,
                     Color.white, TextAlignmentOptions.Left);
                 Label(_page, $"Lv. {song.Entry.Manifest.playLevel}", .8f, y, .91f, y + .09f, 27, DjBoard.Mint);
             }
-            Label(_page, L.T("点击中央按键，长条按住。粉色音符滑动任一唱盘，长条来回搓动。自动生成谱面，成绩独立记录。"),
-                .06f, .225f, .94f, .31f, 24, _muted);
-            Label(_page, _keys == 2 ? "F   J    /    SPACE" : "D   F   J   K    /    SPACE", .06f, .09f, .45f, .175f, 24,
-                _muted, TextAlignmentOptions.Left);
+            LayoutControls();
+            SpeedControls(.06f, .088f);
             Button(_page, "Auto", L.T("自动演奏"), () => Begin(true), .51f, .09f, .2f);
             Button(_page, "Start", L.T("开始演奏"), () => Begin(false), .73f, .09f, .21f, true);
+        }
+
+        private void LayoutControls()
+        {
+            var layout = DjLayout.Current;
+            var choice = DjLayout.Choice;
+            string Name(DjDeck deck) => deck switch
+            {
+                DjDeck.Left => L.Keep("LEFT"),
+                DjDeck.Right => L.Keep("RIGHT"),
+                _ => L.Keep("DUAL")
+            };
+            Label(_page, L.T("布局"), .06f, .286f, .14f, .371f, 24, _muted, TextAlignmentOptions.Left);
+            void Option(DjDeck deck, float x, float width)
+            {
+                string title = deck == DjDeck.Auto ? L.T("自动") + (choice == DjDeck.Auto ? " · " + Name(layout.Deck) : "") : Name(deck);
+                Button(_page, "Deck" + deck, title, () =>
+                {
+                    PlayerPrefs.SetInt("dj.deck", (int)deck);
+                    PlayerPrefs.Save();
+                    Menu();
+                }, x, .286f, width, deck == choice);
+            }
+            Option(DjDeck.Auto, .14f, .15f);
+            Option(DjDeck.Left, .30f, .105f);
+            Option(DjDeck.Right, .415f, .105f);
+            Option(DjDeck.Dual, .53f, .105f);
+            int width = Mathf.RoundToInt(100 * layout.Width * layout.Count);
+            void Resize(int delta)
+            {
+                PlayerPrefs.SetInt(layout.Count == 2 ? "dj.dualWidth" : "dj.width", Mathf.Clamp(width + delta, 25, 45));
+                PlayerPrefs.Save();
+                Menu();
+            }
+            Button(_page, "Narrow", "−", () => Resize(-5), .67f, .286f, .06f);
+            Label(_page, L.Keep("DECK") + "  " + width + "%", .73f, .286f, .88f, .371f, 23, DjBoard.Pink);
+            Button(_page, "Widen", "+", () => Resize(5), .88f, .286f, .06f);
+        }
+
+        private void SpeedControls(float x, float y)
+        {
+            Label(_page, L.T("音符流速"), x, y, x + .14f, y + .085f, 24, _muted, TextAlignmentOptions.Left);
+            var value = Label(_page, "", x + .205f, y, x + .335f, y + .085f, 30, DjBoard.Mint);
+            int speed = DjLayout.Speed;
+            void Refresh() => value.text = $"{speed / 10f:0.0}×";
+            void Change(int delta)
+            {
+                speed = Mathf.Clamp(speed + delta, 5, 30);
+                PlayerPrefs.SetInt("dj.speed", speed);
+                PlayerPrefs.Save();
+                if (_board != null) _board.SetSpeed(speed);
+                Refresh();
+            }
+            Refresh();
+            Button(_page, "Slower", "−", () => Change(-1), x + .14f, y, .065f);
+            Button(_page, "Faster", "+", () => Change(1), x + .335f, y, .065f);
         }
 
         private void Begin(bool auto)
@@ -128,18 +182,20 @@ namespace OpenSekai.App.UI
             Label(_stage, "SCORE   /   COMBO", .46f, .949f, .8f, .992f, 18, _muted);
             _score = Label(_stage, "0     /     0", .46f, .872f, .8f, .951f, 37, Color.white);
             Button(_stage, "Pause", L.T("暂停"), Pause, .82f, .887f, .14f);
-            _feedback = Label(_stage, "", .02f, .68f, .23f, .8f, 35, DjBoard.Mint);
+            var layout = _board.Layout;
+            _feedback = Label(highway, "", layout.Left, .65f, layout.Right, .78f, 35, DjBoard.Mint);
             string keys = _keys == 2 ? "FJ" : "DFJK";
-            float step = (1 - 2 * DjBoard.SIDE) / _keys;
+            float step = layout.Track / _keys;
             for (int i = 0; i < _keys; i++)
             {
-                float x = DjBoard.SIDE + step * i;
+                float x = layout.Left + step * i;
                 Label(highway, keys[i].ToString(), x, .02f, x + step, .155f, 34, Color.white);
             }
         }
 
         private void Controls(bool paused)
         {
+            if (paused) SpeedControls(.30f, .31f);
             Button(_page, "Retry", L.T("重试"), StartSong, .29f, .105f, .2f);
             if (paused) Button(_page, "Resume", L.T("继续"), Resume, .51f, .105f, .2f, true);
             else if (_radio && _index + 1 < _daily.Length)
