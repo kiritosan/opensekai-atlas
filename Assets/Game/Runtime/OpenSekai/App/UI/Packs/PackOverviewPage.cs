@@ -16,7 +16,7 @@ namespace OpenSekai.App.UI
     /// <summary>
     /// The first page of the 资源包 part. The mode card on the left says what the next live uses
     /// and switches between the two modes. Both modes list the bundles below the card. The right
-    /// side plays a small live in preset mode and opens each of the nine categories in mix mode.
+    /// side plays a small live in preset mode and opens the categories in mix mode.
     /// </summary>
     internal sealed class PackOverviewPage : PackPage
     {
@@ -79,7 +79,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(listArea, 0f, 0f, 0f, MODE_HEIGHT + 14f + LibraryTheme.Layout.SECTION_CAPTION_HEIGHT);
             _list = ServerWidgets.VerticalList(listArea, out _listScroll, 10f, new RectOffset(0, 0, 0, 12));
 
-            // Right column: 混搭's nine categories, three by three in fractions of the area so the
+            // Right column: 混搭's categories, three by three in fractions of the area so the
             // grid follows the screen's shape; or 预设's demo.
             RectTransform right = LibraryUi.CreateRect("Right", _body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + COLUMN_GAP, 0f, 0f, 0f);
@@ -90,13 +90,21 @@ namespace OpenSekai.App.UI
             {
                 yield return null;
                 var tile = new CategoryTile(_grid, categories[i], screen.OpenCategory);
-                int row = i / 3;
-                int column = i % 3;
+                int row = Mathf.Min(i, 8) / 3;
+                int column = Mathf.Min(i, 8) % 3;
                 RectTransform rect = tile.Root;
                 rect.anchorMin = new Vector2(column / 3f, 1f - (row + 1) / 3f);
                 rect.anchorMax = new Vector2((column + 1) / 3f, 1f - row / 3f);
                 rect.offsetMin = new Vector2(column == 0 ? 0f : GRID_GAP * 0.5f, row == 2 ? 0f : GRID_GAP * 0.5f);
                 rect.offsetMax = new Vector2(column == 2 ? 0f : -GRID_GAP * 0.5f, row == 0 ? 0f : -GRID_GAP * 0.5f);
+                if (i >= 8)
+                {
+                    // Split the last cell between the two compact cards.
+                    rect.anchorMin = new Vector2(2f / 3f, i == 8 ? 1f / 6f : 0);
+                    rect.anchorMax = new Vector2(1, i == 8 ? 1f / 3f : 1f / 6f);
+                    rect.offsetMin = new Vector2(GRID_GAP * .5f, i == 8 ? GRID_GAP * .25f : 0);
+                    rect.offsetMax = new Vector2(0, i == 8 ? -GRID_GAP * .5f : -GRID_GAP * .75f);
+                }
                 _tiles.Add(tile);
             }
 
@@ -196,8 +204,7 @@ namespace OpenSekai.App.UI
             MaterialPackConfiguration active = SafeActive(state);
             int external = MaterialCategories.All.Count(c => active.Get(c).Groups.Count > 0);
             _subtitle.text = (preset ? L.T("当前：预设「{0}」", Screen.ActiveName) : L.T("当前：混搭"))
-                // L10N: {0} is how many of the nine categories take something from a resource pack.
-                + "  ·  " + L.T("{0} / 9 类使用资源包", external) + "  ·  " + L.T("下一次开局生效");
+                + "  ·  " + L.T("资源包") + $"  {external} / {MaterialCategories.All.Count}" + "  ·  " + L.T("下一次开局生效");
             _hint.text = preset
                 ? L.T("点整合包即可使用。点整合包右侧的箭头，可选择各类别使用的资源组。")
                 : L.T("点左侧整合包可一键套用它的配置作为起点，再点右侧类别启用、停用资源组或调整顺序。");
@@ -232,8 +239,8 @@ namespace OpenSekai.App.UI
                 .Select(c => MaterialSlotCatalog.Category(c).Title).ToList();
             string sets = string.Join(" / ", MaterialCategories.All.Where(MaterialCategories.HasBuiltinSets)
                 .Select(c => MaterialSlotCatalog.BuiltinLabel(c, configuration.Builtin)));
-            string from = external.Count == 0 ? L.T("全部使用游戏内置资源") : external.Count == 9
-                ? L.T("九类都来自资源包") : L.T("来自资源包：{0}，其余使用游戏内置", UiText.List(external));
+            string from = external.Count == 0 ? L.T("全部使用游戏内置资源") : external.Count == MaterialCategories.All.Count
+                ? UiText.List(external) : L.T("来自资源包：{0}，其余使用游戏内置", UiText.List(external));
             return from + "  ·  " + L.T("内置套装：{0}", sets);
         }
 
@@ -329,8 +336,7 @@ namespace OpenSekai.App.UI
                 var categories = MaterialCategories.All
                     .Where(c => pack.Preset.Categories.TryGetValue(c, out MaterialPresetCategory value) && value.Groups.Count > 0)
                     .Select(c => MaterialSlotCatalog.Category(c).Title).ToList();
-                holds = categories.Count == 9 ? L.T("九类都由资源包提供")
-                    : categories.Count == 0 ? L.T("使用游戏内置资源") : string.Join(" · ", categories);
+                holds = categories.Count == 0 ? L.T("使用游戏内置资源") : string.Join(" · ", categories);
             }
 
             TextMeshProUGUI summary = PackWidgets.UserLabel("Holds", row, holds, 17f, LibraryTheme.Colors.TextSecondary);
@@ -362,7 +368,7 @@ namespace OpenSekai.App.UI
             private readonly TextMeshProUGUI _external;
             private readonly RectTransform _mixIcon;
             private readonly Image _presetIcon;
-            private readonly Image[] _lights = new Image[9];
+            private readonly Image[] _lights = new Image[MaterialCategories.All.Count];
             private readonly Image[] _segments = new Image[2];
             private readonly TextMeshProUGUI[] _segmentLabels = new TextMeshProUGUI[2];
 
@@ -419,11 +425,11 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(_presetIcon.rectTransform, Vector2.one, Vector2.one, iconOffset, iconSize);
                 _mixIcon = LibraryUi.CreateRect("Lights", content);
                 LibraryWidgets.Place(_mixIcon, Vector2.one, Vector2.one, iconOffset, iconSize);
-                for (int i = 0; i < 9; i++)
+                for (int i = 0; i < _lights.Length; i++)
                 {
                     Image light = LibraryWidgets.Panel("Light" + i, _mixIcon, 9f, LibraryTheme.Colors.Control);
                     LibraryWidgets.Place(light.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                        new Vector2(i % 3 * 42f, -(i / 3) * 42f), new Vector2(34f, 34f));
+                        new Vector2(i % 5 * 24f, -28f - (i / 5) * 30f), new Vector2(20f, 24f));
                     _lights[i] = light;
                 }
             }
@@ -442,7 +448,7 @@ namespace OpenSekai.App.UI
                 _source.text = preset
                     ? L.T("「{0}」", _screen.PresetName(state.Preset)) + (source != null ? "  ·  " + PackWidgets.PackName(source) : string.Empty)
                     : L.T("按类别启用资源组并排列顺序");
-                _external.text = external + "<size=60%><color=#9AA6B5> / 9</color></size>";
+                _external.text = external + $"<size=60%><color=#9AA6B5> / {MaterialCategories.All.Count}</color></size>";
                 for (int i = 0; i < MaterialCategories.All.Count; i++)
                 {
                     string category = MaterialCategories.All[i];
@@ -560,6 +566,20 @@ namespace OpenSekai.App.UI
                 LibraryWidgets.Place(_tag, Vector2.zero, Vector2.zero, new Vector2(PAD, 22f), _tag.sizeDelta);
                 Image chevron = LibraryWidgets.Icon(content, LibraryIcon.ChevronRight, LibraryTheme.Colors.TextMuted, 24f);
                 LibraryWidgets.Place(chevron.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-PAD + 4f, 28f), new Vector2(24f, 24f));
+                if (category is MaterialCategories.RESULT_FX or MaterialCategories.DJ)
+                {
+                    eyebrow.gameObject.SetActive(false);
+                    _tag.gameObject.SetActive(false);
+                    _detail.gameObject.SetActive(false);
+                    chevron.gameObject.SetActive(false);
+                    LibraryUi.SetFontSize(title, 29);
+                    LibraryUi.FitWidth(title);
+                    LibraryWidgets.TopStrip(title.rectTransform, 24, 92, 12, 40);
+                    LibraryWidgets.BottomStrip(_source.rectTransform, 24, 92, 12, 30);
+                    art.localScale = Vector3.one * .5f;
+                    LibraryWidgets.Place(art, new Vector2(1, .5f), new Vector2(.5f, .5f),
+                        new Vector2(-50, 0), new Vector2(ART, ART));
+                }
             }
 
             internal HomeCardFrame Frame { get; }

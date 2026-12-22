@@ -677,7 +677,7 @@ msgstr ""
 "이번 플레이를 중단하고 돌아가요.\n"
 "정말 나갈까요?"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "自动"
 msgstr "자동"
 
@@ -770,7 +770,7 @@ msgstr "완료"
 msgid "中途退出"
 msgstr "중도 종료"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "加载失败"
 msgstr "불러오기 실패"
 
@@ -2580,7 +2580,7 @@ msgstr ""
 msgid "Lv.{0}  ·  {1}  ·  {2}"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "试听"
 msgstr "미리 듣기"
 
@@ -4742,7 +4742,7 @@ msgstr ""
 msgid "蓝牙"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "加载中"
 msgstr ""
 
@@ -4942,7 +4942,7 @@ msgstr ""
 msgid "删除组合"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "恢复默认"
 msgstr ""
 
@@ -5145,7 +5145,7 @@ msgstr "출시 예정"
 msgid "见面"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "点击"
 msgstr ""
 
@@ -7608,6 +7608,18 @@ msgstr "일부 업적을 달성하면 업적 메달을, 코스를 처음 통과�
 msgid "不佩戴"
 msgstr "장착 안 함"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "内置"
+msgstr "내장"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "预览"
+msgstr "미리 보기"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "混搭"
+msgstr "믹스"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "音符皮肤"
 msgstr "노트 스킨"
@@ -8271,9 +8283,9 @@ msgstr "맨 위 {0}"
 msgid "现在用的是预设：这里的改动保存后切换到混搭。"
 msgstr "지금은 프리셋을 사용 중이에요. 여기서 변경 사항을 저장하면 믹스 앤 매치로 바뀌어요."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "演示播放混搭的全部九类，改动保存后重新演示。"
-msgstr "데모는 믹스 앤 매치의 9개 카테고리를 모두 재생하고, 변경 사항을 저장하면 다시 재생해요."
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "下一次开局生效"
+msgstr "다음 플레이부터 적용"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 msgid "已启用"
@@ -8628,10 +8640,6 @@ msgid "迁移此版本的混搭和预设引用，保留原包"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
-msgid "预览"
-msgstr "미리 보기"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "已保留两个版本，配置未变"
 msgstr ""
 
@@ -8762,17 +8770,6 @@ msgstr "현재: 프리셋 '{0}'"
 msgid "当前：混搭"
 msgstr "현재: 믹스 앤 매치"
 
-#. {0} is how many of the nine categories take something from a resource pack.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-#, csharp-format
-msgid "{0} / 9 类使用资源包"
-msgstr "{0} / 9개 카테고리에 리소스 팩 사용"
-
-#. {0} is how many of the nine categories take something from a resource pack.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "下一次开局生效"
-msgstr "다음 플레이부터 적용"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "点整合包即可使用。点整合包右侧的箭头，可选择各类别使用的资源组。"
 msgstr "번들을 누르면 바로 사용해요. 번들 오른쪽의 화살표를 누르면 카테고리별로 사용할 리소스 세트를 고를 수 있어요."
@@ -8784,10 +8781,6 @@ msgstr "왼쪽 번들을 누르면 그 구성을 시작점으로 한 번에 적�
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "全部使用游戏内置资源"
 msgstr "모두 게임 내장 리소스 사용"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "九类都来自资源包"
-msgstr "9개 카테고리 모두 리소스 팩 사용"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 #, csharp-format
@@ -8814,10 +8807,6 @@ msgid "其他资源包"
 msgstr "기타 리소스 팩"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "九类都由资源包提供"
-msgstr "9개 카테고리 모두 제공"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "使用游戏内置资源"
 msgstr "게임 내장 리소스 사용"
 
@@ -8834,10 +8823,6 @@ msgstr "팩 사용 카테고리"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "预设"
 msgstr "프리셋"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
-msgid "混搭"
-msgstr "믹스"
 
 #. 眉题副标题：中日韩语言显示英文单词 MIX，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
@@ -8856,10 +8841,6 @@ msgstr "믹스 앤 매치 사용 중"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "  ·  "
 msgstr "  ·  "
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
-msgid "内置"
-msgstr "내장"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 #, csharp-format
@@ -13290,6 +13271,19 @@ msgstr "곧"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "채보의 노트 연결에 순환이 있어요."
+
+#~ msgid "演示播放混搭的全部九类，改动保存后重新演示。"
+#~ msgstr "데모는 믹스 앤 매치의 9개 카테고리를 모두 재생하고, 변경 사항을 저장하면 다시 재생해요."
+
+#, csharp-format
+#~ msgid "{0} / 9 类使用资源包"
+#~ msgstr "{0} / 9개 카테고리에 리소스 팩 사용"
+
+#~ msgid "九类都来自资源包"
+#~ msgstr "9개 카테고리 모두 리소스 팩 사용"
+
+#~ msgid "九类都由资源包提供"
+#~ msgstr "9개 카테고리 모두 제공"
 
 #~ msgid "需要槽位或连击布局"
 #~ msgstr "슬롯 또는 콤보 레이아웃이 필요해요"

@@ -50,3 +50,7 @@ live_se_key 的日期为原件登记日期。作者于 2026-11-25 主动将这 1
   - 授权：`限本项目`，依据 [Suno 服务条款](https://suno.com/terms)（2026-09-03 生效版），全文见同目录的 `LICENSE-AUDIO.txt`。
   - 改动：剪辑为 59 秒循环段，48 kHz 立体声 Ogg Vorbis。导入设置为 Streaming、Vorbis 质量 0.7。
   - 原始 WAV 母带不进 git，存放在 `LocalPacks/audio-sources/`。
+
+## Atlas DJ
+
+内置按键和双向搓盘音效由 DjSamples 在运行时合成。Solar 示例包的三段 WAV 由 `ArtSource/Tools/build_dj.py` 原创合成，随项目许可分发。

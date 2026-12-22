@@ -158,7 +158,7 @@ namespace OpenSekai.MaterialPacks
             if (!ids.Add(result.Id)) throw Error(group, L.T("重复组 ID {0}", result.Id));
                 if (group["displayName"] != null) result.DisplayName = Name(group, "displayName");
                 result.Category = Required(group, "category");
-                if (result.Category is not ("audio" or "combo" or "judgment" or "hitFx" or "notes" or "lane" or "hud" or "resultFx" or "background")) throw Error(group, L.T("不支持的类别 {0}", result.Category));
+                if (!MaterialCategories.IsKnown(result.Category)) throw Error(group, L.T("不支持的类别 {0}", result.Category));
                 if (result.Category == "background")
                 {
                     Fields(group, "id", "category", "displayName", "layers", "preferVideo", "extensions");
@@ -206,6 +206,8 @@ namespace OpenSekai.MaterialPacks
                     Fields(slot, "file", "loopFrames", "extensions");
                     string name = Required(slot, "file");
                     if (!media.TryGetValue(name, out var info)) throw Error(slot, L.T("找不到 WAV {0}", name));
+                    if (MaterialPackAudio.IsDj(property.Name) && info.wave.Frames > info.wave.Rate)
+                        throw Error(slot, L.T("未知槽位或槽位值无效"));
                     int start = 0, end = info.wave.Frames;
                     if (slot.TryGetValue("loopFrames", out var range))
                     {
@@ -430,6 +432,7 @@ namespace OpenSekai.MaterialPacks
 
         internal static bool HasSpriteSlot(string category, string slot) => category switch
         {
+            MaterialCategories.DJ => MaterialCategories.DjSlots.Contains(slot),
             "combo" => MaterialComboSlots.HasSlot(slot),
             "judgment" => MaterialJudgmentSlots.HasSlot(slot),
             "notes" => MaterialNoteSlots.HasSlot(slot),
@@ -475,6 +478,7 @@ namespace OpenSekai.MaterialPacks
                 if (MaterialHudSlots.IsRing(property.Name)) Fields(slot, "file", "scale", "position", "extensions");
                 else Fields(slot, "file", "rect", "pivot", "size", "scale", "position", "border", "drawMode", "extensions");
             }
+            else if (category == MaterialCategories.DJ) Fields(slot, "file", "extensions");
             else if (category == "lane") Fields(slot, "file", "rect", "pivot", "size", "scale", "position", "extensions");
             else if (category == "notes")
             {

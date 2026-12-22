@@ -189,6 +189,9 @@ namespace OpenSekai.MaterialPacks
             return bindings;
         }
 
+        public static List<MaterialSpriteBinding> ResolveDj(IEnumerable<InstalledMaterialPack> packs, MaterialGroupSelection selection, string installedRoot) =>
+            ResolveSprites(packs, selection, installedRoot, MaterialCategories.DJ, MaterialCategories.DjSlots);
+
         public static List<MaterialSpriteBinding> ResolveResultFx(IEnumerable<InstalledMaterialPack> packs, MaterialGroupSelection selection, string installedRoot)
         {
             return ResolveSprites(packs, selection, installedRoot, "resultFx", MaterialResultFxSlots.Slots);

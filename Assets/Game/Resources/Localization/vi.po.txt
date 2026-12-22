@@ -677,7 +677,7 @@ msgstr ""
 "Lượt chơi này sẽ bị dừng và quay lại.\n"
 "Bạn chắc chứ?"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "自动"
 msgstr "Tự động"
 
@@ -770,7 +770,7 @@ msgstr "Đã xong"
 msgid "中途退出"
 msgstr "Thoát"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "加载失败"
 msgstr "Tải thất bại"
 
@@ -2580,7 +2580,7 @@ msgstr ""
 msgid "Lv.{0}  ·  {1}  ·  {2}"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "试听"
 msgstr "Nghe thử"
 
@@ -4742,7 +4742,7 @@ msgstr ""
 msgid "蓝牙"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "加载中"
 msgstr ""
 
@@ -4942,7 +4942,7 @@ msgstr ""
 msgid "删除组合"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "恢复默认"
 msgstr ""
 
@@ -5145,7 +5145,7 @@ msgstr "Sắp ra mắt"
 msgid "见面"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "点击"
 msgstr ""
 
@@ -7608,6 +7608,18 @@ msgstr "Một số thành tựu trao huy chương thành tựu, lần đầu vư
 msgid "不佩戴"
 msgstr "Không trang bị"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "内置"
+msgstr "Có sẵn"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "预览"
+msgstr "Xem trước"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "混搭"
+msgstr "Phối ghép"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "音符皮肤"
 msgstr "Skin nốt"
@@ -8271,9 +8283,9 @@ msgstr "{0} ở trên cùng"
 msgid "现在用的是预设：这里的改动保存后切换到混搭。"
 msgstr "Bạn đang dùng cấu hình sẵn: lưu thay đổi ở đây sẽ chuyển sang Phối ghép."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "演示播放混搭的全部九类，改动保存后重新演示。"
-msgstr "Bản trình diễn phát cả chín mục của Phối ghép và phát lại sau khi lưu thay đổi."
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "下一次开局生效"
+msgstr "Có hiệu lực từ lần chơi sau"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 msgid "已启用"
@@ -8628,10 +8640,6 @@ msgid "迁移此版本的混搭和预设引用，保留原包"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
-msgid "预览"
-msgstr "Xem trước"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "已保留两个版本，配置未变"
 msgstr ""
 
@@ -8762,17 +8770,6 @@ msgstr "Hiện tại: cấu hình sẵn \"{0}\""
 msgid "当前：混搭"
 msgstr "Hiện tại: Phối ghép"
 
-#. {0} is how many of the nine categories take something from a resource pack.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-#, csharp-format
-msgid "{0} / 9 类使用资源包"
-msgstr "{0} / 9 danh mục dùng gói tài nguyên"
-
-#. {0} is how many of the nine categories take something from a resource pack.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "下一次开局生效"
-msgstr "Có hiệu lực từ lần chơi sau"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "点整合包即可使用。点整合包右侧的箭头，可选择各类别使用的资源组。"
 msgstr "Chạm vào gói tổng hợp để dùng. Chạm mũi tên bên phải gói tổng hợp để chọn bộ tài nguyên cho từng danh mục."
@@ -8784,10 +8781,6 @@ msgstr "Chạm gói tổng hợp bên trái để áp dụng nhanh cấu hình c
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "全部使用游戏内置资源"
 msgstr "Tất cả dùng tài nguyên có sẵn của trò chơi"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "九类都来自资源包"
-msgstr "Cả 9 danh mục đều lấy từ gói tài nguyên"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 #, csharp-format
@@ -8814,10 +8807,6 @@ msgid "其他资源包"
 msgstr "Gói tài nguyên khác"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "九类都由资源包提供"
-msgstr "Cung cấp cả 9 danh mục"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "使用游戏内置资源"
 msgstr "Dùng tài nguyên có sẵn"
 
@@ -8834,10 +8823,6 @@ msgstr "Danh mục dùng gói"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "预设"
 msgstr "Cấu hình sẵn"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
-msgid "混搭"
-msgstr "Phối ghép"
 
 #. 眉题副标题：中日韩语言显示英文单词 MIX，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
@@ -8856,10 +8841,6 @@ msgstr "Dùng trong Phối ghép"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "  ·  "
 msgstr "  ·  "
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
-msgid "内置"
-msgstr "Có sẵn"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 #, csharp-format
@@ -13290,6 +13271,19 @@ msgstr "Sắp tới"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "Chart có vòng lặp trong liên kết giữa các nốt."
+
+#~ msgid "演示播放混搭的全部九类，改动保存后重新演示。"
+#~ msgstr "Bản trình diễn phát cả chín mục của Phối ghép và phát lại sau khi lưu thay đổi."
+
+#, csharp-format
+#~ msgid "{0} / 9 类使用资源包"
+#~ msgstr "{0} / 9 danh mục dùng gói tài nguyên"
+
+#~ msgid "九类都来自资源包"
+#~ msgstr "Cả 9 danh mục đều lấy từ gói tài nguyên"
+
+#~ msgid "九类都由资源包提供"
+#~ msgstr "Cung cấp cả 9 danh mục"
 
 #~ msgid "需要槽位或连击布局"
 #~ msgstr "Cần ô hoặc bố cục Combo"

@@ -84,6 +84,7 @@ mono_crash.*
 *.unitypackage.meta
 *.app
 *.zip
+!Tools/fixtures/Atlas-DJ-Solar.zip
 !/Tools/fixtures/material-audio.zip
 !/Tools/fixtures/material-audio-preset.zip
 

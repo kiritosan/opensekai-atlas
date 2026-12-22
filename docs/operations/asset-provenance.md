@@ -70,3 +70,7 @@ pwsh -NoProfile -File Tools/audit-dead-assets.ps1        # 删资产前：识别
 - [音频外部音源包](audio-replacement.md)
 - [发布前素材总检](pre-release-asset-audit.md)
 - [项目索引](../INDEX.md)
+
+## Atlas DJ
+
+内置六张 PNG（`Assets/Game/Resources/Dj`）与 `Tools/fixtures/Atlas-DJ-Solar.zip` 由仓库中的 `ArtSource/Tools/build_dj.py` 用数学图形和波形原创生成，随项目许可分发。

@@ -680,7 +680,7 @@ msgstr ""
 "Se interrumpirá esta partida y volverás atrás.\n"
 "¿Confirmar?"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "自动"
 msgstr "Auto"
 
@@ -773,7 +773,7 @@ msgstr "Finalizado"
 msgid "中途退出"
 msgstr "Abandonado"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "加载失败"
 msgstr "Error de carga"
 
@@ -2619,7 +2619,7 @@ msgstr ""
 msgid "Lv.{0}  ·  {1}  ·  {2}"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "试听"
 msgstr "Escuchar"
 
@@ -4817,7 +4817,7 @@ msgstr ""
 msgid "蓝牙"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "加载中"
 msgstr ""
 
@@ -5019,7 +5019,7 @@ msgstr ""
 msgid "删除组合"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "恢复默认"
 msgstr ""
 
@@ -5222,7 +5222,7 @@ msgstr "Próximamente"
 msgid "见面"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "点击"
 msgstr ""
 
@@ -7701,6 +7701,18 @@ msgstr "Algunos logros otorgan medallas de logro, y superar un curso por primera
 msgid "不佩戴"
 msgstr "Sin equipar"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "内置"
+msgstr "Integrado"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "预览"
+msgstr "Ver"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "混搭"
+msgstr "Combinar"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "音符皮肤"
 msgstr "Skin de notas"
@@ -8365,9 +8377,9 @@ msgstr "{0} en primer lugar"
 msgid "现在用的是预设：这里的改动保存后切换到混搭。"
 msgstr "Estás usando un preajuste. Al guardar cambios aquí, pasarás a \"Combinar\"."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "演示播放混搭的全部九类，改动保存后重新演示。"
-msgstr "La demo muestra las nueve categorías de \"Combinar\" y se reinicia al guardar los cambios."
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "下一次开局生效"
+msgstr "Se aplica en la próxima partida"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
 msgid "已启用"
@@ -8729,10 +8741,6 @@ msgid "迁移此版本的混搭和预设引用，保留原包"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
-msgid "预览"
-msgstr "Ver"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "已保留两个版本，配置未变"
 msgstr ""
 
@@ -8863,17 +8871,6 @@ msgstr "Actual: preajuste \"{0}\""
 msgid "当前：混搭"
 msgstr "Actual: Combinar"
 
-#. {0} is how many of the nine categories take something from a resource pack.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-#, csharp-format
-msgid "{0} / 9 类使用资源包"
-msgstr "{0} / 9 categorías usan paquetes de recursos"
-
-#. {0} is how many of the nine categories take something from a resource pack.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "下一次开局生效"
-msgstr "Se aplica en la próxima partida"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "点整合包即可使用。点整合包右侧的箭头，可选择各类别使用的资源组。"
 msgstr "Toca un pack completo para usarlo. Toca la flecha a su derecha para elegir los grupos de recursos de cada categoría."
@@ -8885,10 +8882,6 @@ msgstr "Toca un pack completo a la izquierda para usar su configuración como ba
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "全部使用游戏内置资源"
 msgstr "Todo usa recursos integrados del juego"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "九类都来自资源包"
-msgstr "Las 9 categorías vienen de paquetes de recursos"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 #, csharp-format
@@ -8916,10 +8909,6 @@ msgid "其他资源包"
 msgstr "Otros paquetes de recursos"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "九类都由资源包提供"
-msgstr "Cubre las 9 categorías"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "使用游戏内置资源"
 msgstr "Usa recursos integrados"
 
@@ -8936,10 +8925,6 @@ msgstr "Usan paquetes"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "预设"
 msgstr "Preajuste"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
-msgid "混搭"
-msgstr "Combinar"
 
 #. 眉题副标题：中日韩语言显示英文单词 MIX，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
@@ -8958,10 +8943,6 @@ msgstr "En uso en Combinar"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "  ·  "
 msgstr "  ·  "
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
-msgid "内置"
-msgstr "Integrado"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 #, csharp-format
@@ -13463,6 +13444,19 @@ msgstr "Pronto"
 #: Assets/Game/Runtime/OpenSekai/Live/Conversion/RuntimeChartConverter.cs
 msgid "谱面音符连接存在循环。"
 msgstr "Las conexiones de notas del chart forman un bucle."
+
+#~ msgid "演示播放混搭的全部九类，改动保存后重新演示。"
+#~ msgstr "La demo muestra las nueve categorías de \"Combinar\" y se reinicia al guardar los cambios."
+
+#, csharp-format
+#~ msgid "{0} / 9 类使用资源包"
+#~ msgstr "{0} / 9 categorías usan paquetes de recursos"
+
+#~ msgid "九类都来自资源包"
+#~ msgstr "Las 9 categorías vienen de paquetes de recursos"
+
+#~ msgid "九类都由资源包提供"
+#~ msgstr "Cubre las 9 categorías"
 
 #~ msgid "需要槽位或连击布局"
 #~ msgstr "Se requieren ranuras o una disposición del combo"

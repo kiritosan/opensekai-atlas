@@ -674,7 +674,7 @@ msgid ""
 "确定吗？"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Live/Runtime/ScreenConfig.cs Assets/Game/Runtime/OpenSekai/App/UI/CompanionOptions.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "自动"
 msgstr ""
 
@@ -767,7 +767,7 @@ msgstr ""
 msgid "中途退出"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "加载失败"
 msgstr ""
 
@@ -2611,7 +2611,7 @@ msgstr ""
 msgid "Lv.{0}  ·  {1}  ·  {2}"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "试听"
 msgstr ""
 
@@ -4804,7 +4804,7 @@ msgstr ""
 msgid "蓝牙"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "加载中"
 msgstr ""
 
@@ -5006,7 +5006,7 @@ msgstr ""
 msgid "删除组合"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs
 msgid "恢复默认"
 msgstr ""
 
@@ -5206,7 +5206,7 @@ msgstr ""
 msgid "见面"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "点击"
 msgstr ""
 
@@ -7663,6 +7663,18 @@ msgstr ""
 msgid "不佩戴"
 msgstr ""
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "内置"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
+msgid "预览"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/DjPackPreview.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
+msgid "混搭"
+msgstr ""
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "音符皮肤"
 msgstr ""
@@ -8327,8 +8339,8 @@ msgstr ""
 msgid "现在用的是预设：这里的改动保存后切换到混搭。"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
-msgid "演示播放混搭的全部九类，改动保存后重新演示。"
+#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
+msgid "下一次开局生效"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackCategoryPage.cs
@@ -8691,10 +8703,6 @@ msgid "迁移此版本的混搭和预设引用，保留原包"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
-msgid "预览"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs
 msgid "已保留两个版本，配置未变"
 msgstr ""
 
@@ -8825,17 +8833,6 @@ msgstr ""
 msgid "当前：混搭"
 msgstr ""
 
-#. {0} is how many of the nine categories take something from a resource pack.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-#, csharp-format
-msgid "{0} / 9 类使用资源包"
-msgstr ""
-
-#. {0} is how many of the nine categories take something from a resource pack.
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "下一次开局生效"
-msgstr ""
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "点整合包即可使用。点整合包右侧的箭头，可选择各类别使用的资源组。"
 msgstr ""
@@ -8846,10 +8843,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "全部使用游戏内置资源"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "九类都来自资源包"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
@@ -8878,10 +8871,6 @@ msgid "其他资源包"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
-msgid "九类都由资源包提供"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "使用游戏内置资源"
 msgstr ""
 
@@ -8897,10 +8886,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "预设"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
-msgid "混搭"
 msgstr ""
 
 #. 眉题副标题：中日韩语言显示英文单词 MIX，其他语言显示这句的译文。英语不超过 3 个词或 24 个字符，写正常大小写，显示时转大写。
@@ -8919,10 +8904,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs
 msgid "  ·  "
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackScreen.cs
-msgid "内置"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs

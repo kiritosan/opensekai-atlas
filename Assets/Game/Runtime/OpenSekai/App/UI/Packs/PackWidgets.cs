@@ -311,6 +311,12 @@ namespace OpenSekai.App.UI
                     LibraryWidgets.Place(pause.rectTransform, center, center, new Vector2(44f, -22f), new Vector2(28f, 28f));
                     break;
                 }
+                case MaterialCategories.DJ:
+                    Glow(root, tint, 142f, 142f);
+                    Ring(root, 52f, 5f, tint, 112f);
+                    Ring(root, 36f, 3f, faint, 78f);
+                    Ring(root, 15f, 10f, tint, 34f);
+                    break;
                 case MaterialCategories.RESULT_FX:
                 {
                     Glow(root, tint, 150f, 150f);

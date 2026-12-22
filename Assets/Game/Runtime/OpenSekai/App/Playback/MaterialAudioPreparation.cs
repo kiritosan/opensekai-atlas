@@ -134,7 +134,7 @@ namespace OpenSekai.App.Playback
             _homePreview = homePreview;
             _cachePreview = homePreview && SystemInfo.systemMemorySize > 4096;
             bool resultsOnly = bindings.Hud.FirstOrDefault(x => x.Slot == MaterialHudSlots.COMPANION_IDLE)?.Media?.CompanionAsset?.ResultsOnly == true;
-            _bindings = bindings.Audio.Where(x => IncludeVoice(resultsOnly, x.Slot, homePreview)).ToArray();
+            _bindings = bindings.Audio.Where(x => !MaterialPackAudio.IsDj(x.Slot) && IncludeVoice(resultsOnly, x.Slot, homePreview)).ToArray();
             _sprites = bindings.Combo;
             var layout = bindings.ComboLayout;
             _judgmentSprites = bindings.Judgment;

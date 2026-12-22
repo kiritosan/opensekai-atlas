@@ -20,6 +20,53 @@ namespace OpenSekai.App.UI
         private float _turn;
         private float _progress;
         private DjLabels _labels;
+        private DjLabels _platter;
+        private DjOverlay _tap;
+        private DjOverlay _scratch;
+        private DjOverlay _impactArt;
+        private bool _customLane;
+
+        internal static DjBoard Create(RectTransform parent, DjArrangement chart, DjRun run, DjTheme theme, Sprite cover)
+        {
+            var root = LibraryUi.CreateRect("Highway", parent);
+            LibraryUi.Stretch(root);
+            root.gameObject.AddComponent<Canvas>();
+            void Picture(string name, Texture texture, float left, float right, float opacity)
+            {
+                if (texture == null) return;
+                var area = LibraryUi.CreateRect(name, root);
+                LibraryUi.Stretch(area);
+                area.anchorMin = new Vector2(left, 0);
+                area.anchorMax = new Vector2(right, 1);
+                var image = area.gameObject.AddComponent<RawImage>();
+                image.texture = texture;
+                image.raycastTarget = false;
+                image.color = new Color(1, 1, 1, opacity);
+            }
+            DjLabels Disc(string name, Texture texture, float scale)
+            {
+                if (texture == null) return null;
+                var rect = LibraryUi.CreateRect(name, root);
+                LibraryUi.Stretch(rect);
+                var layer = rect.gameObject.AddComponent<DjLabels>();
+                layer.Bind(texture, scale);
+                return layer;
+            }
+            Picture("Stage", theme["dj.background"], 0, 1, .66f);
+            Picture("Lane", theme["dj.lane"], SIDE, 1 - SIDE, 1);
+            var platter = Disc("Vinyl", theme["dj.record"], .99f);
+            var labels = Disc("RecordLabels", cover != null ? cover.texture : null, .425f);
+            var tracks = LibraryUi.CreateRect("Tracks", root);
+            LibraryUi.Stretch(tracks);
+            var board = tracks.gameObject.AddComponent<DjBoard>();
+            board.Bind(chart, run, labels);
+            board._platter = platter;
+            board._customLane = theme["dj.lane"] != null;
+            board._tap = DjOverlay.Create(root, "Tap", theme["dj.tap"]);
+            board._scratch = DjOverlay.Create(root, "Scratch", theme["dj.scratch"]);
+            board._impactArt = DjOverlay.Create(root, "Impact", theme["dj.impact"]);
+            return board;
+        }
         private readonly double[] _impact = new double[5];
         private static readonly Vector2[] _circle = BuildCircle();
 
@@ -53,13 +100,63 @@ namespace OpenSekai.App.UI
 
         internal void Impact(int lane) => _impact[lane] = Time.unscaledTimeAsDouble;
 
+        internal int AdvancePreview(double time, int beat)
+        {
+            if (time < _time) _run = new DjRun(_chart);
+            _run.Advance(time, null, true);
+            return _chart.Notes[beat].Lane;
+        }
+
         internal void Draw(double time, float turn, float progress)
         {
+            if (time < _time) _first = 0;
             _time = time;
             _turn += turn;
             _progress = Mathf.Clamp01(progress);
             if (_labels != null) _labels.Rotate(_turn + (float)time * 1.5f);
+            if (_platter != null) _platter.Rotate(_turn + (float)time * 1.5f);
+            if (_tap != null || _scratch != null || _impactArt != null) DrawOverlays();
             SetVerticesDirty();
+        }
+
+        private void DrawOverlays()
+        {
+            _tap?.Clear();
+            _scratch?.Clear();
+            _impactArt?.Clear();
+            var r = rectTransform.rect;
+            float side = r.width * SIDE, step = (r.width - side * 2) / _chart.Keys;
+            float line = r.height * LINE;
+            var notes = _chart.Notes;
+            for (int i = _first; i < notes.Count && notes[i].Start <= _time + 1.35; i++)
+            {
+                var note = notes[i];
+                bool deck = note.Lane == _chart.Keys;
+                var layer = deck ? _scratch : _tap;
+                var state = _run.State(i);
+                if (layer == null || state > DjGrade.Holding) continue;
+                float y = state == DjGrade.Holding ? line : line + (float)(note.Start - _time) * r.height * .63f;
+                if (y < 0 || y > r.height) continue;
+                float width = deck ? side * .57f : step - 18;
+                for (int j = 0; j < (deck ? 2 : 1); j++)
+                {
+                    float x = deck ? (j == 0 ? side : 2 * r.width - side) * .5f : side + step * (note.Lane + .5f);
+                    layer.Add(new Rect(x - width / 2, y - 15, width, 30), Color.white);
+                }
+            }
+            if (_impactArt == null) return;
+            for (int i = 0; i <= _chart.Keys; i++)
+            {
+                float age = (float)(Time.unscaledTimeAsDouble - _impact[i]) / .24f;
+                if (age >= 1) continue;
+                bool deck = i == _chart.Keys;
+                float size = (deck ? Radius(r) * 2 : Mathf.Min(step, 192)) * (.7f + .5f * age);
+                for (int j = 0; j < (deck ? 2 : 1); j++)
+                {
+                    float x = deck ? (j == 0 ? side : 2 * r.width - side) * .5f : side + step * (i + .5f);
+                    _impactArt.Add(new Rect(x - size / 2, line - size / 2, size, size), new Color(1, 1, 1, 1 - age));
+                }
+            }
         }
 
         internal int Lane(float x) => x < SIDE || x >= 1 - SIDE ? _chart.Keys :
@@ -76,7 +173,7 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < _chart.Keys; i++)
             {
                 float x = side + i * step;
-                Box(mesh, r, x + 2, 0, step - 4, h, new Color32(23, 35, 56, 255));
+                Box(mesh, r, x + 2, 0, step - 4, h, new Color32(23, 35, 56, _customLane ? (byte)55 : (byte)255));
                 float intensity = Mathf.Clamp01((float)(_flash[i] - now) / .095f);
                 Box(mesh, r, x + 2, 0, step - 4, line, Color.Lerp(new Color32(36, 69, 84, 255), new Color32(27, 145, 138, 255), intensity));
                 if (intensity > 0)
@@ -90,10 +187,10 @@ namespace OpenSekai.App.UI
                 float radius = Radius(r);
                 var center = new Vector2(x, line);
                 Box(mesh, r, x - 1, line + radius, 2, h - line - radius, new Color32(255, 116, 160, 55));
-                Ring(mesh, r, center, radius, radius * .585f, new Color32(21, 24, 41, 255));
+                if (_platter == null) Ring(mesh, r, center, radius, radius * .585f, new Color32(21, 24, 41, 255));
                 Ring(mesh, r, center, radius, _flash[_chart.Keys] > now ? 12 : 4, Pink);
                 Ring(mesh, r, center, radius * .945f, 5, new Color32(96, 100, 135, 255));
-                for (int j = 1; j <= 8; j++)
+                for (int j = 1; _platter == null && j <= 8; j++)
                     Ring(mesh, r, center, radius * (.42f + j * .059f), 1.6f, new Color32(65, 66, 90, 255));
                 Ring(mesh, r, center, radius * .43f, _labels == null ? radius * .43f : 3, Pink);
                 Ring(mesh, r, center, radius * .05f, radius * .05f, new Color32(12, 18, 33, 255));
@@ -139,6 +236,7 @@ namespace OpenSekai.App.UI
                         Box(mesh, r, x - width * .36f, y, width * .72f, top - y, body);
                         Box(mesh, r, x - width * .36f, top - 4, width * .72f, 4, tint);
                     }
+                    if ((deck ? _scratch : _tap) != null) continue;
                     Box(mesh, r, x - width * .5f, y - 10, width, 20, tint);
                     Box(mesh, r, x - width * .5f, y + 6, width, 4, Color.white);
                 }

@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using OpenSekai.Infrastructure.Packages;
+using OpenSekai.MaterialPacks;
+using UnityEngine;
+using Sekai;
+
+namespace OpenSekai.App.UI
+{
+    // A snapshot owns its textures, never the installed files. A preview can be cancelled
+    // or a pack removed while reading: verify every file before decoding it.
+    internal sealed class DjTheme : IDisposable
+    {
+        private readonly Dictionary<string, Texture2D> _slots = new();
+        private readonly Dictionary<string, Texture2D> _textures = new();
+        internal DjSamples Samples { get; private set; }
+        internal Texture2D this[string slot] => _slots.TryGetValue(slot, out var texture) ? texture : null;
+
+        internal static async UniTask<DjTheme> Load(MaterialPackStore store, MaterialPackConfiguration configuration,
+            CancellationToken token)
+        {
+            var theme = new DjTheme();
+            var images = new List<(string Slot, string Hash, byte[] Data)>();
+            try
+            {
+                await UniTask.RunOnThreadPool(() =>
+                {
+                    var bindings = store.BindDj(configuration);
+                    theme.Samples = new DjSamples(bindings.Sounds);
+                    var files = new Dictionary<string, byte[]>();
+                    foreach (var art in bindings.Art)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        if (art.Source == null) continue;
+                        string hash = art.Media.Hash;
+                        try
+                        {
+                            if (!files.TryGetValue(hash, out var data))
+                            {
+                                data = MaterialPackArchive.ReadVerified(art.Path, hash);
+                                files.Add(hash, data);
+                            }
+                            images.Add((art.Slot, hash, data));
+                        }
+                        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+                        {
+                            Debug.LogWarning($"DJ {art.Slot}: {e.Message}");
+                        }
+                    }
+                }, cancellationToken: token);
+                foreach (var image in images)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!theme._textures.TryGetValue(image.Hash, out var texture))
+                    {
+                        try { texture = MaterialPackTexture.Decode(image.Data, image.Slot); }
+                        catch (Exception e) when (e is InvalidDataException or UnityException)
+                        {
+                            Debug.LogWarning($"DJ {image.Slot}: {e.Message}");
+                            continue;
+                        }
+                        theme._textures.Add(image.Hash, texture);
+                        await UniTask.NextFrame(cancellationToken: token);
+                    }
+                    theme._slots[image.Slot] = texture;
+                }
+                // Resources owns defaults. Only the externally decoded textures belong to this snapshot.
+                void Fallback(string slot, ResourceEntry<Texture2D> entry)
+                {
+                    if (!theme._slots.ContainsKey(slot)) theme._slots[slot] = entry.Load();
+                }
+                Fallback("dj.record", ResourceCatalog.DjRecord);
+                Fallback("dj.tap", ResourceCatalog.DjTap);
+                Fallback("dj.scratch", ResourceCatalog.DjScratch);
+                Fallback("dj.lane", ResourceCatalog.DjLane);
+                Fallback("dj.background", ResourceCatalog.DjBackground);
+                Fallback("dj.impact", ResourceCatalog.DjImpact);
+                return theme;
+            }
+            catch
+            {
+                theme.Dispose();
+                throw;
+            }
+        }
+
+        public void Dispose()
+        {
+            foreach (var texture in _textures.Values) MaterialPackTexture.Release(texture);
+            _textures.Clear();
+            _slots.Clear();
+        }
+    }
+}

@@ -8,13 +8,15 @@ namespace OpenSekai.App.UI
     internal sealed class DjLabels : MaskableGraphic
     {
         private Texture _cover;
+        private float _scale;
         private float _angle;
         public override Texture mainTexture => _cover != null ? _cover : base.mainTexture;
 
-        internal void Bind(Sprite cover)
+        internal void Bind(Texture cover, float scale)
         {
             raycastTarget = false;
-            _cover = cover.texture;
+            _cover = cover;
+            _scale = scale;
             SetAllDirty();
         }
 
@@ -30,7 +32,7 @@ namespace OpenSekai.App.UI
             if (_cover == null) return;
             var r = rectTransform.rect;
             float side = r.width * DjBoard.SIDE;
-            float radius = DjBoard.Radius(r) * .425f;
+            float radius = DjBoard.Radius(r) * _scale;
             float crop = Mathf.Min(_cover.width, _cover.height) * .5f;
             Vector2 scale = new Vector2(crop / _cover.width, crop / _cover.height);
             Vector2 middle = new Vector2(.5f, .5f);

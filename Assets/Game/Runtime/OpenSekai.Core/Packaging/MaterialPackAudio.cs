@@ -8,6 +8,11 @@ namespace OpenSekai.MaterialPacks
 {
     public static class MaterialPackAudio
     {
+        public const string DJ_TAP = "audio.djTap";
+        public const string DJ_FORWARD = "audio.djForward";
+        public const string DJ_REVERSE = "audio.djReverse";
+        public static bool IsDj(string slot) => slot is DJ_TAP or DJ_FORWARD or DJ_REVERSE;
+
         public const string COMPANION_COMBO = "audio.companionCombo";
         public const string COMPANION_COMBO_ALT = "audio.companionComboAlt";
         public const string COMPANION_BREAK = "audio.companionBreak";
@@ -25,6 +30,9 @@ namespace OpenSekai.MaterialPacks
         // Slot IDs describe live uses. In particular, an empty tap and a Perfect hit are distinct.
         private static readonly Dictionary<string, string> _cues = new(StringComparer.Ordinal)
         {
+            [DJ_TAP] = "dj_tap",
+            [DJ_FORWARD] = "dj_forward",
+            [DJ_REVERSE] = "dj_reverse",
             ["audio.tap"] = "se_live_tap",
             ["audio.perfect"] = "se_live_perfect",
             ["audio.great"] = "se_live_great",

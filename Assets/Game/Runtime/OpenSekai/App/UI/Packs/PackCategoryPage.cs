@@ -30,6 +30,7 @@ namespace OpenSekai.App.UI
         private readonly RectTransform _left;
         private readonly List<GameObject> _leftItems = new List<GameObject>();
         private readonly PackDemoView _demo;
+        private readonly DjPackPreview _dj;
         private readonly ServerStatusView _status;
         private bool _choosingCompanion;
 
@@ -54,8 +55,16 @@ namespace OpenSekai.App.UI
 
             RectTransform right = LibraryUi.CreateRect("Demo", body);
             LibraryWidgets.Inset(right, LEFT_WIDTH + COLUMN_GAP, 0f, 0f, 0f);
-            _demo = new PackDemoView(right, screen.Demo, _info.Tint);
-            LibraryUi.Stretch(_demo.Root);
+            if (category == MaterialCategories.DJ)
+            {
+                _dj = right.gameObject.AddComponent<DjPackPreview>();
+                _dj.Build(screen);
+            }
+            else
+            {
+                _demo = new PackDemoView(right, screen.Demo, _info.Tint);
+                LibraryUi.Stretch(_demo.Root);
+            }
 
             RectTransform statusArea = LibraryUi.CreateRect("Status", Root);
             LibraryWidgets.Inset(statusArea, margin, 30f, margin, LibraryTheme.Layout.TOP_BAR_HEIGHT + 8f);
@@ -64,7 +73,8 @@ namespace OpenSekai.App.UI
         }
 
         /// <summary>The whole 混搭, with this category as it is now.</summary>
-        internal override MaterialPackConfiguration DemoConfiguration => Screen.State?.MixConfiguration();
+        internal override MaterialPackConfiguration DemoConfiguration => _dj == null ? Screen.State?.MixConfiguration() : null;
+        internal override void OnHidden() => _dj?.Stop();
 
         internal override void OnShown() => Refresh();
 
@@ -73,7 +83,8 @@ namespace OpenSekai.App.UI
         protected override void OnDispose()
         {
             _status.Dispose();
-            _demo.Dispose();
+            _demo?.Dispose();
+            _dj?.Stop();
         }
 
         // ------------------------------------------------------------------ refresh
@@ -89,8 +100,9 @@ namespace OpenSekai.App.UI
 
             _status.Hide();
             MaterialGroupSelection selection = state.Selection(_category);
-            _demo.SetText(L.T("混搭 · {0}", _info.Title), DemoFooter(state, selection));
-            _demo.Refresh();
+            _demo?.SetText(L.T("混搭 · {0}", _info.Title), DemoFooter(state, selection));
+            _demo?.Refresh();
+            if (_dj != null && _dj.isActiveAndEnabled) _dj.Refresh(state);
             RebuildLeft(state, selection);
         }
 
@@ -101,7 +113,7 @@ namespace OpenSekai.App.UI
                 : selection.Groups.Count > 1
                     ? L.N("最上方 {1}，共启用 {0} 个", "最上方 {1}，共启用 {0} 个", selection.Groups.Count, Screen.DescribeGroup(selection.Groups[0]))
                     : L.T("最上方 {0}", Screen.DescribeGroup(selection.Groups[0]));
-            string note = state.IsPresetMode ? L.T("现在用的是预设：这里的改动保存后切换到混搭。") : L.T("演示播放混搭的全部九类，改动保存后重新演示。");
+            string note = state.IsPresetMode ? L.T("现在用的是预设：这里的改动保存后切换到混搭。") : L.T("下一次开局生效");
             return current + "\n" + note;
         }
 

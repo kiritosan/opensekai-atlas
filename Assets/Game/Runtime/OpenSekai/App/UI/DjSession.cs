@@ -46,6 +46,7 @@ namespace OpenSekai.App.UI
         private DjRun _run;
         private DjInput _input;
         private DjMixer _mixer;
+        private DjTheme _theme;
         private JacketThumbnails _covers;
         private int _nextAuto;
         private double _autoScratchEnd;
@@ -110,13 +111,15 @@ namespace OpenSekai.App.UI
                 var config = new ChartConversionSettings(ResourceCatalog.LiveBundleConfig.Load());
                 int keys = _keys;
                 bool mirror = _mirror;
-                string directory = System.IO.Path.Combine(Application.persistentDataPath, "DjPack");
+                var store = await MaterialPackStore.OpenSharedAsync();
+                token.ThrowIfCancellationRequested();
+                _theme = await DjTheme.Load(store, null, token);
                 var data = await UniTask.RunOnThreadPool(() =>
                 {
                     var chart = RuntimeChartLoader.Load(item.Entry, config, false, false);
                     var result = DjConverter.Convert(chart.Score, keys, mirror);
                     return (Chart: result, Offset: chart.NextRush?.BgmOffset ?? item.Entry.Manifest.fillerSec,
-                        Hash: SongPackageHash.Compute(item.Entry.ScorePath), Sounds: new DjSamples(directory));
+                        Hash: SongPackageHash.Compute(item.Entry.ScorePath));
                 }, cancellationToken: token);
                 token.ThrowIfCancellationRequested();
                 if (data.Chart.Notes.Count == 0) throw new InvalidOperationException(L.T("无法读取谱面文件。"));
@@ -135,7 +138,7 @@ namespace OpenSekai.App.UI
                 var local = ApplicationLocalSettings.LoadFromStorage();
                 AudioSourceGain.Apply(_source, (local.LiveVolume ?? local.SystemVolume)?.Bgm ?? 1f);
                 _run = new DjRun(_chart);
-                _mixer = new DjMixer(transform, data.Sounds, (local.LiveVolume ?? local.SystemVolume)?.Se ?? 1f);
+                _mixer = new DjMixer(transform, _theme.Samples, (local.LiveVolume ?? local.SystemVolume)?.Se ?? 1f);
                 BuildStage(cover.Sprite);
                 _input = new DjInput(_board, _run, keys, _mixer);
                 _nextAuto = 0;
@@ -306,6 +309,8 @@ namespace OpenSekai.App.UI
                 _filter.enabled = false;
             }
             if (_stage != null) Destroy(_stage.gameObject);
+            _theme?.Dispose();
+            _theme = null;
             _stage = null;
         }
 

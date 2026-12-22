@@ -38,6 +38,7 @@ namespace OpenSekai.App.UI
         // language is loaded.
         private static readonly Dictionary<string, CategoryInfo> _categories = new Dictionary<string, CategoryInfo>(StringComparer.Ordinal)
         {
+            [MaterialCategories.DJ] = new CategoryInfo(MaterialCategories.DJ, "DJ", "DJ", L.Mark("音符皮肤"), HomeTheme.Colors.Rose),
             [MaterialCategories.NOTES] = new CategoryInfo(MaterialCategories.NOTES, L.Mark("音符皮肤"), "NOTE SKIN",
                 L.Mark("音头、长条、方向箭头、同时线"), HomeTheme.Colors.Rose, L.Mark("样式 1"), L.Mark("样式 2")),
             [MaterialCategories.HIT_FX] = new CategoryInfo(MaterialCategories.HIT_FX, L.Mark("打击特效"), "HIT EFFECTS",
@@ -186,7 +187,16 @@ namespace OpenSekai.App.UI
             if (string.IsNullOrEmpty(slot)) return new SlotInfo(string.Empty, string.Empty);
             switch (category)
             {
+                case MaterialCategories.DJ:
+                    return new SlotInfo(slot switch
+                    {
+                        "dj.record" => "VINYL", "dj.tap" => L.T("点击"), "dj.scratch" => "SCRATCH",
+                        "dj.impact" => L.T("打击特效"), "dj.lane" => L.T("轨道"), _ => L.T("背景")
+                    }, "DJ");
                 case MaterialCategories.AUDIO:
+                    if (MaterialPackAudio.IsDj(slot))
+                        return new SlotInfo(slot == MaterialPackAudio.DJ_TAP ? "DJ TAP" :
+                            slot == MaterialPackAudio.DJ_FORWARD ? "SCRATCH +" : "SCRATCH −", "DJ");
                     return _audio.TryGetValue(slot, out SlotInfo audio) ? new SlotInfo(L.T(audio.Name), L.T(audio.Group)) : new SlotInfo(slot, L.T("其他"));
                 case MaterialCategories.NOTES:
                     return NoteSlot(slot);

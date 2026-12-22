@@ -7,7 +7,7 @@ using OpenSekai.Shared.Localization;
 namespace OpenSekai.MaterialPacks
 {
     /// <summary>
-    /// The nine categories a resource pack can replace, in the order the resource pack page lists
+    /// The categories a resource pack can replace, in the order the resource pack page lists
     /// them, with their slot registries. Note skins and hit effects ship two styles. Hit sounds share one built-in bank.
     /// </summary>
     public static class MaterialCategories
@@ -20,12 +20,17 @@ namespace OpenSekai.MaterialPacks
         public const string LANE = "lane";
         public const string BACKGROUND = "background";
         public const string HUD = "hud";
+        public const string DJ = "dj";
+        public static IReadOnlyList<string> DjSlots { get; } = new[]
+        {
+            "dj.record", "dj.tap", "dj.scratch", "dj.lane", "dj.background", "dj.impact"
+        };
         public const string RESULT_FX = "resultFx";
 
         /// <summary>Built-in set numbers run from 1 to this, matching <c>templateSet</c> and a preset's <c>builtinSet</c>.</summary>
         public const int BUILTIN_SET_COUNT = 2;
 
-        public static IReadOnlyList<string> All { get; } = new[] { NOTES, HIT_FX, AUDIO, JUDGMENT, COMBO, LANE, BACKGROUND, HUD, RESULT_FX };
+        public static IReadOnlyList<string> All { get; } = new[] { NOTES, HIT_FX, AUDIO, JUDGMENT, COMBO, LANE, BACKGROUND, HUD, RESULT_FX, DJ };
 
         public static bool IsKnown(string category) => category != null && All.Contains(category);
 
@@ -44,6 +49,7 @@ namespace OpenSekai.MaterialPacks
             LANE => MaterialLaneSlots.Slots,
             BACKGROUND => new[] { MaterialBackgroundScene.SLOT },
             HUD => MaterialHudSlots.Slots,
+            DJ => DjSlots,
             RESULT_FX => MaterialResultFxSlots.Slots,
             _ => throw new InvalidDataException(L.T("未知资源类别 {0}", category))
         };
@@ -168,6 +174,7 @@ namespace OpenSekai.MaterialPacks
         public MaterialGroupSelection Lane { get; set; } = new();
         public MaterialGroupSelection Background { get; set; } = new();
         public MaterialGroupSelection Hud { get; set; } = new();
+        public MaterialGroupSelection Dj { get; set; } = new();
         public MaterialGroupSelection ResultFx { get; set; } = new();
         public MaterialBuiltinSelection Builtin { get; set; } = new();
 
@@ -181,6 +188,7 @@ namespace OpenSekai.MaterialPacks
             MaterialCategories.LANE => Lane,
             MaterialCategories.BACKGROUND => Background,
             MaterialCategories.HUD => Hud,
+            MaterialCategories.DJ => Dj,
             MaterialCategories.RESULT_FX => ResultFx,
             _ => throw new InvalidDataException(L.T("未知资源类别 {0}", category))
         };
@@ -198,6 +206,7 @@ namespace OpenSekai.MaterialPacks
                 case MaterialCategories.LANE: Lane = selection; break;
                 case MaterialCategories.BACKGROUND: Background = selection; break;
                 case MaterialCategories.HUD: Hud = selection; break;
+                case MaterialCategories.DJ: Dj = selection; break;
                 case MaterialCategories.RESULT_FX: ResultFx = selection; break;
                 default: throw new InvalidDataException(L.T("未知资源类别 {0}", category));
             }

@@ -59,6 +59,13 @@ namespace Sekai
 	/// </remarks>
 	public static class ResourceCatalog
 	{
+		public static readonly ResourceEntry<Texture2D> DjRecord = new ResourceEntry<Texture2D>("Dj/record");
+		public static readonly ResourceEntry<Texture2D> DjTap = new ResourceEntry<Texture2D>("Dj/tap");
+		public static readonly ResourceEntry<Texture2D> DjScratch = new ResourceEntry<Texture2D>("Dj/scratch");
+		public static readonly ResourceEntry<Texture2D> DjLane = new ResourceEntry<Texture2D>("Dj/lane");
+		public static readonly ResourceEntry<Texture2D> DjBackground = new ResourceEntry<Texture2D>("Dj/background");
+		public static readonly ResourceEntry<Texture2D> DjImpact = new ResourceEntry<Texture2D>("Dj/impact");
+
 		// ---- fonts -------------------------------------------------------------------------------
 		// TMP font assets live under Assets/Graphics/Resources/font, the raw OTF/TTF under
 		// Assets/Game/Resources/Fonts.

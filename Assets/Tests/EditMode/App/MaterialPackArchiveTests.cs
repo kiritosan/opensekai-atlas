@@ -105,6 +105,7 @@ namespace OpenSekai.Tests.EditMode
                 Write("pack.json", "{\"schemaVersion\":1,\"packId\":\"test.live2d\",\"version\":\"1\",\"groups\":[{" +
                     "\"id\":\"model\",\"category\":\"hud\",\"extensions\":{" +
                     "\"opensekai.companion\":{\"hud.companion.idle\":{\"file\":\"model/atlas.png\"}}," +
+                    "\"opensekai.companionScript\":{\"characterId\":\"role\",\"costumeId\":\"default\"}," +
                     "\"opensekai.companionModel\":{\"file\":\"model/role.model3.json\"," +
                     "\"files\":[\"model/role.model3.json\",\"model/role.moc3\",\"model/atlas.png\"]}}}]}");
                 Write("model/role.model3.json", JsonConvert.SerializeObject(new

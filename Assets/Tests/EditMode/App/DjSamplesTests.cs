@@ -1,8 +1,11 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using OpenSekai.App.UI;
+using OpenSekai.Infrastructure.Packages;
+using OpenSekai.MaterialPacks;
 
 namespace OpenSekai.Tests.EditMode
 {
@@ -19,6 +22,44 @@ namespace OpenSekai.Tests.EditMode
 
         [TearDown]
         public void TearDown() => Directory.Delete(_folder, true);
+
+        [Test]
+        public async Task ImportedPresetSupportsMixedSlotsRestartAndUninstall()
+        {
+            var store = new MaterialPackStore(_folder);
+            var pack = await store.ImportAsync("Tools/fixtures/Atlas-DJ-Solar.zip");
+            Assert.That(store.BindDj().Art.All(b => b.Source == null), Is.True);
+            store.ApplyPreset(pack.PackId, pack.Digest, store.List().Revision);
+            var selected = store.BindDj();
+            Assert.That(selected.Art.Count(b => b.Source != null), Is.EqualTo(6));
+            Assert.That(selected.Sounds.Count(b => b.Source != null), Is.EqualTo(3));
+            Assert.That(new DjSamples(selected.Sounds).Tap.Pcm.Length, Is.EqualTo(3600));
+            var mix = store.List().ActiveConfiguration();
+            mix.Dj.Overrides["dj.record"] = null;
+            mix.Audio.Overrides[MaterialPackAudio.DJ_REVERSE] = null;
+            store.SaveConfiguration(mix, store.List().Revision);
+            store = new MaterialPackStore(_folder);
+            var reloaded = store.BindDj();
+            Assert.That(reloaded.Art.Single(b => b.Source == null).Slot, Is.EqualTo("dj.record"));
+            Assert.That(reloaded.Sounds.Single(b => b.Source == null).Slot, Is.EqualTo(MaterialPackAudio.DJ_REVERSE));
+            store.Uninstall(pack.PackId, pack.Digest, store.List().Revision);
+            var removed = new MaterialPackStore(_folder).BindDj();
+            Assert.That(removed.Art.All(b => b.Source == null), Is.True);
+            Assert.That(removed.Sounds.All(b => b.Source == null), Is.True);
+        }
+
+        [Test]
+        public async Task CorruptInstalledAudioFallsBackWithoutChangingOtherSlots()
+        {
+            var store = new MaterialPackStore(_folder);
+            var pack = await store.ImportAsync("Tools/fixtures/Atlas-DJ-Solar.zip");
+            store.ApplyPreset(pack.PackId, pack.Digest, store.List().Revision);
+            var sounds = store.BindDj().Sounds;
+            File.WriteAllBytes(sounds.Single(x => x.Slot == MaterialPackAudio.DJ_TAP).Path, Pcm(12));
+            var bank = new DjSamples(sounds);
+            Assert.That(bank.Tap.Pcm.Length, Is.EqualTo(2400));
+            Assert.That(bank.Forward.Pcm.Length, Is.EqualTo(8400));
+        }
 
         [Test]
         public void DefaultSamplesAreDistinctBoundedAndFadeAtBothEnds()

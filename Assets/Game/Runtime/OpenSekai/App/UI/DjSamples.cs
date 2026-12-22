@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using OpenSekai.Infrastructure.Packages;
 using OpenSekai.MaterialPacks;
 
 namespace OpenSekai.App.UI
@@ -24,6 +26,29 @@ namespace OpenSekai.App.UI
         internal Sound Tap { get; }
         internal Sound Forward { get; }
         internal Sound Reverse { get; }
+
+        internal DjSamples(IEnumerable<MaterialAudioBinding> bindings)
+        {
+            var clips = new Dictionary<string, Sound>();
+            foreach (var binding in bindings)
+            {
+                if (binding.Source == null) continue;
+                try
+                {
+                    byte[] data = MaterialPackArchive.ReadVerified(binding.Path, binding.Media.Hash);
+                    var wave = MaterialPackWave.Read(data);
+                    if (wave.Frames <= wave.Rate)
+                        clips[binding.Slot] = new Sound(wave.Decode(data, 0, wave.Frames), wave.Channels, wave.Rate);
+                }
+                catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+                {
+                    UnityEngine.Debug.LogWarning($"DJ {binding.Slot}: {e.Message}");
+                }
+            }
+            Tap = clips.TryGetValue(MaterialPackAudio.DJ_TAP, out var tap) ? tap : Synthesize(0);
+            Forward = clips.TryGetValue(MaterialPackAudio.DJ_FORWARD, out var forward) ? forward : Synthesize(1);
+            Reverse = clips.TryGetValue(MaterialPackAudio.DJ_REVERSE, out var reverse) ? reverse : Synthesize(-1);
+        }
 
         internal DjSamples(string directory)
         {

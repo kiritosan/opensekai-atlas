@@ -25,6 +25,7 @@ namespace OpenSekai.Infrastructure.Packages
         [JsonProperty(Required = Required.Always)]
         public MaterialAudioSelection Audio { get; set; } = new();
         public MaterialGroupSelection Background { get; set; } = new();
+        public MaterialGroupSelection Dj { get; set; } = new();
         public MaterialGroupSelection ResultFx { get; set; } = new();
         public MaterialGroupSelection Hud { get; set; } = new();
         public MaterialGroupSelection Lane { get; set; } = new();
@@ -69,6 +70,7 @@ namespace OpenSekai.Infrastructure.Packages
             MaterialCategories.LANE => Lane,
             MaterialCategories.BACKGROUND => Background,
             MaterialCategories.HUD => Hud,
+            MaterialCategories.DJ => Dj,
             MaterialCategories.RESULT_FX => ResultFx,
             _ => throw new InvalidDataException(L.T("未知资源类别 {0}", category))
         };
@@ -115,6 +117,7 @@ namespace OpenSekai.Infrastructure.Packages
             Lane = copy.Lane;
             Background = copy.Background;
             Hud = copy.Hud;
+            Dj = copy.Dj;
             ResultFx = copy.ResultFx;
             Builtin = copy.Builtin;
         }
@@ -471,7 +474,7 @@ namespace OpenSekai.Infrastructure.Packages
                 {
                     if (group?.Slots == null || string.IsNullOrEmpty(group.Id) || !ids.Add(group.Id))
                         throw new InvalidDataException(L.T("资源组索引无效。"));
-                    if (group.Category is not ("audio" or "combo" or "judgment" or "hitFx" or "notes" or "lane" or "hud" or "resultFx" or "background") || group.Sprites == null
+                    if (!MaterialCategories.IsKnown(group.Category) || group.Sprites == null
                         || (group.Category == "background" ? group.Background?.IsValid() != true || group.Sprites.Count != 0 : group.Background != null)
                         || group.Layout != null && (group.Category != "combo" || !group.Layout.IsValid())
                         || group.Category != "audio" && group.Slots.Count != 0 || group.Category == "audio" && group.Sprites.Count != 0)
@@ -501,6 +504,7 @@ namespace OpenSekai.Infrastructure.Packages
             MaterialPackResolver.ResolveJudgment(state.Installed, state.Judgment, InstalledRoot);
             MaterialPackResolver.ResolveBackground(state.Installed, state.Background, InstalledRoot);
             MaterialPackResolver.ResolveHud(state.Installed, state.Hud, InstalledRoot);
+            MaterialPackResolver.ResolveDj(state.Installed, state.Dj, InstalledRoot);
             MaterialPackResolver.ResolveResultFx(state.Installed, state.ResultFx, InstalledRoot);
             MaterialPackResolver.ResolveLane(state.Installed, state.Lane, InstalledRoot);
             MaterialPackResolver.ResolveNotes(state.Installed, state.Notes, InstalledRoot);
@@ -1273,6 +1277,16 @@ namespace OpenSekai.Infrastructure.Packages
         internal MaterialBuiltinSelection Builtin
         {
             get { lock (_gate) return (_state.ActiveConfiguration().Builtin ?? new MaterialBuiltinSelection()).Copy(); }
+        }
+
+        internal (List<MaterialSpriteBinding> Art, List<MaterialAudioBinding> Sounds) BindDj(MaterialPackConfiguration configuration = null)
+        {
+            lock (_gate)
+            {
+                configuration ??= _state.ActiveConfiguration();
+                return (MaterialPackResolver.ResolveDj(_state.Installed, configuration.Dj, InstalledRoot),
+                    Resolve(_state, configuration.Audio).Where(b => MaterialPackAudio.IsDj(b.Slot)).ToList());
+            }
         }
 
         internal void Release() { lock (_gate) _sessions--; }
