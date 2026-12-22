@@ -65,6 +65,26 @@ namespace OpenSekai.App.UI
         private string _searchText = string.Empty;
 
         internal bool IsOpen => _root != null && _root.gameObject.activeSelf;
+        internal SongPackageItem DjSelection { get; set; }
+        private DjSession _dj;
+
+        internal void PauseDj() => _dj?.Pause();
+
+        internal void Back()
+        {
+            if (_dj != null && _dj.isActiveAndEnabled) _dj.Back();
+            else Close();
+        }
+
+        private void OpenDj()
+        {
+            if (_dj != null && _dj.isActiveAndEnabled) return;
+            _stopPreview?.Invoke();
+            var root = LibraryUi.CreateRect("AtlasDJ", _root);
+            LibraryUi.Stretch(root);
+            _dj = root.gameObject.AddComponent<DjSession>();
+            _dj.Open(DjSelection, _items);
+        }
 
         internal AtlasModesPanel(Transform parent, Action<SongPackageItem, double, double> preview,
             Action stopPreview, Action resumePreview)
@@ -82,7 +102,10 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Outline(card, LibraryTheme.Radius.PANEL);
             RectTransform body = card.rectTransform;
             var title = LibraryWidgets.Label("Title", body, L.T("玩法与找谱"), 38f, LibraryTheme.Colors.TextPrimary, FontStyles.Bold);
-            LibraryWidgets.TopStrip(title.rectTransform, 36f, 250f, 18f, 60f);
+            LibraryWidgets.TopStrip(title.rectTransform, 36f, 450f, 18f, 60f);
+            var dj = LibraryWidgets.PillButton("OpenDJ", body, "DJ  /  RADIO", OpenDj, 190, 53,
+                DjBoard.Mint, new Color32(12, 18, 33, 255), 22, FontStyles.Bold);
+            PlaceTopRight((RectTransform)dj.transform, 220, 24, 190, 53);
             Button close = LibraryWidgets.PillButton("Close", body, L.T("返回曲库"), Close, 170, 53,
                 LibraryTheme.Colors.ControlActive, LibraryTheme.Colors.TextPrimary, sound: UiCue.Back);
             PlaceTopRight((RectTransform)close.transform, 30, 24, 170, 53);
@@ -619,6 +642,7 @@ namespace OpenSekai.App.UI
         internal void Close()
         {
             if (!IsOpen) return;
+            if (_dj != null) _dj.Close();
             _scan?.Cancel();
             _scan = null;
             _ghostScan?.Cancel();

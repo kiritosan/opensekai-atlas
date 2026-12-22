@@ -33,6 +33,7 @@
 - [NextRUSH+ 原生谱面加载](architecture/native-next-rush.md)
 - [NextRUSH+ 兼容基线](architecture/next-rush-compatibility.md)
 - [开局数据契约](architecture/play-session.md)
+- [Atlas DJ 与每日电台](architecture/atlas-dj.md)
 - [资源包页面](architecture/resource-pack-screen.md)
 - [Crew v8 演出配置](architecture/crew-v8.md)
 - [页面系统](architecture/screen-system.md)

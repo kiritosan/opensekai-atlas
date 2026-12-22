@@ -765,7 +765,7 @@ msgstr "Les chemins de pack de morceaux ne prennent pas en charge les liens symb
 msgid "通关"
 msgstr "Réussite"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "完成"
 msgstr "Terminé"
 
@@ -773,7 +773,7 @@ msgstr "Terminé"
 msgid "中途退出"
 msgstr "Abandonné"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs
 msgid "加载失败"
 msgstr "Échec du chargement"
 
@@ -789,15 +789,15 @@ msgstr "Morceau sans titre"
 msgid "无法读取已保存的剪辑。"
 msgstr "Impossible de lire vos Clips enregistrés."
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
 msgid "暂停"
 msgstr "Pause"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanAwardCeremony.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanAwardCeremony.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/PracticeLiveControls.cs
 msgid "继续"
 msgstr "Reprendre"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "重试"
 msgstr "Réessayer"
 
@@ -954,7 +954,7 @@ msgstr "Kaiden"
 msgid "真·皆传"
 msgstr "Vrai Kaiden"
 
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "今日歌单"
 msgstr "Setlist du jour"
 
@@ -3244,7 +3244,7 @@ msgstr ""
 msgid "保存剪辑"
 msgstr "Enregistrer le clip"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "退出"
 msgstr "Quitter"
 
@@ -4081,7 +4081,7 @@ msgstr "Touchez encore pour abandonner"
 msgid "放弃挑战"
 msgstr "Abandonner"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "下一首"
 msgstr "À suivre"
 
@@ -4370,7 +4370,7 @@ msgstr "Préparation du parcours"
 msgid "准备全部曲目后开始挑战"
 msgstr "Le parcours commence une fois tous les morceaux prêts"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs
 msgid "关闭"
 msgstr "Fermer"
 
@@ -4467,7 +4467,7 @@ msgstr[1] "Abandon après {1} / {0} morceaux terminés"
 msgid "未开始"
 msgstr "Non commencé"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanResultPage.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanResultPage.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs
 msgid "最大连击"
 msgstr "Combo max"
 
@@ -4816,6 +4816,42 @@ msgstr ""
 #: Assets/Game/Runtime/OpenSekai/App/UI/DeviceProfiles.cs
 msgid "蓝牙"
 msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
+msgid "加载中"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/RuntimeChartLoader.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
+msgid "无法读取谱面文件。"
+msgstr "Impossible de lire le fichier de partition."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+msgid "请先在曲库中选择有音乐和谱面的歌曲。"
+msgstr "Choisissez un morceau avec audio et partition."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "镜像 开"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "镜像 关"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+msgid "点击中央按键，长条按住。粉色音符滑动任一唱盘，长条来回搓动。自动生成谱面，成绩独立记录。"
+msgstr "Touchez les touches, maintenez les notes longues. En rose, glissez sur une platine, en va-et-vient si long. Scores des grilles générées à part."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "自动演奏"
+msgstr "Jeu automatique"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "开始演奏"
+msgstr "Jouer"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "最高分"
+msgstr "Meilleur score"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs
 #, csharp-format
@@ -5550,14 +5586,6 @@ msgid "显 {0}%"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "镜像 开"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "镜像 关"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "分区互动 · 开"
 msgstr ""
 
@@ -5887,10 +5915,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs
 msgid "取消收藏"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
-msgid "加载中"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackOverviewPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs
@@ -6506,10 +6530,6 @@ msgid "模式"
 msgstr "Modes"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
-msgid "开始演奏"
-msgstr "Jouer"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
 msgid "检查"
 msgstr "Vérifier"
 
@@ -6608,10 +6628,6 @@ msgstr "Niveau"
 msgid "导入时间"
 msgstr "Date d’import"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
-msgid "最高分"
-msgstr "Meilleur score"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "标题"
 msgstr "Titre"
@@ -6685,10 +6701,6 @@ msgstr "{0} · Auteur de la partition : {1}"
 #, csharp-format
 msgid "{0}，无法演奏"
 msgstr "{0}, injouable"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
-msgid "自动演奏"
-msgstr "Jeu automatique"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "手动演奏"
@@ -11938,10 +11950,6 @@ msgstr "Référence de variation de vitesse invalide {0} → {1}"
 #, csharp-format
 msgid "NextRUSH+ {0}：{1}"
 msgstr "NextRUSH+ {0} : {1}"
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Charts/RuntimeChartLoader.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/SongPackageManager.cs
-msgid "无法读取谱面文件。"
-msgstr "Impossible de lire le fichier de partition."
 
 #. UntitledCharts 的 Staff Pick 评级，译文写原文 Staff Pick
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Packages/ChartRankCache.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs

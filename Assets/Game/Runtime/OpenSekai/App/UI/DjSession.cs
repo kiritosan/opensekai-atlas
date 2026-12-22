@@ -1,0 +1,280 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using OpenSekai.Infrastructure.Charts;
+using OpenSekai.Infrastructure.Packages;
+using OpenSekai.Shared.Audio;
+using OpenSekai.Shared.Live.Simulation;
+using OpenSekai.Shared.Localization;
+using OpenSekai.Shared.Playback;
+using OpenSekai.Shared.Settings;
+using Sekai;
+using Sekai.Live;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace OpenSekai.App.UI
+{
+    internal sealed partial class DjSession : MonoBehaviour
+    {
+        private enum Phase { Menu, Loading, Live, Paused, Result, Error }
+        private Phase _phase;
+        private SongPackageItem _selected;
+        private SongPackageItem[] _daily;
+        private string _day;
+        private bool _radio;
+        private bool _auto;
+        private int _keys = 4;
+        private int _index;
+        private int _total;
+        private bool _mirror;
+        private string _bestKey;
+        private double _offset;
+        private double _origin;
+        private double _pausedAt;
+        private double _end;
+        private double _next;
+        private double _feedbackUntil;
+        private TimingCompensation _timing;
+        private AudioSource _source;
+        private AudioLowPassFilter _filter;
+        private DjArrangement _chart;
+        private DjRun _run;
+        private DjInput _input;
+        private CancellationTokenSource _load;
+        private SongPackageItem Current => _radio ? _daily[_index] : _selected;
+
+        internal static SongPackageItem[] Programme(IEnumerable<SongPackageItem> items, DateTime day)
+        {
+            // Use stable chart identifiers so importing the same chart twice cannot fill two slots.
+            var pool = items.Where(Playable).GroupBy(Id).OrderBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => g.First()).ToArray();
+            var random = new System.Random(day.Year * 1000 + day.DayOfYear);
+            for (int i = 0; i < Math.Min(3, pool.Length); i++)
+            {
+                int at = random.Next(i, pool.Length);
+                (pool[i], pool[at]) = (pool[at], pool[i]);
+            }
+            return pool.Take(3).OrderBy(x => x.Entry.Manifest.playLevel).ToArray();
+        }
+
+        private static string Id(SongPackageItem item) =>
+            string.IsNullOrEmpty(item.ScoreKey) ? item.Entry.ScorePath : item.ScoreKey;
+
+        private static bool Playable(SongPackageItem item) =>
+            item?.Entry?.Manifest != null && item.HasAudio && item.HasScore && item.HasManifest;
+
+        internal void Open(SongPackageItem selected, IReadOnlyList<SongPackageItem> items)
+        {
+            _source = gameObject.AddComponent<AudioSource>();
+            _source.playOnAwake = false;
+            _filter = gameObject.AddComponent<AudioLowPassFilter>();
+            _filter.enabled = false;
+            var day = DateTime.Now.AddHours(-4).Date;
+            _day = day.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
+            _daily = Programme(items, day);
+            _selected = Playable(selected) ? selected : _daily.FirstOrDefault();
+            _mirror = LiveSettingsStore.Shared.Load().IsMirror;
+            _keys = PlayerPrefs.GetInt("dj.keys", 4) == 2 ? 2 : 4;
+            Menu();
+        }
+
+        private void StartSong()
+        {
+            StopSong();
+            _phase = Phase.Loading;
+            _load = new CancellationTokenSource();
+            Page(L.T("加载中"));
+            LoadSong(_load.Token).Forget();
+        }
+
+        private async UniTask LoadSong(CancellationToken token)
+        {
+            AudioClip clip = null;
+            try
+            {
+                var item = Current;
+                var settings = LiveSettingsStore.Shared.Load();
+                _timing = new TimingCompensation(settings.AudioLatencyMs, settings.VisualLatencyMs, settings.JudgeOffsetMs);
+                var config = new ChartConversionSettings(ResourceCatalog.LiveBundleConfig.Load());
+                int keys = _keys;
+                bool mirror = _mirror;
+                var data = await UniTask.RunOnThreadPool(() =>
+                {
+                    var chart = RuntimeChartLoader.Load(item.Entry, config, false, mirror);
+                    var result = DjConverter.Convert(chart.Score, keys);
+                    return (Chart: result, Offset: chart.NextRush?.BgmOffset ?? item.Entry.Manifest.fillerSec,
+                        Hash: SongPackageHash.Compute(item.Entry.ScorePath));
+                }, cancellationToken: token);
+                token.ThrowIfCancellationRequested();
+                if (data.Chart.Notes.Count == 0) throw new InvalidOperationException(L.T("无法读取谱面文件。"));
+                clip = await PackageAudio.LoadClipAsync(item.Entry, token);
+                token.ThrowIfCancellationRequested();
+                if (clip == null) throw new InvalidOperationException(L.T("加载失败"));
+                _chart = data.Chart;
+                _offset = data.Offset;
+                _bestKey = $"dj.v1.{keys}.{data.Hash}";
+                _source.clip = clip;
+                clip = null;
+                var local = ApplicationLocalSettings.LoadFromStorage();
+                AudioSourceGain.Apply(_source, (local.LiveVolume ?? local.SystemVolume)?.Bgm ?? 1f);
+                _run = new DjRun(_chart);
+                BuildStage();
+                _input = new DjInput(_board, _run, keys);
+                double first = _chart.Notes[0].Start;
+                _end = Math.Max(_source.clip.length - _offset, _chart.Notes.Max(n => n.End) + .65);
+                _feedbackUntil = double.NegativeInfinity;
+                Schedule(Math.Min(first - 1.65, -_offset - .55));
+                if (!Application.isFocused) Pause();
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception error)
+            {
+                if (token.IsCancellationRequested) return;
+                Debug.LogWarning($"DJ: {error}");
+                StopSong();
+                _phase = Phase.Error;
+                Page(L.T("加载失败"));
+                Label(_page, LibraryModel.BuildTitle(Current), .12f, .52f, .88f, .64f, 32, Color.white);
+                Controls(false);
+            }
+            finally
+            {
+                if (clip != null) Destroy(clip);
+            }
+        }
+
+        // DSP time is the common timeline. Seeking on resume also handles a pause before the scheduled start.
+        private void Schedule(double time)
+        {
+            double dsp = AudioSettings.dspTime + .12;
+            _origin = dsp - time;
+            double position = time + _offset + _timing.AudioLatencyMs / 1000d;
+            if (position < _source.clip.length)
+            {
+                _source.timeSamples = Mathf.Clamp((int)(Math.Max(0, position) * _source.clip.frequency), 0, _source.clip.samples - 1);
+                _source.PlayScheduled(dsp + Math.Max(0, -position));
+            }
+            _phase = Phase.Live;
+        }
+
+        private void Update()
+        {
+            if (_phase == Phase.Result && _next > 0 && Time.unscaledTimeAsDouble >= _next)
+            {
+                AdvanceSong();
+                return;
+            }
+            if (_phase != Phase.Live) return;
+            if (Keyboard.current?.pKey.wasPressedThisFrame == true) { Pause(); return; }
+            double time = AudioSettings.dspTime - _origin;
+            double logic = time - _timing.LogicDelaySeconds;
+            int previous = _run.Judged;
+            float turn = _auto ? 0 : _input.Poll(logic);
+            _run.Advance(logic, _input.Through, _auto);
+            _board.Draw(time + _timing.VisualLatencyMs / 1000d, turn);
+            if (turn != 0)
+            {
+                _filter.cutoffFrequency = 3500;
+                _filter.enabled = true;
+            }
+            else if (_filter.enabled)
+            {
+                _filter.cutoffFrequency += Time.unscaledDeltaTime * 85000;
+                if (_filter.cutoffFrequency >= 21000) _filter.enabled = false;
+            }
+            if (previous != _run.Judged)
+            {
+                _score.SetText("{0}     /     {1}", (float)_run.Score, (float)_run.Combo);
+                _feedback.text = _run.Last switch
+                {
+                    DjGrade.Perfect => "PERFECT", DjGrade.Great => "GREAT", DjGrade.Good => "GOOD", _ => "MISS"
+                };
+                _feedback.color = _run.Last == DjGrade.Miss ? DjBoard.Pink : DjBoard.Mint;
+                _feedbackUntil = time + .4;
+            }
+            else if (time > _feedbackUntil && _feedback.text.Length != 0) _feedback.text = string.Empty;
+            if (time >= _end && _run.Judged == _chart.Notes.Count) Finish();
+        }
+
+        internal void Pause()
+        {
+            if (_phase == Phase.Result) _next = 0;
+            if (_phase != Phase.Live) return;
+            _pausedAt = AudioSettings.dspTime - _origin;
+            _source.Stop();
+            _phase = Phase.Paused;
+            Page(L.T("暂停"), true);
+            Controls(true);
+        }
+
+        private void Resume()
+        {
+            ClearPage();
+            _input.ResetPointers();
+            Schedule(_pausedAt);
+        }
+
+        private void Finish()
+        {
+            _phase = Phase.Result;
+            StopSong();
+            int best = PlayerPrefs.GetInt(_bestKey);
+            if (!_auto)
+            {
+                best = Math.Max(best, _run.Score);
+                PlayerPrefs.SetInt(_bestKey, best);
+                if (_radio) PlayerPrefs.SetString("dj.radio." + _index, _day + Id(Current));
+                PlayerPrefs.Save();
+            }
+            Result(best);
+            if (_radio && _index + 1 < _daily.Length) _next = Time.unscaledTimeAsDouble + 8;
+        }
+
+        private void AdvanceSong()
+        {
+            if (_phase != Phase.Result && _phase != Phase.Error) return;
+            _total += _phase == Phase.Result ? _run.Score : 0;
+            _index++;
+            StartSong();
+        }
+
+        private void StopSong()
+        {
+            _next = 0;
+            _load?.Cancel();
+            _load?.Dispose();
+            _load = null;
+            if (_source != null)
+            {
+                _source.Stop();
+                if (_source.clip != null) Destroy(_source.clip);
+                _source.clip = null;
+                _filter.enabled = false;
+            }
+            if (_stage != null) Destroy(_stage.gameObject);
+            _stage = null;
+        }
+
+        internal void Back()
+        {
+            if (_phase == Phase.Live) Pause();
+            else if (_phase == Phase.Menu) Close();
+            else Menu();
+        }
+
+        internal void Close()
+        {
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
+
+        private void OnApplicationPause(bool paused) { if (paused) Pause(); }
+        private void OnApplicationFocus(bool focused) { if (!focused) Pause(); }
+        private void OnDisable() => StopSong();
+    }
+}

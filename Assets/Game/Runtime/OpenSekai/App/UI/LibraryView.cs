@@ -504,7 +504,7 @@ namespace OpenSekai.App.UI
 
         internal void ResumePreview()
         {
-            if (_visible && _presented && !_startingPlayback && !_applicationPaused && _preview != null
+            if (_visible && _presented && !_startingPlayback && !_applicationPaused && _preview != null && _atlasModes?.IsOpen != true
                 && (_resultPage == null || !_resultPage.isActiveAndEnabled))
             {
                 _preview.Select(_selected);
@@ -514,6 +514,7 @@ namespace OpenSekai.App.UI
         internal void SetApplicationPaused(bool paused)
         {
             _applicationPaused = paused;
+            if (paused) _atlasModes?.PauseDj();
             if (paused)
             {
                 _preview?.StopPreview();
@@ -539,6 +540,7 @@ namespace OpenSekai.App.UI
         {
             _presented = presented;
             if (!presented && _drawing) _presenter.OnCancelPlayback();
+            if (!presented) _atlasModes?.PauseDj();
             if (presented && _modes != null) RefreshModes();
             else if (!presented) _modes?.Close();
             _curtainMotion.TryCancel();
@@ -633,7 +635,7 @@ namespace OpenSekai.App.UI
                 return true;
             }
 
-            if (_atlasModes?.IsOpen == true) { _atlasModes.Close(); return true; }
+            if (_atlasModes?.IsOpen == true) { _atlasModes.Back(); return true; }
             if (_browser != null && _browser.TryCloseDropdown())
             {
                 return true;
@@ -983,8 +985,10 @@ namespace OpenSekai.App.UI
         private AtlasModesPanel GetAtlasModes()
         {
             _preview.StopPreview();
-            return _atlasModes ??= new AtlasModesPanel(_page.transform, (item, from, to) => _preview.SelectSegment(item, from, to),
+            _atlasModes ??= new AtlasModesPanel(_page.transform, (item, from, to) => _preview.SelectSegment(item, from, to),
                 _preview.StopPreview, ResumePreview);
+            _atlasModes.DjSelection = _selected;
+            return _atlasModes;
         }
 
         internal static float AddSettingsButton(RectTransform bar, UnityEngine.Events.UnityAction openSettings) =>
