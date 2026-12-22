@@ -56,6 +56,18 @@ DjRun 每条只结算一次，长条按头部精度计分，提前断开记 Miss
 | `dj.tap` | `dj.tap.alt` | 第 2、4 列的替代音符 |
 | `dj.impact` | `dj.impact.1` 至 `dj.impact.13` | 主图为第 0 帧，提供第 1 帧时按 14 帧播放，共 240 毫秒，缺帧回退主图 |
 
+### 动态唱盘与演奏信息
+
+以下附加槽也使用完整 PNG，跟随对应主槽。序号均为十进制且不补零。各轨道组须遵守 32 MiB 解码预算，重复图片按哈希去重。
+
+| 所属主槽 | 附加槽 | 行为 |
+| --- | --- | --- |
+| `dj.record` | `badge`、`glow`、`star`、`prism.0` 至 `prism.7` | 例如 `dj.record.badge` 代替封面，徽章保持直立，外圈随手势旋转，触发时发光 |
+| `dj.lane` | `hud`、`gem`、`badge`、`trim` | hud 为分数、连击和判定文字的装饰线，附加图层分别为分数标记、心形标记和判定侧饰。文字由游戏字体绘制 |
+| `dj.lane` | `shine.0` 至 `shine.5` | 面板循环动画，每秒 5 帧 |
+| `dj.tap` | `light.1` 至 `light.29`、`dark.1` 至 `dark.29` | 普通列与交替列的动画，每秒 24 帧，第 0 帧分别取主槽与 alt |
+| `dj.impact` | `soft.0` 至 `soft.13` | Great 和 Good 起击的备选动画，Perfect 及自动演奏沿用主序列。长条按起点反馈，最终判定独立结算 |
+
 ## 验证
 
 运行 `pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter DjModeTests`。用 `Tools/fixtures/baseline_tap` 检查自动演奏，2K 为 65 个 Perfect，4K 为 93 个 Perfect，均为 1,000,000 分。真机重点检查多指同时按键和滑盘、长条中途暂停、应用切后台、横屏安全区以及曲间切换。

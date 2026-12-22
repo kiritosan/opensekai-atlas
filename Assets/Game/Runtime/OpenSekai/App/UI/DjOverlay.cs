@@ -24,6 +24,43 @@ namespace OpenSekai.App.UI
             return layer;
         }
 
+        private Material _additive;
+
+        internal void UseAdditive()
+        {
+            var shader = Sekai.ResourceCatalog.DjAdditive.Load();
+            if (shader == null || !shader.isSupported) { enabled = false; return; }
+            _additive = new Material(shader);
+            material = _additive;
+        }
+
+        protected override void OnDestroy()
+        {
+            if (_additive != null) Destroy(_additive);
+            base.OnDestroy();
+        }
+
+        private Texture[] _frames;
+        private float _fps;
+
+        internal void Sequence(DjTheme theme, string prefix, int count, float fps, bool useFirst = false)
+        {
+            if (theme[prefix + "1"] == null) return;
+            _frames = new Texture[count];
+            _fps = fps;
+            for (int i = 0; i < count; i++)
+                _frames[i] = i == 0 && useFirst ? _texture : theme[prefix + i] ?? _texture;
+        }
+
+        internal void Animate(double time)
+        {
+            if (_frames == null) return;
+            var next = _frames[Mathf.FloorToInt(Mathf.Max(0, (float)time) * _fps) % _frames.Length];
+            if (next == _texture) return;
+            _texture = next;
+            SetMaterialDirty();
+        }
+
         internal void Clear()
         {
             if (_items.Count == 0) return;

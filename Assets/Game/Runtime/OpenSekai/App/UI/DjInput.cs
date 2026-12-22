@@ -117,7 +117,7 @@ namespace OpenSekai.App.UI
             _board.Flash(lane);
             if (_run.Strike(lane, time))
             {
-                _board.Impact(lane);
+                _board.Impact(lane, _run.LastStrike != DjGrade.Perfect);
                 if (lane != _keys) _mixer.Tap();
             }
         }

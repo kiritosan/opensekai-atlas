@@ -23,6 +23,7 @@ namespace OpenSekai.App.UI
             _right = Part("right");
             _base = Part("base");
             _panel = Part("panel");
+            _panel.Sequence(theme, "dj.lane.shine.", 6, 5);
             _up = Part("up");
             _down = Part("down");
             _line = Part("line");
@@ -39,6 +40,7 @@ namespace OpenSekai.App.UI
             Place(_right, new Rect(x + width - edge * .95f, 0, edge, r.height));
             Place(_base, new Rect(x, 0, width, y));
             float center = Mathf.Min(width, y * 2.4f);
+            _panel.Animate(Time.unscaledTimeAsDouble);
             Place(_panel, new Rect(x + (width - center) * .5f, 0, center, y * .94f));
             Place(_line, new Rect(x, y - 6, width, 12));
             _up?.Clear();

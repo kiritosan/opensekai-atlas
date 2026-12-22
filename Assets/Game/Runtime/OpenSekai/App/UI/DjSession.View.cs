@@ -177,13 +177,20 @@ namespace OpenSekai.App.UI
             var highway = (RectTransform)_board.transform.parent;
             Area(highway, .02f, .015f, .98f, .865f);
             string mode = _auto ? "AUTO" : "DJ";
-            Label(_stage, $"{mode}   /   {_keys}K", .035f, .88f, .16f, .98f, 29, DjBoard.Mint);
-            Label(_stage, LibraryModel.BuildTitle(Current), .17f, .88f, .46f, .98f, 27, Color.white, TextAlignmentOptions.Left);
-            Label(_stage, "SCORE   /   COMBO", .46f, .949f, .8f, .992f, 18, _muted);
-            _score = Label(_stage, "0     /     0", .46f, .872f, .8f, .951f, 37, Color.white);
+            bool themed = _theme["dj.lane.hud"] != null;
+            if (themed)
+            {
+                Label(_stage, $"{mode}   /   {_keys}K", .023f, .94f, .191f, .99f, 21, new Color32(202, 187, 255, 255), TextAlignmentOptions.Left);
+                Label(_stage, LibraryModel.BuildTitle(Current), .023f, .875f, .191f, .94f, 26, Color.white, TextAlignmentOptions.Left);
+            }
+            else
+            {
+                Label(_stage, $"{mode}   /   {_keys}K", .035f, .88f, .16f, .98f, 29, DjBoard.Mint);
+                Label(_stage, LibraryModel.BuildTitle(Current), .17f, .88f, .46f, .98f, 27, Color.white, TextAlignmentOptions.Left);
+            }
+            BuildHud(highway, _board.Layout);
             Button(_stage, "Pause", L.T("暂停"), Pause, .82f, .887f, .14f);
             var layout = _board.Layout;
-            _feedback = Label(highway, "", layout.Left, .65f, layout.Right, .78f, 35, DjBoard.Mint);
             if (_board.HasPanel) return;
             string keys = _keys == 2 ? "FJ" : "DFJK";
             float step = layout.Track / _keys;

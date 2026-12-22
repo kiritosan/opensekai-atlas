@@ -88,6 +88,7 @@ namespace OpenSekai.Shared.Live.Simulation
         public int Judged { get; private set; }
         public int Combo { get; private set; }
         public int MaxCombo { get; private set; }
+        public DjGrade LastStrike { get; private set; }
         public DjGrade Last { get; private set; }
         public int Score => _notes.Count == 0 ? 0 : (int)(1000000L * _points / (10L * _notes.Count));
         public int Count(DjGrade grade) => _counts[(int)grade];
@@ -113,6 +114,7 @@ namespace OpenSekai.Shared.Live.Simulation
                 if (_grades[i] == DjGrade.Holding && time < note.End) return false;
                 if (_grades[i] != DjGrade.Pending || error > WINDOW) continue;
                 _heads[i] = error <= .045 ? DjGrade.Perfect : error <= .085 ? DjGrade.Great : DjGrade.Good;
+                LastStrike = _heads[i];
                 if (note.End > note.Start) _grades[i] = DjGrade.Holding;
                 else Resolve(i, _heads[i]);
                 return true;

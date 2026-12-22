@@ -29,8 +29,15 @@ namespace OpenSekai.MaterialPacks
         internal static readonly string[] DjParts = new[]
         {
             "dj.lane.left", "dj.lane.right", "dj.lane.panel", "dj.lane.base", "dj.lane.line",
-            "dj.lane.up", "dj.lane.down", "dj.tap.alt"
-        }.Concat(Enumerable.Range(1, 13).Select(i => "dj.impact." + i)).ToArray();
+            "dj.lane.up", "dj.lane.down", "dj.tap.alt",
+            "dj.record.badge", "dj.record.glow", "dj.record.star",
+            "dj.lane.hud", "dj.lane.gem", "dj.lane.badge", "dj.lane.trim"
+        }.Concat(Enumerable.Range(1, 13).Select(i => "dj.impact." + i))
+            .Concat(Enumerable.Range(0, 14).Select(i => "dj.impact.soft." + i))
+            .Concat(Enumerable.Range(0, 6).Select(i => "dj.lane.shine." + i))
+            .Concat(Enumerable.Range(0, 8).Select(i => "dj.record.prism." + i))
+            .Concat(Enumerable.Range(1, 29).Select(i => "dj.tap.light." + i))
+            .Concat(Enumerable.Range(1, 29).Select(i => "dj.tap.dark." + i)).ToArray();
 
         public const string RESULT_FX = "resultFx";
 

@@ -35,6 +35,20 @@ namespace OpenSekai.Tests.EditMode
             return chart;
         }
 
+        [TestCase(0.0, DjGrade.Perfect)]
+        [TestCase(0.065, DjGrade.Great)]
+        [TestCase(0.105, DjGrade.Good)]
+        public void ImpactUsesCurrentHeadGrade(double offset, DjGrade expected)
+        {
+            var chart = Load("baseline_tap", 4);
+            var note = chart.Notes[0];
+            var run = new DjRun(chart);
+            Assert.That(run.Strike(note.Lane, note.Start + offset), Is.True);
+            Assert.That(run.LastStrike, Is.EqualTo(expected));
+            Assert.That(run.Strike(note.Lane, note.Start + offset + .001), Is.False);
+            Assert.That(run.LastStrike, Is.EqualTo(expected));
+        }
+
         [TestCase(2, 65)]
         [TestCase(4, 93)]
         public void BaselineEveryCueScoresExactlyOnce(int keys, int expected)

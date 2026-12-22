@@ -229,15 +229,18 @@ namespace OpenSekai.App.UI
             }
             if (previous != _run.Judged)
             {
-                _score.SetText("{0}     /     {1}", (float)_run.Score, (float)_run.Combo);
+                RefreshHud();
                 _feedback.text = _run.Last switch
                 {
                     DjGrade.Perfect => "PERFECT", DjGrade.Great => "GREAT", DjGrade.Good => "GOOD", _ => "MISS"
                 };
-                _feedback.color = _run.Last == DjGrade.Miss ? DjBoard.Pink : DjBoard.Mint;
                 _feedbackUntil = time + .4;
             }
-            else if (time > _feedbackUntil && _feedback.text.Length != 0) _feedback.text = string.Empty;
+            else if (time > _feedbackUntil && _feedback.text.Length != 0)
+            {
+                _feedback.text = string.Empty;
+                if (_verdict != null) _verdict.gameObject.SetActive(false);
+            }
             if (time >= _end && _run.Judged == _chart.Notes.Count) Finish();
         }
 
