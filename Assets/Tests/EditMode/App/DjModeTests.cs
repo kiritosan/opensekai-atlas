@@ -11,6 +11,7 @@ using OpenSekai.Shared.Playback;
 using OpenSekai.Tests.EditMode.Live;
 using Sekai;
 using Sekai.Live;
+using UnityEngine;
 
 namespace OpenSekai.Tests.EditMode
 {
@@ -34,7 +35,7 @@ namespace OpenSekai.Tests.EditMode
             return chart;
         }
 
-        [TestCase(2, 68)]
+        [TestCase(2, 65)]
         [TestCase(4, 93)]
         public void BaselineEveryCueScoresExactlyOnce(int keys, int expected)
         {
@@ -46,6 +47,7 @@ namespace OpenSekai.Tests.EditMode
             {
                 Assert.That(run.Strike(n.Lane, n.Start), Is.True);
                 Assert.That(run.Strike(n.Lane, n.Start), Is.False);
+                Assert.That(run.Strike(n.Lane, n.Start + .015), Is.False);
                 through[n.Lane] = n.End;
                 run.Advance(n.Start, through, false);
             }
@@ -76,6 +78,72 @@ namespace OpenSekai.Tests.EditMode
             run.Advance(double.MaxValue, null, true);
             Assert.That(run.Judged, Is.EqualTo(chart.Notes.Count));
             Assert.That(run.Score, Is.EqualTo(1000000));
+        }
+
+        [Test]
+        public void ScratchDistanceAdaptsToScreenAndClampsIncorrectDpi()
+        {
+            Assert.That(DjScratch.Distance(0, 1000), Is.EqualTo(35).Within(.01));
+            Assert.That(DjScratch.Distance(100, 1000), Is.EqualTo(20).Within(.01));
+            Assert.That(DjScratch.Distance(450, 1000), Is.EqualTo(45).Within(.01));
+            Assert.That(DjScratch.Distance(1400, 1000), Is.EqualTo(60).Within(.01));
+        }
+
+        [Test]
+        public void RestingFingerCanStartStrokeAndReverseFromItsPeak()
+        {
+            var motion = new DjScratch(Vector2.zero, 0);
+            Assert.That(motion.Move(new Vector2(0, 12), 2, 10, out var hit), Is.Positive);
+            Assert.That(hit, Is.True);
+            motion.Move(new Vector2(0, 26), 2.04, 10, out hit);
+            Assert.That(hit, Is.False);
+            motion.Move(new Vector2(0, 34), 2.06, 10, out hit);
+            Assert.That(hit, Is.False);
+            Assert.That(motion.Move(new Vector2(0, 23), 2.1, 10, out hit), Is.Negative);
+            Assert.That(hit, Is.True);
+        }
+
+        [TestCase(60)]
+        [TestCase(120)]
+        [TestCase(144)]
+        public void JitterAndSustainedTravelCannotRepeatScratch(int rate)
+        {
+            var motion = new DjScratch(Vector2.zero, 0);
+            float threshold = DjScratch.Distance(420, 1080);
+            int presses = 0;
+            int travel = 0;
+            for (int i = 1; i <= rate; i++)
+            {
+                double t = (double)i / rate;
+                float x = t < .5 ? i % 2 * 4 : (float)(t - .5) * 800;
+                float spin = motion.Move(new Vector2(x, 0), t, threshold, out bool hit);
+                if (hit) presses++;
+                if (spin != 0) travel++;
+            }
+            Assert.That(presses, Is.EqualTo(1));
+            Assert.That(travel, Is.GreaterThan(5));
+        }
+
+        [TestCase(2)]
+        [TestCase(4)]
+        public void MirroringPreservesTheSamePlayableChords(int keys)
+        {
+            var chart = Load("test16", keys);
+            var entry = SongPackageStorage.LoadEntry(Path.GetFullPath("Tools/fixtures/test16"));
+            var mirrored = DjConverter.Convert(RuntimeChartLoader.Load(entry, ResourceCatalog.LiveBundleConfig.Load()).Score, keys, true);
+            Assert.That(mirrored.Notes.Count, Is.EqualTo(chart.Notes.Count));
+            var occupied = new System.Collections.Generic.List<double>();
+            for (int i = 0; i < chart.Notes.Count; i++)
+            {
+                var note = chart.Notes[i];
+                var other = mirrored.Notes[i];
+                Assert.That(other.Start, Is.EqualTo(note.Start));
+                Assert.That(other.End, Is.EqualTo(note.End));
+                Assert.That(other.Lane, Is.EqualTo(note.Lane == keys ? keys : keys - 1 - note.Lane));
+                occupied.RemoveAll(until => until <= note.Start);
+                occupied.Add(note.End + .09);
+                Assert.That(occupied.Count, Is.LessThanOrEqualTo(keys));
+            }
         }
 
         [Test]

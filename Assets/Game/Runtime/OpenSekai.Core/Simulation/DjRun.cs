@@ -21,14 +21,19 @@ namespace OpenSekai.Shared.Live.Simulation
     public sealed class DjArrangement
     {
         private readonly double[] _available;
+        private readonly double[] _fingers;
+        private readonly bool _mirror;
         private readonly List<DjCue> _notes = new();
         public IReadOnlyList<DjCue> Notes => _notes;
         public int Keys { get; }
 
-        public DjArrangement(int keys)
+        public DjArrangement(int keys, bool mirror = false)
         {
             if (keys != 2 && keys != 4) throw new ArgumentOutOfRangeException(nameof(keys));
             Keys = keys;
+            _mirror = mirror;
+            _fingers = new double[keys];
+            Array.Fill(_fingers, double.NegativeInfinity);
             _available = new double[keys + 1];
             Array.Fill(_available, double.NegativeInfinity);
         }
@@ -43,6 +48,10 @@ namespace OpenSekai.Shared.Live.Simulation
             if (_notes.Count > 0 && start < _notes[_notes.Count - 1].Start)
                 throw new ArgumentException(nameof(start));
             if (end - start < .18) end = start;
+            // The deck needs a real finger too. Allow time to lift before changing zones.
+            int finger = 0;
+            while (finger < Keys && _fingers[finger] > start) finger++;
+            if (finger == Keys) return;
             int lane = Keys;
             if (!scratch || _available[lane] > start)
             {
@@ -57,6 +66,8 @@ namespace OpenSekai.Shared.Live.Simulation
                 if (lane == Keys) return;
             }
             _available[lane] = end + (lane == Keys ? .16 : .09);
+            _fingers[finger] = end + .09;
+            if (_mirror && lane != Keys) lane = Keys - 1 - lane;
             _notes.Add(new DjCue(start, end, lane));
         }
     }
@@ -92,13 +103,15 @@ namespace OpenSekai.Shared.Live.Simulation
 
         public bool Strike(int lane, double time)
         {
-            if (time <= _lastPress[lane]) return false;
+            if ((uint)lane >= (uint)_lastPress.Length || time - _lastPress[lane] < .035) return false;
             _lastPress[lane] = time;
             for (int i = _first; i < _notes.Count && _notes[i].Start <= time + WINDOW; i++)
             {
                 var note = _notes[i];
                 double error = Math.Abs(note.Start - time);
-                if (note.Lane != lane || _grades[i] != DjGrade.Pending || error > WINDOW) continue;
+                if (note.Lane != lane) continue;
+                if (_grades[i] == DjGrade.Holding && time < note.End) return false;
+                if (_grades[i] != DjGrade.Pending || error > WINDOW) continue;
                 _heads[i] = error <= .045 ? DjGrade.Perfect : error <= .085 ? DjGrade.Great : DjGrade.Good;
                 if (note.End > note.Start) _grades[i] = DjGrade.Holding;
                 else Resolve(i, _heads[i]);

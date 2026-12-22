@@ -18,6 +18,8 @@ namespace OpenSekai.App.UI
         private double _time;
         private int _first;
         private float _turn;
+        private float _progress;
+        private int _nextAuto;
         private readonly double[] _flash = new double[5];
 
         internal void Bind(DjArrangement chart, DjRun run)
@@ -31,10 +33,17 @@ namespace OpenSekai.App.UI
 
         internal void Flash(int lane) => _flash[lane] = Time.unscaledTimeAsDouble + .095;
 
-        internal void Draw(double time, float turn)
+        internal void Draw(double time, float turn, float progress, double autoTime)
         {
             _time = time;
             _turn += turn;
+            _progress = Mathf.Clamp01(progress);
+            while (_nextAuto < _chart.Notes.Count && _chart.Notes[_nextAuto].Start <= autoTime)
+            {
+                int lane = _chart.Notes[_nextAuto++].Lane;
+                Flash(lane);
+                if (lane == _chart.Keys) _turn += 1.2f;
+            }
             SetVerticesDirty();
         }
 
@@ -53,7 +62,10 @@ namespace OpenSekai.App.UI
             {
                 float x = side + i * step;
                 Box(mesh, r, x + 2, 0, step - 4, h, new Color32(23, 35, 56, 255));
-                Box(mesh, r, x + 2, 0, step - 4, line, _flash[i] > now ? Mint : new Color32(36, 69, 84, 255));
+                float intensity = Mathf.Clamp01((float)(_flash[i] - now) / .095f);
+                Box(mesh, r, x + 2, 0, step - 4, line, Color.Lerp(new Color32(36, 69, 84, 255), new Color32(27, 145, 138, 255), intensity));
+                if (intensity > 0)
+                    Box(mesh, r, x + 2, line, step - 4, h * .12f * intensity, new Color32(71, 243, 205, (byte)(90 * intensity)));
                 Box(mesh, r, x + 2, line - 3, step - 4, 6, Mint);
             }
             for (int i = 0; i < 2; i++)
@@ -61,15 +73,21 @@ namespace OpenSekai.App.UI
                 float x = i == 0 ? side * .5f : w - side * .5f;
                 float radius = Mathf.Min(side * .39f, line * .94f);
                 var center = new Vector2(x, line);
+                Box(mesh, r, x - 1, line, 2, h - line, new Color32(255, 116, 160, 55));
                 Ring(mesh, r, center, radius, radius, new Color32(37, 29, 55, 255));
                 Ring(mesh, r, center, radius, _flash[_chart.Keys] > now ? 14 : 4, Pink);
                 for (int j = 1; j < 5; j++)
                     Ring(mesh, r, center, radius * (.36f + j * .115f), 2, new Color32(88, 57, 86, 255));
                 Ring(mesh, r, center, radius * .31f, radius * .31f, Pink);
+                Ring(mesh, r, center, radius * .09f, radius * .09f, new Color32(12, 18, 33, 255));
+                Box(mesh, r, x - radius * 1.1f, line - 2, radius * .54f, 4, Pink);
+                Box(mesh, r, x + radius * .56f, line - 2, radius * .54f, 4, Pink);
                 float angle = _turn + (float)_time * 1.5f;
                 Ring(mesh, r, center + new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * radius * .75f, 7, 7, Color.white);
             }
 
+            Box(mesh, r, 0, h - 5, w, 5, new Color32(51, 68, 92, 255));
+            Box(mesh, r, 0, h - 5, w * _progress, 5, Mint);
             var notes = _chart.Notes;
             while (_first < notes.Count && notes[_first].End < _time - .4) _first++;
             for (int i = _first; i < notes.Count && notes[i].Start <= _time + 1.35; i++)

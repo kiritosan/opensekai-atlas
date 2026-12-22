@@ -105,8 +105,8 @@ namespace OpenSekai.App.UI
                 bool mirror = _mirror;
                 var data = await UniTask.RunOnThreadPool(() =>
                 {
-                    var chart = RuntimeChartLoader.Load(item.Entry, config, false, mirror);
-                    var result = DjConverter.Convert(chart.Score, keys);
+                    var chart = RuntimeChartLoader.Load(item.Entry, config, false, false);
+                    var result = DjConverter.Convert(chart.Score, keys, mirror);
                     return (Chart: result, Offset: chart.NextRush?.BgmOffset ?? item.Entry.Manifest.fillerSec,
                         Hash: SongPackageHash.Compute(item.Entry.ScorePath));
                 }, cancellationToken: token);
@@ -117,7 +117,7 @@ namespace OpenSekai.App.UI
                 if (clip == null) throw new InvalidOperationException(L.T("加载失败"));
                 _chart = data.Chart;
                 _offset = data.Offset;
-                _bestKey = $"dj.v1.{keys}.{data.Hash}";
+                _bestKey = $"dj.v2.{keys}.{data.Hash}";
                 _source.clip = clip;
                 clip = null;
                 var local = ApplicationLocalSettings.LoadFromStorage();
@@ -176,7 +176,8 @@ namespace OpenSekai.App.UI
             int previous = _run.Judged;
             float turn = _auto ? 0 : _input.Poll(logic);
             _run.Advance(logic, _input.Through, _auto);
-            _board.Draw(time + _timing.VisualLatencyMs / 1000d, turn);
+            float progress = (float)((time + _offset) / Math.Max(.001, _end + _offset));
+            _board.Draw(time + _timing.VisualLatencyMs / 1000d, turn, progress, _auto ? logic : double.NegativeInfinity);
             if (turn != 0)
             {
                 _filter.cutoffFrequency = 3500;
@@ -216,6 +217,14 @@ namespace OpenSekai.App.UI
         {
             ClearPage();
             _input.ResetPointers();
+            // Give the player time to put fingers back on already active holds.
+            double logic = _pausedAt - _timing.LogicDelaySeconds;
+            for (int i = 0; i < _chart.Notes.Count; i++)
+            {
+                if (_run.State(i) != DjGrade.Holding) continue;
+                int lane = _chart.Notes[i].Lane;
+                _input.Through[lane] = Math.Max(_input.Through[lane], logic + .18);
+            }
             Schedule(_pausedAt);
         }
 

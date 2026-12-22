@@ -127,7 +127,8 @@ namespace OpenSekai.App.UI
             string mode = _auto ? "AUTO" : "DJ";
             Label(_stage, $"{mode}   /   {_keys}K", .035f, .88f, .16f, .98f, 29, DjBoard.Mint);
             Label(_stage, LibraryModel.BuildTitle(Current), .17f, .88f, .46f, .98f, 27, Color.white, TextAlignmentOptions.Left);
-            _score = Label(_stage, "0     /     0", .46f, .88f, .8f, .98f, 37, Color.white);
+            Label(_stage, "SCORE   /   COMBO", .46f, .949f, .8f, .992f, 18, _muted);
+            _score = Label(_stage, "0     /     0", .46f, .872f, .8f, .951f, 37, Color.white);
             Button(_stage, "Pause", L.T("暂停"), Pause, .82f, .887f, .14f);
             _feedback = Label(_stage, "", .02f, .68f, .23f, .8f, 35, DjBoard.Mint);
             string keys = _keys == 2 ? "FJ" : "DFJK";

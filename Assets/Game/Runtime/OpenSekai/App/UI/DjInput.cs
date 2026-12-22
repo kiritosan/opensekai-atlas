@@ -11,9 +11,7 @@ namespace OpenSekai.App.UI
         private struct Pointer
         {
             internal int Lane { get; set; }
-            internal Vector2 Origin { get; set; }
-            internal Vector2 Direction { get; set; }
-            internal double Since { get; set; }
+            internal DjScratch Motion { get; set; }
             internal bool Active { get; set; }
         }
 
@@ -82,33 +80,21 @@ namespace OpenSekai.App.UI
                     || !rect.rect.Contains(local)) return;
                 p.Active = true;
                 p.Lane = _board.Lane((local.x - rect.rect.xMin) / rect.rect.width);
-                p.Origin = position;
-                p.Since = stamp;
+                p.Motion = new DjScratch(position, stamp);
                 if (p.Lane != _keys) Hit(p.Lane, stamp);
             }
             if (!p.Active) return;
             if (p.Lane != _keys) Through[p.Lane] = time;
             else
             {
-                Vector2 delta = position - p.Origin;
-                float threshold = Mathf.Clamp(Screen.dpi > 0 ? Screen.dpi * .1f : Screen.height * .035f,
-                    Screen.height * .02f, Screen.height * .06f);
-                if (stamp - p.Since > .14)
+                var motion = p.Motion;
+                float spin = motion.Move(position, stamp, DjScratch.Distance(Screen.dpi, Screen.height), out bool strike);
+                p.Motion = motion;
+                if (spin != 0)
                 {
-                    p.Since = stamp;
-                    p.Origin = position;
-                    p.Direction = default;
-                }
-                else if (delta.sqrMagnitude >= threshold * threshold)
-                {
-                    Vector2 direction = delta.normalized;
-                    float spin = Mathf.Abs(delta.y) > Mathf.Abs(delta.x) ? direction.y : direction.x;
-                    if (Vector2.Dot(direction, p.Direction) <= 0) Scratch(stamp, spin);
+                    if (strike) Scratch(stamp, spin);
                     else _turn += spin * .28f;
-                    Through[_keys] = stamp + .16;
-                    p.Direction = direction;
-                    p.Origin = position;
-                    p.Since = stamp;
+                    Through[_keys] = Math.Max(Through[_keys], stamp + .16);
                 }
             }
             if (ended) p.Active = false;
@@ -118,7 +104,7 @@ namespace OpenSekai.App.UI
         {
             if (stamp < _lastScratch + .08) return;
             _lastScratch = stamp;
-            Through[_keys] = stamp + .16;
+            Through[_keys] = Math.Max(Through[_keys], stamp + .16);
             _turn += spin;
             Hit(_keys, stamp);
         }
