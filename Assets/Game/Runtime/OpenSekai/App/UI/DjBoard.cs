@@ -10,7 +10,7 @@ namespace OpenSekai.App.UI
     internal sealed class DjBoard : MaskableGraphic
     {
         internal const float SIDE = .225f;
-        private const float LINE = .19f;
+        internal const float LINE = .19f;
         internal static readonly Color32 Mint = new(71, 243, 205, 255);
         internal static readonly Color32 Pink = new(255, 116, 160, 255);
         private DjArrangement _chart;
@@ -19,31 +19,46 @@ namespace OpenSekai.App.UI
         private int _first;
         private float _turn;
         private float _progress;
-        private int _nextAuto;
+        private DjLabels _labels;
+        private readonly double[] _impact = new double[5];
+        private static readonly Vector2[] _circle = BuildCircle();
+
+        private static Vector2[] BuildCircle()
+        {
+            var points = new Vector2[65];
+            for (int i = 0; i < 64; i++)
+            {
+                float angle = i * Mathf.PI / 32;
+                points[i] = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
+            }
+            points[64] = points[0];
+            return points;
+        }
         private readonly double[] _flash = new double[5];
 
-        internal void Bind(DjArrangement chart, DjRun run)
+        internal static float Radius(Rect r) => Mathf.Min(r.width * SIDE * .39f, r.height * LINE * .94f);
+
+        internal void Bind(DjArrangement chart, DjRun run, DjLabels labels)
         {
+            _labels = labels;
             _chart = chart;
             _run = run;
             _first = 0;
             Array.Fill(_flash, double.NegativeInfinity);
+            Array.Fill(_impact, double.NegativeInfinity);
             raycastTarget = false;
         }
 
         internal void Flash(int lane) => _flash[lane] = Time.unscaledTimeAsDouble + .095;
 
-        internal void Draw(double time, float turn, float progress, double autoTime)
+        internal void Impact(int lane) => _impact[lane] = Time.unscaledTimeAsDouble;
+
+        internal void Draw(double time, float turn, float progress)
         {
             _time = time;
             _turn += turn;
             _progress = Mathf.Clamp01(progress);
-            while (_nextAuto < _chart.Notes.Count && _chart.Notes[_nextAuto].Start <= autoTime)
-            {
-                int lane = _chart.Notes[_nextAuto++].Lane;
-                Flash(lane);
-                if (lane == _chart.Keys) _turn += 1.2f;
-            }
+            if (_labels != null) _labels.Rotate(_turn + (float)time * 1.5f);
             SetVerticesDirty();
         }
 
@@ -67,23 +82,36 @@ namespace OpenSekai.App.UI
                 if (intensity > 0)
                     Box(mesh, r, x + 2, line, step - 4, h * .12f * intensity, new Color32(71, 243, 205, (byte)(90 * intensity)));
                 Box(mesh, r, x + 2, line - 3, step - 4, 6, Mint);
+                Burst(mesh, r, new Vector2(x + step * .5f, line), Mathf.Min(step * .4f, 96), now - _impact[i], Mint);
             }
             for (int i = 0; i < 2; i++)
             {
                 float x = i == 0 ? side * .5f : w - side * .5f;
-                float radius = Mathf.Min(side * .39f, line * .94f);
+                float radius = Radius(r);
                 var center = new Vector2(x, line);
-                Box(mesh, r, x - 1, line, 2, h - line, new Color32(255, 116, 160, 55));
-                Ring(mesh, r, center, radius, radius, new Color32(37, 29, 55, 255));
-                Ring(mesh, r, center, radius, _flash[_chart.Keys] > now ? 14 : 4, Pink);
-                for (int j = 1; j < 5; j++)
-                    Ring(mesh, r, center, radius * (.36f + j * .115f), 2, new Color32(88, 57, 86, 255));
-                Ring(mesh, r, center, radius * .31f, radius * .31f, Pink);
-                Ring(mesh, r, center, radius * .09f, radius * .09f, new Color32(12, 18, 33, 255));
+                Box(mesh, r, x - 1, line + radius, 2, h - line - radius, new Color32(255, 116, 160, 55));
+                Ring(mesh, r, center, radius, radius * .585f, new Color32(21, 24, 41, 255));
+                Ring(mesh, r, center, radius, _flash[_chart.Keys] > now ? 12 : 4, Pink);
+                Ring(mesh, r, center, radius * .945f, 5, new Color32(96, 100, 135, 255));
+                for (int j = 1; j <= 8; j++)
+                    Ring(mesh, r, center, radius * (.42f + j * .059f), 1.6f, new Color32(65, 66, 90, 255));
+                Ring(mesh, r, center, radius * .43f, _labels == null ? radius * .43f : 3, Pink);
+                Ring(mesh, r, center, radius * .05f, radius * .05f, new Color32(12, 18, 33, 255));
                 Box(mesh, r, x - radius * 1.1f, line - 2, radius * .54f, 4, Pink);
                 Box(mesh, r, x + radius * .56f, line - 2, radius * .54f, 4, Pink);
                 float angle = _turn + (float)_time * 1.5f;
-                Ring(mesh, r, center + new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * radius * .75f, 7, 7, Color.white);
+                for (int j = 0; j < 48; j++)
+                {
+                    float a = angle + j * Mathf.PI / 24;
+                    var radial = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
+                    var tangent = new Vector2(radial.y, -radial.x) * 1.8f;
+                    var inner = r.min + center + radial * radius * (j % 4 == 0 ? .78f : .84f);
+                    var outer = r.min + center + radial * radius * .89f;
+                    Quad(mesh, inner - tangent, outer - tangent, outer + tangent, inner + tangent,
+                        j % 4 == 0 ? Pink : new Color32(140, 146, 176, 255));
+                }
+                Ring(mesh, r, center + new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * radius * .72f, 7, 7, Color.white);
+                Burst(mesh, r, center, radius * 1.13f, now - _impact[_chart.Keys], Pink);
             }
 
             Box(mesh, r, 0, h - 5, w, 5, new Color32(51, 68, 92, 255));
@@ -117,6 +145,23 @@ namespace OpenSekai.App.UI
             }
         }
 
+        private static void Burst(VertexHelper mesh, Rect r, Vector2 center, float radius, double age, Color32 tint)
+        {
+            if (age < 0 || age >= .24) return;
+            float fade = 1 - (float)(age / .24);
+            tint.a = (byte)(220 * fade);
+            Ring(mesh, r, center, radius * (1 - .63f * fade * fade), 2 + 5 * fade, tint);
+            for (int j = 0; j < 12; j++)
+            {
+                float a = j * Mathf.PI / 6;
+                var radial = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
+                var tangent = new Vector2(radial.y, -radial.x) * 2;
+                var end = r.min + center + radial * radius * (1.13f - .46f * fade);
+                var start = end - radial * 23 * fade;
+                Quad(mesh, start - tangent, end - tangent, end + tangent, start + tangent, tint);
+            }
+        }
+
         private static void Box(VertexHelper mesh, Rect r, float x, float y, float width, float height, Color32 tint)
         {
             var p = r.min + new Vector2(x, y);
@@ -129,8 +174,7 @@ namespace OpenSekai.App.UI
             var prev = Vector2.up;
             for (int i = 1; i <= 64; i++)
             {
-                float a = i * Mathf.PI / 32;
-                var next = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
+                var next = _circle[i];
                 float inner = radius - thickness;
                 Quad(mesh, center + prev * inner, center + prev * radius, center + next * radius, center + next * inner, tint);
                 prev = next;

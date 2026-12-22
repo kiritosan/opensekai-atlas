@@ -115,15 +115,25 @@ namespace OpenSekai.App.UI
             StartSong();
         }
 
-        private void BuildStage()
+        private void BuildStage(Sprite cover)
         {
             ClearPage();
             _stage = Surface("DjLive");
             var highway = LibraryUi.CreateRect("Highway", _stage);
             Area(highway, .02f, .015f, .98f, .865f);
             highway.gameObject.AddComponent<Canvas>();
-            _board = highway.gameObject.AddComponent<DjBoard>();
-            _board.Bind(_chart, _run);
+            DjLabels labels = null;
+            if (cover != null)
+            {
+                var discs = LibraryUi.CreateRect("RecordLabels", highway);
+                LibraryUi.Stretch(discs);
+                labels = discs.gameObject.AddComponent<DjLabels>();
+                labels.Bind(cover);
+            }
+            var tracks = LibraryUi.CreateRect("Tracks", highway);
+            LibraryUi.Stretch(tracks);
+            _board = tracks.gameObject.AddComponent<DjBoard>();
+            _board.Bind(_chart, _run, labels);
             string mode = _auto ? "AUTO" : "DJ";
             Label(_stage, $"{mode}   /   {_keys}K", .035f, .88f, .16f, .98f, 29, DjBoard.Mint);
             Label(_stage, LibraryModel.BuildTitle(Current), .17f, .88f, .46f, .98f, 27, Color.white, TextAlignmentOptions.Left);

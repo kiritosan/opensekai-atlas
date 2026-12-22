@@ -17,6 +17,7 @@ namespace OpenSekai.App.UI
 
         private readonly Pointer[] _pointers = new Pointer[17];
         private readonly DjBoard _board;
+        private readonly DjMixer _mixer;
         private readonly Camera _camera;
         private readonly Key[] _bindings;
         private readonly DjRun _run;
@@ -25,9 +26,10 @@ namespace OpenSekai.App.UI
         private float _turn;
         internal double[] Through { get; } = new double[5];
 
-        internal DjInput(DjBoard board, DjRun run, int keys)
+        internal DjInput(DjBoard board, DjRun run, int keys, DjMixer mixer)
         {
             _board = board;
+            _mixer = mixer;
             _run = run;
             _keys = keys;
             var canvas = board.GetComponentInParent<Canvas>().rootCanvas;
@@ -106,13 +108,18 @@ namespace OpenSekai.App.UI
             _lastScratch = stamp;
             Through[_keys] = Math.Max(Through[_keys], stamp + .16);
             _turn += spin;
+            _mixer.Stroke(spin, stamp);
             Hit(_keys, stamp);
         }
 
         private void Hit(int lane, double time)
         {
             _board.Flash(lane);
-            _run.Strike(lane, time);
+            if (_run.Strike(lane, time))
+            {
+                _board.Impact(lane);
+                if (lane != _keys) _mixer.Tap();
+            }
         }
     }
 }

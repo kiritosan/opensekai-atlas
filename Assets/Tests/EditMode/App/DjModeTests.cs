@@ -81,6 +81,37 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void RecordTicksAndSparksUseTheActualDeckCenters()
+        {
+            var chart = Load("baseline_tap", 4);
+            var go = new GameObject("Board", typeof(RectTransform));
+            try
+            {
+                var board = go.AddComponent<DjBoard>();
+                board.rectTransform.sizeDelta = new Vector2(1600, 800);
+                board.Bind(chart, new DjRun(chart), null);
+                board.Impact(chart.Keys);
+                board.Draw(-10, 0, 0);
+                using var vertices = new UnityEngine.UI.VertexHelper();
+                var draw = typeof(DjBoard).GetMethod("OnPopulateMesh",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
+                    null, new[] { typeof(UnityEngine.UI.VertexHelper) }, null);
+                draw.Invoke(board, new object[] { vertices });
+                var vertex = new UIVertex();
+                int pink = 0;
+                for (int i = 0; i < vertices.currentVertCount; i++)
+                {
+                    vertices.PopulateUIVertex(ref vertex, i);
+                    if (vertex.color.r != DjBoard.Pink.r || vertex.color.g != DjBoard.Pink.g) continue;
+                    pink++;
+                    Assert.That(Mathf.Abs(vertex.position.x), Is.GreaterThan(440));
+                }
+                Assert.That(pink, Is.GreaterThan(100));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void ScratchDistanceAdaptsToScreenAndClampsIncorrectDpi()
         {
             Assert.That(DjScratch.Distance(0, 1000), Is.EqualTo(35).Within(.01));

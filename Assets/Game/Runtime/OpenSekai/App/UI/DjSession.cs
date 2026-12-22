@@ -45,6 +45,12 @@ namespace OpenSekai.App.UI
         private DjArrangement _chart;
         private DjRun _run;
         private DjInput _input;
+        private DjMixer _mixer;
+        private JacketThumbnails _covers;
+        private int _nextAuto;
+        private double _autoScratchEnd;
+        private double _autoStroke;
+        private float _direction;
         private CancellationTokenSource _load;
         private SongPackageItem Current => _radio ? _daily[_index] : _selected;
 
@@ -71,6 +77,7 @@ namespace OpenSekai.App.UI
         internal void Open(SongPackageItem selected, IReadOnlyList<SongPackageItem> items)
         {
             _source = gameObject.AddComponent<AudioSource>();
+            _covers = new JacketThumbnails(LibraryBrowser.ThumbnailDirectory, capacity: 2);
             _source.playOnAwake = false;
             _filter = gameObject.AddComponent<AudioLowPassFilter>();
             _filter.enabled = false;
@@ -103,15 +110,20 @@ namespace OpenSekai.App.UI
                 var config = new ChartConversionSettings(ResourceCatalog.LiveBundleConfig.Load());
                 int keys = _keys;
                 bool mirror = _mirror;
+                string directory = System.IO.Path.Combine(Application.persistentDataPath, "DjPack");
                 var data = await UniTask.RunOnThreadPool(() =>
                 {
                     var chart = RuntimeChartLoader.Load(item.Entry, config, false, false);
                     var result = DjConverter.Convert(chart.Score, keys, mirror);
                     return (Chart: result, Offset: chart.NextRush?.BgmOffset ?? item.Entry.Manifest.fillerSec,
-                        Hash: SongPackageHash.Compute(item.Entry.ScorePath));
+                        Hash: SongPackageHash.Compute(item.Entry.ScorePath), Sounds: new DjSamples(directory));
                 }, cancellationToken: token);
                 token.ThrowIfCancellationRequested();
                 if (data.Chart.Notes.Count == 0) throw new InvalidOperationException(L.T("无法读取谱面文件。"));
+                var cover = item.HasJacket
+                    ? await _covers.LoadAsync(item.Entry.JacketPath, item.LastWriteTime.Ticks, token)
+                    : JacketThumbnail.None;
+                token.ThrowIfCancellationRequested();
                 clip = await PackageAudio.LoadClipAsync(item.Entry, token);
                 token.ThrowIfCancellationRequested();
                 if (clip == null) throw new InvalidOperationException(L.T("加载失败"));
@@ -123,8 +135,12 @@ namespace OpenSekai.App.UI
                 var local = ApplicationLocalSettings.LoadFromStorage();
                 AudioSourceGain.Apply(_source, (local.LiveVolume ?? local.SystemVolume)?.Bgm ?? 1f);
                 _run = new DjRun(_chart);
-                BuildStage();
-                _input = new DjInput(_board, _run, keys);
+                _mixer = new DjMixer(transform, data.Sounds, (local.LiveVolume ?? local.SystemVolume)?.Se ?? 1f);
+                BuildStage(cover.Sprite);
+                _input = new DjInput(_board, _run, keys, _mixer);
+                _nextAuto = 0;
+                _autoScratchEnd = double.NegativeInfinity;
+                _direction = -1;
                 double first = _chart.Notes[0].Start;
                 _end = Math.Max(_source.clip.length - _offset, _chart.Notes.Max(n => n.End) + .65);
                 _feedbackUntil = double.NegativeInfinity;
@@ -162,6 +178,26 @@ namespace OpenSekai.App.UI
             _phase = Phase.Live;
         }
 
+        private float AutoFeedback(double logic)
+        {
+            bool scratch = false;
+            while (_nextAuto < _chart.Notes.Count && _chart.Notes[_nextAuto].Start <= logic)
+            {
+                var cue = _chart.Notes[_nextAuto++];
+                if (cue.Lane == _keys) _autoScratchEnd = cue.End;
+                if (logic - cue.Start > .12) continue;
+                _board.Flash(cue.Lane);
+                _board.Impact(cue.Lane);
+                if (cue.Lane == _keys) scratch = true;
+                else _mixer.Tap();
+            }
+            if (!scratch && (logic >= _autoScratchEnd || logic < _autoStroke)) return 0;
+            _autoStroke = logic + .15;
+            _direction = -_direction;
+            _mixer.Stroke(_direction, logic);
+            return _direction;
+        }
+
         private void Update()
         {
             if (_phase == Phase.Result && _next > 0 && Time.unscaledTimeAsDouble >= _next)
@@ -174,10 +210,10 @@ namespace OpenSekai.App.UI
             double time = AudioSettings.dspTime - _origin;
             double logic = time - _timing.LogicDelaySeconds;
             int previous = _run.Judged;
-            float turn = _auto ? 0 : _input.Poll(logic);
+            float turn = _auto ? AutoFeedback(logic) : _input.Poll(logic);
             _run.Advance(logic, _input.Through, _auto);
             float progress = (float)((time + _offset) / Math.Max(.001, _end + _offset));
-            _board.Draw(time + _timing.VisualLatencyMs / 1000d, turn, progress, _auto ? logic : double.NegativeInfinity);
+            _board.Draw(time + _timing.VisualLatencyMs / 1000d, turn, progress);
             if (turn != 0)
             {
                 _filter.cutoffFrequency = 3500;
@@ -207,6 +243,7 @@ namespace OpenSekai.App.UI
             if (_phase == Phase.Result) _next = 0;
             if (_phase != Phase.Live) return;
             _pausedAt = AudioSettings.dspTime - _origin;
+            _mixer.Stop();
             _source.Stop();
             _phase = Phase.Paused;
             Page(L.T("暂停"), true);
@@ -254,6 +291,9 @@ namespace OpenSekai.App.UI
 
         private void StopSong()
         {
+            _mixer?.Dispose();
+            _mixer = null;
+            _input = null;
             _next = 0;
             _load?.Cancel();
             _load?.Dispose();
@@ -285,5 +325,6 @@ namespace OpenSekai.App.UI
         private void OnApplicationPause(bool paused) { if (paused) Pause(); }
         private void OnApplicationFocus(bool focused) { if (!focused) Pause(); }
         private void OnDisable() => StopSong();
+        private void OnDestroy() => _covers?.Dispose();
     }
 }
