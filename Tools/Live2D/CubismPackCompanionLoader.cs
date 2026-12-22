@@ -57,6 +57,8 @@ namespace OpenSekai.LocalLive2D
                 }
 
                 if (spec.Motions.TryGetValue("idle", out var idle)) player.BaseExit = Clip(idle.Exit);
+                if (LiveCompanionModel.HasStagePerformance(spec))
+                    player.StagePerformance = player.Entry[(int)LiveCompanionPose.FullCombo];
                 foreach (var stage in spec.IdleStages)
                     player.AddIdleStage(Clip(stage.Entry), Clip(stage.Loop), Clip(stage.Exit));
 

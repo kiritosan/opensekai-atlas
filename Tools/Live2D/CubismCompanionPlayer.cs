@@ -180,6 +180,8 @@ namespace OpenSekai.LocalLive2D
         private float _blendStart = -1f;
         private float _fromOpacity;
 
+        internal AnimationClip StagePerformance { get; set; }
+
         internal void AddIdleStage(AnimationClip entry, AnimationClip loop, AnimationClip exit)
         {
             _stages.Add((entry, loop, exit));
@@ -223,6 +225,14 @@ namespace OpenSekai.LocalLive2D
             }
             elapsed -= Length(exit);
             (intro, hold, _) = _stages[_clock.Index];
+            // Play once after a full loop, then resume the loop. Derive this from
+            // stage time so a practice seek lands on the same animation frame.
+            float performanceAt = Length(intro) + Length(hold);
+            if (StagePerformance != null && elapsed >= performanceAt)
+            {
+                elapsed -= performanceAt;
+                intro = StagePerformance;
+            }
         }
 
         private AnimationClip ExitAt(int index) => index < 0 ? BaseExit : _stages[index].Exit;

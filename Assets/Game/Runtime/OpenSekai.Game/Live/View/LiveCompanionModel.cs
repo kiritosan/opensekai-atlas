@@ -115,6 +115,19 @@ namespace Sekai.Live
         public static Func<Transform, MaterialCompanionAsset, IReadOnlyDictionary<string, byte[]>, LiveCompanionModel>
             PackLoader { get; set; }
 
+        // Early KISKIL-LILLA packs put the second-stage performance in the FC slot.
+        // Match the actual clips so custom outfits and corrected manifests keep their own timing.
+        public static bool HasStagePerformance(MaterialCompanionAsset asset)
+        {
+            if (asset.IdleStages.Length != 1 || !asset.Motions.TryGetValue("fullCombo", out var fc) ||
+                fc.Entry == null || !asset.Files.TryGetValue(fc.Entry, out var hash)) return false;
+            var stage = asset.IdleStages[0];
+            if (stage.Entry == null || !asset.Files.TryGetValue(stage.Entry, out var transition)) return false;
+            return (transition, hash) is
+                ("b61397e82378538bae466b6d21552cf7788626396edf006c35fea87c361f53a6", "67f74dc1766333b3752a26c55f0cd8e31a8ae32002ff7b9eeab3a7c5bea5201b") or
+                ("d66b0b99d98b78f4f4bd977738bced2279922947fbedd7a88f9655cca1b77d6a", "b781de10c56dc477aa44d764548e6fe177f278ab9c27933a715dde95e6d2e848");
+        }
+
         public virtual void ConfigureSong(float[] cues) { }
         public virtual string MotionInfo => "";
         public virtual int CurrentStage => 0;

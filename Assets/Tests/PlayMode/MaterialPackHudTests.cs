@@ -29,7 +29,7 @@ namespace OpenSekai.Tests.PlayMode
     public sealed class MaterialPackHudTests
     {
         [UnityTest]
-        public IEnumerator ResultVoiceStartsWithoutOpeningThePartnerPanel() => UniTask.ToCoroutine(async () =>
+        public IEnumerator ResultVoiceAndPortraitStartAutomatically() => UniTask.ToCoroutine(async () =>
         {
             string directory = Environment.GetEnvironmentVariable("ATLAS_EXTERNAL_COMPANION_DIR");
             if (string.IsNullOrEmpty(directory) || !File.Exists(Path.Combine(directory, "konoha.zip")))
@@ -37,7 +37,7 @@ namespace OpenSekai.Tests.PlayMode
             var shared = typeof(MaterialPackStore).GetField("_shared", BindingFlags.Static | BindingFlags.NonPublic);
             var previous = shared.GetValue(null);
             var settings = LiveSettingsStore.Shared.Load();
-            var saved = (settings.CompanionVoiceEnabled, settings.CompanionResultVoice, settings.CompanionVoiceVolume);
+            var saved = (settings.CompanionVoiceEnabled, settings.CompanionResultVoice, settings.CompanionResultVisible, settings.CompanionVoiceVolume);
             string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N").Substring(0, 16));
             Directory.CreateDirectory(root);
             var cover = new GameObject("Cover", typeof(RectTransform));
@@ -52,7 +52,7 @@ namespace OpenSekai.Tests.PlayMode
                 config.Hud.Overrides[MaterialHudSlots.COMPANION_IDLE] = pack.GroupReference(outfit.Id);
                 store.SaveConfiguration(config, store.List().Revision);
                 shared.SetValue(null, store);
-                settings.CompanionVoiceEnabled = settings.CompanionResultVoice = true;
+                settings.CompanionVoiceEnabled = settings.CompanionResultVoice = settings.CompanionResultVisible = true;
                 settings.CompanionVoiceVolume = 1;
                 partner = new ResultCompanion((RectTransform)cover.transform);
                 var result = new PlayResult(PlayResultKind.Completed, false, "", "Stage", 1, default);
@@ -63,7 +63,19 @@ namespace OpenSekai.Tests.PlayMode
                 var played = await task;
                 Assert.IsNotNull(played, "The audio system did not start the result clip.");
                 Assert.IsTrue(played.Events.Any(e => e >= 10 && e <= 14));
+                var panel = cover.transform.Find("Partner");
+                for (int i = 0; i < 600 && !panel.gameObject.activeSelf; i++) await UniTask.NextFrame();
+                Assert.IsTrue(panel.gameObject.activeSelf);
+                var portrait = panel.Find("Portrait").GetComponent<UnityEngine.UI.RawImage>();
+                Assert.IsNotNull(portrait.texture);
+                var stage = (CompanionStage)typeof(ResultCompanion)
+                    .GetField("_stage", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(partner);
+                await UniTask.NextFrame();
+                Assert.IsTrue(stage.ShowingModel);
+                if (outfit.Id == "role.konoha.konoha-kiskil-lilla")
+                    StringAssert.StartsWith("Clear ", stage.MotionInfo);
                 partner.Bind(result, null);
+                Assert.IsTrue(panel.gameObject.activeSelf);
                 Assert.AreSame(task, voice.GetValue(partner));
                 partner.Close();
                 Assert.IsNull(voice.GetValue(partner));
@@ -73,7 +85,7 @@ namespace OpenSekai.Tests.PlayMode
                 partner?.Close();
                 Object.Destroy(cover);
                 shared.SetValue(null, previous);
-                (settings.CompanionVoiceEnabled, settings.CompanionResultVoice, settings.CompanionVoiceVolume) = saved;
+                (settings.CompanionVoiceEnabled, settings.CompanionResultVoice, settings.CompanionResultVisible, settings.CompanionVoiceVolume) = saved;
                 Directory.Delete(root, true);
             }
         });
@@ -199,6 +211,21 @@ namespace OpenSekai.Tests.PlayMode
                         Assert.That(changed, Is.GreaterThan(8), group.Id);
                         Assert.IsFalse(bindings.Audio.Any(b => b.Source != null && MaterialPackAudio.CompanionSlots.Contains(b.Slot)));
                         var original = prep.Hud.CompanionAsset;
+                        if (group.Id == "role.konoha.konoha-kiskil-lilla")
+                        {
+                            Assert.IsTrue(LiveCompanionModel.HasStagePerformance(original));
+                            companion.ConfigureStages(CompanionPerformanceMode.Fixed, 0);
+                            Assert.IsTrue(companion.PreviewNextStage());
+                            companion.Draw(24f);
+                            var sampled = model.GetType().GetField("_sampled", FIELDS);
+                            var entries = (AnimationClip[])model.GetType().GetField("Entry").GetValue(model);
+                            var performance = entries[(int)LiveCompanionPose.FullCombo];
+                            Assert.IsNotNull(performance);
+                            Assert.AreSame(performance, sampled.GetValue(model));
+                            companion.Draw(18f);
+                            Assert.AreNotSame(performance, sampled.GetValue(model));
+                            Assert.AreEqual(1, companion.CurrentStage);
+                        }
                         if (original.SceneMotions.Length > 0)
                         {
                             for (int stage = 0; stage <= original.IdleStages.Length; stage++)

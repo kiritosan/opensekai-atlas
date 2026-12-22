@@ -111,7 +111,7 @@ namespace OpenSekai.App.UI
                 _boundResult = new WeakReference<PlayResult>(result);
                 _completed = LiveHudSkin.TakeCompletedStage();
             }
-            else HidePanel();
+            else if (_loading != null) return;
             var settings = LiveSettingsStore.Shared.Load();
             bool eligible = Eligible(result);
             _button.gameObject.SetActive(eligible && settings.CompanionResultVisible);
@@ -139,6 +139,7 @@ namespace OpenSekai.App.UI
                 _voiceLifetime = new CancellationTokenSource();
                 _announcement = Announce(_voiceLifetime.Token);
             }
+            if (fresh && settings.CompanionResultVisible) BeginLoad(true);
         }
 
         internal static bool Eligible(PlayResult result) =>
@@ -148,7 +149,7 @@ namespace OpenSekai.App.UI
         internal static bool VoiceEnabled(LiveSettingData settings) =>
             settings.CompanionVoiceEnabled && settings.CompanionResultVoice && settings.CompanionVoiceVolume > 0f;
 
-        // Keep the jacket visible. Only the selected recording is needed until the player opens the panel.
+        // Audio can start while Cubism loads, even when the portrait is disabled.
         private async Task<CompanionVoice> Announce(CancellationToken token)
         {
             try
@@ -187,14 +188,25 @@ namespace OpenSekai.App.UI
         private void Toggle()
         {
             if (_panel.gameObject.activeSelf) { HidePanel(); return; }
-            _panel.gameObject.SetActive(true);
-            _caption.text = L.T("收起 · 查看封面");
-            _line.text = _reaction.Line;
-            _loading = new CancellationTokenSource();
-            Load(_loading.Token).Forget();
+            if (_loading != null) HidePanel();
+            ShowPanel();
+            BeginLoad(false);
         }
 
-        private async UniTaskVoid Load(CancellationToken token)
+        private void ShowPanel()
+        {
+            _panel.gameObject.SetActive(true);
+            _caption.text = L.T("收起 · 查看封面");
+        }
+
+        private void BeginLoad(bool automatic)
+        {
+            _line.text = _reaction.Line;
+            _loading = new CancellationTokenSource();
+            Load(_loading.Token, automatic).Forget();
+        }
+
+        private async UniTaskVoid Load(CancellationToken token, bool automatic)
         {
             CompanionStage pending = null;
             try
@@ -203,6 +215,8 @@ namespace OpenSekai.App.UI
                 var store = await MaterialPackStore.OpenSharedAsync();
                 token.ThrowIfCancellationRequested();
                 var bindings = store.Bind(store.List().ActiveConfiguration());
+                if (automatic && !bindings.Hud.Any(x => x.Slot == MaterialHudSlots.COMPANION_IDLE && x.Media?.CompanionAsset != null))
+                    return;
                 var prefs = ReadPreferences(CompanionBook.Identity(bindings)) ?? new CompanionPreferences();
                 var action = _picker.Pick(prefs, CompanionStage.Script(bindings), _eventIndex,
                     _score, _attempts, _priorFailures, _firstClear, CompanionBook.Identity(bindings), Time.unscaledTimeAsDouble);
@@ -212,6 +226,7 @@ namespace OpenSekai.App.UI
                 if (await pending.Load(bindings, _image, light, token, LiveSettingsStore.Shared.Load().CompanionResultVoice, prefs, _completed, result: true))
                 {
                     token.ThrowIfCancellationRequested();
+                    if (automatic) ShowPanel();
                     _stage = pending;
                     _stage.FrameLimit = prefs.PreviewFps;
                     pending = null;
@@ -233,7 +248,11 @@ namespace OpenSekai.App.UI
             }
             catch (OperationCanceledException) { }
             catch (Exception e) { if (!token.IsCancellationRequested) Debug.LogWarning("[Result] " + e.Message); }
-            finally { pending?.Dispose(); }
+            finally
+            {
+                pending?.Dispose();
+                if (automatic && !token.IsCancellationRequested && _stage == null) HidePanel();
+            }
         }
 
         internal void Tick() => _stage?.Tick();
