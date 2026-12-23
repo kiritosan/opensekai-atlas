@@ -74,3 +74,7 @@ pwsh -NoProfile -File Tools/audit-dead-assets.ps1        # 删资产前：识别
 ## Atlas DJ
 
 内置六张 PNG（`Assets/Game/Resources/Dj`）与 `Tools/fixtures/Atlas-DJ-Solar.zip` 由仓库中的 `ArtSource/Tools/build_dj.py` 用数学图形和波形原创生成，随项目许可分发。
+
+## DJ 实时骨骼运行库
+
+Packages/spine-csharp-4.3.45.tgz 是从 [Esoteric Software 官方仓库的 spine-csharp/src](https://github.com/EsotericSoftware/spine-runtimes/tree/25f3ffa397a126df957a0b50b5648f6f50831a41/spine-csharp/src) 打包的本地 UPM 依赖，附上游 LICENSE。该依赖遵循 Spine Runtimes License Agreement，许可文本同时随 Assets/StreamingAssets/Spine-LICENSE.txt 进入安装包。发行前按[上游许可](https://github.com/EsotericSoftware/spine-runtimes/blob/25f3ffa397a126df957a0b50b5648f6f50831a41/LICENSE)核实使用和分发条件。两名角色的原始骨骼、纹理与控制台来自用户提供的 SpineAssets.zip，仅保存在本地外部资源包，未纳入仓库。

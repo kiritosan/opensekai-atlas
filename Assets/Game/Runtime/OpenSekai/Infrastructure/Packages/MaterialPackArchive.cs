@@ -155,6 +155,8 @@ namespace OpenSekai.Infrastructure.Packages
             using var digest = new BinaryWriter(digestBytes, _utf8, true);
             var media = new Dictionary<string, (string hash, MaterialPackWave wave)>(StringComparer.Ordinal);
             var images = new Dictionary<string, (string hash, int width, int height)>(StringComparer.Ordinal);
+            var rig = new Dictionary<string, string>(StringComparer.Ordinal);
+            long rigPixels = 0;
             string videoHash = null;
             var cubismFiles = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string name in files)
@@ -168,6 +170,17 @@ namespace OpenSekai.Infrastructure.Packages
                 digest.Write(hash.Length);
                 digest.Write(hash);
                 if (name == "pack.json") continue;
+                if (name.StartsWith("dj-rig/", StringComparison.Ordinal))
+                {
+                    if (name.EndsWith(".png", StringComparison.Ordinal))
+                    {
+                        var size = MaterialPackTexture.Dimensions(bytes, name);
+                        rigPixels += (long)size.width * size.height;
+                        if (rigPixels > 24 * 1024 * 1024) throw new InvalidDataException(name);
+                    }
+                    rig.Add(name, Hex(hash));
+                    continue;
+                }
                 if (name == WING_VIDEO)
                 {
                     if (bytes.Length < 32 || Encoding.ASCII.GetString(bytes, 4, 4) != "ftyp")
@@ -194,6 +207,14 @@ namespace OpenSekai.Infrastructure.Packages
             }
             string json = _utf8.GetString(File.ReadAllBytes(Path.Combine(stage, "pack.json"))).TrimStart('\uFEFF');
             var pack = MaterialPackManifest.Parse(json, Hex(Hash(digestBytes.ToArray())), media, images, cubismFiles);
+            if (rig.Count != 0)
+            {
+                DjRigFiles.Validate(rig);
+                var hosts = pack.Groups.Where(g => g.Category == MaterialCategories.DJ &&
+                    g.Sprites.ContainsKey("dj.background.wings")).ToArray();
+                if (hosts.Length != 1) throw new InvalidDataException("dj.background.wings");
+                hosts[0].Sprites["dj.background.wings"].RigFiles = rig;
+            }
             if (videoHash != null)
             {
                 bool attached = false;

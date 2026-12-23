@@ -2,6 +2,7 @@
     "name":  "OpenSekai.App",
     "rootNamespace":  "",
     "references":  [
+                       "spine-csharp",
                        "OpenSekai.Core",
                        "OpenSekai.Game",
                        "OpenSekai.NextSekai",

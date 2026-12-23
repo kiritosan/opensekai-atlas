@@ -33,6 +33,7 @@ namespace OpenSekai.MaterialPacks
     public sealed class MaterialSpriteSlot : MaterialMediaSlot
     {
         public const int MAX_DIMENSION = 2048;
+        public System.Collections.Generic.Dictionary<string, string> RigFiles { get; set; }
         public string WingVideoHash { get; set; }
         public int Width { get; set; }
         public int Height { get; set; }

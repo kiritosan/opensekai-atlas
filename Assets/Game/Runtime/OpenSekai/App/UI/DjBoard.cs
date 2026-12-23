@@ -34,6 +34,9 @@ namespace OpenSekai.App.UI
         private DjDiscArt _disc;
         private DjDeckMotion _motion;
         private VideoPlayer _video;
+        private DjPerformance _performance;
+        internal Sekai.Live.MusicScoreInfo[] Tempo { get; set; }
+        internal void React(DjGrade grade, int combo) => _performance?.React(grade, combo);
         private RawImage _leftWing;
         private RawImage _rightWing;
         private Texture _restPose;
@@ -90,7 +93,10 @@ namespace OpenSekai.App.UI
             }
             Picture("Stage", theme["dj.background"], 0, 1, .66f);
             RawImage leftWing = null, rightWing = null;
-            if (layout.Mix && theme["dj.background.wings"] is Texture wings)
+            DjPerformance actors = null;
+            if (layout.Mix && theme.Left != null && theme.Right != null)
+                actors = new DjPerformance(root, theme);
+            else if (layout.Mix && theme["dj.background.wings"] is Texture wings)
             {
                 RawImage Wing(float left, float crop)
                 {
@@ -117,6 +123,7 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(tracks);
             var board = tracks.gameObject.AddComponent<DjBoard>();
             board.Layout = layout;
+            board._performance = actors;
             board._leftWing = leftWing;
             board._rightWing = rightWing;
             board._restPose = theme["dj.background.wings"];
@@ -201,6 +208,7 @@ namespace OpenSekai.App.UI
 
         internal void Impact(int lane, bool ordinary = false)
         {
+            _performance?.Strike(lane, _chart.Keys);
             _impact[lane] = Time.unscaledTimeAsDouble;
             _ordinary[lane] = ordinary;
         }
@@ -219,6 +227,19 @@ namespace OpenSekai.App.UI
         {
             if (time < _time) _first = 0;
             _time = time;
+            if (_performance != null)
+            {
+                int holds = 0;
+                var notes = _chart.Notes;
+                for (int i = _first; i < notes.Count && notes[i].Start <= time + .25; i++)
+                {
+                    int lane = notes[i].Lane;
+                    if (lane < _chart.Keys && _run.State(i) == DjGrade.Holding)
+                        holds |= lane < _chart.Keys / 2 ? 1 : 2;
+                }
+                _performance.Holds(holds);
+                _performance.Draw(time, turn, Tempo);
+            }
             if (_video != null && _video.isPrepared && _video.texture != null)
             {
                 if (_leftWing.texture != _video.texture)

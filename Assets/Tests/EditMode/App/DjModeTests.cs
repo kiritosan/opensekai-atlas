@@ -64,6 +64,22 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void LiveScratchReversesBothActorsAndSwapsTheLead()
+        {
+            Assert.That(DjPerformance.ScratchPair(-1), Is.EqualTo(("Scratch_Big_L", "Scratch_Small_L")));
+            Assert.That(DjPerformance.ScratchPair(1), Is.EqualTo(("Scratch_Small_R", "Scratch_Big_R")));
+        }
+
+        [Test]
+        public void RejectIncompleteOrUnknownRigBeforeSkeletonParsing()
+        {
+            var files = new System.Collections.Generic.Dictionary<string, string>();
+            Assert.Throws<InvalidDataException>(() => DjRigFiles.Validate(files));
+            for (int i = 0; i < 11; i++) files.Add("dj-rig/" + i, "unknown");
+            Assert.Throws<InvalidDataException>(() => DjRigFiles.Validate(files));
+        }
+
+        [Test]
         public void OnlyMixAcceptsScratchGesturesFromEveryKey()
         {
             foreach (var deck in new[] { DjDeck.Mix, DjDeck.Left, DjDeck.Right, DjDeck.Dual })

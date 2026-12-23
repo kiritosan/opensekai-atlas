@@ -82,6 +82,15 @@ DjRun 每条只结算一次，长条按头部精度计分，提前断开记 Miss
 - `dj.lane.perfect` 启用判定图片，配套槽为 `dj.lane.great`、`dj.lane.good`、`dj.lane.miss`，缺图回退到对应文字。`dj.lane.score` 用作分数面板背景。图片仅改变显示，仍沿用四档判定。
 - 导入含音效的整合包后选用预设可同时切换图形与音效。仅启用 DJ 图形组时，音效仍由音频组和逐槽设置决定。
 
+## MIX 实时角色
+
+个人 Live 2.0 包用两套 Spine 4.3 演奏骨骼替换循环视频。菜单、暂停和结算仍用静态侧景。仅在 MIX 开局时解析双人骨骼，图片由当前局的 DjTheme 持有，在退出或重试时释放。没有骨骼时仍支持 1.4 动态侧景和 1.2 静态侧景。
+
+- ZIP 保留 dj.background.wings 作为来源，同包只允许一个包含此槽位的 DJ 组。dj-rig/left 和 dj-rig/right 各含 body.skel、body.atlas、deck.png 与按图集声明顺序从 0.png 编号的纹理页，左侧两页、右侧三页。目录内共 11 个文件。导入校验已验证的两份骨骼与图集指纹，拒绝其它二进制组合。纹理页和控制台合计上限 24 Mi 像素，独立于普通 DJ 图形预算。读取时按安装索引重新校验，图集中的路径不用于访问文件。
+- DjPerformance 按音乐时钟更新，读取谱面变速点调节待机节拍。左右半区命中分别触发两人动作，持续按住时切到长条姿势，搓盘方向决定主动作，另一侧同步小动作。Miss 触发失误表情，每 50 Combo 尝试播放 Fever。这些映射是 Atlas 的设计。暂停期间不推进骨骼。
+- 两份导出均使用完整身体动作，动作会控制手臂附件显隐。DjActor 在同一轨道混合并回到待机，避免多轨互相隐藏附件。DjActorMesh 按骨骼绘制顺序组合连续同页网格，执行眼部裁剪，使用图集声明尺寸计算 UV。不要用导出 PNG 的像素尺寸覆盖图集页尺寸。
+- 运行库使用官方 spine-csharp 4.3.45，来源与许可见[素材来源](../operations/asset-provenance.md)。测试命令见下节。个人 ZIP 不纳入仓库。
+
 ## 验证
 
 运行 `pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter DjModeTests`。用 `Tools/fixtures/baseline_tap` 检查自动演奏，2K 为 65 个 Perfect，4K 为 93 个 Perfect，均为 1,000,000 分。真机重点检查多指同时按键和滑盘、长条中途暂停、应用切后台、横屏安全区以及曲间切换。

@@ -16,12 +16,14 @@ namespace OpenSekai.App.UI
     {
         private readonly Dictionary<string, Texture2D> _slots = new();
         private readonly Dictionary<string, Texture2D> _textures = new();
+        internal Spine.SkeletonData Left { get; private set; }
+        internal Spine.SkeletonData Right { get; private set; }
         internal string WingVideo { get; private set; }
         internal DjSamples Samples { get; private set; }
         internal Texture2D this[string slot] => _slots.TryGetValue(slot, out var texture) ? texture : null;
 
         internal static async UniTask<DjTheme> Load(MaterialPackStore store, MaterialPackConfiguration configuration,
-            CancellationToken token, bool menuOnly = false)
+            CancellationToken token, bool menuOnly = false, bool actors = false)
         {
             var theme = new DjTheme();
             var images = new List<(string Slot, string Hash, byte[] Data)>();
@@ -38,6 +40,25 @@ namespace OpenSekai.App.UI
                         if (art.Source == null) continue;
                         if (menuOnly && art.Slot != "dj.background" && art.Slot != "dj.background.wings" &&
                             art.Slot != "dj.record") continue;
+                        if (actors && art.Slot == "dj.background.wings" && art.Media.RigFiles != null)
+                        {
+                            var rig = art.Media.RigFiles;
+                            DjRigFiles.Validate(rig);
+                            byte[] Read(string name) => MaterialPackArchive.ReadVerified(Path.Combine(art.PackRoot, name), rig[name]);
+                            Spine.SkeletonData Parse(string root)
+                            {
+                                token.ThrowIfCancellationRequested();
+                                using var reader = new StreamReader(new MemoryStream(Read(root + "body.atlas")));
+                                var atlas = new Spine.Atlas(reader, "", new DjAtlasPages(root));
+                                atlas.FlipV();
+                                return new Spine.SkeletonBinary(atlas).ReadSkeletonData(new MemoryStream(Read(root + "body.skel")));
+                            }
+                            theme.Left = Parse("dj-rig/left/");
+                            theme.Right = Parse("dj-rig/right/");
+                            foreach (var pair in rig)
+                                if (pair.Key.EndsWith(".png", StringComparison.Ordinal))
+                                    images.Add((pair.Key, pair.Value, Read(pair.Key)));
+                        }
                         if (!menuOnly && art.Slot == "dj.background.wings" && art.Media.WingVideoHash != null)
                         {
                             try
@@ -84,6 +105,12 @@ namespace OpenSekai.App.UI
                     }
                     theme._slots[image.Slot] = texture;
                 }
+                if (theme.Left != null)
+                {
+                    foreach (var image in images)
+                        if (image.Slot.StartsWith("dj-rig/", StringComparison.Ordinal) && theme[image.Slot] == null)
+                            theme.Left = theme.Right = null;
+                }
                 // Resources owns defaults. Only the externally decoded textures belong to this snapshot.
                 void Fallback(string slot, ResourceEntry<Texture2D> entry)
                 {
@@ -105,9 +132,19 @@ namespace OpenSekai.App.UI
             }
         }
 
+        private sealed class DjAtlasPages : Spine.TextureLoader
+        {
+            private readonly string _root;
+            private int _index;
+            internal DjAtlasPages(string root) => _root = root;
+            public void Load(Spine.AtlasPage page, string path) => page.rendererObject = _root + _index++ + ".png";
+            public void Unload(object texture) { }
+        }
+
         public void Dispose()
         {
             foreach (var texture in _textures.Values) MaterialPackTexture.Release(texture);
+            Left = Right = null;
             _textures.Clear();
             _slots.Clear();
         }

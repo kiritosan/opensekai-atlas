@@ -113,12 +113,12 @@ namespace OpenSekai.App.UI
                 bool mirror = _mirror;
                 var store = await MaterialPackStore.OpenSharedAsync();
                 token.ThrowIfCancellationRequested();
-                _theme = await DjTheme.Load(store, null, token);
+                _theme = await DjTheme.Load(store, null, token, actors: DjLayout.Current.Mix);
                 var data = await UniTask.RunOnThreadPool(() =>
                 {
                     var chart = RuntimeChartLoader.Load(item.Entry, config, false, false);
                     var result = DjConverter.Convert(chart.Score, keys, mirror);
-                    return (Chart: result, Offset: chart.NextRush?.BgmOffset ?? item.Entry.Manifest.fillerSec,
+                    return (Chart: result, Tempo: chart.Score.musicScoreInfoArray, Offset: chart.NextRush?.BgmOffset ?? item.Entry.Manifest.fillerSec,
                         Hash: SongPackageHash.Compute(item.Entry.ScorePath));
                 }, cancellationToken: token);
                 token.ThrowIfCancellationRequested();
@@ -140,6 +140,7 @@ namespace OpenSekai.App.UI
                 _run = new DjRun(_chart);
                 _mixer = new DjMixer(transform, _theme.Samples, (local.LiveVolume ?? local.SystemVolume)?.Se ?? 1f);
                 BuildStage(cover.Sprite);
+                _board.Tempo = data.Tempo;
                 _input = new DjInput(_board, _run, keys, _mixer);
                 _nextAuto = 0;
                 _autoScratchEnd = double.NegativeInfinity;
@@ -229,6 +230,7 @@ namespace OpenSekai.App.UI
             }
             if (previous != _run.Judged)
             {
+                _board.React(_run.Last, _run.Combo);
                 RefreshHud();
                 _feedback.text = _run.Last switch
                 {

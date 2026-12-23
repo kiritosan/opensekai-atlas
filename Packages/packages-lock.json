@@ -18,6 +18,12 @@
       "dependencies": {},
       "hash": "a77a1b4a89824fb6df293099de3060daf2a432c1"
     },
+    "com.esotericsoftware.spine.spine-csharp": {
+      "version": "file:spine-csharp-4.3.45.tgz",
+      "depth": 0,
+      "source": "local-tarball",
+      "dependencies": {}
+    },
     "com.unity.burst": {
       "version": "2.0.0",
       "depth": 1,
