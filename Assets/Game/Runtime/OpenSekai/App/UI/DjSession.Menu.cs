@@ -38,21 +38,21 @@ namespace OpenSekai.App.UI
                 var store = await MaterialPackStore.OpenSharedAsync();
                 token.ThrowIfCancellationRequested();
                 _menuArt = await DjTheme.Load(store, null, token, menuOnly: true);
-                ShowMenuArt();
+                ShowMenuArt(_menuArt);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception e) { Debug.LogWarning($"DJ menu: {e.Message}"); }
         }
 
-        private void ShowMenuArt()
+        private void ShowMenuArt(DjTheme art)
         {
             void Bind(RawImage layer, string slot)
             {
                 if (layer == null) return;
-                layer.texture = _menuArt[slot];
+                layer.texture = art[slot];
                 layer.enabled = layer.texture != null;
             }
-            if (_menuTitle != null && _menuArt["dj.background.wings"] != null)
+            if (_menuTitle != null && art["dj.background.wings"] != null)
                 _menuTitle.text = L.Keep("ONE MORE MIX");
             Bind(_grid, "dj.background");
             Bind(_leftArt, "dj.background.wings");
@@ -70,7 +70,7 @@ namespace OpenSekai.App.UI
         private void MenuButton(string name, string text, UnityAction action, float x, float y, float width,
             bool selected = false)
         {
-            bool start = name == "Start";
+            bool start = name is "Start" or "Resume" or "Done" or "Next";
             var fill = start ? _rose : selected ? _violet : new Color32(36, 33, 52, 255);
             var panel = LibraryUi.CreateImage(name, _page, fill);
             panel.raycastTarget = true;
@@ -85,7 +85,7 @@ namespace OpenSekai.App.UI
             Label(panel.transform, text, .055f, .03f, .945f, 1, start ? 30 : 24, start ? _ink : Color.white);
         }
 
-        private void MenuStage()
+        private void MenuStage(bool setup = true)
         {
             ClearPage();
             _page = Surface("DjMenu");
@@ -119,13 +119,14 @@ namespace OpenSekai.App.UI
             _menuTitle = Label(_page, L.Keep("MIX STATION"), .26f, .898f, .74f, .997f, 54, Color.white);
             _menuTitle.fontStyle = FontStyles.Bold | FontStyles.Italic;
             Gradient(_menuTitle, _rose);
-            if (_menuArt != null) ShowMenuArt();
+            if (_theme != null) ShowMenuArt(_theme);
+            else if (_menuArt != null) ShowMenuArt(_menuArt);
             else if (_menuLoad == null)
             {
                 _menuLoad = new CancellationTokenSource();
                 LoadMenuArt(_menuLoad.Token).Forget();
             }
-            MenuButton("Exit", L.T("关闭"), Back, .87f, .895f, .11f);
+            MenuButton("Exit", setup ? L.T("关闭") : L.T("退出"), Back, .87f, .895f, .11f);
         }
     }
 }

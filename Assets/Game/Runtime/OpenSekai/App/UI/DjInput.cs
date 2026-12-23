@@ -82,7 +82,7 @@ namespace OpenSekai.App.UI
                     || !rect.rect.Contains(local)) return;
                 p.Active = true;
                 var point = Rect.PointToNormalized(rect.rect, local);
-                if (_board.Layout.Mix && point.x > .85f && point.y > .87f)
+                if (_board.Layout.Mix && point.x >= .9f && point.x <= .97f && point.y >= .895f && point.y <= .98f)
                 {
                     p.Active = false;
                     return;
@@ -93,14 +93,18 @@ namespace OpenSekai.App.UI
             }
             if (!p.Active) return;
             if (p.Lane != _keys) Through[p.Lane] = time;
-            else
+            if (_board.Layout.AcceptsScratch(p.Lane, _keys))
             {
                 var motion = p.Motion;
                 float spin = motion.Move(position, stamp, DjScratch.Distance(Screen.dpi, Screen.height), out bool strike);
                 p.Motion = motion;
                 if (spin != 0)
                 {
-                    if (strike) Scratch(stamp, spin);
+                    if (strike)
+                    {
+                        p.Lane = _keys;
+                        Scratch(stamp, spin);
+                    }
                     else _turn += spin * .28f;
                     Through[_keys] = Math.Max(Through[_keys], stamp + .16);
                 }

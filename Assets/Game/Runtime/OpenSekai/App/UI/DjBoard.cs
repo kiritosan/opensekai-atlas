@@ -2,6 +2,7 @@ using System;
 using OpenSekai.Shared.Live.Simulation;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Video;
 
 namespace OpenSekai.App.UI
 {
@@ -32,12 +33,27 @@ namespace OpenSekai.App.UI
         private DjGear _gear;
         private DjDiscArt _disc;
         private DjDeckMotion _motion;
+        private VideoPlayer _video;
         private RawImage _leftWing;
         private RawImage _rightWing;
         private Texture _restPose;
         private Texture _strokePose;
         private double _poseUntil;
         private DjKeyArt _keyArt;
+        internal void PauseVideo() => _video?.Pause();
+        internal void ResumeVideo() => _video?.Play();
+
+        private void VideoFailed(VideoPlayer player, string message)
+        {
+            Debug.LogWarning($"DJ wings: {message}");
+            player.errorReceived -= VideoFailed;
+            player.Stop();
+            _video = null;
+            _leftWing.uvRect = new Rect(.046f, .056f, .30f, .754f);
+            _rightWing.uvRect = new Rect(.676f, .056f, .30f, .754f);
+            _leftWing.texture = _rightWing.texture = _restPose;
+        }
+
         internal void ReleaseDeck() => _motion?.Release();
         private DjOverlay[] _soft;
         private readonly bool[] _ordinary = new bool[5];
@@ -105,6 +121,19 @@ namespace OpenSekai.App.UI
             board._rightWing = rightWing;
             board._restPose = theme["dj.background.wings"];
             board._strokePose = theme["dj.background.stroke"];
+            if (leftWing != null && theme.WingVideo != null)
+            {
+                var video = board._video = tracks.gameObject.AddComponent<VideoPlayer>();
+                video.playOnAwake = false;
+                video.source = VideoSource.Url;
+                video.url = theme.WingVideo;
+                video.renderMode = VideoRenderMode.APIOnly;
+                video.audioOutputMode = VideoAudioOutputMode.None;
+                video.isLooping = true;
+                video.skipOnDrop = true;
+                video.errorReceived += board.VideoFailed;
+                video.Play();
+            }
             board.SetSpeed(DjLayout.Speed);
             board.Bind(chart, run, labels);
             board._platter = platter;
@@ -190,7 +219,16 @@ namespace OpenSekai.App.UI
         {
             if (time < _time) _first = 0;
             _time = time;
-            if (_leftWing != null && _strokePose != null)
+            if (_video != null && _video.isPrepared && _video.texture != null)
+            {
+                if (_leftWing.texture != _video.texture)
+                {
+                    _leftWing.uvRect = new Rect(0, 0, .5f, 1);
+                    _rightWing.uvRect = new Rect(.5f, 0, .5f, 1);
+                    _leftWing.texture = _rightWing.texture = _video.texture;
+                }
+            }
+            else if (_leftWing != null && _strokePose != null)
             {
                 if (turn != 0) _poseUntil = now + .32;
                 var pose = now < _poseUntil ? _strokePose : _restPose;

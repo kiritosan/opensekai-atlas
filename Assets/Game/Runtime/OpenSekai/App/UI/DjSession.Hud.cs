@@ -9,6 +9,7 @@ namespace OpenSekai.App.UI
     internal sealed partial class DjSession
     {
         private TextMeshProUGUI _combo;
+        private TextMeshProUGUI _mixSpeed;
         private RectTransform _verdict;
         private RawImage _gradeArt;
 
@@ -25,7 +26,7 @@ namespace OpenSekai.App.UI
                     _score = Label(_stage, "0", .68f, .887f, .89f, .952f, 38, Color.white, TextAlignmentOptions.Left);
                     Label(_stage, LibraryModel.BuildTitle(Current), .68f, .825f, .96f, .886f, 23, Color.white, TextAlignmentOptions.Left);
                     Label(_stage, L.Keep("ONE MORE MIX"), .025f, .91f, .32f, .992f, 34, Color.white, TextAlignmentOptions.Left);
-                    Label(_stage, $"{_keys}K   /   {DjLayout.Speed / 10f:0.0}x", .026f, .843f, .31f, .91f, 22, _muted, TextAlignmentOptions.Left);
+                    _mixSpeed = Label(_stage, $"{_keys}K   /   {DjLayout.Speed / 10f:0.0}x", .026f, .843f, .31f, .91f, 22, _muted, TextAlignmentOptions.Left);
                     _combo = Label(highway, "", .39f, .75f, .61f, .875f, 88, new Color32(255, 255, 255, 200));
                     Label(highway, L.Keep("C O M B O"), .39f, .69f, .61f, .76f, 23, _muted);
                     Gradient(_combo, new Color32(255, 169, 218, 255));

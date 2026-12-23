@@ -16,6 +16,7 @@ namespace OpenSekai.App.UI
     {
         private readonly Dictionary<string, Texture2D> _slots = new();
         private readonly Dictionary<string, Texture2D> _textures = new();
+        internal string WingVideo { get; private set; }
         internal DjSamples Samples { get; private set; }
         internal Texture2D this[string slot] => _slots.TryGetValue(slot, out var texture) ? texture : null;
 
@@ -37,6 +38,19 @@ namespace OpenSekai.App.UI
                         if (art.Source == null) continue;
                         if (menuOnly && art.Slot != "dj.background" && art.Slot != "dj.background.wings" &&
                             art.Slot != "dj.record") continue;
+                        if (!menuOnly && art.Slot == "dj.background.wings" && art.Media.WingVideoHash != null)
+                        {
+                            try
+                            {
+                                string path = Path.Combine(art.PackRoot, MaterialPackArchive.WING_VIDEO);
+                                MaterialPackArchive.ReadVerified(path, art.Media.WingVideoHash);
+                                theme.WingVideo = path;
+                            }
+                            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+                            {
+                                Debug.LogWarning($"DJ video: {e.Message}");
+                            }
+                        }
                         string hash = art.Media.Hash;
                         try
                         {

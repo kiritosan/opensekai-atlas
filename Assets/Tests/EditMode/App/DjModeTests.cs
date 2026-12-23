@@ -64,6 +64,19 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void OnlyMixAcceptsScratchGesturesFromEveryKey()
+        {
+            foreach (var deck in new[] { DjDeck.Mix, DjDeck.Left, DjDeck.Right, DjDeck.Dual })
+            foreach (int keys in new[] { 2, 4 })
+            {
+                var layout = new DjLayout(deck, 35);
+                Assert.That(layout.AcceptsScratch(keys, keys), Is.True);
+                for (int lane = 0; lane < keys; lane++)
+                    Assert.That(layout.AcceptsScratch(lane, keys), Is.EqualTo(deck == DjDeck.Mix));
+            }
+        }
+
+        [Test]
         public void MixKeepsScratchBelowTheKeysAndCenteredOnAllWidths()
         {
             foreach (int keys in new[] { 2, 4 })

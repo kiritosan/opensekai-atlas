@@ -15,6 +15,7 @@ namespace OpenSekai.Infrastructure.Packages
     internal static class MaterialPackArchive
     {
         // Archive limits apply before decoding. Each selected category also has a decoded budget.
+        internal const string WING_VIDEO = "dj-wings.mp4";
         internal const int MAX_FILE_BYTES = 8 * 1024 * 1024;
         private const int MAX_MOC_BYTES = 24 * 1024 * 1024;
         private const int MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
@@ -154,6 +155,7 @@ namespace OpenSekai.Infrastructure.Packages
             using var digest = new BinaryWriter(digestBytes, _utf8, true);
             var media = new Dictionary<string, (string hash, MaterialPackWave wave)>(StringComparer.Ordinal);
             var images = new Dictionary<string, (string hash, int width, int height)>(StringComparer.Ordinal);
+            string videoHash = null;
             var cubismFiles = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string name in files)
             {
@@ -166,6 +168,13 @@ namespace OpenSekai.Infrastructure.Packages
                 digest.Write(hash.Length);
                 digest.Write(hash);
                 if (name == "pack.json") continue;
+                if (name == WING_VIDEO)
+                {
+                    if (bytes.Length < 32 || Encoding.ASCII.GetString(bytes, 4, 4) != "ftyp")
+                        throw new InvalidDataException(WING_VIDEO);
+                    videoHash = Hex(hash);
+                    continue;
+                }
                 if (MaterialCompanionAsset.IsCubismFile(name))
                 {
                     cubismFiles.Add(name, Hex(hash));
@@ -185,6 +194,18 @@ namespace OpenSekai.Infrastructure.Packages
             }
             string json = _utf8.GetString(File.ReadAllBytes(Path.Combine(stage, "pack.json"))).TrimStart('\uFEFF');
             var pack = MaterialPackManifest.Parse(json, Hex(Hash(digestBytes.ToArray())), media, images, cubismFiles);
+            if (videoHash != null)
+            {
+                bool attached = false;
+                foreach (var group in pack.Groups)
+                {
+                    if (group.Category != MaterialCategories.DJ ||
+                        !group.Sprites.TryGetValue("dj.background.wings", out var wings)) continue;
+                    wings.WingVideoHash = videoHash;
+                    attached = true;
+                }
+                if (!attached) throw new InvalidDataException(WING_VIDEO);
+            }
             var unused = new HashSet<string>(cubismFiles.Keys, StringComparer.Ordinal);
             foreach (var group in pack.Groups)
             {

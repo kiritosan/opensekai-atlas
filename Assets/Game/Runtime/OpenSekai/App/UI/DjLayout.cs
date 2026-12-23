@@ -29,6 +29,8 @@ namespace OpenSekai.App.UI
             Right = deck == DjDeck.Mix ? .66f : deck == DjDeck.Left ? 1 : 1 - Width;
         }
 
+        internal bool AcceptsScratch(int lane, int keys) => Mix || lane == keys;
+
         internal float Center(int index) => Mix ? .5f : Deck == DjDeck.Right || index == 1 ? 1 - Width / 2 : Width / 2;
         internal float Radius(Rect r) => Mix ? r.height * .34f : Mathf.Min(r.width * Width * .42f, r.height * Line * .94f);
         internal int Lane(float x, int keys, float y = .5f) =>
@@ -46,7 +48,7 @@ namespace OpenSekai.App.UI
         }
 
         internal static DjDeck Choice => (DjDeck)Mathf.Clamp(PlayerPrefs.GetInt("dj.deck"), 0, (int)DjDeck.Mix);
-        internal static int Speed => Mathf.Clamp(PlayerPrefs.GetInt("dj.speed", 10), 5, 30);
+        internal static int Speed => Mathf.Clamp(PlayerPrefs.GetInt("dj.speed", 20), 5, 30);
         internal static DjLayout Current
         {
             get

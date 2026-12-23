@@ -3194,7 +3194,7 @@ msgstr "{0}  ·  {1}  ·  {2}"
 msgid "保存剪辑"
 msgstr "クリップ保存"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs
 msgid "退出"
 msgstr "閉じる"
 
@@ -4305,7 +4305,7 @@ msgstr "挑戦の準備"
 msgid "准备全部曲目后开始挑战"
 msgstr "全曲の準備が整うと挑戦が始まります。"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs
 msgid "关闭"
 msgstr "閉じる"
 

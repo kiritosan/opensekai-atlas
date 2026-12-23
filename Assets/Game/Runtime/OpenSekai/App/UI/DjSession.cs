@@ -94,7 +94,6 @@ namespace OpenSekai.App.UI
         private void StartSong()
         {
             StopSong();
-            ReleaseMenuArt();
             _phase = Phase.Loading;
             _load = new CancellationTokenSource();
             Page(L.T("加载中"));
@@ -159,7 +158,7 @@ namespace OpenSekai.App.UI
                 StopSong();
                 _phase = Phase.Error;
                 Page(L.T("加载失败"));
-                Label(_page, LibraryModel.BuildTitle(Current), .12f, .52f, .88f, .64f, 32, Color.white);
+
                 Controls(false);
             }
             finally
@@ -256,6 +255,7 @@ namespace OpenSekai.App.UI
             _pausedAt = AudioSettings.dspTime - _origin;
             _mixer.Stop();
             _source.Stop();
+            _board.PauseVideo();
             _phase = Phase.Paused;
             Page(L.T("暂停"), true);
             Controls(true);
@@ -264,6 +264,7 @@ namespace OpenSekai.App.UI
         private void Resume()
         {
             ClearPage();
+            _board.ResumeVideo();
             _input.ResetPointers();
             // Give the player time to put fingers back on already active holds.
             double logic = _pausedAt - _timing.LogicDelaySeconds;

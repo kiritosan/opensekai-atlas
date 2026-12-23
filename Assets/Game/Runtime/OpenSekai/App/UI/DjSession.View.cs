@@ -63,14 +63,13 @@ namespace OpenSekai.App.UI
 
         private void Page(string title, bool paused = false)
         {
-            ClearPage();
-            _page = Surface("DjMenu");
-            Label(_page, "ATLAS   /   DJ", .06f, .855f, .27f, .96f, 33, DjBoard.Mint, TextAlignmentOptions.Left);
-            Label(_page, title, .28f, .855f, .72f, .96f, 34, Color.white);
-            Button(_page, "Exit", _phase == Phase.Menu ? L.T("关闭") : L.T("退出"), Back, .81f, .865f, .13f);
-            if (paused) Label(_page, LibraryModel.BuildTitle(Current), .1f, .5f, .9f, .66f, 48, Color.white);
+            MenuStage(false);
+            Label(_page, title, .26f, .785f, .74f, .89f, 36, _rose);
+            Label(_page, LibraryModel.BuildTitle(Current), .373f, .658f, .724f, .755f, 33, Color.white, TextAlignmentOptions.Left);
+            Label(_page, $"{_keys}K    /    Lv. {Current.Entry.Manifest.playLevel}", .373f, .59f, .724f, .662f, 23, _muted, TextAlignmentOptions.Left);
+            if (paused)
+                Label(_page, $"SCORE   {_run.Score:N0}          COMBO   {_run.Combo}", .26f, .427f, .74f, .53f, 31, Color.white);
         }
-
         private void Menu()
         {
             StopSong();
@@ -152,7 +151,7 @@ namespace OpenSekai.App.UI
             bool menu = _phase == Phase.Menu;
             float scale = menu ? .65f : 1;
             Label(_page, L.T("音符流速"), x, y, x + .14f * scale, y + .085f, 24, _muted, TextAlignmentOptions.Left);
-            var value = Label(_page, "", x + .205f * scale, y, x + .335f * scale, y + .085f, 30, menu ? _rose : DjBoard.Mint);
+            var value = Label(_page, "", x + .205f * scale, y, x + .335f * scale, y + .085f, 30, _rose);
             int speed = DjLayout.Speed;
             void Refresh() => value.text = $"{speed / 10f:0.0}×";
             void Change(int delta)
@@ -161,17 +160,12 @@ namespace OpenSekai.App.UI
                 PlayerPrefs.SetInt("dj.speed", speed);
                 PlayerPrefs.Save();
                 if (_board != null) _board.SetSpeed(speed);
+                if (_mixSpeed != null) _mixSpeed.text = $"{_keys}K   /   {speed / 10f:0.0}x";
                 Refresh();
             }
             Refresh();
-            if (menu)
-            {
-                MenuButton("Slower", "−", () => Change(-1), x + .14f * scale, y, .065f * scale);
-                MenuButton("Faster", "+", () => Change(1), x + .335f * scale, y, .065f * scale);
-                return;
-            }
-            Button(_page, "Slower", "−", () => Change(-1), x + .14f, y, .065f);
-            Button(_page, "Faster", "+", () => Change(1), x + .335f, y, .065f);
+            MenuButton("Slower", "−", () => Change(-1), x + .14f * scale, y, .065f * scale);
+            MenuButton("Faster", "+", () => Change(1), x + .335f * scale, y, .065f * scale);
         }
 
         private void Begin(bool auto)
@@ -185,6 +179,7 @@ namespace OpenSekai.App.UI
         private void BuildStage(Sprite cover)
         {
             ClearPage();
+            ReleaseMenuArt();
             _stage = Surface("DjLive");
             _board = DjBoard.Create(_stage, _chart, _run, _theme, cover);
             var highway = (RectTransform)_board.transform.parent;
@@ -227,23 +222,23 @@ namespace OpenSekai.App.UI
         private void Controls(bool paused)
         {
             if (paused) SpeedControls(.30f, .31f);
-            Button(_page, "Retry", L.T("重试"), StartSong, .29f, .105f, .2f);
-            if (paused) Button(_page, "Resume", L.T("继续"), Resume, .51f, .105f, .2f, true);
+            MenuButton("Retry", L.T("重试"), StartSong, .29f, .105f, .2f);
+            if (paused) MenuButton("Resume", L.T("继续"), Resume, .51f, .105f, .2f, true);
             else if (_radio && _index + 1 < _daily.Length)
-                Button(_page, "Next", L.T("下一首"), AdvanceSong, .51f, .105f, .2f, true);
-            else Button(_page, "Done", L.T("完成"), Menu, .51f, .105f, .2f, true);
+                MenuButton("Next", L.T("下一首"), AdvanceSong, .51f, .105f, .2f, true);
+            else MenuButton("Done", L.T("完成"), Menu, .51f, .105f, .2f, true);
         }
 
         private void Result(int best)
         {
             Page((_auto ? "AUTO   /   " : "") + (_radio ? $"RADIO   {_index + 1} / {_daily.Length}" : $"{_keys}K   /   RESULT"));
-            Label(_page, LibraryModel.BuildTitle(Current), .1f, .705f, .9f, .81f, 35, Color.white);
-            Label(_page, _run.Score.ToString("N0"), .12f, .49f, .88f, .7f, 92, DjBoard.Mint);
+
+            Label(_page, _run.Score.ToString("N0"), .26f, .401f, .74f, .556f, 82, _rose);
             Label(_page, $"{L.T("最高分")}   {best:N0}      /      {L.T("最大连击")}   {_run.MaxCombo}" +
-                (_radio ? $"      /      TOTAL   {_total + _run.Score:N0}" : ""), .06f, .39f, .94f, .485f, 26, _muted);
+                (_radio ? $"      /      TOTAL   {_total + _run.Score:N0}" : ""), .27f, .32f, .73f, .398f, 24, _muted);
             Label(_page, $"PERFECT   {_run.Count(DjGrade.Perfect)}      GREAT   {_run.Count(DjGrade.Great)}" +
                 $"      GOOD   {_run.Count(DjGrade.Good)}      MISS   {_run.Count(DjGrade.Miss)}",
-                .06f, .26f, .94f, .36f, 28, Color.white);
+                .27f, .215f, .73f, .313f, 25, Color.white);
             Controls(false);
         }
     }
