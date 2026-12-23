@@ -78,3 +78,7 @@ pwsh -NoProfile -File Tools/audit-dead-assets.ps1        # 删资产前：识别
 ## DJ 实时骨骼运行库
 
 Packages/spine-csharp-4.3.45.tgz 是从 [Esoteric Software 官方仓库的 spine-csharp/src](https://github.com/EsotericSoftware/spine-runtimes/tree/25f3ffa397a126df957a0b50b5648f6f50831a41/spine-csharp/src) 打包的本地 UPM 依赖，附上游 LICENSE。该依赖遵循 Spine Runtimes License Agreement，许可文本同时随 Assets/StreamingAssets/Spine-LICENSE.txt 进入安装包。发行前按[上游许可](https://github.com/EsotericSoftware/spine-runtimes/blob/25f3ffa397a126df957a0b50b5648f6f50831a41/LICENSE)核实使用和分发条件。两名角色的原始骨骼、纹理与控制台来自用户提供的 SpineAssets.zip，仅保存在本地外部资源包，未纳入仓库。
+
+### DJ Live 2.4 命中特效
+
+`Assets/Game/Resources/Dj/DjHitFx.shader` 为本项目手写。个人外部包的 8 张纹理和 15 套粒子参数取自用户提供的 HitFX-Params.zip，由 `Tools/build_dj_hitfx.py` 在本地转换。仓库不含该压缩包、提取的纹理或粒子数据。

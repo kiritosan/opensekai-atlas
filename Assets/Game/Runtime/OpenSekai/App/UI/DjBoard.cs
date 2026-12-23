@@ -59,7 +59,11 @@ namespace OpenSekai.App.UI
             _leftWing.texture = _rightWing.texture = _restPose;
         }
 
-        internal void ReleaseDeck() => _motion?.Release();
+        internal void ReleaseDeck()
+        {
+            _motion?.Release();
+            _effects?.Release();
+        }
         private DjOverlay[] _soft;
         private readonly bool[] _ordinary = new bool[5];
         internal bool HasPanel => _gear != null;
@@ -217,7 +221,7 @@ namespace OpenSekai.App.UI
             if (layout.Mix)
             {
                 if (ripple != null) ripple.transform.SetAsLastSibling();
-                board._effects = DjMixEffects.Create(root, layout, chart.Keys, board._impact);
+                board._effects = DjMixEffects.Create(root, layout, chart.Keys, board._impact, theme);
             }
             return board;
         }
@@ -291,7 +295,7 @@ namespace OpenSekai.App.UI
                     _heldKeys |= 1 << lane;
                     holds |= lane < _chart.Keys / 2 ? 1 : 2;
                 }
-                _effects.Draw(_run, now);
+                _effects.Draw(_run, now, turn);
                 _performance?.Holds(holds);
                 _performance?.Draw(time, turn, Tempo);
             }

@@ -59,6 +59,7 @@ namespace Sekai
 	/// </remarks>
 	public static class ResourceCatalog
 	{
+		public static readonly ResourceEntry<Shader> DjHitFx = new ResourceEntry<Shader>("Dj/DjHitFx");
 		public static readonly ResourceEntry<Shader> DjAdditive = new ResourceEntry<Shader>("tutorial/shader/particles/ui particle add");
 		public static readonly ResourceEntry<Texture2D> DjRecord = new ResourceEntry<Texture2D>("Dj/record");
 		public static readonly ResourceEntry<Texture2D> DjTap = new ResourceEntry<Texture2D>("Dj/tap");

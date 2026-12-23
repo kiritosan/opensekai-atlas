@@ -64,6 +64,40 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void ParticleCurvePreservesSlopesAndScale()
+        {
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream);
+            writer.Write((byte)2);
+            writer.Write(2f);
+            foreach (float t in new[] { 0f, 1f })
+            {
+                writer.Write(t);
+                writer.Write(t);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write((byte)0);
+            }
+            stream.Position = 0;
+            using var reader = new BinaryReader(stream);
+            var curve = DjParticleRecipe.Curve(reader);
+            Assert.That(curve.Evaluate(.25f), Is.EqualTo(.3125f).Within(.001f));
+            Assert.That(curve.Evaluate(1), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void RejectUnknownEffectRecipeBeforeDecoding()
+        {
+            var files = new System.Collections.Generic.Dictionary<string, string>();
+            files.Add("dj-rig/fx/layers.bin", "unknown");
+            for (int i = 0; i < 30; i++) files.Add(i.ToString(), "unknown");
+            Assert.That(Assert.Throws<InvalidDataException>(() => DjRigFiles.Validate(files)).Message,
+                Is.EqualTo("dj-rig/fx/layers.bin"));
+        }
+
+        [Test]
         public void ClearBannerClampsToVisibleFrames()
         {
             Assert.That(DjSession.BannerFrame(-1).y, Is.EqualTo(15 / 16f));

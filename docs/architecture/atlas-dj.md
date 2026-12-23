@@ -109,6 +109,18 @@ MIX 从后向前依次绘制轨道和光束、长条与音符、搓碟波纹、D
 
 单曲页按曲库顺序切换可用谱面，有封面时在唱片位置展示。2.3 个人包在 dj-rig/result/ 增加 combo.png 和 flawless.png，均取自用户提供的 result 下对应 atlas 序列第 30–90 帧，按行排为 4 列 16 行，其余 3 格空白，仍计入 12 Mi 像素预算。全 Perfect 时优先显示 ALL FLAWLESS，其他零 Miss 显示 FULL COMBO。旧包沿用文字。结算入场由 LitMotion 驱动，重试、退出或切换页面时取消。
 
+### Live 2.4
+
+用本地的 2.3 包和用户提供的粒子包生成新文件，目标文件已存在时工具会退出。
+
+```powershell
+python Tools/build_dj_hitfx.py OneMoreMix-Live-2.3.zip HitFX-Params.zip OneMoreMix-Live-2.4.zip
+```
+
+新增的 `dj-rig/fx/` 包含 0.png 到 7.png 和 layers.bin。工具从 187 套粒子中选出 15 套，按固定顺序写入寿命、发射、运动、尺寸曲线及渐变等数据。导入时校验参数文件的 SHA-256，8 张图合计限 3 Mi 像素。旧包继续用原有效果。
+
+MIX 在音符前景用 DjParticleCanvas 合成星芒、镜晕、冲击波与火花，循环使用 48 组命中和 6 组划痕。搓碟区分左右起划、持续、停止，松手不会自行触发长条成功反馈。粒子只读取表现事件，不改变计分。DjHitFx 用三张贴图组合划痕、扭曲与溶解，缺少原材质的环和闪光用程序绘制。染色、屏幕投影和强度按当前轨宽及长条可读性调整。
+
 ## 验证
 
 运行 `pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter DjModeTests`。用 `Tools/fixtures/baseline_tap` 检查自动演奏，2K 为 65 个 Perfect，4K 为 93 个 Perfect，均为 1,000,000 分。真机重点检查多指同时按键和滑盘、长条中途暂停、应用切后台、横屏安全区以及曲间切换。

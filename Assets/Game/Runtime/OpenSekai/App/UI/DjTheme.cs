@@ -18,6 +18,7 @@ namespace OpenSekai.App.UI
         private readonly Dictionary<string, Texture2D> _textures = new();
         internal Spine.SkeletonData Left { get; private set; }
         internal Spine.SkeletonData Right { get; private set; }
+        internal DjParticleRecipe[] Effects { get; private set; }
         internal string WingVideo { get; private set; }
         internal DjSamples Samples { get; private set; }
         internal Texture2D this[string slot] => _slots.TryGetValue(slot, out var texture) ? texture : null;
@@ -26,6 +27,7 @@ namespace OpenSekai.App.UI
             CancellationToken token, bool menuOnly = false, bool actors = false, bool result = false)
         {
             var theme = new DjTheme();
+            byte[] recipe = null;
             var images = new List<(string Slot, string Hash, byte[] Data)>();
             try
             {
@@ -61,6 +63,15 @@ namespace OpenSekai.App.UI
                                         pair.Key.EndsWith(".png", StringComparison.Ordinal))
                                         images.Add((pair.Key, pair.Value, Read(pair.Key)));
                                 return data;
+                            }
+                            if (!menuOnly && rig.ContainsKey("dj-rig/fx/layers.bin"))
+                            {
+                                recipe = Read("dj-rig/fx/layers.bin");
+                                for (int i = 0; i < 8; i++)
+                                {
+                                    string name = $"dj-rig/fx/{i}.png";
+                                    images.Add((name, rig[name], Read(name)));
+                                }
                             }
                             if (!menuOnly)
                             {
@@ -106,6 +117,7 @@ namespace OpenSekai.App.UI
                         }
                     }
                 }, cancellationToken: token);
+                if (recipe != null) theme.Effects = DjParticleRecipe.Read(recipe);
                 int decoded = 0;
                 foreach (var image in images)
                 {
@@ -127,7 +139,10 @@ namespace OpenSekai.App.UI
                 {
                     foreach (var image in images)
                         if (image.Slot.StartsWith("dj-rig/", StringComparison.Ordinal) && theme[image.Slot] == null)
-                            theme.Left = theme.Right = null;
+                        {
+                            if (image.Slot.StartsWith("dj-rig/fx/", StringComparison.Ordinal)) theme.Effects = null;
+                            else theme.Left = theme.Right = null;
+                        }
                 }
                 // Resources owns defaults. Only the externally decoded textures belong to this snapshot.
                 void Fallback(string slot, ResourceEntry<Texture2D> entry)
