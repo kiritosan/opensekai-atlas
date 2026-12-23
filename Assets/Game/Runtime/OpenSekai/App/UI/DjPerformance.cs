@@ -84,6 +84,7 @@ namespace OpenSekai.App.UI
         private float _remaining;
         private int _priority;
         private int _pose;
+        private int _queuedLane = -1;
         private string _hold;
         private static readonly string[] _keys = { "Posing_i1", "Posing_o1", "Posing_c2", "Posing_i2", "Posing_o2", "Posing_c1" };
 
@@ -120,6 +121,7 @@ namespace OpenSekai.App.UI
         private void BeginHold()
         {
             _idle = null;
+            _queuedLane = -1;
             _priority = 1;
             _remaining = float.PositiveInfinity;
             var entry = _state.SetAnimation(0, _hold, true);
@@ -129,9 +131,17 @@ namespace OpenSekai.App.UI
 
         internal static float KeyDuration(float bpm) => Mathf.Clamp(48f / bpm, .24f, .45f);
 
+        // Only bridge the final few frames of an action. Never replay a stale note.
+        internal static bool CanQueue(int priority, float remaining) =>
+            priority == 4 && remaining > 0 && remaining <= .075f;
+
         internal void Key(int lane)
         {
-            if (_remaining > 0 && (_priority > 1 || _remaining > _keyDuration * .52f)) return;
+            if (_remaining > 0 && (_priority > 1 || _remaining > _keyDuration * .52f))
+            {
+                if (CanQueue(_priority, _remaining)) _queuedLane = lane;
+                return;
+            }
             Play(_keys[(_pose++ + lane) % _keys.Length], 1);
         }
 
@@ -140,6 +150,7 @@ namespace OpenSekai.App.UI
             if (_remaining > 0 && priority < _priority && priority != 3) return;
             if (_remaining > 0 && priority == 3 && _priority == 3) return;
             bool redirect = priority == 4 && _priority == 4 && _remaining > 0;
+            _queuedLane = -1;
             _priority = priority;
             // Each exported clip keys attachment visibility. Overlaying it on idle hides the arms.
             _idle = null;
@@ -156,6 +167,7 @@ namespace OpenSekai.App.UI
             if (_remaining > 0 && (_remaining -= seconds) <= 0)
             {
                 if (_hold != null) BeginHold();
+                else if (_queuedLane >= 0) Key(_queuedLane);
                 else
                 {
                     _idle = _state.SetAnimation(0, "Idle_Anim", true);

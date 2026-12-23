@@ -64,6 +64,38 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void MixHudKeepsScoreWidthAndIndependentTimingFade()
+        {
+            var digits = new char[7];
+            DjSession.ScoreDigits(89694, digits);
+            Assert.That(new string(digits), Is.EqualTo("0089694"));
+            DjSession.ScoreDigits(1000000, digits);
+            Assert.That(new string(digits), Is.EqualTo("1000000"));
+            Assert.That(DjSession.HintAlpha(-1), Is.Zero);
+            Assert.That(DjSession.HintAlpha(5d / 6), Is.EqualTo(1));
+            Assert.That(DjSession.HintAlpha(11d / 12), Is.EqualTo(.5f).Within(.001f));
+            Assert.That(DjSession.HintAlpha(1), Is.Zero);
+        }
+
+        [Test]
+        public void OnlyRecentScratchExitCanCarryAKeyPose()
+        {
+            Assert.That(DjActor.CanQueue(4, .07f));
+            Assert.That(!DjActor.CanQueue(4, .08f));
+            Assert.That(!DjActor.CanQueue(3, .02f));
+            Assert.That(!DjActor.CanQueue(1, float.PositiveInfinity));
+        }
+
+        [Test]
+        public void IncompleteButtonExtensionIsRejected()
+        {
+            var files = new System.Collections.Generic.Dictionary<string, string>();
+            for (int i = 0; i < 34; i++) files.Add(i.ToString(), "invalid");
+            Assert.That(Assert.Throws<InvalidDataException>(() => DjRigFiles.Validate(files)).Message,
+                Is.EqualTo("dj-rig/buttons/0.png"));
+        }
+
+        [Test]
         public void MixKeySinksOnStrikeAndReturnsGraduallyAfterHold()
         {
             Assert.That(DjKeyArt.Press(0, float.PositiveInfinity, false, .016f), Is.Zero);

@@ -66,6 +66,11 @@ namespace OpenSekai.App.UI
                             }
                             if (!menuOnly && rig.ContainsKey("dj-rig/fx/layers.bin"))
                             {
+                                for (int i = 0; i < 3; i++)
+                                {
+                                    string name = $"dj-rig/buttons/{i}.png";
+                                    if (rig.TryGetValue(name, out var buttonHash)) images.Add((name, buttonHash, Read(name)));
+                                }
                                 recipe = Read("dj-rig/fx/layers.bin");
                                 for (int i = 0; i < 8; i++)
                                 {
@@ -140,6 +145,7 @@ namespace OpenSekai.App.UI
                     foreach (var image in images)
                         if (image.Slot.StartsWith("dj-rig/", StringComparison.Ordinal) && theme[image.Slot] == null)
                         {
+                            if (image.Slot.StartsWith("dj-rig/buttons/", StringComparison.Ordinal)) continue;
                             if (image.Slot.StartsWith("dj-rig/fx/", StringComparison.Ordinal)) theme.Effects = null;
                             else theme.Left = theme.Right = null;
                         }

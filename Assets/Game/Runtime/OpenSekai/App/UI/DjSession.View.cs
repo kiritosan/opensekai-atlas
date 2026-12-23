@@ -190,11 +190,21 @@ namespace OpenSekai.App.UI
             if (_board.Layout.Mix)
             {
                 Area(highway, 0, 0, 1, 1);
-                var header = LibraryUi.CreateImage("MixHeader", _stage, new Color32(10, 8, 19, 225));
-                Area(header.rectTransform, .66f, .82f, 1, 1);
-                header.raycastTarget = false;
                 BuildHud(highway, _board.Layout);
-                Button(_stage, "Pause", L.Keep("II"), Pause, .9f, .895f, .07f);
+                var pause = LibraryUi.CreateRect("Pause", _stage);
+                Area(pause, .855f, .878f, .973f, .975f);
+                var hit = pause.gameObject.AddComponent<Image>();
+                hit.color = Color.clear;
+                var control = pause.gameObject.AddComponent<Button>();
+                control.onClick.AddListener(Pause);
+                control.navigation = new Navigation { mode = Navigation.Mode.None };
+                var plate = LibraryUi.CreateRect("Plate", pause).gameObject.AddComponent<RawImage>();
+                Area(plate.rectTransform, .09f, .21f, .91f, .79f);
+                plate.texture = _theme["dj-rig/buttons/0.png"];
+                plate.raycastTarget = false;
+                control.targetGraphic = plate;
+                plate.color = plate.texture == null ? _panel : Color.white;
+                Label(pause, L.Keep("II"), .1f, .2f, .9f, .8f, 23, Color.white);
                 return;
             }
             Area(highway, .02f, .015f, .98f, .865f);

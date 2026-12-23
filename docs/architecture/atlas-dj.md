@@ -133,6 +133,18 @@ DjStroke 每帧只取一次方向。首次滑动或反向立即启动波纹、�
 
 角色普通击键动作的占用时间随 BPM 调整，限制在 240 至 450 ms。切换搓碟方向时缩短动作过渡。高优先级动作结束后，角色按当前按住状态和节拍直接接回长条动作或待机动作。
 
+### Live 2.7 演奏信息和按键
+
+用本机的 2.4 完整包和用户提供的 OneMoreMix.zip 生成新包，目标文件必须是新文件。
+
+```powershell
+python Tools/build_dj_buttons.py OneMoreMix-Live-2.4.zip OneMoreMix.zip OneMoreMix-Live-2.7.zip
+```
+
+新增 dj-rig/buttons/0.png 到 2.png 依次存储原始底板、选中框和填充图，均为 596 × 133。暂停使用完整底板，MIX 键帽只取中段以保留矩形轮廓。旧包保留程序绘制的键帽。该映射为本项目适配，原包没有标明这三张图在演奏场景的具体用法。
+
+MIX 分数按七位显示。FAST 和 SLOW 各自从最近一次对应判定独立计时，保持 50 帧后用 10 帧淡出，按 60 fps 换算为音乐时间。Combo 的缩放取自 BeatAnimation_PlayUI 的三个采样点。角色仅在搓碟动作最后 75 ms 暂存最近一次击键，持续长条和新动作优先。
+
 ## 验证
 
 运行 `pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter DjModeTests`。用 `Tools/fixtures/baseline_tap` 检查自动演奏，2K 为 65 个 Perfect，4K 为 93 个 Perfect，均为 1,000,000 分。真机重点检查多指同时按键和滑盘、长条中途暂停、应用切后台、横屏安全区以及曲间切换。

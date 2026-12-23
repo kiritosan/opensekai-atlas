@@ -200,7 +200,7 @@ namespace OpenSekai.App.UI
             else board._gear = DjGear.Create(root, theme);
             if (theme["dj.record.rest"] != null) board._motion = new DjDeckMotion(root, theme, ripple);
             if (theme["dj.lane.beam"] != null || theme["dj.tap.body"] != null)
-                board._keyArt = new DjKeyArt(root, theme);
+                board._keyArt = new DjKeyArt(root, theme, layout.Mix);
             board._alternate = DjOverlay.Create(root, "Alternate", theme["dj.tap.alt"]);
             board._tap = DjOverlay.Create(root, "Tap", theme["dj.tap"]);
             board._tap?.Sequence(theme, "dj.tap.light.", 30, 24, true);

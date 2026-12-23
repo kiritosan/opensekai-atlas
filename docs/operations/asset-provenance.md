@@ -82,3 +82,7 @@ Packages/spine-csharp-4.3.45.tgz 是从 [Esoteric Software 官方仓库的 spine
 ### DJ Live 2.4 命中特效
 
 `Assets/Game/Resources/Dj/DjHitFx.shader` 为本项目手写。个人外部包的 8 张纹理和 15 套粒子参数取自用户提供的 HitFX-Params.zip，由 `Tools/build_dj_hitfx.py` 在本地转换。仓库不含该压缩包、提取的纹理或粒子数据。
+
+### DJ Live 2.7 按键与 HUD
+
+本机资源包工具 `Tools/build_dj_buttons.py` 从用户提供的 OneMoreMix.zip 读取 gameplay/Buttons/sprites 下的三张 PNG。FAST、SLOW 与 Combo 参考同包 animation 下的 Fast、Slow 和 BeatAnimation_PlayUI 动画数据。图片和生成包仅保留在本机。

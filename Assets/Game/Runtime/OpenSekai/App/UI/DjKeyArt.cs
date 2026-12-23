@@ -5,6 +5,9 @@ namespace OpenSekai.App.UI
 {
     internal sealed class DjKeyArt
     {
+        private readonly DjOverlay _cap;
+        private readonly DjOverlay _rim;
+        private readonly DjOverlay _fill;
         private readonly DjOverlay _beam;
         private readonly DjOverlay _accent;
         private readonly DjOverlay _body;
@@ -12,9 +15,17 @@ namespace OpenSekai.App.UI
         private readonly DjOverlay _altBody;
         private readonly DjOverlay _altTail;
 
-        internal DjKeyArt(RectTransform root, DjTheme theme)
+        internal DjKeyArt(RectTransform root, DjTheme theme, bool mix)
         {
             DjOverlay Part(string slot) => DjOverlay.Create(root, slot, theme[slot]);
+            if (mix && theme["dj-rig/buttons/0.png"] != null && theme["dj-rig/buttons/1.png"] != null &&
+                theme["dj-rig/buttons/2.png"] != null)
+            {
+                _cap = Part("dj-rig/buttons/0.png");
+                _fill = Part("dj-rig/buttons/2.png");
+                _rim = Part("dj-rig/buttons/1.png");
+                _cap.HorizontalInset = _fill.HorizontalInset = _rim.HorizontalInset = .15f;
+            }
             _beam = Part("dj.lane.beam");
             _accent = Part("dj.lane.accent");
             _body = Part("dj.tap.body");
@@ -68,6 +79,9 @@ namespace OpenSekai.App.UI
 
         internal void Begin(Rect r, DjLayout layout, int keys, double[] flash, int heldKeys, double now, float[] press)
         {
+            _cap?.Clear();
+            _fill?.Clear();
+            _rim?.Clear();
             _beam?.Clear();
             _accent?.Clear();
             _body?.Clear();
@@ -88,6 +102,15 @@ namespace OpenSekai.App.UI
                 float strength = Mathf.Clamp01((float)(flash[i] - now) / .095f);
                 if (layout.Mix) strength = press[i];
                 else if ((heldKeys & (1 << i)) != 0) strength = Mathf.Max(strength, .55f);
+                if (_cap != null)
+                {
+                    float edge = r.height * .002f;
+                    var key = new Rect(r.width * layout.KeyLeft + i * width + edge, y - .059f * r.height,
+                        width - 2 * edge, (.035f - strength * .008f) * r.height);
+                    _cap.Add(key, new Color(1, 1, 1, .43f));
+                    _fill.Add(key, new Color(.7f, 1, 1, .08f + .25f * strength));
+                    _rim.Add(key, new Color(1, 1, 1, .26f + .55f * strength));
+                }
                 if (strength <= 0) continue;
                 var layer = layout.Mix || i % 2 == 0 ? _beam : _accent ?? _beam;
                 float inset = layout.Mix ? .01f * r.height : 0;

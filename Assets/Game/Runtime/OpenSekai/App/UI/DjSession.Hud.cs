@@ -10,31 +10,40 @@ namespace OpenSekai.App.UI
     {
         private TextMeshProUGUI _combo;
         private TextMeshProUGUI _rate;
-        private TextMeshProUGUI _timingHint;
+        private TextMeshProUGUI _fastHint;
+        private TextMeshProUGUI _slowHint;
+        private TextMeshProUGUI _comboTitle;
+        private double _fastAt;
+        private double _slowAt;
+        private readonly char[] _digits = new char[7];
         private TextMeshProUGUI _mixSpeed;
         private RectTransform _verdict;
         private RawImage _gradeArt;
 
         private void BuildHud(RectTransform highway, DjLayout layout)
         {
-            _combo = _rate = _timingHint = null;
+            _combo = _rate = _fastHint = _slowHint = _comboTitle = _mixSpeed = null;
+            _fastAt = _slowAt = double.NegativeInfinity;
             _verdict = null;
             _gradeArt = null;
             if (layout.Mix || _theme["dj.lane.perfect"] != null)
             {
                 if (layout.Mix)
                 {
-                    Label(_stage, L.Keep("SCORE"), .68f, .944f, .84f, .993f, 17, Color.white, TextAlignmentOptions.Left);
-                    _score = Label(_stage, "0", .68f, .887f, .89f, .952f, 38, Color.white, TextAlignmentOptions.Left);
-                    Label(_stage, LibraryModel.BuildTitle(Current), .68f, .825f, .96f, .886f, 23, Color.white, TextAlignmentOptions.Left);
-                    Label(_stage, L.Keep("ONE MORE MIX"), .025f, .91f, .32f, .992f, 34, Color.white, TextAlignmentOptions.Left);
-                    _mixSpeed = Label(_stage, $"{_keys}K   /   {DjLayout.Speed / 10f:0.0}x", .026f, .843f, .31f, .91f, 22, _muted, TextAlignmentOptions.Left);
-                    _combo = Label(highway, "", .39f, .75f, .61f, .875f, 88, new Color32(255, 255, 255, 200));
-                    Label(highway, L.Keep("C O M B O"), .39f, .69f, .61f, .76f, 23, _muted);
+                    Label(_stage, L.Keep("SCORE"), .704f, .934f, .832f, .96f, 15, Color.white, TextAlignmentOptions.Left);
+                    _score = Label(_stage, "0000000", .703f, .89f, .855f, .943f, 37, Color.white, TextAlignmentOptions.Left);
+                    Label(_stage, L.Keep("SONG TITLE"), .704f, .855f, .95f, .886f, 15, _muted, TextAlignmentOptions.Left);
+                    Label(_stage, LibraryModel.BuildTitle(Current), .704f, .819f, .98f, .862f, 24, Color.white, TextAlignmentOptions.Left);
+                    Label(_stage, L.Keep("ONE MORE MIX"), .027f, .918f, .311f, .975f, 30, Color.white, TextAlignmentOptions.Left);
+                    _mixSpeed = Label(_stage, $"{_keys}K   /   {DjLayout.Speed / 10f:0.0}x", .028f, .865f, .31f, .919f, 19, _muted, TextAlignmentOptions.Left);
+                    _combo = Label(highway, "", .39f, .749f, .61f, .875f, 98, new Color32(255, 255, 255, 178));
+                    _comboTitle = Label(highway, L.Keep("C O M B O"), .39f, .69f, .61f, .763f, 28, new Color32(247, 231, 255, 170));
+                    _comboTitle.fontStyle = FontStyles.Normal;
+                    _comboTitle.enabled = false;
                     Gradient(_combo, new Color32(255, 169, 218, 255));
-                    _rate = Label(highway, "100.00%", .432f, .458f, .568f, .50f, 17, Color.white);
-                    _timingHint = Label(highway, "", .385f, .505f, .615f, .559f, 23, Color.white);
-                    _timingHint.fontStyle = FontStyles.Bold | FontStyles.Italic;
+                    _rate = Label(highway, "100.00%", .432f, .459f, .568f, .503f, 14, Color.white);
+                    _fastHint = Label(highway, L.Keep("FAST"), .39f, .505f, .48f, .568f, 22, new Color32(142, 154, 255, 0));
+                    _slowHint = Label(highway, L.Keep("SLOW"), .52f, .505f, .61f, .568f, 22, new Color32(255, 100, 179, 0));
                 }
                 else
                 {
@@ -112,7 +121,28 @@ namespace OpenSekai.App.UI
             label.colorGradient = new VertexGradient(Color.white, Color.white, tint, tint);
         }
 
-        private void RefreshHud()
+        internal static float HintAlpha(double age) =>
+            age < 0 || age >= 1 ? 0 : 1 - Mathf.SmoothStep(0, 1, (float)(age * 6 - 5));
+
+        internal static void ScoreDigits(int score, char[] digits)
+        {
+            for (int i = digits.Length - 1; i >= 0; i--)
+            {
+                digits[i] = (char)('0' + score % 10);
+                score /= 10;
+            }
+        }
+
+        private void AnimateMixHud(double time)
+        {
+            _fastHint.alpha = HintAlpha(time - _fastAt);
+            _slowHint.alpha = HintAlpha(time - _slowAt);
+            float age = (float)(time - _feedbackUntil + .24);
+            float pulse = Mathf.Clamp01(Mathf.Min(age * 60, (.1f - age) * 12));
+            _combo.rectTransform.localScale = new Vector3(1 + .02f * pulse, 1 + .04f * pulse, 1);
+        }
+
+        private void RefreshHud(double time)
         {
             if (_combo == null)
             {
@@ -120,15 +150,20 @@ namespace OpenSekai.App.UI
                 _feedback.color = _run.Last == DjGrade.Miss ? DjBoard.Pink : DjBoard.Mint;
                 return;
             }
-            _score.SetText("{0}", (float)_run.Score);
+            if (_rate != null)
+            {
+                ScoreDigits(_run.Score, _digits);
+                _score.SetCharArray(_digits);
+                _combo.enabled = _comboTitle.enabled = _run.Combo > 0;
+            }
+            else _score.SetText("{0}", (float)_run.Score);
             _combo.SetText("{0}", (float)_run.Combo);
             if (_rate != null)
             {
                 int value = Mathf.RoundToInt(_run.Rate * 100);
                 _rate.SetText("{0}.{1}{2}%", value / 100, value / 10 % 10, value % 10);
-                _timingHint.text = _run.LastTiming < 0 ? "FAST" : _run.LastTiming > 0 ? "SLOW" : "";
-                _timingHint.color = _run.LastTiming < 0 ? new Color32(124, 158, 255, 255) : DjBoard.Pink;
-                _timingHint.alignment = _run.LastTiming < 0 ? TextAlignmentOptions.Left : TextAlignmentOptions.Right;
+                if (_run.LastTiming < 0) _fastAt = time;
+                if (_run.LastTiming > 0) _slowAt = time;
             }
             _verdict.gameObject.SetActive(true);
             if (_gradeArt != null)

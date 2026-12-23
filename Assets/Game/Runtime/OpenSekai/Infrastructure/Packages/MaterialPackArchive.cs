@@ -178,6 +178,10 @@ namespace OpenSekai.Infrastructure.Packages
                         if (name.StartsWith("dj-rig/left/", StringComparison.Ordinal) ||
                             name.StartsWith("dj-rig/right/", StringComparison.Ordinal))
                             rigPixels += (long)size.width * size.height;
+                        else if (name.StartsWith("dj-rig/buttons/", StringComparison.Ordinal))
+                        {
+                            if (size.width != 596 || size.height != 133) throw new InvalidDataException(name);
+                        }
                         else if (name.StartsWith("dj-rig/fx/", StringComparison.Ordinal))
                         {
                             effectPixels += (long)size.width * size.height;

@@ -9,6 +9,7 @@ namespace OpenSekai.App.UI
     internal sealed class DjOverlay : MaskableGraphic
     {
         private Texture _texture;
+        internal float HorizontalInset { get; set; }
         private readonly List<(Rect Rect, Color32 Color)> _items = new(32);
         public override Texture mainTexture => _texture != null ? _texture : base.mainTexture;
 
@@ -82,10 +83,10 @@ namespace OpenSekai.App.UI
             {
                 Rect box = item.Rect;
                 int k = mesh.currentVertCount;
-                mesh.AddVert(origin + box.min, item.Color, Vector2.zero);
-                mesh.AddVert(origin + new Vector2(box.xMin, box.yMax), item.Color, Vector2.up);
-                mesh.AddVert(origin + box.max, item.Color, Vector2.one);
-                mesh.AddVert(origin + new Vector2(box.xMax, box.yMin), item.Color, Vector2.right);
+                mesh.AddVert(origin + box.min, item.Color, new Vector2(HorizontalInset, 0));
+                mesh.AddVert(origin + new Vector2(box.xMin, box.yMax), item.Color, new Vector2(HorizontalInset, 1));
+                mesh.AddVert(origin + box.max, item.Color, new Vector2(1 - HorizontalInset, 1));
+                mesh.AddVert(origin + new Vector2(box.xMax, box.yMin), item.Color, new Vector2(1 - HorizontalInset, 0));
                 mesh.AddTriangle(k, k + 1, k + 2);
                 mesh.AddTriangle(k, k + 2, k + 3);
             }
