@@ -14,7 +14,12 @@ namespace OpenSekai.Infrastructure.Packages
                 if (!files.TryGetValue(key, out string hash) || expected != null && hash != expected)
                     throw new InvalidDataException(key);
             }
-            if (files.Count == 20)
+            if (files.Count == 22)
+            {
+                Require("dj-rig/result/combo.png");
+                Require("dj-rig/result/flawless.png");
+            }
+            if (files.Count is 20 or 22)
             {
                 Require("dj-rig/sera/body.skel", "caf3e158987f2050f41142be126cfc1fbe303a87a5b1482b2b9940b3b80dbd36");
                 Require("dj-rig/sera/body.atlas", "797e471bd80450fe8f24a1767c3a86ec1a376971ce1f9ee50334380013b3134a");

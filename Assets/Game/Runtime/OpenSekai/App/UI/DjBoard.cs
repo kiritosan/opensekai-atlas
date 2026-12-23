@@ -43,6 +43,8 @@ namespace OpenSekai.App.UI
         private Texture _strokePose;
         private double _poseUntil;
         private DjKeyArt _keyArt;
+        private DjMixEffects _effects;
+        private int _heldKeys;
         internal void PauseVideo() => _video?.Pause();
         internal void ResumeVideo() => _video?.Play();
 
@@ -151,7 +153,7 @@ namespace OpenSekai.App.UI
                 leftWing = Wing(0, .046f);
                 rightWing = Wing(.66f, .676f);
             }
-            // Keep wide scratch waves behind the highway and vinyl.
+            // Side decks keep their waves behind the highway. MIX raises them above the notes.
             var ripple = theme["dj.record.rest"] == null ? null :
                 DjOverlay.Create(root, "ripple", theme["dj.record.ripple"]);
             Picture("Lane", theme["dj.lane"], layout.Left, layout.Right, 1);
@@ -212,6 +214,11 @@ namespace OpenSekai.App.UI
                 for (int i = 0; i < board._soft.Length; i++)
                     board._soft[i] = DjOverlay.Create(root, "Soft" + i, theme["dj.impact.soft." + i]);
             }
+            if (layout.Mix)
+            {
+                if (ripple != null) ripple.transform.SetAsLastSibling();
+                board._effects = DjMixEffects.Create(root, layout, chart.Keys, board._impact);
+            }
             return board;
         }
         private readonly double[] _impact = new double[5];
@@ -236,6 +243,7 @@ namespace OpenSekai.App.UI
             _labels = labels;
             _chart = chart;
             _run = run;
+            _effects?.ResetMotion();
             _first = 0;
             Array.Fill(_flash, double.NegativeInfinity);
             Array.Fill(_impact, double.NegativeInfinity);
@@ -263,20 +271,29 @@ namespace OpenSekai.App.UI
 
         internal void DrawFrame(double time, float turn, float progress, double now, float delta)
         {
-            if (time < _time) _first = 0;
-            _time = time;
-            if (_performance != null)
+            if (time < _time)
             {
+                _first = 0;
+                _effects?.ResetMotion();
+            }
+            _time = time;
+            if (_effects != null)
+            {
+                _heldKeys = 0;
                 int holds = 0;
                 var notes = _chart.Notes;
                 for (int i = _first; i < notes.Count && notes[i].Start <= time + .25; i++)
                 {
                     int lane = notes[i].Lane;
-                    if (lane < _chart.Keys && _run.State(i) == DjGrade.Holding)
-                        holds |= lane < _chart.Keys / 2 ? 1 : 2;
+                    if (_run.State(i) != DjGrade.Holding) continue;
+                    _effects.Hold(lane, i, _run, now);
+                    if (lane >= _chart.Keys) continue;
+                    _heldKeys |= 1 << lane;
+                    holds |= lane < _chart.Keys / 2 ? 1 : 2;
                 }
-                _performance.Holds(holds);
-                _performance.Draw(time, turn, Tempo);
+                _effects.Draw(_run, now);
+                _performance?.Holds(holds);
+                _performance?.Draw(time, turn, Tempo);
             }
             if (_video != null && _video.isPrepared && _video.texture != null)
             {
@@ -316,7 +333,7 @@ namespace OpenSekai.App.UI
             float side = r.width * Layout.Width, step = r.width * Layout.KeyWidth / _chart.Keys;
             float line = r.height * Layout.Line;
             _disc?.Draw(r, Layout, _turn + (float)_time * 1.5f, Time.unscaledTimeAsDouble - _impact[_chart.Keys]);
-            _keyArt?.Begin(r, Layout, _chart.Keys, _flash);
+            _keyArt?.Begin(r, Layout, _chart.Keys, _flash, _heldKeys);
             _gear?.Draw(r, Layout, _chart.Keys, _flash);
             var notes = _chart.Notes;
             for (int i = _first; i < notes.Count && notes[i].Start <= _time + Travel; i++)
@@ -379,7 +396,6 @@ namespace OpenSekai.App.UI
                         new Color32(157, 103, 255, (byte)(52 + 192 * pulse)));
                     Box(mesh, r, x, line - 6, step, 12, new Color32(165, 148, 215, 255));
                     Box(mesh, r, x, line - 2, step, 5, Color.white);
-                    MixHit(mesh, r, new Vector2(x + step / 2, line), h, now - _impact[i]);
                     continue;
                 }
                 Box(mesh, r, x + 2, 0, step - 4, h, new Color32(23, 21, 42, Layout.Framed ? (byte)192 : _customLane ? (byte)55 : (byte)255));
@@ -397,7 +413,6 @@ namespace OpenSekai.App.UI
                 var center = new Vector2(x, h * Layout.DiscY);
                 if (Layout.Mix)
                 {
-                    MixHit(mesh, r, new Vector2(x, line), h * 1.2f, now - _impact[_chart.Keys]);
                     Ring(mesh, r, center, radius, 3, new Color32(255, 208, 250, 255));
                     if (_platter != null) continue;
                 }
@@ -474,11 +489,12 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private static void MixHit(VertexHelper mesh, Rect r, Vector2 center, float height, double age)
+        internal static void MixHit(VertexHelper mesh, Rect r, Vector2 center, float height, double age)
         {
             if (age < 0 || age >= .19) return;
             float fade = 1 - (float)age / .19f;
             var origin = r.min + center;
+            var white = new Color(1, 1, 1, Mathf.Min(1, fade * 2));
             for (int i = 0; i < 4; i++)
             {
                 float angle = Mathf.PI * (.25f + .5f * i);
@@ -488,11 +504,11 @@ namespace OpenSekai.App.UI
                 Quad(mesh, origin, origin + n * size * .36f, origin + d * size,
                     origin - n * size * .36f, new Color(1, .26f, .91f, fade));
                 Quad(mesh, origin, origin + n * size * .24f, origin + d * size * .68f,
-                    origin - n * size * .24f, Color.white);
+                    origin - n * size * .24f, white);
             }
             float core = height * .062f * fade;
-            Box(mesh, r, center.x - core / 2, center.y - core / 2, core, core, Color.white);
-            Box(mesh, r, center.x - core * 3, center.y - 1, core * 6, 2, Color.white);
+            Box(mesh, r, center.x - core / 2, center.y - core / 2, core, core, white);
+            Box(mesh, r, center.x - core * 3, center.y - 1, core * 6, 2, white);
         }
 
         private static void Burst(VertexHelper mesh, Rect r, Vector2 center, float radius, double age, Color32 tint)
@@ -512,13 +528,13 @@ namespace OpenSekai.App.UI
             }
         }
 
-        private static void Box(VertexHelper mesh, Rect r, float x, float y, float width, float height, Color32 tint)
+        internal static void Box(VertexHelper mesh, Rect r, float x, float y, float width, float height, Color32 tint)
         {
             var p = r.min + new Vector2(x, y);
             Quad(mesh, p, p + new Vector2(0, height), p + new Vector2(width, height), p + new Vector2(width, 0), tint);
         }
 
-        private static void Ring(VertexHelper mesh, Rect r, Vector2 center, float radius, float thickness, Color32 tint)
+        internal static void Ring(VertexHelper mesh, Rect r, Vector2 center, float radius, float thickness, Color32 tint)
         {
             center += r.min;
             var prev = Vector2.up;

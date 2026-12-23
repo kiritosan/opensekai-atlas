@@ -103,6 +103,12 @@ DjRun 每条只结算一次，长条按头部精度计分，提前断开记 Miss
 
 MIX 局内和结算的 RATE 使用已结算音符的实际得分权重除以这些音符的满分权重。FAST、SLOW 分别统计早于、晚于音符起点的成功手动命中，长条只在成功结束时计入头部偏差。正好命中、自动和 Miss 不计早晚。计分、判定窗口与谱面转换保持不变。大厅首次进入时打招呼，切换模式时做出回应，持续待机出现查看手机的动作。
 
+### Live 2.3
+
+MIX 从后向前依次绘制轨道和光束、长条与音符、搓碟波纹、DjMixEffects 前景网格和判定 HUD。命中星芒持续 0.19 秒，长按光圈读取 DjRun 的 Holding 状态。成功收尾播放 0.16 秒收束环，中断不播放。所有键共用一张前景网格，无需为每次击打创建对象。其他布局仍沿用原有渲染路径。
+
+单曲页按曲库顺序切换可用谱面，有封面时在唱片位置展示。2.3 个人包在 dj-rig/result/ 增加 combo.png 和 flawless.png，均取自用户提供的 result 下对应 atlas 序列第 30–90 帧，按行排为 4 列 16 行，其余 3 格空白，仍计入 12 Mi 像素预算。全 Perfect 时优先显示 ALL FLAWLESS，其他零 Miss 显示 FULL COMBO。旧包沿用文字。结算入场由 LitMotion 驱动，重试、退出或切换页面时取消。
+
 ## 验证
 
 运行 `pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter DjModeTests`。用 `Tools/fixtures/baseline_tap` 检查自动演奏，2K 为 65 个 Perfect，4K 为 93 个 Perfect，均为 1,000,000 分。真机重点检查多指同时按键和滑盘、长条中途暂停、应用切后台、横屏安全区以及曲间切换。

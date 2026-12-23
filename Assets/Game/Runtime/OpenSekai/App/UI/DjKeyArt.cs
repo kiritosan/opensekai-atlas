@@ -22,7 +22,7 @@ namespace OpenSekai.App.UI
             _altTail = Part("dj.tap.altTail");
         }
 
-        internal void Begin(Rect r, DjLayout layout, int keys, double[] flash)
+        internal void Begin(Rect r, DjLayout layout, int keys, double[] flash, int heldKeys)
         {
             _beam?.Clear();
             _accent?.Clear();
@@ -35,6 +35,7 @@ namespace OpenSekai.App.UI
             for (int i = 0; i < keys; i++)
             {
                 float strength = Mathf.Clamp01((float)(flash[i] - Time.unscaledTimeAsDouble) / .095f);
+                if ((heldKeys & (1 << i)) != 0) strength = Mathf.Max(strength, .55f);
                 if (strength <= 0) continue;
                 var layer = i % 2 == 0 ? _beam : _accent ?? _beam;
                 layer?.Add(new Rect(r.width * layout.KeyLeft + i * width, y, width, r.height - y),

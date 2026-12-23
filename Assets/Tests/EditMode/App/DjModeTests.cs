@@ -63,6 +63,70 @@ namespace OpenSekai.Tests.EditMode
             }
         }
 
+        [Test]
+        public void ClearBannerClampsToVisibleFrames()
+        {
+            Assert.That(DjSession.BannerFrame(-1).y, Is.EqualTo(15 / 16f));
+            Assert.That(DjSession.BannerFrame(3).x, Is.EqualTo(.75f));
+            Assert.That(DjSession.BannerFrame(61), Is.EqualTo(new Rect(0, 0, .25f, 1 / 16f)));
+        }
+
+        [TestCase(2, true)]
+        [TestCase(4, true)]
+        [TestCase(4, false)]
+        public void MixForegroundCoversBothSidesOfLineAndFinishesHold(int keys, bool completed)
+        {
+            var chart = Load("baseline_tap", keys);
+            var run = new DjRun(chart);
+            int index = Enumerable.Range(0, chart.Notes.Count).First(i =>
+                chart.Notes[i].Lane < keys && chart.Notes[i].End > chart.Notes[i].Start);
+            var note = chart.Notes[index];
+            var root = new GameObject("Highway", typeof(RectTransform));
+            try
+            {
+                var rect = (RectTransform)root.transform;
+                rect.sizeDelta = new Vector2(1600, 800);
+                var layout = new DjLayout(DjDeck.Mix, 25);
+                double[] hits = Enumerable.Repeat(double.NegativeInfinity, 5).ToArray();
+                var body = DjOverlay.Create(rect, "Body", Texture2D.whiteTexture);
+                var effects = DjMixEffects.Create(rect, layout, keys, hits);
+                Assert.That(effects.transform.GetSiblingIndex(), Is.GreaterThan(body.transform.GetSiblingIndex()));
+                Assert.That(effects.raycastTarget, Is.False);
+                using var mesh = new UnityEngine.UI.VertexHelper();
+                var draw = typeof(DjMixEffects).GetMethod("OnPopulateMesh",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance,
+                    null, new[] { typeof(UnityEngine.UI.VertexHelper) }, null);
+                void Render(double now)
+                {
+                    effects.Draw(run, now);
+                    draw.Invoke(effects, new object[] { mesh });
+                }
+                hits[note.Lane] = 1;
+                Render(1);
+                var v = new UIVertex();
+                bool above = false, below = false;
+                for (int i = 0; i < mesh.currentVertCount; i++)
+                {
+                    mesh.PopulateUIVertex(ref v, i);
+                    float dy = v.position.y - rect.rect.yMin - layout.Line * rect.rect.height;
+                    above |= dy > 20;
+                    below |= dy < -20;
+                }
+                Assert.That(above && below, Is.True);
+                run.Advance(note.Start, null, true);
+                effects.Hold(note.Lane, index, run, 1);
+                Render(1.5);
+                Assert.That(mesh.currentVertCount, Is.Positive);
+                var through = Enumerable.Repeat(double.NegativeInfinity, keys + 1).ToArray();
+                run.Advance(note.End, through, completed);
+                Render(2);
+                Assert.That(mesh.currentVertCount > 0, Is.EqualTo(completed));
+                Render(2.2);
+                Assert.That(mesh.currentVertCount, Is.Zero);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
         [TestCase(1024, 768)]
         [TestCase(1815, 1109)]
         [TestCase(2400, 1080)]

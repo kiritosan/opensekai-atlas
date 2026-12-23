@@ -1,3 +1,4 @@
+using LitMotion;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,6 +25,8 @@ namespace OpenSekai.App.UI
         private enum Phase { Menu, Loading, Live, Paused, Result, Error }
         private Phase _phase;
         private SongPackageItem _selected;
+        private SongPackageItem[] _songs = Array.Empty<SongPackageItem>();
+        private int _songIndex;
         private SongPackageItem[] _daily;
         private string _day;
         private bool _radio;
@@ -86,6 +89,8 @@ namespace OpenSekai.App.UI
             _day = day.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
             _daily = Programme(items, day);
             _selected = Playable(selected) ? selected : _daily.FirstOrDefault();
+            _songs = items.Where(Playable).ToArray();
+            _songIndex = _selected == null ? -1 : Array.FindIndex(_songs, item => Id(item) == Id(_selected));
             _mirror = LiveSettingsStore.Shared.Load().IsMirror;
             _keys = PlayerPrefs.GetInt("dj.keys", 4) == 2 ? 2 : 4;
             Menu();
@@ -358,6 +363,7 @@ namespace OpenSekai.App.UI
 
         private void OnDisable()
         {
+            _resultReveal.TryCancel();
             ReleaseMenuArt();
             MenuMusic.Hold(this, false);
             StopSong();

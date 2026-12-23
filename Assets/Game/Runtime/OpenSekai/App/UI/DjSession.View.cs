@@ -1,3 +1,4 @@
+using LitMotion;
 using System;
 using OpenSekai.Shared.Live.Simulation;
 using OpenSekai.Shared.Localization;
@@ -47,6 +48,7 @@ namespace OpenSekai.App.UI
 
         private void ClearPage()
         {
+            _resultReveal.TryCancel();
             _portrait = _partner = null;
             if (_page == null) return;
             _page.gameObject.SetActive(false);
@@ -83,13 +85,14 @@ namespace OpenSekai.App.UI
             }
             MenuButton("Single", "SINGLE", () => { _radio = false; Menu(); }, .26f, .791f, .234f, !_radio);
             MenuButton("Radio", "RADIO  /  " + L.T("今日歌单"), () => { _radio = true; Menu(); }, .506f, .791f, .234f, _radio);
-            for (int i = 0; i < (_radio ? _daily.Length : 1); i++)
+            if (!_radio) ShowSingle();
+            else for (int i = 0; i < _daily.Length; i++)
             {
-                var song = _radio ? _daily[i] : _selected;
-                float y = _radio ? .703f - i * .065f : .637f;
-                bool done = _radio && PlayerPrefs.GetString("dj.radio." + i) == _day + Id(song);
+                var song = _daily[i];
+                float y = .703f - i * .065f;
+                bool done = PlayerPrefs.GetString("dj.radio." + i) == _day + Id(song);
                 Label(_page, done ? L.T("完成") : $"0{i + 1}", .369f, y, .413f, y + .065f, 21, _rose);
-                Label(_page, LibraryModel.BuildTitle(song), .417f, y, .659f, y + .065f, _radio ? 24 : 36,
+                Label(_page, LibraryModel.BuildTitle(song), .417f, y, .659f, y + .065f, 24,
                     Color.white, TextAlignmentOptions.Left);
                 Label(_page, $"Lv. {song.Entry.Manifest.playLevel}", .662f, y, .735f, y + .065f, 23, _rose);
             }
