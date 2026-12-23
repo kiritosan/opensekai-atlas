@@ -182,10 +182,14 @@ namespace OpenSekai.App.UI
                 {
                     float peak = FlashScale(age);
                     bool chord = simultaneous > 1 && !burst.Tail;
-                    float extent = chord ? 1.36f : 1.9f;
+                    float extent = chord ? 1.45f : 2.19f;
                     if (id == 0)
                     {
                         float size = sx * p.Width.x * extent * peak;
+                        // Local bloom is confined to the note plane. Nearby bursts share the light budget.
+                        var halo = tint;
+                        halo.a = peak * (chord ? .18f : .32f);
+                        Quad(mesh, 7, center, size, size, 0, halo);
                         color *= tint;
                         color.a *= chord ? .79f : .96f;
                         Quad(mesh, id, center, size, size, p.Angle.x, color);
@@ -195,7 +199,7 @@ namespace OpenSekai.App.UI
                         if (!burst.Tail && age >= .055f)
                         {
                             float glow = (1 - peak) * (1 - Mathf.SmoothStep(0, 1, (age - .09f) / .09f));
-                            Quad(mesh, 3, center, unit * .84f, unit * .84f, 0, new Color(.15f, .54f, 1, glow));
+                            Quad(mesh, 3, center, unit * .7f, unit * .7f, 0, new Color(.15f, .54f, 1, glow * .64f));
                             Quad(mesh, 1, center, unit * 2.6f, unit * .41f, 0, new Color(.16f, .46f, 1, glow));
                         }
                         color *= Color.Lerp(_blue, tint, peak);
@@ -217,10 +221,19 @@ namespace OpenSekai.App.UI
                         float drag = -60 * Mathf.Log(1 - p.Damping);
                         distance = age + (speed - 1) * (1 - Mathf.Exp(-age * drag)) / drag;
                     }
-                    var pos = center + Axis(angle) * unit * (p.Radius * Mathf.Repeat(seed * .31f, 1) + distance);
+                    var offset = Axis(angle) * unit * (p.Radius * Mathf.Repeat(seed * .31f, 1) + distance);
+                    if (id == 3)
+                    {
+                        offset.x *= 1.6f;
+                        offset.y = Mathf.Abs(offset.y) * 2.9f;
+                    }
+                    var pos = center + offset;
                     float width = Range(p.Width, seed * .63f);
-                    float factor = id == 3 ? 4.5f : 1;
-                    Quad(mesh, id, pos, width * sx * factor, width * sy * factor, angle, color);
+                    if (id == 3)
+                        Quad(mesh, id, pos, width * sx * 1.8f, width * sy * 7f,
+                            Mathf.Atan2(-offset.x, offset.y), color);
+                    else
+                        Quad(mesh, id, pos, width * sx, width * sy, angle, color);
                 }
             }
         }

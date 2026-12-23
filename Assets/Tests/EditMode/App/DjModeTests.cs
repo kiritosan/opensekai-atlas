@@ -64,6 +64,26 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void MixKeySinksOnStrikeAndReturnsGraduallyAfterHold()
+        {
+            Assert.That(DjKeyArt.Press(0, float.PositiveInfinity, false, .016f), Is.Zero);
+            Assert.That(DjKeyArt.Press(0, 0, false, .016f), Is.EqualTo(1));
+            float held = DjKeyArt.Press(0, 2, true, .016f);
+            Assert.That(held, Is.InRange(.5f, .8f));
+            float release = DjKeyArt.Press(held, 2, false, .016f);
+            Assert.That(release, Is.GreaterThan(0).And.LessThan(held));
+            Assert.That(DjKeyArt.Press(release, 2, false, .2f), Is.Zero);
+        }
+
+        [Test]
+        public void ActorKeyDurationFollowsTempoWithinReadableBounds()
+        {
+            Assert.That(DjActor.KeyDuration(60), Is.EqualTo(.45f));
+            Assert.That(DjActor.KeyDuration(120), Is.EqualTo(.4f).Within(.001f));
+            Assert.That(DjActor.KeyDuration(240), Is.EqualTo(.24f));
+        }
+
+        [Test]
         public void ScratchMotionSharesStartsReversalsAndStops()
         {
             DjStroke stroke = default;

@@ -45,6 +45,8 @@ namespace OpenSekai.App.UI
         private DjKeyArt _keyArt;
         private DjMixEffects _effects;
         private int _heldKeys;
+        private double _frameTime;
+        private readonly float[] _press = new float[4];
         internal void PauseVideo() => _video?.Pause();
         internal void ResumeVideo() => _video?.Play();
 
@@ -249,6 +251,7 @@ namespace OpenSekai.App.UI
             _run = run;
             _effects?.ResetMotion();
             _first = 0;
+            Array.Clear(_press, 0, _press.Length);
             Array.Fill(_flash, double.NegativeInfinity);
             Array.Fill(_impact, double.NegativeInfinity);
             raycastTarget = false;
@@ -280,6 +283,7 @@ namespace OpenSekai.App.UI
                 _first = 0;
                 _effects?.ResetMotion();
             }
+            _frameTime = now;
             _time = time;
             DjStroke stroke = default;
             if (_effects != null)
@@ -296,6 +300,9 @@ namespace OpenSekai.App.UI
                     _heldKeys |= 1 << lane;
                     holds |= lane < _chart.Keys / 2 ? 1 : 2;
                 }
+                for (int i = 0; i < _chart.Keys; i++)
+                    _press[i] = DjKeyArt.Press(_press[i], (float)(now - _flash[i] + .095),
+                        (_heldKeys & (1 << i)) != 0, delta);
                 stroke = _effects.Draw(_run, now, turn);
                 _performance?.Holds(holds);
                 _performance?.Draw(time, stroke, Tempo);
@@ -338,7 +345,7 @@ namespace OpenSekai.App.UI
             float side = r.width * Layout.Width, step = r.width * Layout.KeyWidth / _chart.Keys;
             float line = r.height * Layout.Line;
             _disc?.Draw(r, Layout, _turn + (float)_time * 1.5f, Time.unscaledTimeAsDouble - _impact[_chart.Keys]);
-            _keyArt?.Begin(r, Layout, _chart.Keys, _flash, _heldKeys);
+            _keyArt?.Begin(r, Layout, _chart.Keys, _flash, _heldKeys, _frameTime, _press);
             _gear?.Draw(r, Layout, _chart.Keys, _flash);
             var notes = _chart.Notes;
             for (int i = _first; i < notes.Count && notes[i].Start <= _time + Travel; i++)
@@ -394,13 +401,7 @@ namespace OpenSekai.App.UI
                 float x = w * Layout.KeyLeft + i * step;
                 if (Layout.Mix)
                 {
-                    Box(mesh, r, x, 0, step, h, new Color32(15, 13, 22, 207));
-                    Box(mesh, r, x, line, 1, h - line, new Color32(255, 255, 255, 20));
-                    float pulse = Mathf.Clamp01((float)(_flash[i] - now) / .095f);
-                    Box(mesh, r, x + 1, line - .058f * h, step - 2, .043f * h,
-                        new Color32(157, 103, 255, (byte)(52 + 192 * pulse)));
-                    Box(mesh, r, x, line - 6, step, 12, new Color32(165, 148, 215, 255));
-                    Box(mesh, r, x, line - 2, step, 5, Color.white);
+                    DjKeyArt.DrawLane(mesh, r, x, step, line, _press[i]);
                     continue;
                 }
                 Box(mesh, r, x + 2, 0, step - 4, h, new Color32(23, 21, 42, Layout.Framed ? (byte)192 : _customLane ? (byte)55 : (byte)255));

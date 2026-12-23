@@ -55,10 +55,20 @@ Shader "OpenSekai/DJ/HitFX"
                     mask = tex2D(_Slash, p).r * smoothstep(age - .21, age + .04, noise);
                 }
                 else if (id < 5.5) mask = tex2D(_Glint, uv).a;
+                else if (id > 6.5)
+                {
+                    float2 d = (uv - .5) * 2;
+                    half glow = saturate(1 - dot(d, d));
+                    mask = glow * glow * glow * glow;
+                }
                 else mask = 1 - smoothstep(.014, .045, abs(length(uv - .5) - .44));
                 half a = saturate(mask * i.color.a);
                 half3 light = i.color.rgb * a;
-                if (id < .5) light += smoothstep(.81, .99, mask) * i.color.a;
+                if (id < .5)
+                {
+                    light += smoothstep(.46, .94, mask) * i.color.a;
+                    light += i.color.rgb * (sqrt(saturate(mask)) - mask) * i.color.a * .56;
+                }
                 else if (id < 1.5) light += smoothstep(.6, 1, mask) * i.color.a * .52;
                 // Preserve a coloured edge on white notes. Other layers use additive light.
                 return half4(light, id < .5 ? a * .88 : 0);

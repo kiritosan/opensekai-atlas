@@ -79,11 +79,12 @@ namespace OpenSekai.App.UI
         private readonly Spine.AnimationState _state;
         private Spine.TrackEntry _idle;
         private float _beat;
+        private float _keyDuration = .38f;
         private readonly DjActorMesh _mesh;
         private float _remaining;
         private int _priority;
         private int _pose;
-        private bool _holding;
+        private string _hold;
         private static readonly string[] _keys = { "Posing_i1", "Posing_o1", "Posing_c2", "Posing_i2", "Posing_o2", "Posing_c1" };
 
         internal DjActor(RectTransform parent, DjTheme theme, bool left)
@@ -110,21 +111,27 @@ namespace OpenSekai.App.UI
 
         internal void Hold(bool active, string name)
         {
-            if (_holding == active && (!active || _remaining > 0)) return;
-            _holding = active;
-            if (active && (_priority <= 1 || _remaining <= 0))
-            {
-                _idle = null;
-                _priority = 1;
-                _remaining = float.PositiveInfinity;
-                _state.SetAnimation(0, name, true);
-            }
+            _hold = active ? name : null;
+            if (active && !float.IsPositiveInfinity(_remaining) && (_priority <= 1 || _remaining <= 0))
+                BeginHold();
             else if (!active && float.IsPositiveInfinity(_remaining)) _remaining = .01f;
         }
 
+        private void BeginHold()
+        {
+            _idle = null;
+            _priority = 1;
+            _remaining = float.PositiveInfinity;
+            var entry = _state.SetAnimation(0, _hold, true);
+            entry.MixDuration = .075f;
+            entry.TrackTime = entry.AnimationEnd * _beat;
+        }
+
+        internal static float KeyDuration(float bpm) => Mathf.Clamp(48f / bpm, .24f, .45f);
+
         internal void Key(int lane)
         {
-            if (_remaining > 0 && (_priority > 1 || _remaining > .19f)) return;
+            if (_remaining > 0 && (_priority > 1 || _remaining > _keyDuration * .52f)) return;
             Play(_keys[(_pose++ + lane) % _keys.Length], 1);
         }
 
@@ -132,22 +139,28 @@ namespace OpenSekai.App.UI
         {
             if (_remaining > 0 && priority < _priority && priority != 3) return;
             if (_remaining > 0 && priority == 3 && _priority == 3) return;
+            bool redirect = priority == 4 && _priority == 4 && _remaining > 0;
             _priority = priority;
             // Each exported clip keys attachment visibility. Overlaying it on idle hides the arms.
             _idle = null;
             var entry = _state.SetAnimation(0, name, false);
-            entry.MixDuration = .065f;
-            _remaining = priority == 1 ? .38f : priority == 4 ? .5f : entry.AnimationEnd;
+            entry.MixDuration = redirect ? .042f : .065f;
+            _remaining = priority == 1 ? _keyDuration : priority == 4 ? .5f : entry.AnimationEnd;
         }
 
         internal void Tick(float seconds, float bpm)
         {
+            _keyDuration = KeyDuration(bpm);
             float rate = Mathf.Clamp(bpm / 60, .9f, 3.3f);
             _beat = Mathf.Repeat(_beat + seconds * rate, 1);
             if (_remaining > 0 && (_remaining -= seconds) <= 0)
             {
-                _idle = _state.SetAnimation(0, "Idle_Anim", true);
-                _idle.TrackTime = _idle.AnimationEnd * _beat;
+                if (_hold != null) BeginHold();
+                else
+                {
+                    _idle = _state.SetAnimation(0, "Idle_Anim", true);
+                    _idle.TrackTime = _idle.AnimationEnd * _beat;
+                }
             }
             if (_idle != null) _idle.TimeScale = _idle.AnimationEnd * rate;
             _skeleton.Update(seconds);

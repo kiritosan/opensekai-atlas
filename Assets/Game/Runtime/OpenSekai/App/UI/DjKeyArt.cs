@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
@@ -22,7 +23,50 @@ namespace OpenSekai.App.UI
             _altTail = Part("dj.tap.altTail");
         }
 
-        internal void Begin(Rect r, DjLayout layout, int keys, double[] flash, int heldKeys)
+        internal static float Press(float previous, float age, bool held, float delta)
+        {
+            float strike = 1 - Mathf.SmoothStep(0, 1, (age - .035f) / .145f);
+            float target = held ? Mathf.Max(.63f, strike) : strike;
+            return Mathf.Max(target, previous - Mathf.Max(0, delta) * 7.5f);
+        }
+
+        private static void Gradient(VertexHelper mesh, Rect r, float x, float y, float w, float h,
+            Color32 bottom, Color32 top)
+        {
+            int k = mesh.currentVertCount;
+            var p = r.min + new Vector2(x, y);
+            mesh.AddVert(p, bottom, Vector2.zero);
+            mesh.AddVert(p + new Vector2(0, h), top, Vector2.zero);
+            mesh.AddVert(p + new Vector2(w, h), top, Vector2.zero);
+            mesh.AddVert(p + new Vector2(w, 0), bottom, Vector2.zero);
+            mesh.AddTriangle(k, k + 1, k + 2);
+            mesh.AddTriangle(k, k + 2, k + 3);
+        }
+
+        internal static void DrawLane(VertexHelper mesh, Rect r, float x, float width, float line, float press)
+        {
+            float h = r.height;
+            float edge = h * .002f;
+            DjBoard.Box(mesh, r, x, 0, width, line, new Color32(16, 15, 19, 245));
+            Gradient(mesh, r, x, line, width, h - line, new Color32(36, 39, 58, 248), new Color32(16, 16, 18, 254));
+            DjBoard.Box(mesh, r, x, line, edge, h - line, new Color32(180, 185, 231, 12));
+            // The cap moves inside its socket. Never move the judgement line with it.
+            float y = line - .059f * h;
+            float cap = (.032f - press * .008f) * h;
+            DjBoard.Box(mesh, r, x, y - edge, width, h * .038f, new Color32(101, 66, 139, 212));
+            Gradient(mesh, r, x + edge, y, width - 2 * edge, cap,
+                Color.Lerp(new Color32(58, 40, 78, 255), new Color32(144, 87, 219, 255), press),
+                Color.Lerp(new Color32(39, 32, 68, 255), new Color32(232, 197, 255, 255), press));
+            DjBoard.Box(mesh, r, x + edge, y + cap, width - 2 * edge, edge,
+                new Color32(232, 207, 255, (byte)(68 + 175 * press)));
+            Gradient(mesh, r, x, line - .026f * h, width, .026f * h, Color.clear, new Color32(95, 181, 255, 195));
+            Gradient(mesh, r, x, line, width, .04f * h, new Color32(92, 190, 255, 105), Color.clear);
+            DjBoard.Box(mesh, r, x, line - .011f * h, width, .021f * h, new Color32(175, 165, 217, 255));
+            DjBoard.Box(mesh, r, x, line - .009f * h, width, .016f * h, Color.white);
+            DjBoard.Box(mesh, r, x, line - .011f * h, width, edge, new Color32(103, 222, 255, 255));
+        }
+
+        internal void Begin(Rect r, DjLayout layout, int keys, double[] flash, int heldKeys, double now, float[] press)
         {
             _beam?.Clear();
             _accent?.Clear();
@@ -32,13 +76,23 @@ namespace OpenSekai.App.UI
             _altTail?.Clear();
             float width = r.width * layout.KeyWidth / keys;
             float y = r.height * layout.Line;
+            if (layout.Mix && _accent != null)
+            {
+                float scratch = Press(0, (float)(now - flash[keys] + .095), false, 0);
+                if (scratch > 0)
+                    _accent.Add(new Rect(r.width * layout.KeyLeft, y, width * keys, r.height - y),
+                        new Color(1, 1, 1, scratch * .45f));
+            }
             for (int i = 0; i < keys; i++)
             {
-                float strength = Mathf.Clamp01((float)(flash[i] - Time.unscaledTimeAsDouble) / .095f);
-                if ((heldKeys & (1 << i)) != 0) strength = Mathf.Max(strength, .55f);
+                float strength = Mathf.Clamp01((float)(flash[i] - now) / .095f);
+                if (layout.Mix) strength = press[i];
+                else if ((heldKeys & (1 << i)) != 0) strength = Mathf.Max(strength, .55f);
                 if (strength <= 0) continue;
-                var layer = i % 2 == 0 ? _beam : _accent ?? _beam;
-                layer?.Add(new Rect(r.width * layout.KeyLeft + i * width, y, width, r.height - y),
+                var layer = layout.Mix || i % 2 == 0 ? _beam : _accent ?? _beam;
+                float inset = layout.Mix ? .01f * r.height : 0;
+                float height = (r.height - y - inset) * (layout.Mix ? .8f + .2f * strength : 1);
+                layer?.Add(new Rect(r.width * layout.KeyLeft + i * width, y + inset, width, height),
                     new Color(1, 1, 1, strength * .72f));
             }
         }
