@@ -71,7 +71,7 @@ namespace OpenSekai.App.UI
             for (int j = 0; j < layout.Count; j++)
             {
                 float x = r.width * layout.Center(j);
-                float y = r.height * layout.Line;
+                float y = r.height * layout.DiscY;
                 foreach (double start in _waves)
                 {
                     if (now - start >= .33333) continue;
@@ -79,7 +79,7 @@ namespace OpenSekai.App.UI
                     float size = WaveDiameter(radius, wave.Scale);
                     _ring?.Add(new Rect(x - size / 2, y - size / 2, size, size), new Color(1, 1, 1, wave.Alpha));
                 }
-                if (hand == null) continue;
+                if (layout.Mix || hand == null) continue;
                 float h = Mathf.Min(y + radius * (moving ? .68f : .49f), r.height);
                 float w = Mathf.Min(h * hand.mainTexture.width / hand.mainTexture.height, radius * 1.72f);
                 bool mirror = x > r.width / 2;

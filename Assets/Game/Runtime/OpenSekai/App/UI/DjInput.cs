@@ -81,7 +81,13 @@ namespace OpenSekai.App.UI
                 if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, position, _camera, out var local)
                     || !rect.rect.Contains(local)) return;
                 p.Active = true;
-                p.Lane = _board.Lane((local.x - rect.rect.xMin) / rect.rect.width);
+                var point = Rect.PointToNormalized(rect.rect, local);
+                if (_board.Layout.Mix && point.x > .85f && point.y > .87f)
+                {
+                    p.Active = false;
+                    return;
+                }
+                p.Lane = _board.Lane(point.x, point.y);
                 p.Motion = new DjScratch(position, stamp);
                 if (p.Lane != _keys) Hit(p.Lane, stamp);
             }

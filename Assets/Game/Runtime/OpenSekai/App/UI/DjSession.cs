@@ -241,6 +241,8 @@ namespace OpenSekai.App.UI
                 _feedback.text = string.Empty;
                 if (_verdict != null) _verdict.gameObject.SetActive(false);
             }
+            if (_board.Layout.Mix)
+                _combo.rectTransform.localScale = Vector3.one * (1 + .18f * Mathf.Clamp01((float)(_feedbackUntil - time - .12) / .12f));
             if (_gradeArt != null && _gradeArt.isActiveAndEnabled)
                 _gradeArt.color = new Color(1, 1, 1, Mathf.Clamp01((float)(_feedbackUntil - time) / .12f));
             if (time >= _end && _run.Judged == _chart.Notes.Count) Finish();

@@ -39,7 +39,7 @@ namespace OpenSekai.App.UI
             Vector2 middle = new Vector2(.5f, .5f);
             for (int j = 0; j < _layout.Count; j++)
             {
-                var center = r.min + new Vector2(r.width * _layout.Center(j), r.height * _layout.Line);
+                var center = r.min + new Vector2(r.width * _layout.Center(j), r.height * _layout.DiscY);
                 int start = mesh.currentVertCount;
                 mesh.AddVert(center, Color.white, middle);
                 for (int i = 0; i <= 64; i++)

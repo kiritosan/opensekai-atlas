@@ -28,7 +28,7 @@ namespace OpenSekai.MaterialPacks
         // Secondary pieces inherit their primary slot's source, even when pinned to built-in.
         internal static readonly string[] DjParts = new[]
         {
-            "dj.lane.left", "dj.lane.right", "dj.lane.panel", "dj.lane.base", "dj.lane.line",
+            "dj.background.wings", "dj.background.stroke", "dj.lane.left", "dj.lane.right", "dj.lane.panel", "dj.lane.base", "dj.lane.line",
             "dj.lane.up", "dj.lane.down", "dj.tap.alt",
             "dj.record.rest", "dj.record.left", "dj.record.right", "dj.record.release", "dj.record.ripple",
             "dj.lane.perfect", "dj.lane.great", "dj.lane.good", "dj.lane.miss", "dj.lane.score",

@@ -17,13 +17,27 @@ namespace OpenSekai.App.UI
             _combo = null;
             _verdict = null;
             _gradeArt = null;
-            if (_theme["dj.lane.perfect"] != null)
+            if (layout.Mix || _theme["dj.lane.perfect"] != null)
             {
-                Art(_stage, "dj.lane.score", .45f, .869f, .805f, .998f);
-                Label(_stage, L.Keep("SCORE"), .47f, .943f, .65f, .986f, 18, _muted);
-                Label(_stage, L.Keep("COMBO"), .66f, .943f, .79f, .986f, 18, DjBoard.Pink);
-                _score = Label(_stage, "0", .47f, .878f, .65f, .949f, 38, Color.white);
-                _combo = Label(_stage, "0", .66f, .878f, .79f, .949f, 38, Color.white);
+                if (layout.Mix)
+                {
+                    Label(_stage, L.Keep("SCORE"), .68f, .944f, .84f, .993f, 17, Color.white, TextAlignmentOptions.Left);
+                    _score = Label(_stage, "0", .68f, .887f, .89f, .952f, 38, Color.white, TextAlignmentOptions.Left);
+                    Label(_stage, LibraryModel.BuildTitle(Current), .68f, .825f, .96f, .886f, 23, Color.white, TextAlignmentOptions.Left);
+                    Label(_stage, L.Keep("ONE MORE MIX"), .025f, .91f, .32f, .992f, 34, Color.white, TextAlignmentOptions.Left);
+                    Label(_stage, $"{_keys}K   /   {DjLayout.Speed / 10f:0.0}x", .026f, .843f, .31f, .91f, 22, _muted, TextAlignmentOptions.Left);
+                    _combo = Label(highway, "", .39f, .75f, .61f, .875f, 88, new Color32(255, 255, 255, 200));
+                    Label(highway, L.Keep("C O M B O"), .39f, .69f, .61f, .76f, 23, _muted);
+                    Gradient(_combo, new Color32(255, 169, 218, 255));
+                }
+                else
+                {
+                    Art(_stage, "dj.lane.score", .45f, .869f, .805f, .998f);
+                    Label(_stage, L.Keep("SCORE"), .47f, .943f, .65f, .986f, 18, _muted);
+                    Label(_stage, L.Keep("COMBO"), .66f, .943f, .79f, .986f, 18, DjBoard.Pink);
+                    _score = Label(_stage, "0", .47f, .878f, .65f, .949f, 38, Color.white);
+                    _combo = Label(_stage, "0", .66f, .878f, .79f, .949f, 38, Color.white);
+                }
                 _verdict = LibraryUi.CreateRect("Grade", highway);
                 float center = layout.KeyLeft + layout.KeyWidth / 2;
                 float bottom = layout.Line + .105f;

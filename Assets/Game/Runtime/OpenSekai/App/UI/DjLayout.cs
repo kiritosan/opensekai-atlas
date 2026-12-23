@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace OpenSekai.App.UI
 {
-    internal enum DjDeck { Auto, Left, Right, Dual }
+    internal enum DjDeck { Auto, Left, Right, Dual, Mix }
 
     // All horizontal positions are fractions of the same highway rect, including touch input.
     internal readonly struct DjLayout
@@ -13,23 +13,26 @@ namespace OpenSekai.App.UI
         internal float Width { get; }
         internal float Track => Right - Left;
         internal bool Framed { get; }
-        internal float KeyLeft => Left + (Framed ? Track * .12f : 0);
-        internal float KeyWidth => Framed ? Track * .725f : Track;
+        internal bool Mix => Deck == DjDeck.Mix;
+        internal float KeyLeft => Mix ? .365f : Left + (Framed ? Track * .12f : 0);
+        internal float KeyWidth => Mix ? .27f : Framed ? Track * .725f : Track;
         internal int Count => Deck == DjDeck.Dual ? 2 : 1;
-        internal float Line => Count == 2 ? .19f : .31f;
+        internal float DiscY => Mix ? -.15f : Line;
+        internal float Line => Mix ? .28f : Count == 2 ? .19f : .31f;
 
         internal DjLayout(DjDeck deck, int percent, bool framed = false)
         {
             Framed = framed;
             Deck = deck;
-            Width = Mathf.Clamp(percent, 25, 45) * .01f / (deck == DjDeck.Dual ? 2 : 1);
-            Left = deck == DjDeck.Right ? 0 : Width;
-            Right = deck == DjDeck.Left ? 1 : 1 - Width;
+            Width = deck == DjDeck.Mix ? .32f : Mathf.Clamp(percent, 25, 45) * .01f / (deck == DjDeck.Dual ? 2 : 1);
+            Left = deck == DjDeck.Mix ? .34f : deck == DjDeck.Right ? 0 : Width;
+            Right = deck == DjDeck.Mix ? .66f : deck == DjDeck.Left ? 1 : 1 - Width;
         }
 
-        internal float Center(int index) => Deck == DjDeck.Right || index == 1 ? 1 - Width / 2 : Width / 2;
-        internal float Radius(Rect r) => Mathf.Min(r.width * Width * .42f, r.height * Line * .94f);
-        internal int Lane(float x, int keys) =>
+        internal float Center(int index) => Mix ? .5f : Deck == DjDeck.Right || index == 1 ? 1 - Width / 2 : Width / 2;
+        internal float Radius(Rect r) => Mix ? r.height * .34f : Mathf.Min(r.width * Width * .42f, r.height * Line * .94f);
+        internal int Lane(float x, int keys, float y = .5f) =>
+            Mix && y < .20f ? keys :
             x < Left || (Right < 1 && x >= Right) ? keys :
                 Mathf.Clamp((int)((x - KeyLeft) * keys / KeyWidth), 0, keys - 1);
 
@@ -42,7 +45,7 @@ namespace OpenSekai.App.UI
             return tablet ? DjDeck.Left : DjDeck.Dual;
         }
 
-        internal static DjDeck Choice => (DjDeck)Mathf.Clamp(PlayerPrefs.GetInt("dj.deck"), 0, 3);
+        internal static DjDeck Choice => (DjDeck)Mathf.Clamp(PlayerPrefs.GetInt("dj.deck"), 0, (int)DjDeck.Mix);
         internal static int Speed => Mathf.Clamp(PlayerPrefs.GetInt("dj.speed", 10), 5, 30);
         internal static DjLayout Current
         {

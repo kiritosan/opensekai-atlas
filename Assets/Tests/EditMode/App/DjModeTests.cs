@@ -64,6 +64,23 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void MixKeepsScratchBelowTheKeysAndCenteredOnAllWidths()
+        {
+            foreach (int keys in new[] { 2, 4 })
+            foreach (int width in new[] { 25, 45 })
+            {
+                var layout = new DjLayout(DjDeck.Mix, width, true);
+                Assert.That(layout.Center(0), Is.EqualTo(.5f));
+                Assert.That(layout.DiscY, Is.LessThan(0));
+                Assert.That(layout.Lane(.5f, keys, .15f), Is.EqualTo(keys));
+                Assert.That(layout.Lane(.15f, keys, .7f), Is.EqualTo(keys));
+                Assert.That(layout.Lane(.85f, keys, .7f), Is.EqualTo(keys));
+                for (int i = 0; i < keys; i++)
+                    Assert.That(layout.Lane(layout.KeyLeft + (i + .5f) * layout.KeyWidth / keys, keys, layout.Line), Is.EqualTo(i));
+            }
+        }
+
+        [Test]
         public void ScratchWaveUsesOneShotEndpointsAndEaseOut()
         {
             var start = DjDeckMotion.Ripple(0);

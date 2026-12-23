@@ -30,7 +30,7 @@ namespace OpenSekai.App.UI
             float pulse = Mathf.Clamp01(1 - (float)age / .32f);
             for (int j = 0; j < layout.Count; j++)
             {
-                var center = new Vector2(rect.width * layout.Center(j), rect.height * layout.Line);
+                var center = new Vector2(rect.width * layout.Center(j), rect.height * layout.DiscY);
                 _prism?.Add(Box(center, radius * 1.24f, 1), new Color(1, 1, 1, .48f + .52f * pulse));
                 _badge.Add(Box(center, radius * (.37f + pulse * .055f), .86f), Color.white);
                 _halo?.Add(Box(center, radius * (.47f + pulse * .1f), .86f), Color.white);

@@ -111,6 +111,7 @@ namespace OpenSekai.App.UI
             var choice = DjLayout.Choice;
             string Name(DjDeck deck) => deck switch
             {
+                DjDeck.Mix => L.Keep("MIX"),
                 DjDeck.Left => L.Keep("LEFT"),
                 DjDeck.Right => L.Keep("RIGHT"),
                 _ => L.Keep("DUAL")
@@ -126,10 +127,16 @@ namespace OpenSekai.App.UI
                     Menu();
                 }, x, .286f, width, deck == choice);
             }
-            Option(DjDeck.Auto, .14f, .15f);
-            Option(DjDeck.Left, .30f, .105f);
-            Option(DjDeck.Right, .415f, .105f);
-            Option(DjDeck.Dual, .53f, .105f);
+            Option(DjDeck.Auto, .14f, .14f);
+            Option(DjDeck.Left, .285f, .083f);
+            Option(DjDeck.Right, .373f, .09f);
+            Option(DjDeck.Dual, .468f, .085f);
+            Option(DjDeck.Mix, .558f, .09f);
+            if (layout.Mix)
+            {
+                Label(_page, L.Keep("ONE MORE MIX"), .66f, .286f, .94f, .371f, 24, DjBoard.Pink);
+                return;
+            }
             int width = Mathf.RoundToInt(100 * layout.Width * layout.Count);
             void Resize(int delta)
             {
@@ -175,6 +182,16 @@ namespace OpenSekai.App.UI
             _stage = Surface("DjLive");
             _board = DjBoard.Create(_stage, _chart, _run, _theme, cover);
             var highway = (RectTransform)_board.transform.parent;
+            if (_board.Layout.Mix)
+            {
+                Area(highway, 0, 0, 1, 1);
+                var header = LibraryUi.CreateImage("MixHeader", _stage, new Color32(10, 8, 19, 225));
+                Area(header.rectTransform, .66f, .82f, 1, 1);
+                header.raycastTarget = false;
+                BuildHud(highway, _board.Layout);
+                Button(_stage, "Pause", L.Keep("II"), Pause, .9f, .895f, .07f);
+                return;
+            }
             Area(highway, .02f, .015f, .98f, .865f);
             string mode = _auto ? "AUTO" : "DJ";
             bool themed = _theme["dj.lane.hud"] != null || _theme["dj.lane.perfect"] != null;
