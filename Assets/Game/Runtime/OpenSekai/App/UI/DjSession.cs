@@ -204,6 +204,8 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
+            _portrait?.Tick(Time.unscaledDeltaTime);
+            _partner?.Tick(Time.unscaledDeltaTime);
             if (_phase == Phase.Result && _next > 0 && Time.unscaledTimeAsDouble >= _next)
             {
                 AdvanceSong();
@@ -266,6 +268,7 @@ namespace OpenSekai.App.UI
         private void Resume()
         {
             ClearPage();
+            ReleaseMenuArt();
             _board.ResumeVideo();
             _input.ResetPointers();
             // Give the player time to put fingers back on already active holds.

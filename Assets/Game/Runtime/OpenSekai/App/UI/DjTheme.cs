@@ -23,7 +23,7 @@ namespace OpenSekai.App.UI
         internal Texture2D this[string slot] => _slots.TryGetValue(slot, out var texture) ? texture : null;
 
         internal static async UniTask<DjTheme> Load(MaterialPackStore store, MaterialPackConfiguration configuration,
-            CancellationToken token, bool menuOnly = false, bool actors = false)
+            CancellationToken token, bool menuOnly = false, bool actors = false, bool result = false)
         {
             var theme = new DjTheme();
             var images = new List<(string Slot, string Hash, byte[] Data)>();
@@ -40,7 +40,7 @@ namespace OpenSekai.App.UI
                         if (art.Source == null) continue;
                         if (menuOnly && art.Slot != "dj.background" && art.Slot != "dj.background.wings" &&
                             art.Slot != "dj.record") continue;
-                        if (actors && art.Slot == "dj.background.wings" && art.Media.RigFiles != null)
+                        if ((actors || menuOnly) && art.Slot == "dj.background.wings" && art.Media.RigFiles != null)
                         {
                             var rig = art.Media.RigFiles;
                             DjRigFiles.Validate(rig);
@@ -53,11 +53,29 @@ namespace OpenSekai.App.UI
                                 atlas.FlipV();
                                 return new Spine.SkeletonBinary(atlas).ReadSkeletonData(new MemoryStream(Read(root + "body.skel")));
                             }
-                            theme.Left = Parse("dj-rig/left/");
-                            theme.Right = Parse("dj-rig/right/");
-                            foreach (var pair in rig)
-                                if (pair.Key.EndsWith(".png", StringComparison.Ordinal))
-                                    images.Add((pair.Key, pair.Value, Read(pair.Key)));
+                            Spine.SkeletonData LoadRig(string root)
+                            {
+                                var data = Parse(root);
+                                foreach (var pair in rig)
+                                    if (pair.Key.StartsWith(root, StringComparison.Ordinal) &&
+                                        pair.Key.EndsWith(".png", StringComparison.Ordinal))
+                                        images.Add((pair.Key, pair.Value, Read(pair.Key)));
+                                return data;
+                            }
+                            if (!menuOnly)
+                            {
+                                theme.Left = LoadRig("dj-rig/left/");
+                                theme.Right = LoadRig("dj-rig/right/");
+                            }
+                            else if (rig.ContainsKey("dj-rig/result/body.skel"))
+                            {
+                                if (result) theme.Left = LoadRig("dj-rig/result/");
+                                else
+                                {
+                                    theme.Left = LoadRig("dj-rig/sera/");
+                                    theme.Right = LoadRig("dj-rig/rane/");
+                                }
+                            }
                         }
                         if (!menuOnly && art.Slot == "dj.background.wings" && art.Media.WingVideoHash != null)
                         {

@@ -30,8 +30,20 @@ namespace OpenSekai.App.UI
         {
             var rect = _parent.rect;
             float scale = Mathf.Min(rect.width / 4880, rect.height / 5690);
+            // Keep the console aligned with the hands when the viewport changes aspect.
+            var size = new Vector2(4880, 7852) * scale;
+            if (_deck.sizeDelta != size)
+            {
+                _deck.sizeDelta = size;
+                _deck.anchoredPosition = new Vector2(0, rect.height * .16f + 228 * scale);
+            }
             var origin = rect.min + new Vector2(rect.width * .5f + (_left ? 320 : 60) * scale,
                 rect.height * .16f - (_left ? 3100 : 2700) * scale);
+            Draw(skeleton, origin, scale);
+        }
+
+        internal void Draw(Skeleton skeleton, Vector2 origin, float scale)
+        {
             int count = 0;
             DjActorBatch batch = null;
             var slots = skeleton.DrawOrder.AppliedPose;
@@ -57,7 +69,7 @@ namespace OpenSekai.App.UI
                             var layer = LibraryUi.CreateRect("Mesh", _parent);
                             LibraryUi.Stretch(layer);
                             _batches.Add(layer.gameObject.AddComponent<DjActorBatch>());
-                            _deck.SetAsLastSibling();
+                            if (_deck != null) _deck.SetAsLastSibling();
                         }
                         batch = _batches[count++];
                         batch.Begin(texture);

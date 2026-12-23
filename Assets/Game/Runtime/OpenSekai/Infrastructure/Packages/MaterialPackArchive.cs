@@ -156,7 +156,7 @@ namespace OpenSekai.Infrastructure.Packages
             var media = new Dictionary<string, (string hash, MaterialPackWave wave)>(StringComparer.Ordinal);
             var images = new Dictionary<string, (string hash, int width, int height)>(StringComparer.Ordinal);
             var rig = new Dictionary<string, string>(StringComparer.Ordinal);
-            long rigPixels = 0;
+            long rigPixels = 0, portraitPixels = 0;
             string videoHash = null;
             var cubismFiles = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string name in files)
@@ -175,7 +175,11 @@ namespace OpenSekai.Infrastructure.Packages
                     if (name.EndsWith(".png", StringComparison.Ordinal))
                     {
                         var size = MaterialPackTexture.Dimensions(bytes, name);
-                        rigPixels += (long)size.width * size.height;
+                        if (name.StartsWith("dj-rig/left/", StringComparison.Ordinal) ||
+                            name.StartsWith("dj-rig/right/", StringComparison.Ordinal))
+                            rigPixels += (long)size.width * size.height;
+                        else portraitPixels += (long)size.width * size.height;
+                        if (portraitPixels > 12 * 1024 * 1024) throw new InvalidDataException(name);
                         if (rigPixels > 24 * 1024 * 1024) throw new InvalidDataException(name);
                     }
                     rig.Add(name, Hex(hash));

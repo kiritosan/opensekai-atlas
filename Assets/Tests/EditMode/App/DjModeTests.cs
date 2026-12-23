@@ -63,6 +63,19 @@ namespace OpenSekai.Tests.EditMode
             }
         }
 
+        [TestCase(970000, 0, "body_full_loop", "face_full")]
+        [TestCase(950000, 1, "body_S_loop", "face_S")]
+        [TestCase(900000, 2, "body_ABC_loop", "face_A")]
+        [TestCase(800000, 3, "body_ABC_loop", "face_BC")]
+        [TestCase(700000, 5, "body_ABC_loop", "face_BC")]
+        [TestCase(0, 0, "body_DE_loop", "face_DE")]
+        public void SelectResultMotion(int score, int misses, string loop, string face)
+        {
+            var result = DjPortrait.Grade(score, misses);
+            Assert.That(result.Loop, Is.EqualTo(loop));
+            Assert.That(result.Face, Is.EqualTo(face));
+        }
+
         [Test]
         public void LiveScratchReversesBothActorsAndSwapsTheLead()
         {

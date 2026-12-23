@@ -47,6 +47,7 @@ namespace OpenSekai.App.UI
 
         private void ClearPage()
         {
+            _portrait = _partner = null;
             if (_page == null) return;
             _page.gameObject.SetActive(false);
             Destroy(_page.gameObject);

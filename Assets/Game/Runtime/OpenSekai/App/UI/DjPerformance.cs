@@ -14,6 +14,7 @@ namespace OpenSekai.App.UI
         private double _last = double.NaN;
         private double _lastScratch = double.NegativeInfinity;
         private int _direction;
+        private double _lastMotion = double.NegativeInfinity;
         private int _tempo;
         private int _milestone;
 
@@ -65,7 +66,10 @@ namespace OpenSekai.App.UI
             float delta = double.IsNaN(_last) ? 0 : Mathf.Clamp((float)(time - _last), 0, .12f);
             _last = time;
             int direction = Math.Sign(turn);
-            if (direction != 0 && (direction != _direction || time - _lastScratch > .32))
+            // Repeated samples of a continuous swipe must not restart its wind-up.
+            bool newStroke = time - _lastMotion > .11;
+            if (direction != 0) _lastMotion = time;
+            if (direction != 0 && (newStroke || direction != _direction || time - _lastScratch >= .48))
             {
                 _direction = direction;
                 _lastScratch = time;
@@ -106,8 +110,7 @@ namespace OpenSekai.App.UI
             area.gameObject.AddComponent<RectMask2D>();
             var deck = LibraryUi.CreateRect("Console", area);
             LibraryUi.Stretch(deck);
-            deck.anchorMin = new Vector2(0, -.49f);
-            deck.anchorMax = new Vector2(1, .89f);
+            deck.anchorMin = deck.anchorMax = new Vector2(.5f, 0);
             var art = deck.gameObject.AddComponent<RawImage>();
             art.texture = theme[left ? "dj-rig/left/deck.png" : "dj-rig/right/deck.png"];
             art.raycastTarget = false;
@@ -137,6 +140,7 @@ namespace OpenSekai.App.UI
         internal void Play(string name, int priority)
         {
             if (_remaining > 0 && priority < _priority && priority != 3) return;
+            if (_remaining > 0 && priority == 3 && _priority == 3) return;
             _priority = priority;
             // Each exported clip keys attachment visibility. Overlaying it on idle hides the arms.
             _idle = null;

@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Localization;
+using OpenSekai.Shared.Live.Simulation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -16,6 +17,9 @@ namespace OpenSekai.App.UI
         private static readonly Color32 _violet = new(113, 70, 239, 255);
         private CancellationTokenSource _menuLoad;
         private DjTheme _menuArt;
+        private DjPortrait _portrait;
+        private DjPortrait _partner;
+        private bool _resultArt;
         private RawImage _grid;
         private RawImage _leftArt;
         private RawImage _rightArt;
@@ -37,7 +41,7 @@ namespace OpenSekai.App.UI
             {
                 var store = await MaterialPackStore.OpenSharedAsync();
                 token.ThrowIfCancellationRequested();
-                _menuArt = await DjTheme.Load(store, null, token, menuOnly: true);
+                _menuArt = await DjTheme.Load(store, null, token, menuOnly: true, result: _resultArt);
                 ShowMenuArt(_menuArt);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -58,6 +62,31 @@ namespace OpenSekai.App.UI
             Bind(_leftArt, "dj.background.wings");
             Bind(_rightArt, "dj.background.wings");
             Bind(_vinyl, "dj.record");
+            if (art.Left == null || art == _theme || _leftArt == null) return;
+            _leftArt.enabled = _rightArt.enabled = false;
+            if (_resultArt)
+            {
+                var grade = DjPortrait.Grade(_run.Score, _run.Count(DjGrade.Miss));
+                Area(_leftArt.rectTransform, 0, 0, .484f, .93f);
+                // Shift the score panel as a unit, preserving its existing control spacing.
+                for (int i = 0; i < _page.childCount; i++)
+                {
+                    var rect = (RectTransform)_page.GetChild(i);
+                    if (rect == _grid.transform || rect == _leftArt.transform || rect == _rightArt.transform) continue;
+                    if (rect.name == "Exit") Area(rect, .02f, .895f, .13f, .98f);
+                    else
+                    {
+                        rect.anchorMin += new Vector2(.242f, 0);
+                        rect.anchorMax += new Vector2(.242f, 0);
+                    }
+                }
+                _portrait = new DjPortrait(art, _leftArt.rectTransform, true, grade);
+            }
+            else
+            {
+                _portrait = new DjPortrait(art, _leftArt.rectTransform, true);
+                _partner = new DjPortrait(art, _rightArt.rectTransform, false);
+            }
         }
 
         private void Strip(Transform parent, float x, float y, float right, float top, Color32 color)
@@ -119,8 +148,13 @@ namespace OpenSekai.App.UI
             _menuTitle = Label(_page, L.Keep("MIX STATION"), .26f, .898f, .74f, .997f, 54, Color.white);
             _menuTitle.fontStyle = FontStyles.Bold | FontStyles.Italic;
             Gradient(_menuTitle, _rose);
+            if (_resultArt != (_phase == Phase.Result))
+            {
+                ReleaseMenuArt();
+                _resultArt = _phase == Phase.Result;
+            }
             if (_theme != null) ShowMenuArt(_theme);
-            else if (_menuArt != null) ShowMenuArt(_menuArt);
+            if (_menuArt != null) ShowMenuArt(_menuArt);
             else if (_menuLoad == null)
             {
                 _menuLoad = new CancellationTokenSource();
