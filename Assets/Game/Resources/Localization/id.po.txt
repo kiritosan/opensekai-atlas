@@ -4305,7 +4305,7 @@ msgstr "Bersiap"
 msgid "准备全部曲目后开始挑战"
 msgstr "Course dimulai setelah semua lagu siap."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs
 msgid "关闭"
 msgstr "Tutup"
 

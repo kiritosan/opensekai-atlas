@@ -20,7 +20,7 @@ namespace OpenSekai.App.UI
         internal Texture2D this[string slot] => _slots.TryGetValue(slot, out var texture) ? texture : null;
 
         internal static async UniTask<DjTheme> Load(MaterialPackStore store, MaterialPackConfiguration configuration,
-            CancellationToken token)
+            CancellationToken token, bool menuOnly = false)
         {
             var theme = new DjTheme();
             var images = new List<(string Slot, string Hash, byte[] Data)>();
@@ -29,12 +29,14 @@ namespace OpenSekai.App.UI
                 await UniTask.RunOnThreadPool(() =>
                 {
                     var bindings = store.BindDj(configuration);
-                    theme.Samples = new DjSamples(bindings.Sounds);
+                    if (!menuOnly) theme.Samples = new DjSamples(bindings.Sounds);
                     var files = new Dictionary<string, byte[]>();
                     foreach (var art in bindings.Art)
                     {
                         token.ThrowIfCancellationRequested();
                         if (art.Source == null) continue;
+                        if (menuOnly && art.Slot != "dj.background" && art.Slot != "dj.background.wings" &&
+                            art.Slot != "dj.record") continue;
                         string hash = art.Media.Hash;
                         try
                         {
@@ -74,10 +76,11 @@ namespace OpenSekai.App.UI
                     if (!theme._slots.ContainsKey(slot)) theme._slots[slot] = entry.Load();
                 }
                 Fallback("dj.record", ResourceCatalog.DjRecord);
+                Fallback("dj.background", ResourceCatalog.DjBackground);
+                if (menuOnly) return theme;
                 Fallback("dj.tap", ResourceCatalog.DjTap);
                 Fallback("dj.scratch", ResourceCatalog.DjScratch);
                 Fallback("dj.lane", ResourceCatalog.DjLane);
-                Fallback("dj.background", ResourceCatalog.DjBackground);
                 Fallback("dj.impact", ResourceCatalog.DjImpact);
                 return theme;
             }

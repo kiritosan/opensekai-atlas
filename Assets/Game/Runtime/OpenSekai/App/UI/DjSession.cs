@@ -94,6 +94,7 @@ namespace OpenSekai.App.UI
         private void StartSong()
         {
             StopSong();
+            ReleaseMenuArt();
             _phase = Phase.Loading;
             _load = new CancellationTokenSource();
             Page(L.T("加载中"));
@@ -345,6 +346,7 @@ namespace OpenSekai.App.UI
 
         private void OnDisable()
         {
+            ReleaseMenuArt();
             MenuMusic.Hold(this, false);
             StopSong();
         }
