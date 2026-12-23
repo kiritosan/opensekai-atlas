@@ -5,6 +5,43 @@ using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
+    // One motion sample drives the deck ripple, particle emission and both performers.
+    internal struct DjStroke
+    {
+        internal const double GAP = .15;
+        internal int Direction { get; private set; }
+        internal int Stop { get; private set; }
+        internal bool Start { get; private set; }
+        internal bool Loop { get; private set; }
+        internal bool Pose { get; private set; }
+        private double _motion;
+        private double _slash;
+        private double _pose;
+        private int _active;
+        private bool _release;
+
+        internal void Release() => _release = true;
+
+        internal void Advance(double now, float turn)
+        {
+            Direction = Math.Sign(turn);
+            bool expired = now - _motion >= GAP;
+            Start = Direction != 0 && (_active != Direction || expired);
+            Loop = Direction != 0 && !Start && now - _slash >= .105;
+            Pose = Direction != 0 && (Start || now - _pose >= .48);
+            if (Direction != 0)
+            {
+                _active = Direction;
+                _motion = now;
+                if (Start || Loop) _slash = now;
+                if (Pose) _pose = now;
+            }
+            Stop = _release || (expired && Direction == 0) ? _active : 0;
+            if (Stop != 0) _active = 0;
+            _release = false;
+        }
+    }
+
     // One shared foreground mesh. The session creates its judgement HUD above this layer.
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class DjMixEffects : MaskableGraphic
@@ -13,7 +50,8 @@ namespace OpenSekai.App.UI
         private readonly double[] _ends = new double[5];
         private double[] _hits;
         private DjParticleCanvas _particles;
-        internal void Release() => _particles?.Release();
+        private DjStroke _stroke;
+        internal void Release() => _stroke.Release();
         private double _now;
         private DjLayout _layout;
         private int _keys;
@@ -35,6 +73,7 @@ namespace OpenSekai.App.UI
 
         internal void ResetMotion()
         {
+            _stroke = default;
             _particles?.ResetMotion();
             Array.Fill(_held, -1);
             Array.Fill(_ends, double.NegativeInfinity);
@@ -52,14 +91,16 @@ namespace OpenSekai.App.UI
             _held[lane] = index;
         }
 
-        internal void Draw(DjRun run, double now, float turn = 0)
+        internal DjStroke Draw(DjRun run, double now, float turn = 0)
         {
             _now = now;
             for (int lane = 0; lane <= _keys; lane++)
                 if (_held[lane] >= 0 && run.State(_held[lane]) != DjGrade.Holding)
                     Hold(lane, -1, run, now);
-            _particles?.Draw(_hits, _ends, now, turn);
+            _stroke.Advance(now, turn);
+            _particles?.Draw(_hits, _ends, _held, now, _stroke);
             SetVerticesDirty();
+            return _stroke;
         }
 
         protected override void OnPopulateMesh(VertexHelper mesh)
@@ -75,7 +116,8 @@ namespace OpenSekai.App.UI
                 var center = new Vector2(x, r.height * _layout.Line);
                 float size = Mathf.Min(step, r.height * .14f);
                 Color32 tint = scratch ? new Color32(102, 248, 255, 255) : DjBoard.Pink;
-                if (_held[lane] >= 0 && (_particles == null || _now - _hits[lane] > .09))
+                if (_particles != null) continue;
+                if (_held[lane] >= 0)
                 {
                     float phase = (float)(_now % 1) * Mathf.PI * 2 + lane;
                     float pulse = .5f + .5f * Mathf.Sin(phase * 3);
@@ -96,7 +138,6 @@ namespace OpenSekai.App.UI
                     DjBoard.Ring(mesh, r, center, radius, size * .055f * (1 - tail), Color.white);
                     DjBoard.Ring(mesh, r, center, radius * .81f, size * .03f * (1 - tail), tint);
                 }
-                if (_particles != null) continue;
                 DjBoard.MixHit(mesh, r, center, scratch ? r.height * 1.2f : Mathf.Min(r.height, step * 4.9f),
                     _now - _hits[lane]);
             }

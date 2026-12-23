@@ -18,12 +18,9 @@ namespace OpenSekai.App.UI
         private int _head;
         private int _stroke;
         private double _now;
-        private double _motion;
-        private double _emitted;
+        private int[] _held;
         private double _stop;
-        private int _direction;
         private int _stopped;
-        private bool _release;
         private int _keys;
         private DjLayout _layout;
         private Material _material;
@@ -72,9 +69,9 @@ namespace OpenSekai.App.UI
         {
             Array.Fill(_last, double.NegativeInfinity);
             Array.Fill(_tails, double.NegativeInfinity);
-            _head = _stroke = _direction = _stopped = 0;
-            _motion = _emitted = _stop = double.NegativeInfinity;
-            _release = false;
+            _head = _stroke = _stopped = 0;
+            _stop = double.NegativeInfinity;
+            _held = null;
         }
 
         private void Emit(double time, int lane, bool tail)
@@ -83,10 +80,9 @@ namespace OpenSekai.App.UI
             _head++;
         }
 
-        internal void Release() => _release = true;
-
-        internal void Draw(double[] hits, double[] ends, double now, float turn)
+        internal void Draw(double[] hits, double[] ends, int[] held, double now, DjStroke stroke)
         {
+            _held = held;
             _now = now;
             for (int lane = 0; lane <= _keys; lane++)
             {
@@ -103,27 +99,17 @@ namespace OpenSekai.App.UI
                         Emit(ends[lane], lane, true);
                 }
             }
-            int dir = Math.Sign(turn);
-            if (dir != 0)
+            if (stroke.Start || stroke.Loop)
             {
-                bool first = dir != _direction || now - _motion > .16;
-                _direction = dir;
-                _motion = now;
-                if (first || now - _emitted >= .105)
-                {
-                    _emitted = now;
-                    int layer = (dir < 0 ? 4 : 6) + (first ? 0 : 1);
-                    _slashes[_stroke % _slashes.Length] = new Burst(now, layer, _stroke + 1, false);
-                    _stroke++;
-                }
+                int layer = (stroke.Direction < 0 ? 4 : 6) + (stroke.Start ? 0 : 1);
+                _slashes[_stroke % _slashes.Length] = new Burst(now, layer, _stroke + 1, false);
+                _stroke++;
             }
-            if (_direction != 0 && (_release || now - _motion > .16))
+            if (stroke.Stop != 0)
             {
                 _stop = now;
-                _stopped = _direction;
-                _direction = 0;
+                _stopped = stroke.Stop;
             }
-            _release = false;
             SetVerticesDirty();
         }
 
@@ -136,6 +122,15 @@ namespace OpenSekai.App.UI
             float unit = Mathf.Min(step * 1.35f, r.height * .205f);
             float y = r.yMin + r.height * _layout.Line;
             var deck = new Vector2(r.center.x, y);
+            int simultaneous = 0;
+            for (int lane = 0; lane <= _keys; lane++)
+            {
+                float age = (float)(_now - _last[lane]);
+                if (age >= 0 && age < .07f) simultaneous++;
+                if (_held == null || _held[lane] < 0 || age < .08f) continue;
+                float x = lane == _keys ? deck.x : r.xMin + r.width * _layout.KeyLeft + step * (lane + .5f);
+                Sustain(mesh, new Vector2(x, y), unit, (float)(_now % 1), lane);
+            }
             for (int i = 0; i < Mathf.Min(_stroke, _slashes.Length); i++)
                 Slash(mesh, deck, unit, _slashes[i]);
             if (_stopped != 0) Stop(mesh, deck, unit);
@@ -148,14 +143,32 @@ namespace OpenSekai.App.UI
                 float x = scratch ? deck.x : r.xMin + r.width * _layout.KeyLeft + step * (burst.Lane + .5f);
                 var center = new Vector2(x, y);
                 if (scratch && !burst.Tail) Scratch(mesh, center, unit, age);
-                Bomb(mesh, center, unit * (burst.Tail ? .56f : 1), age, burst, scratch ? _blue : _pink);
+                Bomb(mesh, center, unit * (burst.Tail ? .36f : 1), age, burst, scratch ? _blue : _pink, simultaneous);
             }
         }
 
         private static float Range(Vector2 range, float seed) => Mathf.Lerp(range.x, range.y, Mathf.Repeat(seed, 1));
         private static Vector2 Axis(float angle) => new(Mathf.Cos(angle), Mathf.Sin(angle));
 
-        private void Bomb(VertexHelper mesh, Vector2 center, float unit, float age, Burst burst, Color tint)
+        private static void Sustain(VertexHelper mesh, Vector2 center, float unit, float time, int lane)
+        {
+            float pulse = .5f + .5f * Mathf.Sin(time * 6 * Mathf.PI);
+            Quad(mesh, 1, center, unit * 1.8f, unit * .31f, 0, new Color(.18f, .54f, 1, .62f));
+            Quad(mesh, 0, center, unit * (.32f + .12f * pulse), unit * (.32f + .12f * pulse),
+                Mathf.PI * .25f, new Color(.36f, .8f, 1, .8f));
+            for (int i = 0; i < 6; i++)
+            {
+                float t = Mathf.Repeat(time * 3 + i / 6f + lane * .23f, 1);
+                float x = (i % 2 == 0 ? -1 : 1) * (.08f + .23f * t);
+                var pos = center + new Vector2(x, .46f * t) * unit;
+                Quad(mesh, 3, pos, unit * .048f, unit * .13f, -x, new Color(.53f, .82f, 1, 1 - t));
+            }
+        }
+
+        // Capture at 9.12 s: broad pink peak, rapid contraction, then a low blue glint.
+        internal static float FlashScale(float age) => 1 - Mathf.SmoothStep(0, 1, (age - .022f) / .065f);
+
+        private void Bomb(VertexHelper mesh, Vector2 center, float unit, float age, Burst burst, Color tint, int simultaneous)
         {
             for (int id = 3; id >= 0; id--)
             {
@@ -167,9 +180,28 @@ namespace OpenSekai.App.UI
                 var color = p.Tint.Evaluate(t);
                 if (id < 2)
                 {
-                    color *= tint;
-                    if (id == 1) color.a *= 1 - t * t;
-                    Quad(mesh, id, center, sx * p.Width.x, sy * p.Width.x, p.Angle.x, color);
+                    float peak = FlashScale(age);
+                    bool chord = simultaneous > 1 && !burst.Tail;
+                    float extent = chord ? 1.36f : 1.9f;
+                    if (id == 0)
+                    {
+                        float size = sx * p.Width.x * extent * peak;
+                        color *= tint;
+                        color.a *= chord ? .79f : .96f;
+                        Quad(mesh, id, center, size, size, p.Angle.x, color);
+                    }
+                    else
+                    {
+                        if (!burst.Tail && age >= .055f)
+                        {
+                            float glow = (1 - peak) * (1 - Mathf.SmoothStep(0, 1, (age - .09f) / .09f));
+                            Quad(mesh, 3, center, unit * .84f, unit * .84f, 0, new Color(.15f, .54f, 1, glow));
+                            Quad(mesh, 1, center, unit * 2.6f, unit * .41f, 0, new Color(.16f, .46f, 1, glow));
+                        }
+                        color *= Color.Lerp(_blue, tint, peak);
+                        color.a *= (chord ? .49f : .74f) * (1 - t * t);
+                        Quad(mesh, id, center, sx * p.Width.x * 1.5f, sy * p.Width.x, p.Angle.x, color);
+                    }
                     continue;
                 }
                 if (burst.Tail && id == 2) continue;

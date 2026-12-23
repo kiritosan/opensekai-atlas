@@ -12,9 +12,6 @@ namespace OpenSekai.App.UI
         private readonly DjActor _left;
         private readonly DjActor _right;
         private double _last = double.NaN;
-        private double _lastScratch = double.NegativeInfinity;
-        private int _direction;
-        private double _lastMotion = double.NegativeInfinity;
         private int _tempo;
         private int _milestone;
 
@@ -54,7 +51,7 @@ namespace OpenSekai.App.UI
         internal static (string Left, string Right) ScratchPair(int direction) =>
             direction < 0 ? ("Scratch_Big_L", "Scratch_Small_L") : ("Scratch_Small_R", "Scratch_Big_R");
 
-        internal void Draw(double time, float turn, MusicScoreInfo[] tempo)
+        internal void Draw(double time, DjStroke stroke, MusicScoreInfo[] tempo)
         {
             float bpm = 120;
             if (tempo != null && tempo.Length > 0)
@@ -65,15 +62,9 @@ namespace OpenSekai.App.UI
             }
             float delta = double.IsNaN(_last) ? 0 : Mathf.Clamp((float)(time - _last), 0, .12f);
             _last = time;
-            int direction = Math.Sign(turn);
-            // Repeated samples of a continuous swipe must not restart its wind-up.
-            bool newStroke = time - _lastMotion > .11;
-            if (direction != 0) _lastMotion = time;
-            if (direction != 0 && (newStroke || direction != _direction || time - _lastScratch >= .48))
+            if (stroke.Pose)
             {
-                _direction = direction;
-                _lastScratch = time;
-                var pair = ScratchPair(direction);
+                var pair = ScratchPair(stroke.Direction);
                 _left.Play(pair.Left, 4);
                 _right.Play(pair.Right, 4);
             }

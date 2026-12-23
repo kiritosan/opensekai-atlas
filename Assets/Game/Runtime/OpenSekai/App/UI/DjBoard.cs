@@ -281,6 +281,7 @@ namespace OpenSekai.App.UI
                 _effects?.ResetMotion();
             }
             _time = time;
+            DjStroke stroke = default;
             if (_effects != null)
             {
                 _heldKeys = 0;
@@ -295,9 +296,9 @@ namespace OpenSekai.App.UI
                     _heldKeys |= 1 << lane;
                     holds |= lane < _chart.Keys / 2 ? 1 : 2;
                 }
-                _effects.Draw(_run, now, turn);
+                stroke = _effects.Draw(_run, now, turn);
                 _performance?.Holds(holds);
-                _performance?.Draw(time, turn, Tempo);
+                _performance?.Draw(time, stroke, Tempo);
             }
             if (_video != null && _video.isPrepared && _video.texture != null)
             {
@@ -315,7 +316,7 @@ namespace OpenSekai.App.UI
                 if (_leftWing.texture != pose) _leftWing.texture = _rightWing.texture = pose;
             }
             if (_motion == null) _turn += turn;
-            else _turn = _motion.Draw(rectTransform.rect, Layout, turn, now, delta);
+            else _turn = _motion.Draw(rectTransform.rect, Layout, turn, now, delta, stroke.Start);
             _progress = Mathf.Clamp01(progress);
             if (_labels != null) _labels.Rotate(_turn + (float)time * 1.5f);
             if (_platter != null) _platter.Rotate(_turn + (float)time * 1.5f);

@@ -64,6 +64,36 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void ScratchMotionSharesStartsReversalsAndStops()
+        {
+            DjStroke stroke = default;
+            stroke.Advance(0, -1);
+            Assert.That(stroke.Start && stroke.Pose && !stroke.Loop);
+            stroke.Advance(.12, -.2f);
+            Assert.That(!stroke.Start && !stroke.Pose && stroke.Loop);
+            stroke.Advance(.13, 1);
+            Assert.That(stroke.Start && stroke.Pose && stroke.Direction == 1);
+            stroke.Release();
+            stroke.Advance(.14, 0);
+            Assert.That(stroke.Stop, Is.EqualTo(1));
+            stroke.Advance(.15, .3f);
+            Assert.That(stroke.Start && stroke.Pose);
+            stroke.Advance(.31, 0);
+            Assert.That(stroke.Stop, Is.EqualTo(1));
+            stroke.Advance(.32, 0);
+            Assert.That(stroke.Stop, Is.Zero);
+        }
+
+        [Test]
+        public void PinkFlashContractsBeforeTheBlueAfterglow()
+        {
+            Assert.That(DjParticleCanvas.FlashScale(1f / 60), Is.EqualTo(1));
+            Assert.That(DjParticleCanvas.FlashScale(3f / 60), Is.InRange(.5f, .7f));
+            Assert.That(DjParticleCanvas.FlashScale(5f / 60), Is.LessThan(.03f));
+            Assert.That(DjParticleCanvas.FlashScale(.2f), Is.Zero);
+        }
+
+        [Test]
         public void ParticleCurvePreservesSlopesAndScale()
         {
             using var stream = new MemoryStream();

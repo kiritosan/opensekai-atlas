@@ -41,11 +41,11 @@ namespace OpenSekai.App.UI
 
         internal void Release() => _released = Time.unscaledTimeAsDouble;
 
-        internal float Draw(Rect r, DjLayout layout, float turn, double now, float elapsed)
+        internal float Draw(Rect r, DjLayout layout, float turn, double now, float elapsed, bool strokeStart = false)
         {
             if (turn != 0)
             {
-                if (Math.Abs(turn) > .5f || now - _last > .14 || turn * _direction < 0)
+                if (layout.Mix ? strokeStart : Math.Abs(turn) > .5f || now - _last > .14 || turn * _direction < 0)
                 {
                     _waves[_next] = now;
                     _next = (_next + 1) % _waves.Length;
@@ -62,7 +62,7 @@ namespace OpenSekai.App.UI
             _right?.Clear();
             _lift?.Clear();
             _ring?.Clear();
-            double end = Math.Min(_last + .15, _released >= _last ? _released : double.PositiveInfinity);
+            double end = Math.Min(_last + DjStroke.GAP, _released >= _last ? _released : double.PositiveInfinity);
             bool moving = now < end;
             bool lifted = now - end < .16 || now - _released < .16 && _released >= _last;
             var hand = moving ? (_direction < 0 ? _left : _right) : lifted ? _lift : _rest;
