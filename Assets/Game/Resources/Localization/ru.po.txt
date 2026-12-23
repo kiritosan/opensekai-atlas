@@ -768,7 +768,7 @@ msgstr "Пути пакетов не поддерживают символиче
 msgid "通关"
 msgstr "Пройдено"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "完成"
 msgstr "Завершено"
 
@@ -800,7 +800,7 @@ msgstr "Пауза"
 msgid "继续"
 msgstr "Продолжить"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "重试"
 msgstr "Повторить"
 
@@ -3294,7 +3294,7 @@ msgstr ""
 msgid "保存剪辑"
 msgstr "Сохранить клип"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs
 msgid "退出"
 msgstr "Выйти"
 
@@ -4139,7 +4139,7 @@ msgstr "Нажмите ещё раз для выхода"
 msgid "放弃挑战"
 msgstr "Выйти из курса"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "下一首"
 msgstr "Следующая"
 

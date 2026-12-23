@@ -762,7 +762,7 @@ msgstr "Đường dẫn gói bài hát không hỗ trợ liên kết tượng tr
 msgid "通关"
 msgstr "Hoàn thành"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "完成"
 msgstr "Đã xong"
 
@@ -794,7 +794,7 @@ msgstr "Tạm dừng"
 msgid "继续"
 msgstr "Tiếp tục"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "重试"
 msgstr "Thử lại"
 
@@ -3194,7 +3194,7 @@ msgstr ""
 msgid "保存剪辑"
 msgstr "Lưu clip"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs
 msgid "退出"
 msgstr "Thoát"
 
@@ -4023,7 +4023,7 @@ msgstr "Chạm lần nữa để bỏ cuộc"
 msgid "放弃挑战"
 msgstr "Bỏ cuộc"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "下一首"
 msgstr "Bài tiếp theo"
 

@@ -63,6 +63,31 @@ namespace OpenSekai.Tests.EditMode
             }
         }
 
+        [TestCase(1024, 768)]
+        [TestCase(1815, 1109)]
+        [TestCase(2400, 1080)]
+        public void ResultCropKeepsLegSeamsBelowWindow(float width, float height)
+        {
+            float window = height * .834f;
+            float bottom = DjPortrait.RESULT_TOP - window / DjPortrait.ResultScale(width, window);
+            Assert.That(bottom, Is.GreaterThan(950));
+            Assert.That(DjPortrait.RESULT_TOP, Is.GreaterThanOrEqualTo(3900));
+        }
+
+        [TestCase(-.065, 1, 0, 80)]
+        [TestCase(.1, 0, 1, 50)]
+        [TestCase(0, 0, 0, 100)]
+        public void ReportTimingWithoutChangingGrades(double delta, int fast, int slow, int rate)
+        {
+            var chart = Load("baseline_tap", 4);
+            var run = new DjRun(chart);
+            var note = chart.Notes[0];
+            Assert.That(run.Strike(note.Lane, note.Start + delta), Is.True);
+            Assert.That(run.Fast, Is.EqualTo(fast));
+            Assert.That(run.Slow, Is.EqualTo(slow));
+            Assert.That(run.Rate, Is.EqualTo(rate));
+        }
+
         [TestCase(970000, 0, "body_full_loop", "face_full")]
         [TestCase(950000, 1, "body_S_loop", "face_S")]
         [TestCase(900000, 2, "body_ABC_loop", "face_A")]

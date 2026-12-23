@@ -97,6 +97,8 @@ namespace OpenSekai.App.UI
             _phase = Phase.Loading;
             _load = new CancellationTokenSource();
             Page(L.T("加载中"));
+            _portrait?.Pose("body_kime");
+            _partner?.Pose("body_kime");
             LoadSong(_load.Token).Forget();
         }
 
@@ -139,6 +141,7 @@ namespace OpenSekai.App.UI
                 AudioSourceGain.Apply(_source, (local.LiveVolume ?? local.SystemVolume)?.Bgm ?? 1f);
                 _run = new DjRun(_chart);
                 _mixer = new DjMixer(transform, _theme.Samples, (local.LiveVolume ?? local.SystemVolume)?.Se ?? 1f);
+                _resultCover = cover.Sprite;
                 BuildStage(cover.Sprite);
                 _board.Tempo = data.Tempo;
                 _input = new DjInput(_board, _run, keys, _mixer);
@@ -243,6 +246,7 @@ namespace OpenSekai.App.UI
             else if (time > _feedbackUntil && _feedback.text.Length != 0)
             {
                 _feedback.text = string.Empty;
+                if (_timingHint != null) _timingHint.text = string.Empty;
                 if (_verdict != null) _verdict.gameObject.SetActive(false);
             }
             if (_board.Layout.Mix)
@@ -287,6 +291,7 @@ namespace OpenSekai.App.UI
             _phase = Phase.Result;
             StopSong();
             int best = PlayerPrefs.GetInt(_bestKey);
+            _newRecord = !_auto && _run.Score > best;
             if (!_auto)
             {
                 best = Math.Max(best, _run.Score);
@@ -294,6 +299,7 @@ namespace OpenSekai.App.UI
                 if (_radio) PlayerPrefs.SetString("dj.radio." + _index, _day + Id(Current));
                 PlayerPrefs.Save();
             }
+            _resultBest = best;
             Result(best);
             if (_radio && _index + 1 < _daily.Length) _next = Time.unscaledTimeAsDouble + 8;
         }

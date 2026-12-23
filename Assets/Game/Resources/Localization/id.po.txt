@@ -762,7 +762,7 @@ msgstr "Jalur Paket Lagu tidak mendukung symbolic link atau directory junction."
 msgid "通关"
 msgstr "Clear"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "完成"
 msgstr "Selesai"
 
@@ -794,7 +794,7 @@ msgstr "Jeda"
 msgid "继续"
 msgstr "Lanjutkan"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "重试"
 msgstr "Coba Lagi"
 
@@ -3194,7 +3194,7 @@ msgstr ""
 msgid "保存剪辑"
 msgstr "Simpan Klip"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs
 msgid "退出"
 msgstr "Keluar"
 
@@ -4023,7 +4023,7 @@ msgstr "Ketuk Lagi untuk Mengakhiri"
 msgid "放弃挑战"
 msgstr "Akhiri Course"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "下一首"
 msgstr "Berikutnya"
 

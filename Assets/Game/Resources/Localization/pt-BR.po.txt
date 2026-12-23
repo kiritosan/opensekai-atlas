@@ -765,7 +765,7 @@ msgstr "Caminhos de pacote não aceitam links simbólicos nem junções de diret
 msgid "通关"
 msgstr "Concluído"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "完成"
 msgstr "Finalizado"
 
@@ -797,7 +797,7 @@ msgstr "Pausa"
 msgid "继续"
 msgstr "Continuar"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/UI/LivePauseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LivePausePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultPage.Build.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerWidgets.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs
 msgid "重试"
 msgstr "Tentar de novo"
 
@@ -3244,7 +3244,7 @@ msgstr ""
 msgid "保存剪辑"
 msgstr "Salvar clipe"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Clips/ClipRangePicker.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Menu.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs
 msgid "退出"
 msgstr "Sair"
 
@@ -4081,7 +4081,7 @@ msgstr "Toque de novo para desistir"
 msgid "放弃挑战"
 msgstr "Desistir do curso"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "下一首"
 msgstr "A seguir"
 

@@ -9,13 +9,15 @@ namespace OpenSekai.App.UI
     internal sealed partial class DjSession
     {
         private TextMeshProUGUI _combo;
+        private TextMeshProUGUI _rate;
+        private TextMeshProUGUI _timingHint;
         private TextMeshProUGUI _mixSpeed;
         private RectTransform _verdict;
         private RawImage _gradeArt;
 
         private void BuildHud(RectTransform highway, DjLayout layout)
         {
-            _combo = null;
+            _combo = _rate = _timingHint = null;
             _verdict = null;
             _gradeArt = null;
             if (layout.Mix || _theme["dj.lane.perfect"] != null)
@@ -30,6 +32,9 @@ namespace OpenSekai.App.UI
                     _combo = Label(highway, "", .39f, .75f, .61f, .875f, 88, new Color32(255, 255, 255, 200));
                     Label(highway, L.Keep("C O M B O"), .39f, .69f, .61f, .76f, 23, _muted);
                     Gradient(_combo, new Color32(255, 169, 218, 255));
+                    _rate = Label(highway, "100.00%", .432f, .458f, .568f, .50f, 17, Color.white);
+                    _timingHint = Label(highway, "", .385f, .505f, .615f, .559f, 23, Color.white);
+                    _timingHint.fontStyle = FontStyles.Bold | FontStyles.Italic;
                 }
                 else
                 {
@@ -117,6 +122,14 @@ namespace OpenSekai.App.UI
             }
             _score.SetText("{0}", (float)_run.Score);
             _combo.SetText("{0}", (float)_run.Combo);
+            if (_rate != null)
+            {
+                int value = Mathf.RoundToInt(_run.Rate * 100);
+                _rate.SetText("{0}.{1}{2}%", value / 100, value / 10 % 10, value % 10);
+                _timingHint.text = _run.LastTiming < 0 ? "FAST" : _run.LastTiming > 0 ? "SLOW" : "";
+                _timingHint.color = _run.LastTiming < 0 ? new Color32(124, 158, 255, 255) : DjBoard.Pink;
+                _timingHint.alignment = _run.LastTiming < 0 ? TextAlignmentOptions.Left : TextAlignmentOptions.Right;
+            }
             _verdict.gameObject.SetActive(true);
             if (_gradeArt != null)
             {

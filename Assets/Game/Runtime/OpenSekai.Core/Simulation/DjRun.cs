@@ -82,7 +82,12 @@ namespace OpenSekai.Shared.Live.Simulation
         private readonly DjGrade[] _heads;
         private readonly int[] _counts = new int[6];
         private readonly double[] _lastPress = new double[5];
+        private readonly int[] _timing;
         private int _points;
+        public int Fast { get; private set; }
+        public int Slow { get; private set; }
+        public int LastTiming { get; private set; }
+        public float Rate => Judged == 0 ? 0 : 10f * _points / Judged;
         private int _first;
 
         public int Judged { get; private set; }
@@ -99,6 +104,7 @@ namespace OpenSekai.Shared.Live.Simulation
             _notes = chart.Notes;
             _grades = new DjGrade[_notes.Count];
             _heads = new DjGrade[_notes.Count];
+            _timing = new int[_notes.Count];
             Array.Fill(_lastPress, double.NegativeInfinity);
         }
 
@@ -114,6 +120,7 @@ namespace OpenSekai.Shared.Live.Simulation
                 if (_grades[i] == DjGrade.Holding && time < note.End) return false;
                 if (_grades[i] != DjGrade.Pending || error > WINDOW) continue;
                 _heads[i] = error <= .045 ? DjGrade.Perfect : error <= .085 ? DjGrade.Great : DjGrade.Good;
+                _timing[i] = Math.Sign(time - note.Start);
                 LastStrike = _heads[i];
                 if (note.End > note.Start) _grades[i] = DjGrade.Holding;
                 else Resolve(i, _heads[i]);
@@ -147,6 +154,9 @@ namespace OpenSekai.Shared.Live.Simulation
 
         private void Resolve(int index, DjGrade grade)
         {
+            LastTiming = grade == DjGrade.Miss ? 0 : _timing[index];
+            if (LastTiming < 0) Fast++;
+            if (LastTiming > 0) Slow++;
             _grades[index] = Last = grade;
             _counts[(int)grade]++;
             Judged++;

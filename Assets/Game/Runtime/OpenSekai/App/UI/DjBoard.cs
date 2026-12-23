@@ -93,6 +93,44 @@ namespace OpenSekai.App.UI
             }
             Picture("Stage", theme["dj.background"], 0, 1, .66f);
             RawImage leftWing = null, rightWing = null;
+            if (layout.Mix && theme.Left != null)
+            {
+                // Recess the two illuminated sleeves behind the foreground performers.
+                for (int i = 0; i < 2; i++)
+                {
+                    float x = i == 0 ? .17f : .83f;
+                    Color32 accent = i == 0 ? new Color32(96, 70, 248, 255) : Pink;
+                    void Panel(string name, float offset, float bottom, float width, float top, Color32 color)
+                    {
+                        var panel = LibraryUi.CreateImage(name, root, color);
+                        panel.raycastTarget = false;
+                        var rect = panel.rectTransform;
+                        rect.anchorMin = new Vector2(x + offset, bottom);
+                        rect.anchorMax = new Vector2(x + offset + width, top);
+                        rect.offsetMin = rect.offsetMax = Vector2.zero;
+                    }
+                    Panel("Wall", -.17f, 0, .34f, 1, new Color32(13, 12, 16, 213));
+                    Panel("Cabinet", -.134f, .06f, .268f, .993f, new Color32(3, 3, 6, 255));
+                    Panel("Backlight", -.119f, .09f, .238f, .976f, accent);
+                    Panel("Glass", -.119f, .09f, .238f, .976f, new Color32(4, 4, 12, 171));
+                    if (cover != null)
+                    {
+                        var poster = LibraryUi.CreateImage("Sleeve", root, new Color32(255, 255, 255, 76));
+                        poster.sprite = cover;
+                        poster.preserveAspect = true;
+                        poster.raycastTarget = false;
+                        var r = poster.rectTransform;
+                        r.anchorMin = new Vector2(x - .119f, .49f);
+                        r.anchorMax = new Vector2(x + .119f, .974f);
+                        r.offsetMin = r.offsetMax = Vector2.zero;
+                        r.localRotation = Quaternion.Euler(0, 0, i == 0 ? 7 : -7);
+                    }
+                    for (int j = 0; j < 5; j++)
+                        Panel("Slat", -.119f, .15f + .07f * j, .238f, .174f + .07f * j, new Color32(8, 7, 13, 222));
+                    Panel("Rail", -.168f, 0, .003f, 1, accent);
+                    Panel("Rail", .165f, 0, .003f, 1, accent);
+                }
+            }
             DjPerformance actors = null;
             if (layout.Mix && theme.Left != null && theme.Right != null)
                 actors = new DjPerformance(root, theme);
@@ -334,7 +372,11 @@ namespace OpenSekai.App.UI
                 float x = w * Layout.KeyLeft + i * step;
                 if (Layout.Mix)
                 {
-                    Box(mesh, r, x, 0, step, h, new Color32(15, 13, 22, 235));
+                    Box(mesh, r, x, 0, step, h, new Color32(15, 13, 22, 207));
+                    Box(mesh, r, x, line, 1, h - line, new Color32(255, 255, 255, 20));
+                    float pulse = Mathf.Clamp01((float)(_flash[i] - now) / .095f);
+                    Box(mesh, r, x + 1, line - .058f * h, step - 2, .043f * h,
+                        new Color32(157, 103, 255, (byte)(52 + 192 * pulse)));
                     Box(mesh, r, x, line - 6, step, 12, new Color32(165, 148, 215, 255));
                     Box(mesh, r, x, line - 2, step, 5, Color.white);
                     MixHit(mesh, r, new Vector2(x + step / 2, line), h, now - _impact[i]);

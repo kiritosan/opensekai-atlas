@@ -3,7 +3,6 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Localization;
-using OpenSekai.Shared.Live.Simulation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -20,6 +19,7 @@ namespace OpenSekai.App.UI
         private DjPortrait _portrait;
         private DjPortrait _partner;
         private bool _resultArt;
+        private bool _greeted;
         private RawImage _grid;
         private RawImage _leftArt;
         private RawImage _rightArt;
@@ -66,26 +66,19 @@ namespace OpenSekai.App.UI
             _leftArt.enabled = _rightArt.enabled = false;
             if (_resultArt)
             {
-                var grade = DjPortrait.Grade(_run.Score, _run.Count(DjGrade.Miss));
-                Area(_leftArt.rectTransform, 0, 0, .484f, .93f);
-                // Shift the score panel as a unit, preserving its existing control spacing.
-                for (int i = 0; i < _page.childCount; i++)
-                {
-                    var rect = (RectTransform)_page.GetChild(i);
-                    if (rect == _grid.transform || rect == _leftArt.transform || rect == _rightArt.transform) continue;
-                    if (rect.name == "Exit") Area(rect, .02f, .895f, .13f, .98f);
-                    else
-                    {
-                        rect.anchorMin += new Vector2(.242f, 0);
-                        rect.anchorMax += new Vector2(.242f, 0);
-                    }
-                }
-                _portrait = new DjPortrait(art, _leftArt.rectTransform, true, grade);
+                ShowLiveResult(art);
             }
             else
             {
                 _portrait = new DjPortrait(art, _leftArt.rectTransform, true);
                 _partner = new DjPortrait(art, _rightArt.rectTransform, false);
+                if (_phase == Phase.Menu)
+                {
+                    string motion = !_greeted ? "body_hello" : _radio ? "body_happy" : "body_uphand";
+                    _portrait.Pose(motion);
+                    _partner.Pose(motion);
+                    _greeted = true;
+                }
             }
         }
 

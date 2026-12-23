@@ -13,6 +13,14 @@ namespace OpenSekai.App.UI
         private readonly Spine.AnimationState _state;
         private readonly bool _left;
 
+        internal static string Rank(int score) => score >= 950000 ? "S" : score >= 900000 ? "A" :
+            score >= 800000 ? "B" : score >= 700000 ? "C" : score >= 600000 ? "D" : "E";
+
+        internal const float RESULT_TOP = 3980;
+
+        internal static float ResultScale(float width, float height) =>
+            Mathf.Clamp(width / 5540f, height / 2990f, height / 2300f);
+
         internal static (string Body, string Loop, string Face) Grade(int score, int misses) =>
             misses == 0 && score > 0 ? ("body_full", "body_full_loop", "face_full") :
             score >= 950000 ? ("body_S", "body_S_loop", "face_S") :
@@ -48,15 +56,28 @@ namespace OpenSekai.App.UI
 
             DjActorMesh Window(RectTransform rect)
             {
-                rect.anchorMin = new Vector2(rect.anchorMin.x, 0);
+                if (!_result) rect.anchorMin = new Vector2(rect.anchorMin.x, 0);
                 rect.gameObject.AddComponent<RectMask2D>();
                 return new DjActorMesh(rect, theme, left, null);
             }
         }
 
+        private float _quiet;
+
+        internal void Pose(string motion)
+        {
+            if (_result) return;
+            _quiet = 0;
+            _state.SetAnimation(0, motion, false);
+            if (motion == "body_smartphone")
+                _state.AddAnimation(0, "body_smartphone_loop", false, 0);
+            _state.AddAnimation(0, _left ? "body_Idle" : "body_Idle_A", true, 0);
+        }
+
         internal void Tick(float delta)
         {
             delta = Mathf.Min(delta, .1f);
+            if (!_result && (_quiet += delta) > (_left ? 18 : 27)) Pose("body_smartphone");
             _skeleton.Update(delta);
             _state.Update(delta);
             _state.Apply(_skeleton);
@@ -65,8 +86,8 @@ namespace OpenSekai.App.UI
             if (_result)
             {
                 // The two performers share one drawing, including overlapping limbs.
-                float scale = Mathf.Min(r.width / 6550, r.height / 4600);
-                _mesh.Draw(_skeleton, r.center - new Vector2(0, 2100 * scale), scale);
+                float scale = ResultScale(r.width, r.height);
+                _mesh.Draw(_skeleton, new Vector2(r.center.x, r.yMax - RESULT_TOP * scale), scale);
             }
             else
             {
