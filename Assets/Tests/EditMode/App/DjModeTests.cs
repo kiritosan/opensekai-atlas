@@ -76,6 +76,15 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(DjDeckMotion.Ripple(1).Scale, Is.EqualTo(.8f).Within(.0001));
         }
 
+        [Test]
+        public void ScratchWaveClearsThePlatterBeforeQuarterTime()
+        {
+            var quarter = DjDeckMotion.Ripple(.33333f / 4);
+            var middle = DjDeckMotion.Ripple(.33333f / 2);
+            Assert.That(DjDeckMotion.WaveDiameter(100, quarter.Scale), Is.GreaterThan(200));
+            Assert.That(DjDeckMotion.WaveDiameter(100, middle.Scale), Is.InRange(390f, 430f));
+        }
+
         [TestCase(2, 65)]
         [TestCase(4, 93)]
         public void BaselineEveryCueScoresExactlyOnce(int keys, int expected)

@@ -960,6 +960,13 @@ namespace OpenSekai.App.UI
             }
 
             right += importWidth + 16f;
+            const float DJ_WIDTH = 76f;
+            Button dj = LibraryWidgets.PillButton("LibraryDJ", bar, L.Keep("DJ"),
+                () => GetAtlasModes().OpenDjFromLibrary(_presenter.AtlasItems),
+                DJ_WIDTH, height, DjBoard.Pink, Color.black);
+            LibraryWidgets.Place((RectTransform)dj.transform, new Vector2(1f, .5f), new Vector2(1f, .5f),
+                new Vector2(-right, 0f), new Vector2(DJ_WIDTH, height));
+            right += DJ_WIDTH + 12f;
             const float ATLAS_WIDTH = 168f;
             Button atlas = LibraryWidgets.PillButton("OpenAtlasModes", bar, L.T("玩法与找谱"), () => ShowAtlasModes(false),
                 ATLAS_WIDTH, height, LibraryTheme.Colors.Overlay(26), LibraryTheme.Colors.TextPrimary);

@@ -76,6 +76,16 @@ namespace OpenSekai.App.UI
             else Close();
         }
 
+        internal void OpenDjFromLibrary(IReadOnlyList<SongPackageItem> items)
+        {
+            if (IsOpen) return;
+            _items = items.ToArray();
+            _root.gameObject.SetActive(true);
+            _root.SetAsLastSibling();
+            OpenDj();
+            _dj.Closed += Close;
+        }
+
         private void OpenDj()
         {
             if (_dj != null && _dj.isActiveAndEnabled) return;
@@ -642,7 +652,12 @@ namespace OpenSekai.App.UI
         internal void Close()
         {
             if (!IsOpen) return;
-            if (_dj != null) _dj.Close();
+            if (_dj != null)
+            {
+                _dj.Closed -= Close;
+                if (_dj.isActiveAndEnabled) _dj.Close();
+                _dj = null;
+            }
             _scan?.Cancel();
             _scan = null;
             _ghostScan?.Cancel();

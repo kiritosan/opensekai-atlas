@@ -38,6 +38,22 @@ namespace OpenSekai.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator DjSessionSilencesMenuUntilExit()
+        {
+            MenuMusic music = MenuMusic.Attach(_scene, () => _starting, _clip);
+            MenuMusic.PlayNow();
+            Assert.That(music.Source.isPlaying, Is.True);
+            var host = new GameObject("TestDJ");
+            host.transform.SetParent(_scene.transform);
+            var dj = host.AddComponent<DjSession>();
+            yield return WaitFor(() => !music.Source.isPlaying, MenuMusic.FADE_OUT + 1f, "DJ takeover");
+            Assert.That(MenuMusic.IsHeldBy(dj), Is.True);
+            dj.Close();
+            Assert.That(MenuMusic.IsHeldBy(dj), Is.False);
+            yield return WaitFor(() => music.Source.isPlaying, MenuMusic.RETURN_DELAY + 1f, "DJ exit");
+        }
+
+        [UnityTest]
         public IEnumerator FadesOutUnderAHoldAndResumesWhereItPausedAfterTheDelay()
         {
             MenuMusic music = MenuMusic.Attach(_scene, () => _starting, _clip);

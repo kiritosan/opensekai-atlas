@@ -234,13 +234,15 @@ namespace OpenSekai.App.UI
                 {
                     DjGrade.Perfect => "PERFECT", DjGrade.Great => "GREAT", DjGrade.Good => "GOOD", _ => "MISS"
                 };
-                _feedbackUntil = time + .4;
+                _feedbackUntil = time + (_gradeArt != null ? .24 : .4);
             }
             else if (time > _feedbackUntil && _feedback.text.Length != 0)
             {
                 _feedback.text = string.Empty;
                 if (_verdict != null) _verdict.gameObject.SetActive(false);
             }
+            if (_gradeArt != null && _gradeArt.isActiveAndEnabled)
+                _gradeArt.color = new Color(1, 1, 1, Mathf.Clamp01((float)(_feedbackUntil - time) / .12f));
             if (time >= _end && _run.Judged == _chart.Notes.Count) Finish();
         }
 
@@ -324,15 +326,26 @@ namespace OpenSekai.App.UI
             else Menu();
         }
 
+        internal event Action Closed;
+
         internal void Close()
         {
             gameObject.SetActive(false);
             Destroy(gameObject);
+            RaiseClosed();
         }
 
         private void OnApplicationPause(bool paused) { if (paused) Pause(); }
         private void OnApplicationFocus(bool focused) { if (!focused) Pause(); }
-        private void OnDisable() => StopSong();
+        private void RaiseClosed() => Closed?.Invoke();
+
+        private void OnEnable() => MenuMusic.Hold(this, true);
+
+        private void OnDisable()
+        {
+            MenuMusic.Hold(this, false);
+            StopSong();
+        }
         private void OnDestroy() => _covers?.Dispose();
     }
 }

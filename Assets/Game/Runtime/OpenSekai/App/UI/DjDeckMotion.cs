@@ -19,10 +19,10 @@ namespace OpenSekai.App.UI
         private float _velocity;
         private float _offset;
 
-        internal DjDeckMotion(RectTransform root, DjTheme theme)
+        internal DjDeckMotion(RectTransform root, DjTheme theme, DjOverlay ring)
         {
             DjOverlay Part(string name) => DjOverlay.Create(root, name, theme["dj.record." + name]);
-            _ring = Part("ripple");
+            _ring = ring;
             _rest = Part("rest");
             _left = Part("left");
             _right = Part("right");
@@ -35,6 +35,9 @@ namespace OpenSekai.App.UI
             float t = Mathf.Clamp01(seconds / .33333f);
             return (Mathf.Lerp(.17f, .8f, t), 1 - Mathf.SmoothStep(0, 1, t));
         }
+
+        // The reference wave clears the rim early and spans about two discs halfway through.
+        internal static float WaveDiameter(float radius, float scale) => radius * 8.5f * scale;
 
         internal void Release() => _released = Time.unscaledTimeAsDouble;
 
@@ -73,7 +76,7 @@ namespace OpenSekai.App.UI
                 {
                     if (now - start >= .33333) continue;
                     var wave = Ripple((float)(now - start));
-                    float size = radius * wave.Scale * 3;
+                    float size = WaveDiameter(radius, wave.Scale);
                     _ring?.Add(new Rect(x - size / 2, y - size / 2, size, size), new Color(1, 1, 1, wave.Alpha));
                 }
                 if (hand == null) continue;

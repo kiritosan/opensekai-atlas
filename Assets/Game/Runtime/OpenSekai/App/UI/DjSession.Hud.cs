@@ -24,8 +24,10 @@ namespace OpenSekai.App.UI
                 Label(_stage, L.Keep("COMBO"), .66f, .943f, .79f, .986f, 18, DjBoard.Pink);
                 _score = Label(_stage, "0", .47f, .878f, .65f, .949f, 38, Color.white);
                 _combo = Label(_stage, "0", .66f, .878f, .79f, .949f, 38, Color.white);
-                _verdict = LibraryUi.CreateRect("Grade", _stage);
-                Area(_verdict, .20f, .89f, .44f, .977f);
+                _verdict = LibraryUi.CreateRect("Grade", highway);
+                float center = layout.KeyLeft + layout.KeyWidth / 2;
+                float bottom = layout.Line + .105f;
+                Area(_verdict, center - layout.KeyWidth * .34f, bottom, center + layout.KeyWidth * .34f, bottom + .08f);
                 _gradeArt = _verdict.gameObject.AddComponent<RawImage>();
                 _gradeArt.raycastTarget = false;
                 _feedback = Label(_verdict, "", 0, 0, 1, 1, 34, Color.white);
@@ -112,12 +114,15 @@ namespace OpenSekai.App.UI
                 }];
                 _gradeArt.enabled = texture != null;
                 _feedback.enabled = texture == null;
+                _verdict.localScale = Vector3.one;
                 if (texture != null)
                 {
                     _gradeArt.texture = texture;
-                    float width = Mathf.Min(.24f, .038f * texture.width / texture.height);
-                    float height = width * texture.height / texture.width * _stage.rect.width / _stage.rect.height;
-                    Area(_verdict, .32f - width / 2, .933f - height / 2, .32f + width / 2, .933f + height / 2);
+                    var bounds = _verdict.rect;
+                    if (bounds.width <= 0 || bounds.height <= 0) return;
+                    float width = Mathf.Min(bounds.width, bounds.height * texture.width / texture.height);
+                    _verdict.localScale = new Vector3(width / bounds.width,
+                        width * texture.height / texture.width / bounds.height, 1);
                 }
                 return;
             }

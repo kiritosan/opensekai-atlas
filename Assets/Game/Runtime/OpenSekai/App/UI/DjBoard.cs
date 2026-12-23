@@ -68,6 +68,9 @@ namespace OpenSekai.App.UI
                 return layer;
             }
             Picture("Stage", theme["dj.background"], 0, 1, .66f);
+            // Keep wide scratch waves behind the highway and vinyl.
+            var ripple = theme["dj.record.rest"] == null ? null :
+                DjOverlay.Create(root, "ripple", theme["dj.record.ripple"]);
             Picture("Lane", theme["dj.lane"], layout.Left, layout.Right, 1);
             var platter = Disc("Vinyl", theme["dj.record"], .99f);
             var labels = Disc("RecordLabels", theme["dj.record.rest"] == null && theme["dj.record.badge"] == null && cover != null ? cover.texture : null, .425f);
@@ -81,7 +84,7 @@ namespace OpenSekai.App.UI
             board._customLane = theme["dj.lane"] != null;
             if (theme["dj.record.badge"] != null) board._disc = new DjDiscArt(root, theme);
             board._gear = DjGear.Create(root, theme);
-            if (theme["dj.record.rest"] != null) board._motion = new DjDeckMotion(root, theme);
+            if (theme["dj.record.rest"] != null) board._motion = new DjDeckMotion(root, theme, ripple);
             if (theme["dj.lane.beam"] != null || theme["dj.tap.body"] != null)
                 board._keyArt = new DjKeyArt(root, theme);
             board._alternate = DjOverlay.Create(root, "Alternate", theme["dj.tap.alt"]);
