@@ -49,6 +49,7 @@ namespace OpenSekai.App.UI
         private void ClearPage()
         {
             _resultReveal.TryCancel();
+            _lobby = null;
             _portrait = _partner = null;
             if (_page == null) return;
             _page.gameObject.SetActive(false);
@@ -81,6 +82,7 @@ namespace OpenSekai.App.UI
         {
             StopSong();
             _phase = Phase.Menu;
+            _settingsOpen = _listOpen = false;
             MenuStage();
             if (_selected == null)
             {
@@ -88,27 +90,19 @@ namespace OpenSekai.App.UI
                 MenuButton("Library", L.T("进入曲库"), RaiseLibraryRequested, .346f, .395f, .308f);
                 return;
             }
-            MenuButton("Single", "SINGLE", () => { _radio = false; Menu(); }, .26f, .791f, .234f, !_radio);
-            MenuButton("Radio", "RADIO  /  " + L.T("今日歌单"), () => { _radio = true; Menu(); }, .506f, .791f, .234f, _radio);
-            if (!_radio) ShowSingle();
-            else for (int i = 0; i < _daily.Length; i++)
-            {
-                var song = _daily[i];
-                float y = .703f - i * .065f;
-                bool done = PlayerPrefs.GetString("dj.radio." + i) == _day + Id(song);
-                Label(_page, done ? L.T("完成") : $"0{i + 1}", .369f, y, .413f, y + .065f, 21, _rose);
-                Label(_page, LibraryModel.BuildTitle(song), .417f, y, .659f, y + .065f, 24,
-                    Color.white, TextAlignmentOptions.Left);
-                Label(_page, $"Lv. {song.Entry.Manifest.playLevel}", .662f, y, .735f, y + .065f, 23, _rose);
-            }
-            MenuButton("2K", "2K", () => { _keys = 2; Menu(); }, .26f, .457f, .132f, _keys == 2);
-            MenuButton("4K", "4K", () => { _keys = 4; Menu(); }, .402f, .457f, .132f, _keys == 4);
+            PreviewSong();
+            RefreshLobby();
+        }
+
+        private void SettingsPanel()
+        {
+            MenuButton("2K", "2K", () => SetKeys(2), .26f, .457f, .132f, _keys == 2);
+            MenuButton("4K", "4K", () => SetKeys(4), .402f, .457f, .132f, _keys == 4);
             MenuButton("Mirror", _mirror ? L.T("镜像 开") : L.T("镜像 关"),
-                () => { _mirror = !_mirror; Menu(); }, .544f, .457f, .196f, _mirror);
+                () => { _mirror = !_mirror; RefreshLobby(); }, .544f, .457f, .196f, _mirror);
             LayoutControls();
             SpeedControls(.26f, .202f);
-            MenuButton("Auto", L.T("自动演奏"), () => Begin(true), .26f, .057f, .162f);
-            MenuButton("Start", L.T("开始演奏"), () => Begin(false), .432f, .057f, .308f, true);
+            MenuButton("Done", L.T("完成"), ReturnToLobby, .54f, .075f, .2f);
         }
 
         private void LayoutControls()
@@ -121,7 +115,7 @@ namespace OpenSekai.App.UI
                 DjDeck.Right => L.Keep("RIGHT"),
                 _ => L.Keep("MIX")
             };
-            Label(_page, L.T("布局"), .26f, .332f, .318f, .417f, 24, _muted, TextAlignmentOptions.Left);
+            Label(_lobby, L.T("布局"), .26f, .332f, .318f, .417f, 24, _muted, TextAlignmentOptions.Left);
             void Option(DjDeck deck, float x, float width)
             {
                 string title = deck == DjDeck.Auto ? L.T("自动") + (choice == DjDeck.Auto ? " · " + Name(layout.Deck) : "") : Name(deck);
@@ -129,7 +123,7 @@ namespace OpenSekai.App.UI
                 {
                     PlayerPrefs.SetInt("dj.deck", (int)deck);
                     PlayerPrefs.Save();
-                    Menu();
+                    RefreshLobby();
                 }, x, .332f, width, deck == choice);
             }
             Option(DjDeck.Auto, .32f, .126f);
@@ -143,18 +137,18 @@ namespace OpenSekai.App.UI
             {
                 PlayerPrefs.SetInt("dj.width", Mathf.Clamp(width + delta, 25, 50));
                 PlayerPrefs.Save();
-                Menu();
+                RefreshLobby();
             }
-            MenuButton("Narrow", "−", () => Resize(-5), .04f, .202f, .045f);
-            Label(_page, L.Keep("DECK") + "  " + width + "%", .085f, .202f, .195f, .287f, 22, _rose);
-            MenuButton("Widen", "+", () => Resize(5), .195f, .202f, .045f);
+            MenuButton("Narrow", "−", () => Resize(-5), .26f, .075f, .06f);
+            Label(_lobby, L.Keep("DECK") + "  " + width + "%", .32f, .075f, .46f, .16f, 22, _rose);
+            MenuButton("Widen", "+", () => Resize(5), .46f, .075f, .06f);
         }
 
         private void SpeedControls(float x, float y)
         {
             float scale = .65f;
-            Label(_page, L.T("音符流速"), x, y, x + .14f * scale, y + .085f, 24, _muted, TextAlignmentOptions.Left);
-            var value = Label(_page, "", x + .205f * scale, y, x + .335f * scale, y + .085f, 30, _rose);
+            Label(_lobby ?? _page, L.T("音符流速"), x, y, x + .14f * scale, y + .085f, 24, _muted, TextAlignmentOptions.Left);
+            var value = Label(_lobby ?? _page, "", x + .205f * scale, y, x + .335f * scale, y + .085f, 30, _rose);
             int speed = DjLayout.Speed;
             void Refresh() => value.text = $"{speed / 10f:0.0}×";
             void Change(int delta)
@@ -215,7 +209,7 @@ namespace OpenSekai.App.UI
             }
             MenuButton("Retry", L.T("重试"), StartSong, .29f, .105f, .2f);
             if (paused) MenuButton("Resume", L.T("继续"), Resume, .51f, .105f, .2f, true);
-            else if (_radio && _index + 1 < _daily.Length)
+            else if (HasNextSong)
                 MenuButton("Next", L.T("下一首"), AdvanceSong, .51f, .105f, .2f, true);
             else MenuButton("Done", L.T("完成"), Menu, .51f, .105f, .2f, true);
         }

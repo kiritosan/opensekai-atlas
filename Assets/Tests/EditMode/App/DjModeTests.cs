@@ -798,6 +798,27 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(run.Count(DjGrade.Miss), Is.EqualTo(chart.Notes.Count));
         }
 
+        [TestCase(-90, 3, 1)]
+        [TestCase(120, 7, -1)]
+        [TestCase(24, 0, 0)]
+        [TestCase(-100, 140, 0)]
+        public void LobbySwipeRequiresDeliberateHorizontalMotion(int x, int y, int expected)
+        {
+            Assert.That(DjSongSwipe.Direction(new Vector2(x, y), 1000), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void LobbyRestoresOnlyExistingSongsAndRespectsLibrarySelection()
+        {
+            var entry = SongPackageStorage.LoadEntry(Path.GetFullPath("Tools/fixtures/baseline_tap"));
+            var songs = new[] { "a", "b" }.Select(id =>
+                new SongPackageItem(entry, default, true, true, true, false, default, id)).ToArray();
+            Assert.That(DjSession.InitialSong(songs, songs[0], "b"), Is.SameAs(songs[1]));
+            Assert.That(DjSession.InitialSong(songs, songs[0], null), Is.SameAs(songs[0]));
+            Assert.That(DjSession.InitialSong(songs, songs[0], "removed"), Is.SameAs(songs[0]));
+            Assert.That(DjSession.InitialSong(Array.Empty<SongPackageItem>(), songs[0], "b"), Is.Null);
+        }
+
         [Test]
         public void RadioIsStableAndIgnoresMissingAudioAndDuplicateCharts()
         {

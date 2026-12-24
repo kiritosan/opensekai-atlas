@@ -765,7 +765,7 @@ msgstr "Package paths don't support symbolic links or directory junctions."
 msgid "通关"
 msgstr "Clear"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "完成"
 msgstr "Complete"
 
@@ -954,7 +954,7 @@ msgstr "Kaiden"
 msgid "真·皆传"
 msgstr "True Kaiden"
 
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs
 msgid "今日歌单"
 msgstr "Daily Setlist"
 
@@ -2428,11 +2428,11 @@ msgstr "Training Hub"
 msgid "搜索曲名或作者"
 msgstr "Search title or author"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
 msgid "上一页"
 msgstr "Previous"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
 msgid "下一页"
 msgstr "Next"
 
@@ -3875,7 +3875,7 @@ msgstr "Downloads First"
 msgid "未填写链接"
 msgstr "No Link Entered"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "曲库"
 msgstr "Library"
 
@@ -4130,7 +4130,7 @@ msgstr[1] "Starts automatically in {0} seconds"
 msgid "休息  ·  REST"
 msgstr "Break"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "设置"
 msgstr "Settings"
 
@@ -4825,6 +4825,18 @@ msgstr "Loading…"
 msgid "无法读取谱面文件。"
 msgstr "Can't read the chart file."
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "自动演奏"
+msgstr "Autoplay"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "开始演奏"
+msgstr "Play"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "最高分"
+msgstr "High Score"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "触控布局"
 msgstr "Touch layout"
@@ -4878,14 +4890,6 @@ msgstr "Mirror On"
 msgid "镜像 关"
 msgstr "Mirror Off"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
-msgid "自动演奏"
-msgstr "Autoplay"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
-msgid "开始演奏"
-msgstr "Play"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
 msgid "布局"
 msgstr "Layout"
@@ -4893,10 +4897,6 @@ msgstr "Layout"
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 msgid "音符流速"
 msgstr "Scroll Speed"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
-msgid "最高分"
-msgstr "High Score"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs
 #, csharp-format

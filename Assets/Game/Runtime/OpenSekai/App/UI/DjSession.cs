@@ -78,8 +78,9 @@ namespace OpenSekai.App.UI
         private static bool Playable(SongPackageItem item) =>
             item?.Entry?.Manifest != null && item.HasAudio && item.HasScore && item.HasManifest;
 
-        internal void Open(SongPackageItem selected, IReadOnlyList<SongPackageItem> items)
+        internal void Open(SongPackageItem selected, IReadOnlyList<SongPackageItem> items, bool restoreSong = false)
         {
+            _preview = gameObject.AddComponent<LibraryPreview>();
             _source = gameObject.AddComponent<AudioSource>();
             _covers = new JacketThumbnails(LibraryBrowser.ThumbnailDirectory, capacity: 2);
             _source.playOnAwake = false;
@@ -88,8 +89,9 @@ namespace OpenSekai.App.UI
             var day = DateTime.Now.AddHours(-4).Date;
             _day = day.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
             _daily = Programme(items, day);
-            _selected = Playable(selected) ? selected : _daily.FirstOrDefault();
             _songs = items.Where(Playable).ToArray();
+            _selected = InitialSong(_songs, selected, restoreSong ? PlayerPrefs.GetString("dj.last") : null)
+                ?? _daily.FirstOrDefault();
             _songIndex = _selected == null ? -1 : Array.FindIndex(_songs, item => Id(item) == Id(_selected));
             _mirror = LiveSettingsStore.Shared.Load().IsMirror;
             _keys = PlayerPrefs.GetInt("dj.keys", 4) == 2 ? 2 : 4;
@@ -99,6 +101,12 @@ namespace OpenSekai.App.UI
         private void StartSong()
         {
             StopSong();
+            _preview.StopPreview();
+            if (!_radio)
+            {
+                PlayerPrefs.SetString("dj.last", Id(_selected));
+                PlayerPrefs.Save();
+            }
             _phase = Phase.Loading;
             _load = new CancellationTokenSource();
             Page(L.T("加载中"));
@@ -303,6 +311,7 @@ namespace OpenSekai.App.UI
             {
                 best = Math.Max(best, _run.Score);
                 PlayerPrefs.SetInt(_bestKey, best);
+                if (_run.Count(DjGrade.Miss) == 0) PlayerPrefs.SetInt(_bestKey + ".fc", 1);
                 if (_radio) PlayerPrefs.SetString("dj.radio." + _index, _day + Id(Current));
                 PlayerPrefs.Save();
             }
@@ -315,6 +324,12 @@ namespace OpenSekai.App.UI
         {
             if (_phase != Phase.Result && _phase != Phase.Error) return;
             _total += _phase == Phase.Result ? _run.Score : 0;
+            if (!_radio)
+            {
+                SelectSong((_songIndex + 1) % _songs.Length);
+                Begin(_auto);
+                return;
+            }
             _index++;
             StartSong();
         }
@@ -346,6 +361,7 @@ namespace OpenSekai.App.UI
         {
             if (_touchPanel != null) CloseTouchPanel();
             else if (_phase == Phase.Live) Pause();
+            else if (_phase == Phase.Menu && (_settingsOpen || _listOpen)) ReturnToLobby();
             else if (_phase == Phase.Menu) Close();
             else Menu();
         }
@@ -359,7 +375,11 @@ namespace OpenSekai.App.UI
             RaiseClosed();
         }
 
-        private void OnApplicationPause(bool paused) { if (paused) Pause(); }
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused) { Pause(); _preview?.StopPreview(); }
+            else if (_phase == Phase.Menu && _selected != null) PreviewSong();
+        }
         private void OnApplicationFocus(bool focused) { if (!focused) Pause(); }
         private void RaiseClosed() => Closed?.Invoke();
 

@@ -170,7 +170,7 @@ namespace OpenSekai.App.UI
 
             ActionButton("Exit", L.T("退出"), .625f, Back);
             ActionButton("Retry", L.T("重试"), .75f, StartSong);
-            if (_radio && _index + 1 < _daily.Length) ActionButton("Next", L.T("下一首"), .875f, AdvanceSong);
+            if (HasNextSong) ActionButton("Next", L.T("下一首"), .875f, AdvanceSong);
             else ActionButton("Done", L.T("完成"), .875f, Menu);
             Reveal(0);
             _resultReveal = LMotion.Create(0f, 1.25f, 1.25f).WithScheduler(HomeMotion.Scheduler).Bind(Reveal);

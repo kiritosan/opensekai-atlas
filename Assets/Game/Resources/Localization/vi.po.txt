@@ -762,7 +762,7 @@ msgstr "Đường dẫn gói bài hát không hỗ trợ liên kết tượng tr
 msgid "通关"
 msgstr "Hoàn thành"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "完成"
 msgstr "Đã xong"
 
@@ -951,7 +951,7 @@ msgstr "Kaiden"
 msgid "真·皆传"
 msgstr "Kaiden chân chính"
 
-#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai/App/Library/Storage/AchievementGoals.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs
 msgid "今日歌单"
 msgstr "Setlist hôm nay"
 
@@ -2390,11 +2390,11 @@ msgstr ""
 msgid "搜索曲名或作者"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
 msgid "上一页"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
 msgid "下一页"
 msgstr ""
 
@@ -3822,7 +3822,7 @@ msgstr "Tải gói bài hát trước khi chơi"
 msgid "未填写链接"
 msgstr "Chưa điền liên kết"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "曲库"
 msgstr "Thư viện"
 
@@ -4069,7 +4069,7 @@ msgstr[0] "Tự động bắt đầu sau {0} giây"
 msgid "休息  ·  REST"
 msgstr "Nghỉ giải lao"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCourseOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs
 msgid "设置"
 msgstr "Cài đặt"
 
@@ -4750,6 +4750,18 @@ msgstr ""
 msgid "无法读取谱面文件。"
 msgstr "Không đọc được tệp chart."
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
+msgid "自动演奏"
+msgstr "Tự động chơi"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "开始演奏"
+msgstr "Bắt đầu chơi"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "最高分"
+msgstr "Điểm cao nhất"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "触控布局"
 msgstr "Bố cục cảm ứng"
@@ -4803,14 +4815,6 @@ msgstr ""
 msgid "镜像 关"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
-msgid "自动演奏"
-msgstr "Tự động chơi"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
-msgid "开始演奏"
-msgstr "Bắt đầu chơi"
-
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs
 msgid "布局"
 msgstr "Bố cục"
@@ -4818,10 +4822,6 @@ msgstr "Bố cục"
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibrarySettingsPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 msgid "音符流速"
 msgstr "Tốc độ nốt"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
-msgid "最高分"
-msgstr "Điểm cao nhất"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs
 #, csharp-format

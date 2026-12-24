@@ -95,7 +95,7 @@ namespace OpenSekai.App.UI
             try
             {
                 var jacket = await _covers.LoadAsync(item.Entry.JacketPath, item.LastWriteTime.Ticks, token);
-                if (token.IsCancellationRequested || parent == null || jacket.Sprite == null) return;
+                if (token.IsCancellationRequested || parent == null || !parent.gameObject.activeInHierarchy || jacket.Sprite == null) return;
                 var art = LibraryUi.CreateImage("Cover", parent, Color.white);
                 art.sprite = jacket.Sprite;
                 art.preserveAspect = true;
@@ -106,34 +106,14 @@ namespace OpenSekai.App.UI
             catch (Exception e) { Debug.LogWarning($"DJ jacket: {e.Message}"); }
         }
 
-        private void ShowSingle()
-        {
-            void Step(int step)
-            {
-                _songIndex = (_songIndex + step + _songs.Length) % _songs.Length;
-                _selected = _songs[_songIndex];
-                Menu();
-            }
-            if (_songs.Length > 1)
-            {
-                MenuButton("PreviousSong", "<", () => Step(-1), .373f, .58f, .048f);
-                MenuButton("NextSong", ">", () => Step(1), .684f, .58f, .048f);
-            }
-            Label(_page, LibraryModel.BuildTitle(_selected), .377f, .668f, .652f, .762f, 36,
-                Color.white, TextAlignmentOptions.Left);
-            Label(_page, $"Lv. {_selected.Entry.Manifest.playLevel}", .656f, .679f, .733f, .753f, 25, _rose);
-            Label(_page, _selected.Entry.Manifest.composer, .425f, .583f, .68f, .659f, 22, _muted);
-            ShowJacket(_selected, _vinyl.rectTransform, _menuLoad.Token).Forget();
-        }
-
         private void MenuButton(string name, string text, UnityAction action, float x, float y, float width,
-            bool selected = false)
+            bool selected = false, float height = .085f)
         {
             bool start = name is "Start" or "Resume" or "Done" or "Next" or "Library";
             var fill = start ? _rose : selected ? _violet : new Color32(36, 33, 52, 255);
-            var panel = LibraryUi.CreateImage(name, _page, fill);
+            var panel = LibraryUi.CreateImage(name, _lobby ?? _page, fill);
             panel.raycastTarget = true;
-            Area(panel.rectTransform, x, y, x + width, y + .085f);
+            Area(panel.rectTransform, x, y, x + width, y + height);
             var button = panel.gameObject.AddComponent<Button>();
             button.targetGraphic = panel;
             button.navigation = new Navigation { mode = Navigation.Mode.None };

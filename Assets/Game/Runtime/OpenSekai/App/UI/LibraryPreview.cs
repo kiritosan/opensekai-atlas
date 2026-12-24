@@ -55,7 +55,7 @@ namespace OpenSekai.App.UI
                 : default;
             if (_selection.Equals(selection))
             {
-                _detail.SetAudioLength(_lengthMs);
+                _detail?.SetAudioLength(_lengthMs);
                 return;
             }
 
@@ -149,7 +149,7 @@ namespace OpenSekai.App.UI
                 }
 
                 _lengthMs = (long)(clip.length * 1000);
-                using (FrameSpans.Measure("preview.length")) _detail.SetAudioLength(_lengthMs);
+                using (FrameSpans.Measure("preview.length")) _detail?.SetAudioLength(_lengthMs);
 
                 float start = from.HasValue
                     ? Mathf.Clamp((float)from.Value, 0f, Mathf.Max(0f, clip.length - 0.2f))
@@ -165,7 +165,7 @@ namespace OpenSekai.App.UI
                 using (FrameSpans.Measure("preview.play")) source.Play();
                 _current = new Voice(source, clip, start, end, lufs);
                 clip = null;
-                _detail.SetPreviewProgress(0f);
+                _detail?.SetPreviewProgress(0f);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -243,7 +243,7 @@ namespace OpenSekai.App.UI
                 }
             }
 
-            _detail.SetPreviewProgress(Mathf.InverseLerp(_current.Start, _current.End, time));
+            _detail?.SetPreviewProgress(Mathf.InverseLerp(_current.Start, _current.End, time));
         }
 
         private void OnDisable() => StopPreview();

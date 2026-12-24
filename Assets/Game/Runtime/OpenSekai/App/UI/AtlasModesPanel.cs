@@ -84,19 +84,21 @@ namespace OpenSekai.App.UI
             _items = items.ToArray();
             _root.gameObject.SetActive(true);
             _root.SetAsLastSibling();
-            OpenDj();
+            OpenDj(onExit != null);
             _djExit = onExit;
             _dj.Closed += Close;
         }
 
-        private void OpenDj()
+        private void OpenDj() => OpenDj(false);
+
+        private void OpenDj(bool restoreSong)
         {
             if (_dj != null && _dj.isActiveAndEnabled) return;
             _stopPreview?.Invoke();
             var root = LibraryUi.CreateRect("AtlasDJ", _root);
             LibraryUi.Stretch(root);
             _dj = root.gameObject.AddComponent<DjSession>();
-            _dj.Open(DjSelection, _items);
+            _dj.Open(DjSelection, _items, restoreSong);
             _dj.LibraryRequested += ReturnToLibrary;
         }
 
