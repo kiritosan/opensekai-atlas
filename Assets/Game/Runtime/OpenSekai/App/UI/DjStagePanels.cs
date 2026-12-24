@@ -14,6 +14,7 @@ namespace OpenSekai.App.UI
         internal float Energy { get; private set; }
         internal float Pulse { get; private set; }
         internal float Sweep { get; private set; }
+        internal float Transition { get; private set; }
         internal float Scratch { get; private set; }
 
         internal void Advance(DjArrangement chart, double time, DjSoloClock clock, int direction)
@@ -30,6 +31,7 @@ namespace OpenSekai.App.UI
             if (direction != 0) _scratchEnd = time + .32;
             Scratch = time < 0 ? 0 : Mathf.Clamp01((float)(_scratchEnd - time) / .32f);
             Pulse = time < 0 ? 0 : Mathf.Pow(1 - (float)(clock.Position % 1), 4);
+            Transition = DjPerformance.Handoff(clock.Position, clock.Bpm);
             Sweep = (float)(clock.Position % 4) * .25f;
         }
     }
@@ -122,6 +124,18 @@ namespace OpenSekai.App.UI
             Bar(.964f, .077f, .012f, .855f, 0, new Color32(68, 62, 87, 195));
             Bar(.964f, .077f, .012f, .23f + .59f * attack, 0, stripe);
             Bar(.959f, .077f + .84f * _rhythm.Sweep, .022f, .006f, 0, Color.white);
+            if (!_layout.Mix && _rhythm.Transition != 0)
+            {
+                float sweep = Mathf.Abs(_rhythm.Transition);
+                float position = .48f + Mathf.Sign(_rhythm.Transition) * (1 - sweep) * .36f;
+                for (int i = -5; i <= 5; i++)
+                {
+                    float intensity = sweep * (1 - Mathf.Abs(i) / 6f);
+                    Color beam = Color.Lerp(accent, Color.white, intensity);
+                    beam.a = intensity * .88f;
+                    Bar(position + i * .019f, .39f, .018f, .41f, .018f, beam);
+                }
+            }
             for (int i = 0; i < 7; i++)
                 Bar(.06f + i * .026f, .79f, .018f, .014f, .012f, i < 3 ? stripe : Color.white);
         }

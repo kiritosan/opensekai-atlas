@@ -76,6 +76,7 @@ namespace OpenSekai.App.UI
         private double _last = double.NaN;
         private int _milestone;
         private readonly bool _solo;
+        private double _previousScratch = double.NegativeInfinity;
 
         internal DjPerformance(RectTransform parent, DjTheme theme, DjLayout layout)
         {
@@ -115,20 +116,41 @@ namespace OpenSekai.App.UI
         }
 
         internal static (string Left, string Right) ScratchPair(int direction) =>
-            direction < 0 ? ("Scratch_Big_L", "Scratch_Small_L") : ("Scratch_Small_R", "Scratch_Big_R");
+            (ScratchClip(direction, direction < 0, false), ScratchClip(direction, direction > 0, false));
 
-        internal void Draw(double time, DjStroke stroke, float bpm, bool showLeft, DjStageLight light, float energy)
+        internal static string ScratchClip(int direction, bool big, bool beat)
+        {
+            if (direction < 0)
+                return big ? (beat ? "Scratch_Big_L_Beat" : "Scratch_Big_L") :
+                    (beat ? "Scratch_Small_L_Beat" : "Scratch_Small_L");
+            return big ? (beat ? "Scratch_Big_R_Beat" : "Scratch_Big_R") :
+                (beat ? "Scratch_Small_R_Beat" : "Scratch_Small_R");
+        }
+
+        internal static float Handoff(double beats, float bpm)
+        {
+            if (beats < 4) return 0;
+            double distance = beats - 8 * Math.Round(beats / 8);
+            float phase = (float)(distance * 60 / bpm / .135);
+            if (Mathf.Abs(phase) >= 1) return 0;
+            return (phase < 0 ? -1 : 1) * (1 - Mathf.SmoothStep(0, 1, Mathf.Abs(phase)));
+        }
+
+        internal void Draw(double time, DjStroke stroke, DjSoloClock clock, bool showLeft, DjStageLight light, float energy)
         {
             float delta = double.IsNaN(_last) ? 0 : Mathf.Clamp((float)(time - _last), 0, .12f);
+            if (time < _last) _previousScratch = double.NegativeInfinity;
             _last = time;
             if (stroke.Pose)
             {
-                var pair = ScratchPair(stroke.Direction);
-                _left.Play(pair.Left, 4);
-                _right.Play(pair.Right, 4);
+                bool beat = !stroke.Start || time - _previousScratch < .48;
+                _previousScratch = time;
+                _left.Scratch(stroke.Direction, _solo || stroke.Direction < 0, beat, clock.Bpm);
+                _right.Scratch(stroke.Direction, _solo || stroke.Direction > 0, beat, clock.Bpm);
             }
-            _left.Tick(delta, bpm, energy, !_solo || showLeft, _solo ? 1 : light.Left);
-            _right.Tick(delta, bpm, energy, !_solo || !showLeft, _solo ? 1 : light.Right);
+            float transition = _solo ? Handoff(clock.Position, clock.Bpm) : 0;
+            _left.Tick(delta, clock, energy, transition, !_solo || showLeft, _solo ? 1 : light.Left);
+            _right.Tick(delta, clock, energy, transition, !_solo || !showLeft, _solo ? 1 : light.Right);
         }
     }
 
@@ -143,10 +165,13 @@ namespace OpenSekai.App.UI
         private readonly GameObject _root;
         private float _remaining;
         private int _priority;
-        private int _pose;
+        private int _pose = -1;
+        private readonly CanvasGroup _group;
+        private readonly RectTransform _area;
+        private readonly bool _left;
         private int _queuedLane = -1;
         private string _hold;
-        private static readonly string[] _keys = { "Posing_i1", "Posing_o1", "Posing_c2", "Posing_i2", "Posing_o2", "Posing_c1" };
+        private static readonly string[] _keys = { "Posing_i1", "Posing_o1", "Posing_c1", "Posing_i2", "Posing_o2", "Posing_c2" };
 
         internal DjActor(RectTransform parent, DjTheme theme, bool left, DjLayout layout)
         {
@@ -158,6 +183,9 @@ namespace OpenSekai.App.UI
             _skeleton.UpdateWorldTransform(Spine.Physics.Reset);
             var area = LibraryUi.CreateRect(left ? "LeftDJ" : "RightDJ", parent);
             _root = area.gameObject;
+            _area = area;
+            _left = left;
+            if (!layout.Mix) _group = _root.AddComponent<CanvasGroup>();
             LibraryUi.Stretch(area);
             area.anchorMin = new Vector2(layout.WingStart(left), layout.WingBottom);
             area.anchorMax = new Vector2(layout.WingStart(left) + layout.WingWidth(left), .82f);
@@ -207,9 +235,28 @@ namespace OpenSekai.App.UI
                 return;
             }
             // Keep alternating lanes from repeatedly selecting the same exported pose.
-            int next = (_pose + 1 + lane) % _keys.Length;
-            _pose = next;
-            Play(_keys[next], 1);
+            _pose = NextPose(_pose, lane, _left);
+            Play(_keys[_pose], 1);
+        }
+
+        internal static int NextPose(int previous, int lane, bool left)
+        {
+            // The two sets of three poses alternate even when the same key repeats.
+            int hand = previous < 0 ? (left ? 0 : 1) : 1 - previous / 3;
+            int variant = previous < 0 ? lane % 3 : (previous % 3 + 1 + lane % 2) % 3;
+            return hand * 3 + variant;
+        }
+
+        internal void Scratch(int direction, bool big, bool beat, float bpm)
+        {
+            string name = DjPerformance.ScratchClip(direction, big, beat);
+            if (beat && _skeleton.Data.FindAnimation(name) == null)
+                beat = false;
+            Play(DjPerformance.ScratchClip(direction, big, beat), 4);
+            if (!beat) return;
+            var entry = _state.GetTrack(0);
+            _remaining = Mathf.Clamp(60 / bpm, .34f, .5f);
+            entry.TimeScale = Mathf.Clamp(entry.AnimationEnd / _remaining, 1, 1.55f);
         }
 
         internal void Play(string name, int priority)
@@ -227,11 +274,10 @@ namespace OpenSekai.App.UI
             _remaining = priority == 1 ? _keyDuration : priority == 4 ? .5f : entry.AnimationEnd;
         }
 
-        internal void Tick(float seconds, float bpm, float energy, bool visible, float brightness)
+        internal void Tick(float seconds, DjSoloClock clock, float energy, float transition, bool visible, float brightness)
         {
-            _keyDuration = PoseDuration(bpm, energy);
-            float rate = Mathf.Clamp(bpm / 60, .9f, 3.3f);
-            _beat = Mathf.Repeat(_beat + seconds * rate, 1);
+            _keyDuration = PoseDuration(clock.Bpm, energy);
+            _beat = (float)(clock.Position % 1);
             if (_remaining > 0 && (_remaining -= seconds) <= 0)
             {
                 if (_hold != null) BeginHold();
@@ -242,11 +288,17 @@ namespace OpenSekai.App.UI
                     _idle.TrackTime = _idle.AnimationEnd * _beat;
                 }
             }
-            if (_idle != null) _idle.TimeScale = _idle.AnimationEnd * rate;
+            if (_idle != null) _idle.TimeScale = 0;
             _skeleton.Update(seconds);
             _state.Update(seconds);
             if (_root.activeSelf != visible) _root.SetActive(visible);
             if (!visible) return;
+            if (_group != null && (transition != 0 || _group.alpha < 1))
+            {
+                _group.alpha = 1 - Mathf.Abs(transition);
+                _area.anchoredPosition = new Vector2(transition * _area.rect.width * .09f, 0);
+            }
+            if (_idle != null) _idle.TrackTime = _idle.AnimationEnd * _beat;
             _state.Apply(_skeleton);
             _skeleton.UpdateWorldTransform(Spine.Physics.Update);
             _mesh.Draw(_skeleton, brightness);

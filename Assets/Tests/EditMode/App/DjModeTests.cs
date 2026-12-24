@@ -159,6 +159,32 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void SoloHandoffOnlyRunsAtPhraseBoundaries()
+        {
+            Assert.That(DjPerformance.Handoff(0, 120), Is.Zero);
+            Assert.That(DjPerformance.Handoff(7.5, 120), Is.Zero);
+            Assert.That(DjPerformance.Handoff(7.865, 120), Is.EqualTo(-.5f).Within(.001));
+            Assert.That(DjPerformance.Handoff(8, 120), Is.EqualTo(1));
+            Assert.That(DjPerformance.Handoff(16.2025, 180), Is.EqualTo(.5f).Within(.001));
+            Assert.That(DjPerformance.Handoff(16.5, 180), Is.Zero);
+        }
+
+        [Test]
+        public void RepeatedKeysAlternatePoseSetsAndBothScratchDirectionsHaveBeatClips()
+        {
+            int pose = -1;
+            for (int i = 0; i < 32; i++)
+            {
+                int next = DjActor.NextPose(pose, i / 8, true);
+                Assert.That(next, Is.InRange(0, 5));
+                if (pose >= 0) Assert.That(next / 3, Is.Not.EqualTo(pose / 3));
+                pose = next;
+            }
+            Assert.That(DjPerformance.ScratchClip(-1, true, true), Is.EqualTo("Scratch_Big_L_Beat"));
+            Assert.That(DjPerformance.ScratchClip(1, false, true), Is.EqualTo("Scratch_Small_R_Beat"));
+        }
+
+        [Test]
         public void ActorKeyDurationFollowsTempoWithinReadableBounds()
         {
             Assert.That(DjActor.KeyDuration(60), Is.EqualTo(.45f));

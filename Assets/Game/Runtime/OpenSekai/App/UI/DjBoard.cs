@@ -326,7 +326,7 @@ namespace OpenSekai.App.UI
                     _rhythm.Advance(_chart, time, _soloClock, stroke.Direction);
                     _panels.Draw(_rhythm, _light, showLeft);
                 }
-                _performance?.Draw(time, stroke, _soloClock.Bpm, showLeft, _light, _rhythm.Energy);
+                _performance?.Draw(time, stroke, _soloClock, showLeft, _light, _rhythm.Energy);
                 if (_backlights != null && _backlights[0] != null)
                 {
                     if (Layout.Mix)
