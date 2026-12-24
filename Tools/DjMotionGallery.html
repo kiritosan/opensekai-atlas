@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas DJ · 动作图鉴</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c0c14;color:#f6f4ff;font:15px system-ui,sans-serif;--a:#8efce3}main{max-width:1160px;margin:auto;padding:28px}
+header,nav,.controls,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:22px}b{color:var(--a);letter-spacing:2px}small,p{color:#abaac0}h1{font-size:24px;margin:7px 0}h2{font-size:22px;overflow-wrap:anywhere;margin:4px 0}button,input,select{background:#20202e;color:inherit;border:1px solid #39384e;padding:10px 14px;border-radius:9px;font:inherit;min-width:0}button,select{cursor:pointer}button:hover,button:focus-visible,button.active{border-color:var(--a);color:var(--a)}input[type=range]{accent-color:var(--a);width:100%;padding:0}
+.layout{display:grid;grid-template-columns: minmax(300px,1fr) minmax(320px,1fr);gap:26px}article,aside{min-width:0}article{background:#171721;border:1px solid #2a2938;border-radius:18px;padding:16px}#hero,.tile{background-size:400% 400%;background-repeat:no-repeat;aspect-ratio:20/23}#hero{width:min(100%,410px);max-height:48vh;margin:auto;border-radius:11px;object-fit:contain}#stage{background:#101019;border-radius:12px;display:grid;place-items:center;margin:14px 0}#hero{width:min(100%,41.74vh)}.line{justify-content:space-between}.controls{margin:12px 0}#play{background:var(--a);color:#0b1920;font-weight:700}
+nav>*{flex:auto}#query{width:100%}#list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;max-height:72vh;overflow:auto;padding:2px 7px 2px 1px}.item{text-align:left;padding:6px;border-radius:10px}.tile{border-radius:6px}.item span{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px;margin:6px 0}.item small{font-size:11px}#strip{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:10px}#strip button{padding:0;border:2px solid transparent}#strip .active{border-color:var(--a)}#clock{font-variant-numeric:tabular-nums}p{font-size:13px;line-height:1.65}#count{margin:10px 0;display:block}
+@media(max-width:735px){main{padding:13px}.layout{grid-template-columns:1fr;gap:14px}#list{max-height:58vh}#hero{width:min(100%,32vh)}header{margin-bottom:10px}.controls button,select{padding:8px}#strip{gap:1px}}
+</style>
+<main><header><div><b>ATLAS &nbsp; / &nbsp; DJ</b><h1>演奏动作图鉴</h1></div><small id="total"></small></header>
+<div class="layout"><article>
+<div class="line"><b id="who"></b><small id="meta"></small></div><h2 id="name"></h2>
+<div id="stage"><div id="hero"></div></div>
+<div class="line"><small id="clock"></small><small id="sample"></small></div>
+<input id="seek" type="range" min="0" max="15" value="0" aria-label="采样帧">
+<div class="controls"><button id="play">暂停</button><button id="prev">上一帧</button><button id="next">下一帧</button><select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
+<div id="strip"></div>
+<p>每段动作独立播放，动态片段等间隔采样 16 帧。空格切换播放，方向键逐帧。零时长片段仅显示静态姿势。分层素材可能缺少身体部件，需结合其他动画检查。</p>
+</article><aside><nav><button data-actor="" class="active">全部</button><button data-actor="Sera">Sera</button><button data-actor="Rane">Rane</button>
+<select id="category" aria-label="动作类型"><option value="">所有类型</option><option>待机</option><option>击键</option><option>长按</option><option>搓碟</option><option>反馈</option><option>其他</option></select>
+<input type="search" id="query" placeholder="按名称搜索，例如 Scratch 或 Fever"></nav>
+<small id="count"></small><div id="list"></div></aside></div></main>
+<script>
+const rows=[/*CLIPS*/];
+const el=id=>document.getElementById(id), clips=rows.map(([actor,base,ms,tracks,pic])=>{
+ const name=new TextDecoder().decode(Uint8Array.from(atob(base),c=>c.charCodeAt(0)));
+ const type=/scratch/i.test(name)?'搓碟':/idle|neutral/i.test(name)?'待机':/posing/i.test(name)?'击键':/long/i.test(name)?'长按':/miss|fever/i.test(name)?'反馈':'其他';
+ return {actor,name,ms,tracks,type,url:'url(data:image/jpeg;base64,'+pic+')'}
+});
+let actor='',current,playing=true,pos=0,last=0,frame=-1;
+function put(node,c,f){node.style.backgroundImage=c.url;node.style.backgroundSize=c.ms?'400% 400%':'100% 100%';paint(node,f)}
+function paint(node,f){node.style.backgroundPosition=(f%4*100/3)+'% '+(Math.floor(f/4)*100/3)+'%'}
+function render(){
+ const f=current.ms?Math.min(15,Math.floor(16*pos/current.ms)):0;
+ if(frame===f)return;frame=f;paint(el('hero'),f);el('seek').value=f;
+ el('clock').textContent=(f*current.ms/16000).toFixed(3)+' / '+(current.ms/1000).toFixed(3)+' s';
+ el('sample').textContent=current.ms?'采样 '+(f+1)+' / 16':'静态姿势';
+ Array.from(el('strip').children).forEach((b,i)=>b.classList.toggle('active',i===f))
+}
+function mode(on){playing=on;el('play').textContent=on?'暂停':'播放'}
+function seek(i){mode(false);pos=((i+16)%16)*current.ms/16;render()}
+function select(c){
+ current=c;pos=0;frame=-1;last=performance.now();el('who').textContent=c.actor.toUpperCase()+' / '+c.type;el('name').textContent=c.name;
+ el('meta').textContent=c.tracks+' 条时间线';put(el('hero'),c,0);
+ for(const id of ['prev','next','play','seek'])el(id).disabled=!c.ms;
+ el('play').textContent=c.ms?(playing?'暂停':'播放'):'静态';el('strip').replaceChildren();
+ for(let i=0;i<(c.ms?16:1);i++){const b=document.createElement('button');b.className='tile';b.title='采样 '+(i+1);put(b,c,i);b.onclick=()=>seek(i);el('strip').append(b)}
+ for(const b of el('list').children)b.classList.toggle('active',b.clip===c);
+ render()
+}
+function filter(){
+ const q=el('query').value.toLowerCase().trim(),type=el('category').value;
+ const matches=clips.filter(c=>(!actor||c.actor===actor)&&(!type||type===c.type)&&c.name.toLowerCase().includes(q));
+ el('count').textContent=matches.length+' 个片段';el('list').replaceChildren();
+ for(const c of matches){const b=document.createElement('button');b.className='item';b.clip=c;b.title=c.name;b.onclick=()=>select(c);
+ const t=document.createElement('div');t.className='tile';put(t,c,c.ms?6:0);
+ const label=document.createElement('span');label.textContent=c.name;
+ const m=document.createElement('small');m.textContent=c.actor+' · '+(c.ms/1000).toFixed(2)+' s';
+ b.append(t,label,m);el('list').append(b);b.classList.toggle('active',c===current)}
+ if(matches.length&&!matches.includes(current))select(matches[0])
+}
+document.querySelectorAll('[data-actor]').forEach(b=>b.onclick=()=>{actor=b.dataset.actor;document.querySelectorAll('[data-actor]').forEach(x=>x.classList.toggle('active',x===b));filter()});
+el('query').oninput=filter;el('category').onchange=filter;el('play').onclick=()=>mode(!playing);
+el('prev').onclick=()=>seek(frame-1);el('next').onclick=()=>seek(frame+1);el('seek').oninput=e=>seek(+e.target.value);
+document.onkeydown=e=>{if(!current.ms||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(frame+(e.key==='ArrowLeft'?-1:1))}else if(e.code==='Space'){e.preventDefault();mode(!playing)}};
+function tick(t){if(playing&&current.ms){pos=(pos+Math.max(0,t-last)*Number(el('rate').value))%current.ms;render()}last=t;requestAnimationFrame(tick)}
+el('total').textContent=clips.length+' 个片段  /  SPINE 4.3';filter();select(clips.find(c=>c.name==='Scratch_Big_L_Beat')||clips[0]);requestAnimationFrame(tick)
+</script></html>

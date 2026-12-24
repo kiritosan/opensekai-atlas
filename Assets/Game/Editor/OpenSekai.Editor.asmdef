@@ -5,6 +5,7 @@
                        "OpenSekai.Core",
                        "OpenSekai.Game",
                        "OpenSekai.App",
+                       "spine-csharp",
                        "OpenSekai.NextSekai",
                        "Unity.TextMeshPro",
                        "Unity.TextMeshPro.Editor",

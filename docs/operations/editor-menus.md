@@ -96,3 +96,11 @@
 - [环境与运行](../getting-started/build-and-run.md)
 - [AssetBundle 与清单](../architecture/asset-bundles.md)
 - [故障排查](troubleshooting.md)
+
+### DJ 演奏动作图鉴
+
+在 Library 中选好包含两套演奏骨骼的 DJ 背景资源包，进入 Play 模式，执行 `OpenSekai/DJ/Export Motion Gallery`。导出完成后会定位到本地 `TestResults/DjMotionGallery/index.html`，再次执行会覆盖该文件。生成文件内嵌角色贴图渲染结果，仅供本地检查，不提交仓库。
+
+- 使用当前演奏资源包，分别从初始姿势播放两位角色的全部演奏片段。图鉴不包含大厅与结算骨骼。预览镜头比演奏画面宽，便于核对伸手和举手动作。
+- 动态片段取 16 个等间隔样本，末帧不重复循环起点。静态姿势只采一帧。网页支持按角色、名称和类型筛选，空格暂停，左右键逐帧查看。分类按名称推断，片段能独立显示并不代表原版游戏使用了该动作。
+- 可以在进度条取消导出。导出过程读取已安装的资源，使用独立相机和临时画布，不改动游戏布局和存档。
