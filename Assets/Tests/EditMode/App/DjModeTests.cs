@@ -103,7 +103,7 @@ namespace OpenSekai.Tests.EditMode
         [Test]
         public void FrameMarginsExtendOutsideKeysButNeverMoveDeckBoundary()
         {
-            foreach (var deck in new[] { DjDeck.Left, DjDeck.Right, DjDeck.Dual })
+            foreach (var deck in new[] { DjDeck.Left, DjDeck.Right })
             {
                 var layout = new DjLayout(deck, 35, true);
                 Assert.That(layout.Lane(layout.Left + .001f, 4), Is.Zero);
@@ -349,15 +349,15 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
-        public void OnlyMixAcceptsScratchGesturesFromEveryKey()
+        public void AllLayoutsAcceptScratchGesturesFromEveryKey()
         {
-            foreach (var deck in new[] { DjDeck.Mix, DjDeck.Left, DjDeck.Right, DjDeck.Dual })
+            foreach (var deck in new[] { DjDeck.Mix, DjDeck.Left, DjDeck.Right })
             foreach (int keys in new[] { 2, 4 })
             {
                 var layout = new DjLayout(deck, 35);
                 Assert.That(layout.AcceptsScratch(keys, keys), Is.True);
                 for (int lane = 0; lane < keys; lane++)
-                    Assert.That(layout.AcceptsScratch(lane, keys), Is.EqualTo(deck == DjDeck.Mix));
+                    Assert.That(layout.AcceptsScratch(lane, keys), Is.True);
             }
         }
 
@@ -449,13 +449,17 @@ namespace OpenSekai.Tests.EditMode
         [TestCase(4)]
         public void LayoutMapsDeckAndKeyCentersToTheSameInputLanes(int keys)
         {
-            foreach (var deck in new[] { DjDeck.Left, DjDeck.Right, DjDeck.Dual })
+            foreach (var deck in new[] { DjDeck.Left, DjDeck.Right })
             foreach (int width in new[] { 25, 35, 45 })
             {
                 var layout = new DjLayout(deck, width);
-                Assert.That(layout.Count, Is.EqualTo(deck == DjDeck.Dual ? 2 : 1));
-                Assert.That(layout.Lane(.01f, keys), Is.EqualTo(deck == DjDeck.Right ? 0 : keys));
-                Assert.That(layout.Lane(.99f, keys), Is.EqualTo(deck == DjDeck.Left ? keys - 1 : keys));
+                var map = new DjTouchLayout(keys, true, layout);
+                Assert.That(map.Mode, Is.EqualTo(DjTouchMode.Original));
+                for (int lane = 0; lane < keys; lane++)
+                    Assert.That(map.Lane(new Vector2(layout.KeyLeft + layout.KeyWidth * (lane + .5f) / keys, layout.Line)), Is.EqualTo(lane));
+                Assert.That(layout.Count, Is.EqualTo(1));
+                Assert.That(layout.Lane(.01f, keys), Is.EqualTo(keys));
+                Assert.That(layout.Lane(.99f, keys), Is.EqualTo(keys));
                 for (int i = 0; i < layout.Count; i++)
                     Assert.That(layout.Lane(layout.Center(i), keys), Is.EqualTo(keys));
                 for (int i = 0; i < keys; i++)
@@ -472,10 +476,12 @@ namespace OpenSekai.Tests.EditMode
         [Test]
         public void AutomaticDeckUsesShortEdgeWithAspectFallbackAndHonorsOverride()
         {
+            Assert.That((int)DjDeck.Mix, Is.EqualTo(4));
+            Assert.That(DjLayout.Resolve((DjDeck)3, 2048, 1536, 264), Is.EqualTo(DjDeck.Mix));
             Assert.That(DjLayout.Resolve(DjDeck.Auto, 2560, 1600, 280), Is.EqualTo(DjDeck.Left));
-            Assert.That(DjLayout.Resolve(DjDeck.Auto, 2400, 1080, 420), Is.EqualTo(DjDeck.Dual));
+            Assert.That(DjLayout.Resolve(DjDeck.Auto, 2400, 1080, 420), Is.EqualTo(DjDeck.Mix));
             Assert.That(DjLayout.Resolve(DjDeck.Auto, 2048, 1536, 0), Is.EqualTo(DjDeck.Left));
-            Assert.That(DjLayout.Resolve(DjDeck.Auto, 2400, 1080, 0), Is.EqualTo(DjDeck.Dual));
+            Assert.That(DjLayout.Resolve(DjDeck.Auto, 2400, 1080, 0), Is.EqualTo(DjDeck.Mix));
             Assert.That(DjLayout.Resolve(DjDeck.Right, 2048, 1536, 264), Is.EqualTo(DjDeck.Right));
         }
 
@@ -488,14 +494,20 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(DjLayout.Travel(99), Is.EqualTo(DjLayout.Travel(30)));
         }
 
-        [Test]
-        public void RecordTicksAndSparksUseTheActualDeckCenters()
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(4)]
+        public void RecordTicksAndSparksUseTheActualDeckCenters(int choice)
         {
             var chart = Load("baseline_tap", 4);
             var go = new GameObject("Board", typeof(RectTransform));
             try
             {
                 var board = go.AddComponent<DjBoard>();
+                var layout = new DjLayout((DjDeck)choice, 35);
+                typeof(DjBoard).GetProperty("Layout", System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic).SetValue(board, layout);
+                float center = 1600 * (layout.Center(0) - .5f);
                 board.rectTransform.sizeDelta = new Vector2(1600, 800);
                 board.Bind(chart, new DjRun(chart), null);
                 board.Impact(chart.Keys);
@@ -512,7 +524,7 @@ namespace OpenSekai.Tests.EditMode
                     vertices.PopulateUIVertex(ref vertex, i);
                     if (vertex.color.r != DjBoard.Pink.r || vertex.color.g != DjBoard.Pink.g) continue;
                     pink++;
-                    Assert.That(Mathf.Abs(vertex.position.x), Is.GreaterThan(440));
+                    Assert.That(Mathf.Abs(vertex.position.x - center), Is.LessThan(layout.Radius(board.rectTransform.rect) * 1.5f));
                 }
                 Assert.That(pink, Is.GreaterThan(100));
             }

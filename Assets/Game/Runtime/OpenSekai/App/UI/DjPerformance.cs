@@ -15,10 +15,10 @@ namespace OpenSekai.App.UI
         private int _tempo;
         private int _milestone;
 
-        internal DjPerformance(RectTransform parent, DjTheme theme)
+        internal DjPerformance(RectTransform parent, DjTheme theme, DjLayout layout)
         {
-            _left = new DjActor(parent, theme, true);
-            _right = new DjActor(parent, theme, false);
+            _left = new DjActor(parent, theme, true, layout);
+            _right = new DjActor(parent, theme, false, layout);
         }
 
         internal void Strike(int lane, int keys)
@@ -88,7 +88,7 @@ namespace OpenSekai.App.UI
         private string _hold;
         private static readonly string[] _keys = { "Posing_i1", "Posing_o1", "Posing_c2", "Posing_i2", "Posing_o2", "Posing_c1" };
 
-        internal DjActor(RectTransform parent, DjTheme theme, bool left)
+        internal DjActor(RectTransform parent, DjTheme theme, bool left, DjLayout layout)
         {
             var data = left ? theme.Left : theme.Right;
             _skeleton = new Spine.Skeleton(data);
@@ -98,8 +98,8 @@ namespace OpenSekai.App.UI
             _skeleton.UpdateWorldTransform(Spine.Physics.Reset);
             var area = LibraryUi.CreateRect(left ? "LeftDJ" : "RightDJ", parent);
             LibraryUi.Stretch(area);
-            area.anchorMin = new Vector2(left ? 0 : .66f, 0);
-            area.anchorMax = new Vector2(left ? .34f : 1, .82f);
+            area.anchorMin = new Vector2(layout.WingStart(left), layout.WingBottom(left));
+            area.anchorMax = new Vector2(layout.WingStart(left) + layout.WingWidth(left), .82f);
             area.gameObject.AddComponent<RectMask2D>();
             var deck = LibraryUi.CreateRect("Console", area);
             LibraryUi.Stretch(deck);

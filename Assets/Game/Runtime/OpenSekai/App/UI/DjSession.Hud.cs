@@ -26,24 +26,28 @@ namespace OpenSekai.App.UI
             _fastAt = _slowAt = double.NegativeInfinity;
             _verdict = null;
             _gradeArt = null;
-            if (layout.Mix || _theme["dj.lane.perfect"] != null)
+            if (_theme["dj.lane.hud"] == null || _theme["dj.lane.perfect"] != null)
             {
-                if (layout.Mix)
+                if (_theme["dj.lane.panel"] == null || _theme["dj.lane.perfect"] == null)
                 {
-                    Label(_stage, L.Keep("SCORE"), .704f, .934f, .832f, .96f, 15, Color.white, TextAlignmentOptions.Left);
-                    _score = Label(_stage, "0000000", .703f, .89f, .855f, .943f, 37, Color.white, TextAlignmentOptions.Left);
-                    Label(_stage, L.Keep("SONG TITLE"), .704f, .855f, .95f, .886f, 15, _muted, TextAlignmentOptions.Left);
-                    Label(_stage, LibraryModel.BuildTitle(Current), .704f, .819f, .98f, .862f, 24, Color.white, TextAlignmentOptions.Left);
-                    Label(_stage, L.Keep("ONE MORE MIX"), .027f, .918f, .311f, .975f, 30, Color.white, TextAlignmentOptions.Left);
-                    _mixSpeed = Label(_stage, $"{_keys}K   /   {DjLayout.Speed / 10f:0.0}x", .028f, .865f, .31f, .919f, 19, _muted, TextAlignmentOptions.Left);
-                    _combo = Label(highway, "", .39f, .749f, .61f, .875f, 98, new Color32(255, 255, 255, 178));
-                    _comboTitle = Label(highway, L.Keep("C O M B O"), .39f, .69f, .61f, .763f, 28, new Color32(247, 231, 255, 170));
+                    var info = LibraryUi.CreateRect("LaneHud", highway);
+                    float shift = layout.KeyLeft + layout.KeyWidth * .5f - .5f;
+                    Area(info, shift, 0, 1 + shift, 1);
+                    float right = Mathf.Max(.704f, layout.Right + .012f);
+                    Label(_stage, L.Keep("SCORE"), right, .934f, .832f, .96f, 15, Color.white, TextAlignmentOptions.Left);
+                    _score = Label(_stage, "0000000", right, .89f, .855f, .943f, 37, Color.white, TextAlignmentOptions.Left);
+                    Label(_stage, L.Keep("SONG TITLE"), right, .855f, .95f, .886f, 15, _muted, TextAlignmentOptions.Left);
+                    Label(_stage, LibraryModel.BuildTitle(Current), right, .819f, .98f, .862f, 24, Color.white, TextAlignmentOptions.Left);
+                    Label(_stage, L.Keep("ONE MORE MIX"), .027f, .918f, layout.Left - .015f, .975f, 30, Color.white, TextAlignmentOptions.Left);
+                    _mixSpeed = Label(_stage, $"{_keys}K   /   {DjLayout.Speed / 10f:0.0}x", .028f, .865f, layout.Left - .015f, .919f, 19, _muted, TextAlignmentOptions.Left);
+                    _combo = Label(info, "", .39f, .749f, .61f, .875f, 98, new Color32(255, 255, 255, 178));
+                    _comboTitle = Label(info, L.Keep("C O M B O"), .39f, .69f, .61f, .763f, 28, new Color32(247, 231, 255, 170));
                     _comboTitle.fontStyle = FontStyles.Normal;
                     _comboTitle.enabled = false;
                     Gradient(_combo, new Color32(255, 169, 218, 255));
-                    _rate = Label(highway, "100.00%", .432f, .459f, .568f, .503f, 14, Color.white);
-                    _fastHint = Label(highway, L.Keep("FAST"), .39f, .505f, .48f, .568f, 22, new Color32(142, 154, 255, 0));
-                    _slowHint = Label(highway, L.Keep("SLOW"), .52f, .505f, .61f, .568f, 22, new Color32(255, 100, 179, 0));
+                    _rate = Label(info, "100.00%", .432f, .459f, .568f, .503f, 14, Color.white);
+                    _fastHint = Label(info, L.Keep("FAST"), .39f, .505f, .48f, .568f, 22, new Color32(142, 154, 255, 0));
+                    _slowHint = Label(info, L.Keep("SLOW"), .52f, .505f, .61f, .568f, 22, new Color32(255, 100, 179, 0));
                 }
                 else
                 {
@@ -63,14 +67,6 @@ namespace OpenSekai.App.UI
                 _verdict.gameObject.SetActive(false);
                 return;
             }
-            if (_theme["dj.lane.hud"] == null)
-            {
-                Label(_stage, L.Keep("SCORE   /   COMBO"), .46f, .949f, .8f, .992f, 18, _muted);
-                _score = Label(_stage, "0     /     0", .46f, .872f, .8f, .951f, 37, Color.white);
-                _feedback = Label(highway, "", layout.Left, .65f, layout.Right, .78f, 35, DjBoard.Mint);
-                return;
-            }
-
             void Art(Transform parent, string slot, float x, float y, float right, float top)
             {
                 var texture = _theme[slot];

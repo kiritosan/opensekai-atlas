@@ -22,18 +22,21 @@ namespace OpenSekai.App.UI
         internal bool Calibrated { get; private set; }
         private readonly Vector2[] _centers = new Vector2[4];
         private readonly string _key;
+        private readonly DjLayout _stage;
 
-        internal DjTouchLayout(int keys, bool tablet)
+        internal DjTouchLayout(int keys, bool tablet, DjLayout? stage = null)
         {
             Keys = keys;
-            Mode = keys == 4 ? DjTouchMode.Split : DjTouchMode.Original;
+            _stage = stage ?? new DjLayout(DjDeck.Mix, 32);
+            Mode = _stage.Mix && keys == 4 ? DjTouchMode.Split : DjTouchMode.Original;
             _key = "dj.touch." + (tablet ? "tablet." : "phone.") + keys + ".";
+            if (!_stage.Mix) _key += _stage.Deck + ".";
         }
 
         internal static DjTouchLayout Load(int keys)
         {
             bool tablet = DjLayout.Resolve(DjDeck.Auto, Screen.width, Screen.height, Application.isEditor ? 0 : Screen.dpi) == DjDeck.Left;
-            var map = new DjTouchLayout(keys, tablet);
+            var map = new DjTouchLayout(keys, tablet, DjLayout.Current);
             int Read(string name, int fallback, int min, int max) =>
                 Mathf.Clamp(PlayerPrefs.GetInt(map._key + name, fallback), min, max);
             if (Read("custom", 0, 0, 1) == 1)
@@ -90,10 +93,11 @@ namespace OpenSekai.App.UI
         {
             if (Mode == DjTouchMode.Original)
             {
-                var stage = new DjLayout(DjDeck.Mix, 0);
+                var stage = _stage;
                 float x = i == 0 ? stage.Left : stage.KeyLeft + i * stage.KeyWidth / Keys;
                 float end = i == Keys - 1 ? stage.Right : stage.KeyLeft + (i + 1) * stage.KeyWidth / Keys;
-                return new Rect(x, .2f, end - x, .8f);
+                float bottom = stage.Mix ? .2f : 0;
+                return new Rect(x, bottom, end - x, 1 - bottom);
             }
             if (Mode == DjTouchMode.Custom)
             {

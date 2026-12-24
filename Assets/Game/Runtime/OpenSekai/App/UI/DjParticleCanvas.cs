@@ -121,7 +121,7 @@ namespace OpenSekai.App.UI
             float step = r.width * _layout.KeyWidth / _keys;
             float unit = Mathf.Min(step * 1.35f, r.height * .205f);
             float y = r.yMin + r.height * _layout.Line;
-            var deck = new Vector2(r.center.x, y);
+            var deck = new Vector2(r.xMin + r.width * _layout.Center(0), y);
             int simultaneous = 0;
             for (int lane = 0; lane <= _keys; lane++)
             {

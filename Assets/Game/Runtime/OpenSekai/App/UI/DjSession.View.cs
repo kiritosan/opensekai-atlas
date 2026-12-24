@@ -112,10 +112,9 @@ namespace OpenSekai.App.UI
             var choice = DjLayout.Choice;
             string Name(DjDeck deck) => deck switch
             {
-                DjDeck.Mix => L.Keep("MIX"),
                 DjDeck.Left => L.Keep("LEFT"),
                 DjDeck.Right => L.Keep("RIGHT"),
-                _ => L.Keep("DUAL")
+                _ => L.Keep("MIX")
             };
             Label(_page, L.T("布局"), .26f, .332f, .318f, .417f, 24, _muted, TextAlignmentOptions.Left);
             void Option(DjDeck deck, float x, float width)
@@ -128,32 +127,27 @@ namespace OpenSekai.App.UI
                     Menu();
                 }, x, .332f, width, deck == choice);
             }
-            Option(DjDeck.Auto, .32f, .11f);
-            Option(DjDeck.Left, .436f, .07f);
-            Option(DjDeck.Right, .512f, .08f);
-            Option(DjDeck.Dual, .598f, .07f);
-            Option(DjDeck.Mix, .674f, .066f);
-            if (layout.Mix)
-            {
-                MenuButton("Touch", L.T("触控布局"), OpenTouchPanel, .54f, .202f, .2f, true);
-                return;
-            }
-            int width = Mathf.RoundToInt(100 * layout.Width * layout.Count);
+            Option(DjDeck.Auto, .32f, .126f);
+            Option(DjDeck.Left, .452f, .09f);
+            Option(DjDeck.Right, .548f, .096f);
+            Option(DjDeck.Mix, .65f, .09f);
+            MenuButton("Touch", L.T("触控布局"), OpenTouchPanel, .54f, .202f, .2f, true);
+            if (layout.Mix) return;
+            int width = Mathf.RoundToInt(100 * layout.Width);
             void Resize(int delta)
             {
-                PlayerPrefs.SetInt(layout.Count == 2 ? "dj.dualWidth" : "dj.width", Mathf.Clamp(width + delta, 25, 45));
+                PlayerPrefs.SetInt("dj.width", Mathf.Clamp(width + delta, 25, 45));
                 PlayerPrefs.Save();
                 Menu();
             }
-            MenuButton("Narrow", "−", () => Resize(-5), .54f, .202f, .045f);
-            Label(_page, L.Keep("DECK") + "  " + width + "%", .585f, .202f, .695f, .287f, 22, _rose);
-            MenuButton("Widen", "+", () => Resize(5), .695f, .202f, .045f);
+            MenuButton("Narrow", "−", () => Resize(-5), .04f, .202f, .045f);
+            Label(_page, L.Keep("DECK") + "  " + width + "%", .085f, .202f, .195f, .287f, 22, _rose);
+            MenuButton("Widen", "+", () => Resize(5), .195f, .202f, .045f);
         }
 
         private void SpeedControls(float x, float y)
         {
-            bool menu = _phase == Phase.Menu;
-            float scale = menu || _board.Layout.Mix ? .65f : 1;
+            float scale = .65f;
             Label(_page, L.T("音符流速"), x, y, x + .14f * scale, y + .085f, 24, _muted, TextAlignmentOptions.Left);
             var value = Label(_page, "", x + .205f * scale, y, x + .335f * scale, y + .085f, 30, _rose);
             int speed = DjLayout.Speed;
@@ -187,60 +181,31 @@ namespace OpenSekai.App.UI
             _stage = Surface("DjLive");
             _board = DjBoard.Create(_stage, _chart, _run, _theme, cover);
             var highway = (RectTransform)_board.transform.parent;
-            if (_board.Layout.Mix)
-            {
-                Area(highway, 0, 0, 1, 1);
-                BuildHud(highway, _board.Layout);
-                var pause = LibraryUi.CreateRect("Pause", _stage);
-                Area(pause, DjTouchLayout.PAUSE_LEFT, DjTouchLayout.PAUSE_BOTTOM,
-                    DjTouchLayout.PAUSE_RIGHT, DjTouchLayout.PAUSE_TOP);
-                var hit = pause.gameObject.AddComponent<Image>();
-                hit.color = Color.clear;
-                var control = pause.gameObject.AddComponent<Button>();
-                control.onClick.AddListener(Pause);
-                control.navigation = new Navigation { mode = Navigation.Mode.None };
-                var plate = LibraryUi.CreateRect("Plate", pause).gameObject.AddComponent<RawImage>();
-                Area(plate.rectTransform, .09f, .21f, .91f, .79f);
-                plate.texture = _theme["dj-rig/buttons/0.png"];
-                plate.raycastTarget = false;
-                control.targetGraphic = plate;
-                plate.color = plate.texture == null ? _panel : Color.white;
-                Label(pause, L.Keep("II"), .1f, .2f, .9f, .8f, 23, Color.white);
-                return;
-            }
-            Area(highway, .02f, .015f, .98f, .865f);
-            string mode = _auto ? "AUTO" : "DJ";
-            bool themed = _theme["dj.lane.hud"] != null || _theme["dj.lane.perfect"] != null;
-            if (themed)
-            {
-                Label(_stage, $"{mode}   /   {_keys}K", .023f, .94f, .191f, .99f, 21, new Color32(202, 187, 255, 255), TextAlignmentOptions.Left);
-                Label(_stage, LibraryModel.BuildTitle(Current), .023f, .875f, .191f, .94f, 26, Color.white, TextAlignmentOptions.Left);
-            }
-            else
-            {
-                Label(_stage, $"{mode}   /   {_keys}K", .035f, .88f, .16f, .98f, 29, DjBoard.Mint);
-                Label(_stage, LibraryModel.BuildTitle(Current), .17f, .88f, .46f, .98f, 27, Color.white, TextAlignmentOptions.Left);
-            }
+            Area(highway, 0, 0, 1, 1);
             BuildHud(highway, _board.Layout);
-            Button(_stage, "Pause", L.T("暂停"), Pause, .82f, .887f, .14f);
-            var layout = _board.Layout;
-            if (_board.HasPanel) return;
-            string keys = _keys == 2 ? "FJ" : "DFJK";
-            float step = layout.KeyWidth / _keys;
-            for (int i = 0; i < _keys; i++)
-            {
-                float x = layout.KeyLeft + step * i;
-                Label(highway, keys[i].ToString(), x, .02f, x + step, .155f, 34, Color.white);
-            }
+            var pause = LibraryUi.CreateRect("Pause", _stage);
+            Area(pause, DjTouchLayout.PAUSE_LEFT, DjTouchLayout.PAUSE_BOTTOM,
+                DjTouchLayout.PAUSE_RIGHT, DjTouchLayout.PAUSE_TOP);
+            var hit = pause.gameObject.AddComponent<Image>();
+            hit.color = Color.clear;
+            var control = pause.gameObject.AddComponent<Button>();
+            control.onClick.AddListener(Pause);
+            control.navigation = new Navigation { mode = Navigation.Mode.None };
+            var plate = LibraryUi.CreateRect("Plate", pause).gameObject.AddComponent<RawImage>();
+            Area(plate.rectTransform, .09f, .21f, .91f, .79f);
+            plate.texture = _theme["dj-rig/buttons/0.png"];
+            plate.raycastTarget = false;
+            control.targetGraphic = plate;
+            plate.color = plate.texture == null ? _panel : Color.white;
+            Label(pause, L.Keep("II"), .1f, .2f, .9f, .8f, 23, Color.white);
         }
 
         private void Controls(bool paused)
         {
             if (paused)
             {
-                bool mix = _board.Layout.Mix;
-                SpeedControls(mix ? .26f : .30f, .31f);
-                if (mix) MenuButton("Touch", L.T("触控布局"), OpenTouchPanel, .54f, .31f, .2f, true);
+                SpeedControls(.26f, .31f);
+                MenuButton("Touch", L.T("触控布局"), OpenTouchPanel, .54f, .31f, .2f, true);
             }
             MenuButton("Retry", L.T("重试"), StartSong, .29f, .105f, .2f);
             if (paused) MenuButton("Resume", L.T("继续"), Resume, .51f, .105f, .2f, true);

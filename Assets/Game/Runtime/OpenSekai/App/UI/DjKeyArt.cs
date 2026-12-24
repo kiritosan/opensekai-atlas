@@ -15,10 +15,10 @@ namespace OpenSekai.App.UI
         private readonly DjOverlay _altBody;
         private readonly DjOverlay _altTail;
 
-        internal DjKeyArt(RectTransform root, DjTheme theme, bool mix)
+        internal DjKeyArt(RectTransform root, DjTheme theme)
         {
             DjOverlay Part(string slot) => DjOverlay.Create(root, slot, theme[slot]);
-            if (mix && theme["dj-rig/buttons/0.png"] != null && theme["dj-rig/buttons/1.png"] != null &&
+            if (theme["dj-rig/buttons/0.png"] != null && theme["dj-rig/buttons/1.png"] != null &&
                 theme["dj-rig/buttons/2.png"] != null)
             {
                 _cap = Part("dj-rig/buttons/0.png");
@@ -77,7 +77,7 @@ namespace OpenSekai.App.UI
             DjBoard.Box(mesh, r, x, line - .011f * h, width, edge, new Color32(103, 222, 255, 255));
         }
 
-        internal void Begin(Rect r, DjLayout layout, int keys, double[] flash, int heldKeys, double now, float[] press)
+        internal void Begin(Rect r, DjLayout layout, int keys, double[] flash, double now, float[] press)
         {
             _cap?.Clear();
             _fill?.Clear();
@@ -90,7 +90,7 @@ namespace OpenSekai.App.UI
             _altTail?.Clear();
             float width = r.width * layout.KeyWidth / keys;
             float y = r.height * layout.Line;
-            if (layout.Mix && _accent != null)
+            if (_accent != null)
             {
                 float scratch = Press(0, (float)(now - flash[keys] + .095), false, 0);
                 if (scratch > 0)
@@ -99,9 +99,7 @@ namespace OpenSekai.App.UI
             }
             for (int i = 0; i < keys; i++)
             {
-                float strength = Mathf.Clamp01((float)(flash[i] - now) / .095f);
-                if (layout.Mix) strength = press[i];
-                else if ((heldKeys & (1 << i)) != 0) strength = Mathf.Max(strength, .55f);
+                float strength = press[i];
                 if (_cap != null)
                 {
                     float edge = r.height * .002f;
@@ -112,9 +110,9 @@ namespace OpenSekai.App.UI
                     _rim.Add(key, new Color(1, 1, 1, .26f + .55f * strength));
                 }
                 if (strength <= 0) continue;
-                var layer = layout.Mix || i % 2 == 0 ? _beam : _accent ?? _beam;
-                float inset = layout.Mix ? .01f * r.height : 0;
-                float height = (r.height - y - inset) * (layout.Mix ? .8f + .2f * strength : 1);
+                var layer = _beam;
+                float inset = .01f * r.height;
+                float height = (r.height - y - inset) * (.8f + .2f * strength);
                 layer?.Add(new Rect(r.width * layout.KeyLeft + i * width, y + inset, width, height),
                     new Color(1, 1, 1, strength * .72f));
             }

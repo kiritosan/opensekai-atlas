@@ -120,7 +120,7 @@ namespace OpenSekai.App.UI
                 bool mirror = _mirror;
                 var store = await MaterialPackStore.OpenSharedAsync();
                 token.ThrowIfCancellationRequested();
-                _theme = await DjTheme.Load(store, null, token, actors: DjLayout.Current.Mix);
+                _theme = await DjTheme.Load(store, null, token, actors: true);
                 var data = await UniTask.RunOnThreadPool(() =>
                 {
                     var chart = RuntimeChartLoader.Load(item.Entry, config, false, false);
@@ -150,7 +150,7 @@ namespace OpenSekai.App.UI
                 BuildStage(cover.Sprite);
                 _board.Tempo = data.Tempo;
                 _input = new DjInput(_board, _run, keys, _mixer);
-                if (_board.Layout.Mix) SetTouchLayout(DjTouchLayout.Load(_keys));
+                SetTouchLayout(DjTouchLayout.Load(_keys));
                 _nextAuto = 0;
                 _autoScratchEnd = double.NegativeInfinity;
                 _direction = -1;
@@ -256,7 +256,7 @@ namespace OpenSekai.App.UI
                 _feedback.text = string.Empty;
                 if (_verdict != null) _verdict.gameObject.SetActive(false);
             }
-            if (_board.Layout.Mix)
+            if (_rate != null)
                 AnimateMixHud(time);
             if (_gradeArt != null && _gradeArt.isActiveAndEnabled)
                 _gradeArt.color = new Color(1, 1, 1, Mathf.Clamp01((float)(_feedbackUntil - time) / .12f));
