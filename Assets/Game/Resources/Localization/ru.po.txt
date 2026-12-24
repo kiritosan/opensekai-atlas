@@ -4912,6 +4912,10 @@ msgstr "Играть"
 msgid "最高分"
 msgstr "Рекорд"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Outro.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "跳过"
+msgstr "Пропуск"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "触控布局"
 msgstr "Сенсорные зоны"
@@ -8216,10 +8220,6 @@ msgstr "Сердце"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "暂停（禁用）"
 msgstr "Пауза (отключена)"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
-msgid "跳过"
-msgstr "Пропуск"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "标识"

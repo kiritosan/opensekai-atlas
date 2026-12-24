@@ -41,8 +41,10 @@ namespace OpenSekai.App.UI
             {
                 var store = await MaterialPackStore.OpenSharedAsync();
                 token.ThrowIfCancellationRequested();
-                _menuArt = await DjTheme.Load(store, null, token, menuOnly: true, result: _resultArt);
-                ShowMenuArt(_menuArt);
+                var art = await DjTheme.Load(store, null, token, menuOnly: true, result: _resultArt);
+                if (token.IsCancellationRequested) { art?.Dispose(); return; }
+                _menuArt = art;
+                if (_phase != Phase.Outro) ShowMenuArt(art);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception e) { Debug.LogWarning($"DJ menu: {e.Message}"); }

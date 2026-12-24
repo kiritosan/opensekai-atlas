@@ -78,6 +78,10 @@ namespace OpenSekai.App.UI
         private double _celebrateUntil = double.NegativeInfinity;
         private double _peakAfter = double.NegativeInfinity;
         private bool _finished;
+        private bool _lastJudged;
+        private bool _finalLeft;
+        internal bool FinaleComplete => _finished && _left.Free && _right.Free;
+        internal void LastJudged() => _lastJudged = true;
         private DjSection _section;
 
         internal void Reset()
@@ -85,7 +89,7 @@ namespace OpenSekai.App.UI
             _milestone = 0;
             _last = double.NaN;
             _previousScratch = _celebrateUntil = _peakAfter = double.NegativeInfinity;
-            _finished = false;
+            _finished = _lastJudged = false;
             _section = DjSection.Ready;
             _left.Reset();
             _right.Reset();
@@ -160,7 +164,8 @@ namespace OpenSekai.App.UI
             _section = rhythm.Section;
             if (_section == DjSection.Outro)
             {
-                if (_finished || run.Judged != count || !_left.Free || !_right.Free) return;
+                if (!_lastJudged || _finished || run.Judged != count || !_left.Free || !_right.Free) return;
+                _finalLeft = showLeft;
                 _finished = true;
                 string finale = Finale(run.Count(DjGrade.Miss) == 0, run.Rate);
                 _left.Accent(finale);
@@ -192,7 +197,7 @@ namespace OpenSekai.App.UI
             float delta = double.IsNaN(_last) ? 0 : Mathf.Clamp((float)(time - _last), 0, .12f);
             if (time < _last) Reset();
             _last = time;
-            if (stroke.Pose)
+            if (stroke.Pose && !_finished)
             {
                 bool beat = !stroke.Start || time - _previousScratch < .48;
                 _previousScratch = time;
@@ -201,7 +206,8 @@ namespace OpenSekai.App.UI
             }
             Arrange(time, rhythm, run, count, showLeft);
             bool resting = rhythm.Section is DjSection.Ready or DjSection.Break or DjSection.Outro;
-            float transition = _solo ? Handoff(clock.Position, clock.Bpm) : 0;
+            if (_finished) showLeft = _finalLeft;
+            float transition = _solo && !_finished ? Handoff(clock.Position, clock.Bpm) : 0;
             _left.Tick(delta, clock, rhythm.Energy, resting, transition, !_solo || showLeft, _solo ? 1 : light.Left);
             _right.Tick(delta, clock, rhythm.Energy, resting, transition, !_solo || !showLeft, _solo ? 1 : light.Right);
         }

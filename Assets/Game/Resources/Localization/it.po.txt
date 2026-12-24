@@ -4837,6 +4837,10 @@ msgstr "Gioca"
 msgid "最高分"
 msgstr "Punteggio massimo"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Outro.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "跳过"
+msgstr "Salta"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "触控布局"
 msgstr "Comandi touch"
@@ -8123,10 +8127,6 @@ msgstr "Cuore"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "暂停（禁用）"
 msgstr "Pausa (disattivata)"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
-msgid "跳过"
-msgstr "Salta"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "标识"

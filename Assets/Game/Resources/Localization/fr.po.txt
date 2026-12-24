@@ -4837,6 +4837,10 @@ msgstr "Jouer"
 msgid "最高分"
 msgstr "Meilleur score"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Outro.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
+msgid "跳过"
+msgstr "Passer"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "触控布局"
 msgstr "Zones tactiles"
@@ -8123,10 +8127,6 @@ msgstr "Cœur"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "暂停（禁用）"
 msgstr "Pause (désactivée)"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
-msgid "跳过"
-msgstr "Passer"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Packs/MaterialSlotCatalog.cs
 msgid "标识"

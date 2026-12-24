@@ -187,6 +187,7 @@ namespace OpenSekai.App.UI
             var highway = (RectTransform)_board.transform.parent;
             Area(highway, 0, 0, 1, 1);
             BuildHud(highway, _board.Layout);
+            PrepareFinalLight();
             var pause = LibraryUi.CreateRect("Pause", _stage);
             float offset = _board.Layout.PauseOffset;
             Area(pause, offset + DjTouchLayout.PAUSE_LEFT, DjTouchLayout.PAUSE_BOTTOM,

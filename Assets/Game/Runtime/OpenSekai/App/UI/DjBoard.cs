@@ -21,6 +21,18 @@ namespace OpenSekai.App.UI
         private double _time;
         private int _first;
         private float _turn;
+        private double _brakeAt = double.PositiveInfinity;
+        internal bool FinaleComplete => _performance?.FinaleComplete ?? true;
+        internal void LastJudged() => _performance?.LastJudged();
+        internal void Brake() => _brakeAt = _time;
+        private float Rotation => _turn + (float)DiscClock(_time, _brakeAt) * 1.5f;
+
+        internal static double DiscClock(double time, double brakeAt)
+        {
+            if (time <= brakeAt) return time;
+            double t = Math.Min(time - brakeAt, .7);
+            return brakeAt + t * (1 - t / 1.4);
+        }
         private float _progress;
         private DjLabels _labels;
         private DjLabels _platter;
@@ -257,6 +269,7 @@ namespace OpenSekai.App.UI
             _labels = labels;
             _soloClock = default;
             _rhythm = default;
+            _brakeAt = double.PositiveInfinity;
             _performance?.Reset();
             _light = default;
             _chart = chart;
@@ -361,8 +374,8 @@ namespace OpenSekai.App.UI
             if (_motion == null) _turn += turn;
             else _turn = _motion.Draw(rectTransform.rect, Layout, turn, now, delta, stroke.Start);
             _progress = Mathf.Clamp01(progress);
-            if (_labels != null) _labels.Rotate(_turn + (float)time * 1.5f);
-            if (_platter != null) _platter.Rotate(_turn + (float)time * 1.5f);
+            if (_labels != null) _labels.Rotate(Rotation);
+            if (_platter != null) _platter.Rotate(Rotation);
             if (_tap != null || _scratch != null || _impactArt != null) DrawOverlays();
             SetVerticesDirty();
         }
@@ -380,7 +393,7 @@ namespace OpenSekai.App.UI
             var r = rectTransform.rect;
             float side = r.width * Layout.Width, step = r.width * Layout.KeyWidth / _chart.Keys;
             float line = r.height * Layout.Line;
-            _disc?.Draw(r, Layout, _turn + (float)_time * 1.5f, Time.unscaledTimeAsDouble - _impact[_chart.Keys]);
+            _disc?.Draw(r, Layout, Rotation, Time.unscaledTimeAsDouble - _impact[_chart.Keys]);
             _keyArt?.Begin(r, Layout, _chart.Keys, _flash, _frameTime, _press);
             _gear?.Draw(r, Layout, _chart.Keys, _flash);
             var notes = _chart.Notes;
@@ -488,7 +501,7 @@ namespace OpenSekai.App.UI
                 Ring(mesh, r, center, radius * .05f, radius * .05f, new Color32(12, 18, 33, 255));
                 Box(mesh, r, x - radius * 1.1f, line - 2, radius * .54f, 4, Pink);
                 Box(mesh, r, x + radius * .56f, line - 2, radius * .54f, 4, Pink);
-                float angle = _turn + (float)_time * 1.5f;
+                float angle = Rotation;
                 for (int j = 0; j < 48; j++)
                 {
                     float a = angle + j * Mathf.PI / 24;

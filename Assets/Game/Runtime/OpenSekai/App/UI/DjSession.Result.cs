@@ -124,17 +124,20 @@ namespace OpenSekai.App.UI
                 var text = Label(badge, "NEW RECORD", 0, 0, 1, 1, 23, white);
                 text.fontStyle = FontStyles.Bold | FontStyles.Italic;
             }
-            Strip(_page, .817f, .105f, .99f, .341f, new Color32(0, 0, 0, 164));
+            var breakdown = LibraryUi.CreateRect("Breakdown", _page);
+            LibraryUi.Stretch(breakdown);
+            var stats = breakdown.gameObject.AddComponent<CanvasGroup>();
+            Strip(breakdown, .817f, .105f, .99f, .341f, new Color32(0, 0, 0, 164));
             void Row(string name, int count, float y)
             {
-                Label(_page, name, .83f, y, .923f, y + .032f, 20, white, TextAlignmentOptions.Left);
-                Label(_page, count.ToString(), .923f, y, .979f, y + .032f, 20, white, TextAlignmentOptions.Right);
+                Label(breakdown, name, .83f, y, .923f, y + .032f, 20, white, TextAlignmentOptions.Left);
+                Label(breakdown, count.ToString(), .923f, y, .979f, y + .032f, 20, white, TextAlignmentOptions.Right);
             }
             Row("Perfect", _run.Count(DjGrade.Perfect), .301f);
             Row("Great", _run.Count(DjGrade.Great), .269f);
             Row("Good", _run.Count(DjGrade.Good), .237f);
             Row("Miss", misses, .205f);
-            Strip(_page, .83f, .196f, .979f, .1975f, white);
+            Strip(breakdown, .83f, .196f, .979f, .1975f, white);
             Row("Fast", _run.Fast, .155f);
             Row("Slow", _run.Slow, .123f);
             Type($"BEST  {_resultBest:N0}     /     MAX COMBO  {_run.MaxCombo}" +
@@ -151,9 +154,14 @@ namespace OpenSekai.App.UI
                 UiSound.Bind(button, UiCue.Press);
                 Label(panel.transform, title, .02f, 0, .98f, 1, 26, white);
             }
+            var reveal = LibraryUi.CreateImage("Reveal", _page, Color.black);
+            LibraryUi.Stretch(reveal.rectTransform);
+            reveal.raycastTarget = false;
             int previous = -1;
             void Reveal(float time)
             {
+                reveal.color = Color.Lerp(Color.black, Color.clear, time / .18f);
+                stats.alpha = Mathf.Clamp01((time - .76f) / .28f);
                 float progress = Mathf.Clamp01((time - .13f) / .75f);
                 int displayed = Mathf.RoundToInt(score * (1 - Mathf.Pow(1 - progress, 3)));
                 if (displayed != previous)
@@ -172,6 +180,7 @@ namespace OpenSekai.App.UI
             ActionButton("Retry", L.T("重试"), .75f, StartSong);
             if (HasNextSong) ActionButton("Next", L.T("下一首"), .875f, AdvanceSong);
             else ActionButton("Done", L.T("完成"), .875f, Menu);
+            if (_skipReveal) { Reveal(1.25f); return; }
             Reveal(0);
             _resultReveal = LMotion.Create(0f, 1.25f, 1.25f).WithScheduler(HomeMotion.Scheduler).Bind(Reveal);
         }

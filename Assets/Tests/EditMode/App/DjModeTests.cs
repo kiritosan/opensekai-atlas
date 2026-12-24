@@ -827,6 +827,25 @@ namespace OpenSekai.Tests.EditMode
             }
         }
 
+        [TestCase(.6, true, false)]
+        [TestCase(.72, true, true)]
+        [TestCase(2.9, false, false)]
+        [TestCase(3.2, false, true)]
+        public void OutroWaitsForThePoseButBoundsTheWait(double elapsed, bool complete, bool fade)
+        {
+            Assert.That(DjSession.CanFade(elapsed, complete), Is.EqualTo(fade));
+        }
+
+        [Test]
+        public void RecordBrakesContinuouslyAndStaysStill()
+        {
+            Assert.That(DjBoard.DiscClock(8, double.PositiveInfinity), Is.EqualTo(8));
+            Assert.That(DjBoard.DiscClock(10, 10), Is.EqualTo(10));
+            Assert.That(DjBoard.DiscClock(10.35, 10), Is.EqualTo(10.2625).Within(.0001));
+            Assert.That(DjBoard.DiscClock(10.7, 10), Is.EqualTo(10.35).Within(.0001));
+            Assert.That(DjBoard.DiscClock(42, 10), Is.EqualTo(10.35).Within(.0001));
+        }
+
         [TestCase(-240, 20, true, -.24f)]
         [TestCase(1700, 20, true, 1f)]
         [TestCase(-700, 40, false, -.065f)]

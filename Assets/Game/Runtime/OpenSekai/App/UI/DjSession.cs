@@ -22,7 +22,7 @@ namespace OpenSekai.App.UI
 {
     internal sealed partial class DjSession : MonoBehaviour
     {
-        private enum Phase { Menu, Loading, Live, Paused, Result, Error }
+        private enum Phase { Menu, Loading, Live, Paused, Outro, Result, Error }
         private Phase _phase;
         private SongPackageItem _selected;
         private SongPackageItem[] _songs = Array.Empty<SongPackageItem>();
@@ -228,6 +228,11 @@ namespace OpenSekai.App.UI
         private void Update()
         {
             if (_touchPanel != null) { TestTouchLayout(); return; }
+            if (_phase == Phase.Outro)
+            {
+                TickOutro();
+                return;
+            }
             TickLobby();
             if (_phase == Phase.Result && _next > 0 && Time.unscaledTimeAsDouble >= _next)
             {
@@ -257,6 +262,7 @@ namespace OpenSekai.App.UI
             if (previous != _run.Judged)
             {
                 _board.React(_run.Last, _run.Combo);
+                if (_run.Judged == _chart.Notes.Count) SignalLastNote();
                 RefreshHud(time);
                 _feedback.text = _run.Last switch
                 {
@@ -273,11 +279,13 @@ namespace OpenSekai.App.UI
                 AnimateMixHud(time);
             if (_gradeArt != null && _gradeArt.isActiveAndEnabled)
                 _gradeArt.color = new Color(1, 1, 1, Mathf.Clamp01((float)(_feedbackUntil - time) / .12f));
-            if (time >= _end && _run.Judged == _chart.Notes.Count) Finish();
+            DrawFinalLight(Time.unscaledTimeAsDouble);
+            if (time >= _end && _run.Judged == _chart.Notes.Count) BeginOutro(time);
         }
 
         internal void Pause()
         {
+            if (_phase == Phase.Outro) _suppressAdvance = true;
             if (_phase == Phase.Result) _next = 0;
             if (_phase != Phase.Live) return;
             _pausedAt = AudioSettings.dspTime - _origin;
@@ -306,10 +314,8 @@ namespace OpenSekai.App.UI
             Schedule(_pausedAt);
         }
 
-        private void Finish()
+        private void SaveScore()
         {
-            _phase = Phase.Result;
-            StopSong();
             int best = PlayerPrefs.GetInt(_bestKey);
             _newRecord = !_auto && _run.Score > best;
             if (!_auto)
@@ -321,8 +327,6 @@ namespace OpenSekai.App.UI
                 PlayerPrefs.Save();
             }
             _resultBest = best;
-            Result(best);
-            if (_radio && _index + 1 < _daily.Length) _next = Time.unscaledTimeAsDouble + 8;
         }
 
         private void AdvanceSong()
@@ -341,6 +345,7 @@ namespace OpenSekai.App.UI
 
         private void StopSong()
         {
+            _lastNoteAt = double.NegativeInfinity;
             CancelTempo();
             CancelEntrance();
             _mixer?.Dispose();
@@ -367,6 +372,7 @@ namespace OpenSekai.App.UI
         internal void Back()
         {
             if (_touchPanel != null) CloseTouchPanel();
+            else if (_phase == Phase.Outro) CompleteOutro(true);
             else if (_phase == Phase.Live) Pause();
             else if (_phase == Phase.Menu && (_settingsOpen || _listOpen)) ReturnToLobby();
             else if (_phase == Phase.Menu) Close();
