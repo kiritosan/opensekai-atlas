@@ -257,6 +257,7 @@ namespace OpenSekai.App.UI
             _labels = labels;
             _soloClock = default;
             _rhythm = default;
+            _performance?.Reset();
             _light = default;
             _chart = chart;
             _run = run;
@@ -326,7 +327,7 @@ namespace OpenSekai.App.UI
                     _rhythm.Advance(_chart, time, _soloClock, stroke.Direction);
                     _panels.Draw(_rhythm, _light, showLeft);
                 }
-                _performance?.Draw(time, stroke, _soloClock, showLeft, _light, _rhythm.Energy);
+                _performance?.Draw(time, stroke, _soloClock, showLeft, _light, _rhythm, _run, _chart.Notes.Count);
                 if (_backlights != null && _backlights[0] != null)
                 {
                     if (Layout.Mix)

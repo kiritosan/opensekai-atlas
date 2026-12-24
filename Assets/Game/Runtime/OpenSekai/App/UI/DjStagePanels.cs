@@ -5,11 +5,27 @@ using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
+    internal enum DjSection { Ready, Playing, Break, Peak, Outro }
+
     internal struct DjStageRhythm
     {
         private int _first;
         private int _next;
         private double _last;
+        private double _tail;
+        internal DjSection Section { get; private set; }
+        internal double Gap { get; private set; }
+
+        internal static DjSection Classify(bool started, bool finished, double sinceTail, double gap,
+            float bpm, float energy, bool peak)
+        {
+            double beat = 60d / bpm;
+            if (finished) return DjSection.Outro;
+            if (!started) return gap > beat ? DjSection.Ready : DjSection.Playing;
+            if (sinceTail >= beat && gap > beat && sinceTail + gap >= 4 * beat) return DjSection.Break;
+            return energy >= (peak ? .42f : .72f) ? DjSection.Peak : DjSection.Playing;
+        }
+
         private double _scratchEnd;
         internal float Energy { get; private set; }
         internal float Pulse { get; private set; }
@@ -24,10 +40,17 @@ namespace OpenSekai.App.UI
             _last = time;
             var notes = chart.Notes;
             double start = time - 120.0 / clock.Bpm;
-            while (_next < notes.Count && notes[_next].Start <= time) _next++;
+            while (_next < notes.Count && notes[_next].Start <= time)
+            {
+                _tail = _next == 0 ? notes[_next].End : Math.Max(_tail, notes[_next].End);
+                _next++;
+            }
             while (_first < _next && notes[_first].Start <= start) _first++;
             float density = Mathf.Clamp01((_next - _first) / (chart.Keys * 2f));
             Energy = Mathf.Lerp(Energy, density, 1 - Mathf.Exp(-dt * (density > Energy ? 8 : 3)));
+            Gap = _next < notes.Count ? notes[_next].Start - time : double.PositiveInfinity;
+            Section = Classify(_next > 0, _next > 0 && _next == notes.Count && time >= _tail,
+                time - _tail, Gap, clock.Bpm, Energy, Section == DjSection.Peak);
             if (direction != 0) _scratchEnd = time + .32;
             Scratch = time < 0 ? 0 : Mathf.Clamp01((float)(_scratchEnd - time) / .32f);
             Pulse = time < 0 ? 0 : Mathf.Pow(1 - (float)(clock.Position % 1), 4);

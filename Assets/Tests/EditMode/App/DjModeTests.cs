@@ -159,6 +159,39 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void ChoreographyAllowsOneBeatOfLeadInAndNeverRestsAcrossAHold()
+        {
+            DjSection Section(bool started, double tail, double gap, float energy = 0, bool peak = false) =>
+                DjStageRhythm.Classify(started, false, tail, gap, 120, energy, peak);
+            Assert.That(Section(false, 0, 1), Is.EqualTo(DjSection.Ready));
+            Assert.That(Section(false, 0, .5), Is.EqualTo(DjSection.Playing));
+            Assert.That(Section(true, -1, 4), Is.EqualTo(DjSection.Playing));
+            Assert.That(Section(true, .5, 1.5), Is.EqualTo(DjSection.Break));
+            Assert.That(Section(true, 2, .5), Is.EqualTo(DjSection.Playing));
+            Assert.That(Section(true, .2, .1, .8f), Is.EqualTo(DjSection.Peak));
+            Assert.That(Section(true, .2, .1, .5f, true), Is.EqualTo(DjSection.Peak));
+            Assert.That(Section(true, .2, .1, .5f), Is.EqualTo(DjSection.Playing));
+        }
+
+        [Test]
+        public void ChoreographyEndsAfterTheLastTailAndResetsOnRewind()
+        {
+            var chart = Load("baseline_tap", 4);
+            var clock = new DjSoloClock();
+            var rhythm = new DjStageRhythm();
+            double end = chart.Notes.Max(n => n.End);
+            clock.ShowLeft(end, null);
+            rhythm.Advance(chart, end, clock, 0);
+            Assert.That(rhythm.Section, Is.EqualTo(DjSection.Outro));
+            clock.ShowLeft(-2, null);
+            rhythm.Advance(chart, -2, clock, 0);
+            Assert.That(rhythm.Section, Is.EqualTo(DjSection.Ready));
+            Assert.That(DjPerformance.Finale(true, 95), Is.EqualTo("Fever"));
+            Assert.That(DjPerformance.Finale(false, 90), Is.EqualTo("_fever"));
+            Assert.That(DjPerformance.Finale(false, 89), Is.EqualTo("_neutral"));
+        }
+
+        [Test]
         public void SoloHandoffOnlyRunsAtPhraseBoundaries()
         {
             Assert.That(DjPerformance.Handoff(0, 120), Is.Zero);
