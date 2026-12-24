@@ -307,7 +307,7 @@ namespace OpenSekai.App.UI
                 {
                     int lane = notes[i].Lane;
                     if (_run.State(i) != DjGrade.Holding) continue;
-                    _effects.Hold(lane, i, _run, now);
+                    _effects.Hold(lane, i, _run, now, Distance(notes[i].End - time, 1));
                     if (lane >= _chart.Keys) continue;
                     _heldKeys |= 1 << lane;
                     holds |= lane < _chart.Keys / 2 ? 1 : 2;

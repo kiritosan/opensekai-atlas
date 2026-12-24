@@ -14,6 +14,7 @@ namespace OpenSekai.App.UI
         internal bool Start { get; private set; }
         internal bool Loop { get; private set; }
         internal bool Pose { get; private set; }
+        internal float Speed { get; private set; }
         private double _motion;
         private double _slash;
         private double _pose;
@@ -27,7 +28,13 @@ namespace OpenSekai.App.UI
             Direction = Math.Sign(turn);
             bool expired = now - _motion >= GAP;
             Start = Direction != 0 && (_active != Direction || expired);
-            Loop = Direction != 0 && !Start && now - _slash >= .105;
+            // Touch samples arrive after a fixed travel threshold. Shorter gaps mean faster travel.
+            if (Direction != 0)
+            {
+                float pace = Mathf.InverseLerp(.125f, .025f, (float)(now - _motion));
+                Speed = expired || _active == 0 ? .4f : Mathf.Lerp(Speed, pace, .65f);
+            }
+            Loop = Direction != 0 && !Start && now - _slash >= Mathf.Lerp(.122f, .081f, Speed);
             Pose = Direction != 0 && (Start || now - _pose >= .48);
             if (Direction != 0)
             {
@@ -48,6 +55,8 @@ namespace OpenSekai.App.UI
     {
         private readonly int[] _held = new int[5];
         private readonly double[] _ends = new double[5];
+        private readonly double[] _breaks = new double[5];
+        private readonly float[] _length = new float[5];
         private double[] _hits;
         private DjParticleCanvas _particles;
         private DjStroke _stroke;
@@ -77,16 +86,21 @@ namespace OpenSekai.App.UI
             _particles?.ResetMotion();
             Array.Fill(_held, -1);
             Array.Fill(_ends, double.NegativeInfinity);
+            Array.Fill(_breaks, double.NegativeInfinity);
+            Array.Clear(_length, 0, _length.Length);
         }
 
-        internal void Hold(int lane, int index, DjRun run, double now)
+        internal void Hold(int lane, int index, DjRun run, double now, float length = 0)
         {
+            _length[lane] = Mathf.Clamp(length, 0, 1 - _layout.Line);
             if (_held[lane] == index) return;
             if (_held[lane] >= 0)
             {
                 var grade = run.State(_held[lane]);
                 if (grade is DjGrade.Perfect or DjGrade.Great or DjGrade.Good)
                     _ends[lane] = now;
+                else if (grade == DjGrade.Miss)
+                    _breaks[lane] = now;
             }
             _held[lane] = index;
         }
@@ -103,6 +117,38 @@ namespace OpenSekai.App.UI
             return _stroke;
         }
 
+        // Clip the moving bands to the visible held body, including its last few pixels.
+        internal static void Stream(VertexHelper mesh, Rect r, Vector2 center, float step, float length, float phase, int lane)
+        {
+            float pitch = r.height * .19f;
+            if (length <= 0 || pitch <= 0) return;
+            float offset = Mathf.Repeat(phase * 3 + lane * .18f, 1) * pitch;
+            float half = Mathf.Max(0, step * .5f - 3);
+            float edge = Mathf.Min(half * .13f, r.height * .007f);
+            Color tint = lane % 2 == 0 ? new Color(.28f, .91f, 1, .88f) : new Color(.93f, .62f, 1, .95f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = center.x + (side < 0 ? -half : half - edge);
+                DjBoard.Box(mesh, r, x, center.y, edge, length, tint * new Color(1, 1, 1, .58f));
+            }
+            for (float head = offset - pitch; head < length; head += pitch)
+            {
+                float bottom = Mathf.Max(0, head);
+                float top = Mathf.Min(length, head + pitch * .54f);
+                if (top <= bottom) continue;
+                float alpha = Mathf.Clamp01(1 - bottom / (r.height * .62f));
+                var peak = new Color(tint.r, tint.g, tint.b, alpha * .44f);
+                var tail = new Color(tint.r, tint.g, tint.b, 0);
+                float end = head + pitch * .54f;
+                DjKeyArt.Gradient(mesh, r, center.x - half, center.y + bottom, half * 2, top - bottom,
+                    Color.Lerp(peak, tail, Mathf.InverseLerp(head, end, bottom)),
+                    Color.Lerp(peak, tail, Mathf.InverseLerp(head, end, top)));
+                if (head >= 0)
+                    DjBoard.Box(mesh, r, center.x - half, center.y + head, half * 2,
+                        Mathf.Min(top - head, r.height * .003f), new Color(1, 1, 1, alpha * .78f));
+            }
+        }
+
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
@@ -116,6 +162,18 @@ namespace OpenSekai.App.UI
                 var center = new Vector2(x, r.height * _layout.Line);
                 float size = Mathf.Min(step, r.height * .14f);
                 Color32 tint = scratch ? new Color32(102, 248, 255, 255) : DjBoard.Pink;
+                if (!scratch && _held[lane] >= 0 && _length[lane] > 0)
+                    Stream(mesh, r, center, step, r.height * _length[lane], (float)(_now % 1), lane);
+                float drop = (float)(_now - _breaks[lane]) / .145f;
+                if (drop >= 0 && drop < 1 && _held[lane] < 0)
+                {
+                    var fade = new Color(1, .26f, .38f, 1 - drop);
+                    float width = size * .32f * (1 - drop);
+                    float gap = size * (.045f + .28f * drop);
+                    float y = center.y - size * (.05f + .38f * drop * drop);
+                    DjBoard.Box(mesh, r, x - gap - width, y, width, size * .045f, fade);
+                    DjBoard.Box(mesh, r, x + gap, y, width, size * .045f, fade);
+                }
                 if (_particles != null) continue;
                 if (_held[lane] >= 0)
                 {

@@ -41,7 +41,7 @@ namespace OpenSekai.App.UI
             return Mathf.Max(target, previous - Mathf.Max(0, delta) * 7.5f);
         }
 
-        private static void Gradient(VertexHelper mesh, Rect r, float x, float y, float w, float h,
+        internal static void Gradient(VertexHelper mesh, Rect r, float x, float y, float w, float h,
             Color32 bottom, Color32 top)
         {
             int k = mesh.currentVertCount;

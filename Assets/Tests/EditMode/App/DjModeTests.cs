@@ -167,6 +167,39 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void FasterScratchSamplesIncreaseReachAndResetAfterAGap()
+        {
+            DjStroke stroke = default;
+            stroke.Advance(1, 1);
+            stroke.Advance(1.12, .28f);
+            float slow = stroke.Speed;
+            stroke.Advance(1.14, .28f);
+            Assert.That(stroke.Speed, Is.GreaterThan(slow));
+            stroke.Advance(1.16, -1);
+            Assert.That(stroke.Start && stroke.Speed > .52f);
+            stroke.Advance(2, 1);
+            Assert.That(stroke.Speed, Is.EqualTo(.4f));
+        }
+
+        [TestCase(0f)]
+        [TestCase(1f)]
+        [TestCase(435f)]
+        public void HoldStreamClipsToTheRemainingBody(float length)
+        {
+            using var mesh = new UnityEngine.UI.VertexHelper();
+            var r = new Rect(-800, -400, 1600, 800);
+            DjMixEffects.Stream(mesh, r, new Vector2(800, 220), 100, length, .72f, 1);
+            Assert.That(mesh.currentVertCount > 0, Is.EqualTo(length > 0));
+            var vertex = new UIVertex();
+            for (int i = 0; i < mesh.currentVertCount; i++)
+            {
+                mesh.PopulateUIVertex(ref vertex, i);
+                Assert.That(vertex.position.x, Is.InRange(-47.001f, 47.001f));
+                Assert.That(vertex.position.y, Is.InRange(-180.001f, -179.999f + length));
+            }
+        }
+
+        [Test]
         public void ScratchMotionSharesStartsReversalsAndStops()
         {
             DjStroke stroke = default;
@@ -287,7 +320,10 @@ namespace OpenSekai.Tests.EditMode
                 var through = Enumerable.Repeat(double.NegativeInfinity, keys + 1).ToArray();
                 run.Advance(note.End, through, completed);
                 Render(2);
-                Assert.That(mesh.currentVertCount > 0, Is.EqualTo(completed));
+                if (completed) Assert.That(mesh.currentVertCount, Is.GreaterThan(8));
+                else Assert.That(mesh.currentVertCount, Is.EqualTo(8));
+                mesh.PopulateUIVertex(ref v, 0);
+                if (!completed) Assert.That(v.color.r, Is.GreaterThan(v.color.g));
                 Render(2.2);
                 Assert.That(mesh.currentVertCount, Is.Zero);
             }

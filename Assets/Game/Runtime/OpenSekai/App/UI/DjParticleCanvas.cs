@@ -32,12 +32,14 @@ namespace OpenSekai.App.UI
             internal int Lane { get; }
             internal int Seed { get; }
             internal bool Tail { get; }
-            internal Burst(double start, int lane, int seed, bool tail)
+            internal float Speed { get; }
+            internal Burst(double start, int lane, int seed, bool tail, float speed = 0)
             {
                 Start = start;
                 Lane = lane;
                 Seed = seed;
                 Tail = tail;
+                Speed = speed;
             }
         }
 
@@ -102,7 +104,7 @@ namespace OpenSekai.App.UI
             if (stroke.Start || stroke.Loop)
             {
                 int layer = (stroke.Direction < 0 ? 4 : 6) + (stroke.Start ? 0 : 1);
-                _slashes[_stroke % _slashes.Length] = new Burst(now, layer, _stroke + 1, false);
+                _slashes[_stroke % _slashes.Length] = new Burst(now, layer, _stroke + 1, false, stroke.Speed);
                 _stroke++;
             }
             if (stroke.Stop != 0)
@@ -143,6 +145,13 @@ namespace OpenSekai.App.UI
                 float x = scratch ? deck.x : r.xMin + r.width * _layout.KeyLeft + step * (burst.Lane + .5f);
                 var center = new Vector2(x, y);
                 if (scratch && !burst.Tail) Scratch(mesh, center, unit, age);
+                if (burst.Tail && age < .18f)
+                {
+                    float t = age / .18f;
+                    float diameter = unit * Mathf.Lerp(.24f, .94f, 1 - (1 - t) * (1 - t));
+                    Quad(mesh, 6, center, diameter, diameter, 0, new Color(.45f, 1, .96f, 1 - t));
+                    Quad(mesh, 1, center, unit * (1.8f - t), unit * .28f, 0, new Color(.74f, 1, 1, (1 - t) * (1 - t)));
+                }
                 Bomb(mesh, center, unit * (burst.Tail ? .36f : 1), age, burst, scratch ? _blue : _pink, simultaneous);
             }
         }
@@ -248,9 +257,19 @@ namespace OpenSekai.App.UI
             tint.a = p.Tint.Evaluate(t).a * (burst.Lane % 2 == 0 ? .88f : .58f);
             float w = Range(p.Width, burst.Seed * .73f) * p.X.Evaluate(t);
             float h = Range(p.Height, burst.Seed * .61f) * p.Y.Evaluate(t);
-            center.x += sign * unit * (.42f + t * .85f);
+            float reach = Mathf.Lerp(.82f, 1.24f, burst.Speed);
+            center.x += sign * unit * (.42f + t * .85f * reach);
             center.y += unit * (.11f + t * .23f);
-            Quad(mesh, 4, center, unit * (1 + h * 2), unit * (.35f + w * 4), -sign * 1.24f, tint, t);
+            float angle = -sign * 1.24f;
+            float length = unit * (1 + h * 2) * reach;
+            float width = unit * (.35f + w * 4);
+            Quad(mesh, 4, center, length, width, angle, tint, t);
+            if (burst.Speed > .52f && t < .78f)
+            {
+                var trail = center - new Vector2(sign, .24f) * (unit * .28f * burst.Speed);
+                tint.a *= .35f * burst.Speed * (1 - t / .78f);
+                Quad(mesh, 4, trail, length * .86f, width * .76f, angle, tint, t + .14f);
+            }
             var glint = _layers[14];
             float phase = t * p.Life / glint.Life;
             if (phase < 1)

@@ -43,16 +43,23 @@ Shader "OpenSekai/DJ/HitFX"
                 float id = i.data.z;
                 float age = i.data.w;
                 half mask;
+                half rim = 0;
                 if (id < .5) mask = tex2D(_Star, uv).r;
                 else if (id < 1.5) mask = tex2D(_Flare, uv).r;
                 else if (id < 2.5) mask = tex2D(_Shock, uv).r;
                 else if (id < 3.5) mask = tex2D(_Spark, uv).r;
                 else if (id < 4.5)
                 {
-                    float2 warp = tex2D(_Aura, frac(uv + float2(0, -age))).rg - .5;
-                    float2 p = saturate(uv + warp * (.035 + age * .075));
+                    // Advect the aura along the local blade and erode its trailing edge first.
+                    float2 drift = frac(uv * float2(1.45, 1.1) - float2(.72, .36) * age);
+                    float2 warp = tex2D(_Aura, drift).rg - .5;
+                    float2 p = saturate(uv + warp * (.024 + age * .086));
+                    half blade = tex2D(_Slash, p).r;
                     half noise = tex2D(_Noise, p).r;
-                    mask = tex2D(_Slash, p).r * smoothstep(age - .21, age + .04, noise);
+                    half front = noise + .16 * (uv.x - .5) - age;
+                    half keep = smoothstep(-.19, .055, front);
+                    mask = blade * keep;
+                    rim = blade * (4 * keep * (1 - keep) + .38 * smoothstep(.54, .98, blade) * keep);
                 }
                 else if (id < 5.5) mask = tex2D(_Glint, uv).a;
                 else if (id > 6.5)
@@ -63,7 +70,7 @@ Shader "OpenSekai/DJ/HitFX"
                 }
                 else mask = 1 - smoothstep(.014, .045, abs(length(uv - .5) - .44));
                 half a = saturate(mask * i.color.a);
-                half3 light = i.color.rgb * a;
+                half3 light = i.color.rgb * a + rim * i.color.a * half3(.86, .92, 1);
                 if (id < .5)
                 {
                     light += smoothstep(.46, .94, mask) * i.color.a;
