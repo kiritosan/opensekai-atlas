@@ -36,6 +36,8 @@ namespace OpenSekai.App.UI
         private bool _loading;
 
         /// <param name="isStill">Whether the page has stopped moving; a loaded preview waits for it to start.</param>
+        internal bool IsAudible => _current != null && _current.Source.isPlaying && _current.Gain > 0;
+
         internal void Initialize(LibraryDetailPanel detail, Func<bool> isStill = null)
         {
             _detail = detail;

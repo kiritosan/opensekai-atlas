@@ -1,5 +1,4 @@
 using System;
-using Cysharp.Threading.Tasks;
 using OpenSekai.Infrastructure.Packages;
 using OpenSekai.Shared.Localization;
 using TMPro;
@@ -86,7 +85,8 @@ namespace OpenSekai.App.UI
             }
             _lobby = LibraryUi.CreateRect("Lobby", _page);
             LibraryUi.Stretch(_lobby);
-            _vinyl.transform.parent.gameObject.SetActive(!_listOpen);
+            ClearRecords();
+            _vinyl.transform.parent.gameObject.SetActive(_radio && !_listOpen);
             if (_listOpen)
             {
                 SongList();
@@ -117,21 +117,12 @@ namespace OpenSekai.App.UI
 
         private void SongCard()
         {
-            var cover = LibraryUi.CreateRect("Jacket", _lobby);
-            Area(cover, .27f, .58f, .366f, .76f);
-            ShowJacket(_selected, cover, _menuLoad.Token).Forget();
-            Label(_lobby, LibraryModel.BuildTitle(_selected), .377f, .668f, .65f, .762f, 36, Color.white, TextAlignmentOptions.Left);
-            Label(_lobby, $"Lv. {_selected.Entry.Manifest.playLevel}", .65f, .668f, .733f, .762f, 25, _rose);
-            Label(_lobby, _selected.Entry.Manifest.composer, .377f, .58f, .733f, .665f, 23, _muted, TextAlignmentOptions.Left);
+            var swipe = BuildRecords();
             if (_settingsOpen) return;
-            var card = LibraryUi.CreateImage("Browse", _lobby, Color.clear);
-            Area(card.rectTransform, .26f, .565f, .74f, .775f);
-            card.raycastTarget = true;
-            card.gameObject.AddComponent<DjSongSwipe>().Bind(OpenList, StepSong);
             if (_songs.Length > 1)
             {
-                MenuButton("PreviousSong", "<", () => StepSong(-1), .26f, .46f, .066f);
-                MenuButton("NextSong", ">", () => StepSong(1), .674f, .46f, .066f);
+                MenuButton("PreviousSong", "<", () => swipe.Slide(-1), .26f, .46f, .066f);
+                MenuButton("NextSong", ">", () => swipe.Slide(1), .674f, .46f, .066f);
             }
             MenuButton("Songs", L.T("曲库") + $"     {_songIndex + 1} / {_songs.Length}", OpenList, .336f, .46f, .328f);
             string key = $"dj.v2.{_keys}.{_selected.ScoreKey}";

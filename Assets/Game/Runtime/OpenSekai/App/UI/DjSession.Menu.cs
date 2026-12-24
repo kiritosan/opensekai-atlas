@@ -62,6 +62,8 @@ namespace OpenSekai.App.UI
             Bind(_leftArt, "dj.background.wings");
             Bind(_rightArt, "dj.background.wings");
             Bind(_vinyl, "dj.record");
+            foreach (var record in _records)
+                if (record != null) Bind(record, "dj.record");
             if (art.Left == null || art == _theme || _leftArt == null) return;
             _leftArt.enabled = _rightArt.enabled = false;
             if (_resultArt)
@@ -87,23 +89,6 @@ namespace OpenSekai.App.UI
             var panel = LibraryUi.CreateImage("Trim", parent, color);
             panel.raycastTarget = false;
             Area(panel.rectTransform, x, y, right, top);
-        }
-
-        private async UniTask ShowJacket(SongPackageItem item, RectTransform parent, CancellationToken token)
-        {
-            if (!item.HasJacket) return;
-            try
-            {
-                var jacket = await _covers.LoadAsync(item.Entry.JacketPath, item.LastWriteTime.Ticks, token);
-                if (token.IsCancellationRequested || parent == null || !parent.gameObject.activeInHierarchy || jacket.Sprite == null) return;
-                var art = LibraryUi.CreateImage("Cover", parent, Color.white);
-                art.sprite = jacket.Sprite;
-                art.preserveAspect = true;
-                art.raycastTarget = false;
-                LibraryUi.Stretch(art.rectTransform);
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-            catch (Exception e) { Debug.LogWarning($"DJ jacket: {e.Message}"); }
         }
 
         private void MenuButton(string name, string text, UnityAction action, float x, float y, float width,
@@ -140,6 +125,10 @@ namespace OpenSekai.App.UI
             }
             _grid = Art("Grid", 0, 0, 1, 1, new Rect(0, 0, 1, 1));
             _grid.color = new Color(1, 1, 1, .55f);
+            _wash = LibraryUi.CreateImage("JacketLight", _page, Color.clear);
+            _wash.sprite = LibraryShapes.Glow();
+            _wash.raycastTarget = false;
+            Area(_wash.rectTransform, -.32f, -.5f, 1.32f, 1.5f);
             _leftArt = Art("Left", 0, .085f, .244f, .875f, new Rect(.046f, .056f, .30f, .754f));
             _rightArt = Art("Right", .756f, .085f, 1, .875f, new Rect(.676f, .056f, .30f, .754f));
             Strip(_page, .244f, 0, .756f, 1, new Color32(12, 10, 22, 249));

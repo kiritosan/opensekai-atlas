@@ -798,6 +798,15 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(run.Count(DjGrade.Miss), Is.EqualTo(chart.Notes.Count));
         }
 
+        [TestCase(-240, 20, true, -.24f)]
+        [TestCase(1700, 20, true, 1f)]
+        [TestCase(-700, 40, false, -.065f)]
+        [TestCase(10, 90, true, 0f)]
+        public void RecordDragTracksFingerAndLimitsTravel(int x, int y, bool multiple, float expected)
+        {
+            Assert.That(DjSongSwipe.Offset(new Vector2(x, y), 1000, multiple), Is.EqualTo(expected).Within(.001f));
+        }
+
         [TestCase(-90, 3, 1)]
         [TestCase(120, 7, -1)]
         [TestCase(24, 0, 0)]

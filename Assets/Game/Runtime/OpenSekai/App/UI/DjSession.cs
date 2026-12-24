@@ -82,7 +82,7 @@ namespace OpenSekai.App.UI
         {
             _preview = gameObject.AddComponent<LibraryPreview>();
             _source = gameObject.AddComponent<AudioSource>();
-            _covers = new JacketThumbnails(LibraryBrowser.ThumbnailDirectory, capacity: 2);
+            _covers = new JacketThumbnails(LibraryBrowser.ThumbnailDirectory, capacity: 8);
             _source.playOnAwake = false;
             _filter = gameObject.AddComponent<AudioLowPassFilter>();
             _filter.enabled = false;
@@ -222,6 +222,7 @@ namespace OpenSekai.App.UI
         private void Update()
         {
             if (_touchPanel != null) { TestTouchLayout(); return; }
+            if (_phase == Phase.Menu) AnimateRecords();
             _portrait?.Tick(Time.unscaledDeltaTime);
             _partner?.Tick(Time.unscaledDeltaTime);
             if (_phase == Phase.Result && _next > 0 && Time.unscaledTimeAsDouble >= _next)
@@ -387,6 +388,7 @@ namespace OpenSekai.App.UI
 
         private void OnDisable()
         {
+            ClearRecords();
             _resultReveal.TryCancel();
             ReleaseMenuArt();
             MenuMusic.Hold(this, false);

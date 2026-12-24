@@ -49,6 +49,7 @@ namespace OpenSekai.App.UI
         private void ClearPage()
         {
             _resultReveal.TryCancel();
+            ClearRecords();
             _lobby = null;
             _portrait = _partner = null;
             if (_page == null) return;
