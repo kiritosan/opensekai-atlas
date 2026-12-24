@@ -6,6 +6,36 @@ using UnityEngine.UI;
 
 namespace OpenSekai.App.UI
 {
+    // Alternate every two four-beat bars. Integrate tempo segments, not frame deltas.
+    internal struct DjSoloClock
+    {
+        private int _index;
+        private double _beats;
+
+        internal bool ShowLeft(double time, MusicScoreInfo[] tempo)
+        {
+            double beats = time * 2;
+            if (tempo != null && tempo.Length != 0)
+            {
+                if (_index >= tempo.Length || tempo[_index].time > time)
+                {
+                    _index = 0;
+                    _beats = 0;
+                }
+                while (_index + 1 < tempo.Length && tempo[_index + 1].time <= time)
+                {
+                    _beats += Beats(tempo[_index], tempo[_index + 1].time);
+                    _index++;
+                }
+                beats = _beats + Beats(tempo[_index], time);
+            }
+            return ((int)(Math.Max(0, beats) / 8) & 1) == 0;
+        }
+
+        private static double Beats(MusicScoreInfo start, double end) =>
+            (end - start.time) * (start.bpm > 0 ? start.bpm : 120) / 60;
+    }
+
     // Only the live music clock advances the poses. Pauses and loading never tick them.
     internal sealed class DjPerformance
     {
@@ -14,20 +44,25 @@ namespace OpenSekai.App.UI
         private double _last = double.NaN;
         private int _tempo;
         private int _milestone;
+        private readonly bool _solo;
 
         internal DjPerformance(RectTransform parent, DjTheme theme, DjLayout layout)
         {
+            _solo = !layout.Mix;
             _left = new DjActor(parent, theme, true, layout);
             _right = new DjActor(parent, theme, false, layout);
         }
 
         internal void Strike(int lane, int keys)
         {
-            if (lane < keys) (lane < keys / 2 ? _left : _right).Key(lane);
+            if (lane >= keys) return;
+            if (_solo || lane < keys / 2) _left.Key(lane);
+            if (_solo || lane >= keys / 2) _right.Key(lane);
         }
 
         internal void Holds(int mask)
         {
+            if (_solo && mask != 0) mask = 3;
             _left.Hold((mask & 1) != 0, "_long1");
             _right.Hold((mask & 2) != 0, "_long2");
         }
@@ -51,7 +86,7 @@ namespace OpenSekai.App.UI
         internal static (string Left, string Right) ScratchPair(int direction) =>
             direction < 0 ? ("Scratch_Big_L", "Scratch_Small_L") : ("Scratch_Small_R", "Scratch_Big_R");
 
-        internal void Draw(double time, DjStroke stroke, MusicScoreInfo[] tempo)
+        internal void Draw(double time, DjStroke stroke, MusicScoreInfo[] tempo, bool showLeft)
         {
             float bpm = 120;
             if (tempo != null && tempo.Length > 0)
@@ -68,8 +103,8 @@ namespace OpenSekai.App.UI
                 _left.Play(pair.Left, 4);
                 _right.Play(pair.Right, 4);
             }
-            _left.Tick(delta, bpm);
-            _right.Tick(delta, bpm);
+            _left.Tick(delta, bpm, !_solo || showLeft);
+            _right.Tick(delta, bpm, !_solo || !showLeft);
         }
     }
 
@@ -81,6 +116,7 @@ namespace OpenSekai.App.UI
         private float _beat;
         private float _keyDuration = .38f;
         private readonly DjActorMesh _mesh;
+        private readonly GameObject _root;
         private float _remaining;
         private int _priority;
         private int _pose;
@@ -97,8 +133,9 @@ namespace OpenSekai.App.UI
             _state.Apply(_skeleton);
             _skeleton.UpdateWorldTransform(Spine.Physics.Reset);
             var area = LibraryUi.CreateRect(left ? "LeftDJ" : "RightDJ", parent);
+            _root = area.gameObject;
             LibraryUi.Stretch(area);
-            area.anchorMin = new Vector2(layout.WingStart(left), layout.WingBottom(left));
+            area.anchorMin = new Vector2(layout.WingStart(left), layout.WingBottom);
             area.anchorMax = new Vector2(layout.WingStart(left) + layout.WingWidth(left), .82f);
             area.gameObject.AddComponent<RectMask2D>();
             var deck = LibraryUi.CreateRect("Console", area);
@@ -159,7 +196,7 @@ namespace OpenSekai.App.UI
             _remaining = priority == 1 ? _keyDuration : priority == 4 ? .5f : entry.AnimationEnd;
         }
 
-        internal void Tick(float seconds, float bpm)
+        internal void Tick(float seconds, float bpm, bool visible)
         {
             _keyDuration = KeyDuration(bpm);
             float rate = Mathf.Clamp(bpm / 60, .9f, 3.3f);
@@ -177,6 +214,8 @@ namespace OpenSekai.App.UI
             if (_idle != null) _idle.TimeScale = _idle.AnimationEnd * rate;
             _skeleton.Update(seconds);
             _state.Update(seconds);
+            if (_root.activeSelf != visible) _root.SetActive(visible);
+            if (!visible) return;
             _state.Apply(_skeleton);
             _skeleton.UpdateWorldTransform(Spine.Physics.Update);
             _mesh.Draw(_skeleton);

@@ -35,6 +35,7 @@ namespace OpenSekai.App.UI
         private DjDeckMotion _motion;
         private VideoPlayer _video;
         private DjPerformance _performance;
+        private DjSoloClock _soloClock;
         internal Sekai.Live.MusicScoreInfo[] Tempo { get; set; }
         internal void React(DjGrade grade, int combo) => _performance?.React(grade, combo);
         private RawImage _leftWing;
@@ -101,8 +102,8 @@ namespace OpenSekai.App.UI
             RawImage leftWing = null, rightWing = null;
             if (theme.Left != null)
             {
-                // Recess the two illuminated sleeves behind the foreground performers.
-                for (int i = 0; i < 2; i++)
+                // Recess the illuminated sleeves behind the foreground performers.
+                for (int i = 0; i < (layout.Mix ? 2 : 1); i++)
                 {
                     float span = layout.WingWidth(i == 0);
                     float x = layout.WingStart(i == 0) + span * .5f;
@@ -148,7 +149,7 @@ namespace OpenSekai.App.UI
                 {
                     var area = LibraryUi.CreateRect("Wing", root);
                     LibraryUi.Stretch(area);
-                    area.anchorMin = new Vector2(layout.WingStart(left), layout.WingBottom(left));
+                    area.anchorMin = new Vector2(layout.WingStart(left), layout.WingBottom);
                     area.anchorMax = new Vector2(layout.WingStart(left) + layout.WingWidth(left), .82f);
                     var image = area.gameObject.AddComponent<RawImage>();
                     image.texture = wings;
@@ -243,6 +244,7 @@ namespace OpenSekai.App.UI
         internal void Bind(DjArrangement chart, DjRun run, DjLabels labels)
         {
             _labels = labels;
+            _soloClock = default;
             _chart = chart;
             _run = run;
             _effects?.ResetMotion();
@@ -301,7 +303,13 @@ namespace OpenSekai.App.UI
                         (_heldKeys & (1 << i)) != 0, delta);
                 stroke = _effects.Draw(_run, now, turn);
                 _performance?.Holds(holds);
-                _performance?.Draw(time, stroke, Tempo);
+                bool showLeft = Layout.Mix || _soloClock.ShowLeft(time, Tempo);
+                _performance?.Draw(time, stroke, Tempo, showLeft);
+                if (!Layout.Mix && _leftWing != null)
+                {
+                    _leftWing.enabled = showLeft;
+                    _rightWing.enabled = !showLeft;
+                }
             }
             if (_video != null && _video.isPrepared && _video.texture != null)
             {

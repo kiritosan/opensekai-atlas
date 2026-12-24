@@ -33,13 +33,31 @@ namespace OpenSekai.App.UI
                     var info = LibraryUi.CreateRect("LaneHud", highway);
                     float shift = layout.KeyLeft + layout.KeyWidth * .5f - .5f;
                     Area(info, shift, 0, 1 + shift, 1);
-                    float right = Mathf.Max(.704f, layout.Right + .012f);
-                    Label(_stage, L.Keep("SCORE"), right, .934f, .832f, .96f, 15, Color.white, TextAlignmentOptions.Left);
-                    _score = Label(_stage, "0000000", right, .89f, .855f, .943f, 37, Color.white, TextAlignmentOptions.Left);
-                    Label(_stage, L.Keep("SONG TITLE"), right, .855f, .95f, .886f, 15, _muted, TextAlignmentOptions.Left);
-                    Label(_stage, LibraryModel.BuildTitle(Current), right, .819f, .98f, .862f, 24, Color.white, TextAlignmentOptions.Left);
-                    Label(_stage, L.Keep("ONE MORE MIX"), .027f, .918f, layout.Left - .015f, .975f, 30, Color.white, TextAlignmentOptions.Left);
-                    _mixSpeed = Label(_stage, $"{_keys}K   /   {DjLayout.Speed / 10f:0.0}x", .028f, .865f, layout.Left - .015f, .919f, 19, _muted, TextAlignmentOptions.Left);
+                    if (layout.Mix)
+                    {
+                        float right = Mathf.Max(.704f, layout.Right + .012f);
+                        Label(_stage, L.Keep("SCORE"), right, .934f, .832f, .96f, 15, Color.white, TextAlignmentOptions.Left);
+                        _score = Label(_stage, "0000000", right, .89f, .855f, .943f, 37, Color.white, TextAlignmentOptions.Left);
+                        Label(_stage, L.Keep("SONG TITLE"), right, .855f, .95f, .886f, 15, _muted, TextAlignmentOptions.Left);
+                        Label(_stage, LibraryModel.BuildTitle(Current), right, .819f, .98f, .862f, 24, Color.white, TextAlignmentOptions.Left);
+                        Label(_stage, L.Keep("ONE MORE MIX"), .027f, .918f, layout.Left - .015f, .975f, 30, Color.white, TextAlignmentOptions.Left);
+                        _mixSpeed = Label(_stage, $"{_keys}K   /   {DjLayout.Speed / 10f:0.0}x", .028f, .865f, layout.Left - .015f, .919f, 19, _muted, TextAlignmentOptions.Left);
+                    }
+                    else
+                    {
+                        float x = layout.WingStart(true) + .016f;
+                        float end = x + layout.Width - .032f;
+                        float scoreEnd = end - .13f;
+                        bool compact = layout.Width < .4f;
+                        float scoreX = compact ? x : x + layout.Width * .39f;
+                        if (!compact)
+                            Label(_stage, L.Keep("ONE MORE MIX"), x, .918f, scoreX - .01f, .975f, 25, Color.white, TextAlignmentOptions.Left);
+                        _mixSpeed = Label(_stage, $"{_keys}K   /   {DjLayout.Speed / 10f:0.0}x", x, .83f,
+                            x + layout.Width * .34f, .88f, 19, _muted, TextAlignmentOptions.Left);
+                        Label(_stage, L.Keep("SCORE"), scoreX, .946f, scoreEnd, .98f, 15, Color.white, TextAlignmentOptions.Left);
+                        _score = Label(_stage, "0000000", scoreX, .884f, scoreEnd, .948f, 34, Color.white, TextAlignmentOptions.Left);
+                        Label(_stage, LibraryModel.BuildTitle(Current), x + layout.Width * .36f, .83f, end, .88f, 23, Color.white, TextAlignmentOptions.Left);
+                    }
                     _combo = Label(info, "", .39f, .749f, .61f, .875f, 98, new Color32(255, 255, 255, 178));
                     _comboTitle = Label(info, L.Keep("C O M B O"), .39f, .69f, .61f, .763f, 28, new Color32(247, 231, 255, 170));
                     _comboTitle.fontStyle = FontStyles.Normal;

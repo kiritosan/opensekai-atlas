@@ -120,7 +120,8 @@ namespace OpenSekai.App.UI
 
         internal int Lane(Vector2 point)
         {
-            if (point.x >= PAUSE_LEFT && point.x <= PAUSE_RIGHT && point.y >= PAUSE_BOTTOM && point.y <= PAUSE_TOP)
+            float pauseX = point.x - _stage.PauseOffset;
+            if (pauseX >= PAUSE_LEFT && pauseX <= PAUSE_RIGHT && point.y >= PAUSE_BOTTOM && point.y <= PAUSE_TOP)
                 return -1;
             for (int i = Keys - 1; i >= 0; i--)
             {

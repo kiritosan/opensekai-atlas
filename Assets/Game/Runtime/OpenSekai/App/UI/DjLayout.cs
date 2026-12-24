@@ -17,9 +17,10 @@ namespace OpenSekai.App.UI
         internal float KeyLeft => Left + (Track - KeyWidth) * .5f;
         internal float KeyWidth => Track * .84375f;
         internal int Count => 1;
-        internal float WingStart(bool left) => left ? 0 : Right;
-        internal float WingWidth(bool left) => left ? Left : 1 - Right;
-        internal float WingBottom(bool left) => !Mix && left == (Deck == DjDeck.Left) ? .39f : 0;
+        internal float WingStart(bool left) => (Mix ? left : Deck == DjDeck.Left) ? 0 : Right;
+        internal float WingWidth(bool left) => Mix ? (left ? Left : 1 - Right) : Width;
+        internal float WingBottom => Mix ? 0 : .39f;
+        internal float PauseOffset => Deck == DjDeck.Left ? Width - 1 : 0;
         internal float DiscY => Mix ? -.15f : Line;
         internal float Line => .28f;
 
@@ -27,9 +28,9 @@ namespace OpenSekai.App.UI
         {
             Framed = framed;
             Deck = deck == DjDeck.Left || deck == DjDeck.Right ? deck : DjDeck.Mix;
-            Width = Deck == DjDeck.Mix ? .32f : Mathf.Clamp(percent, 25, 45) * .01f;
-            Left = Deck == DjDeck.Mix ? .34f : Deck == DjDeck.Right ? .26f : Width;
-            Right = Deck == DjDeck.Mix ? .66f : Deck == DjDeck.Left ? .74f : 1 - Width;
+            Width = Deck == DjDeck.Mix ? .32f : Mathf.Clamp(percent, 25, 50) * .01f;
+            Left = Deck == DjDeck.Mix ? .34f : Deck == DjDeck.Right ? 0 : Width;
+            Right = Deck == DjDeck.Mix ? .66f : Deck == DjDeck.Left ? 1 : 1 - Width;
         }
 
         internal bool AcceptsScratch(int lane, int keys) => lane >= 0 && lane <= keys;
@@ -58,7 +59,7 @@ namespace OpenSekai.App.UI
             get
             {
                 var deck = Resolve(Choice, Screen.width, Screen.height, Application.isEditor ? 0 : Screen.dpi);
-                return new DjLayout(deck, PlayerPrefs.GetInt("dj.width", 35));
+                return new DjLayout(deck, PlayerPrefs.GetInt("dj.width", 50));
             }
         }
 

@@ -136,7 +136,7 @@ namespace OpenSekai.App.UI
             int width = Mathf.RoundToInt(100 * layout.Width);
             void Resize(int delta)
             {
-                PlayerPrefs.SetInt("dj.width", Mathf.Clamp(width + delta, 25, 45));
+                PlayerPrefs.SetInt("dj.width", Mathf.Clamp(width + delta, 25, 50));
                 PlayerPrefs.Save();
                 Menu();
             }
@@ -184,8 +184,9 @@ namespace OpenSekai.App.UI
             Area(highway, 0, 0, 1, 1);
             BuildHud(highway, _board.Layout);
             var pause = LibraryUi.CreateRect("Pause", _stage);
-            Area(pause, DjTouchLayout.PAUSE_LEFT, DjTouchLayout.PAUSE_BOTTOM,
-                DjTouchLayout.PAUSE_RIGHT, DjTouchLayout.PAUSE_TOP);
+            float offset = _board.Layout.PauseOffset;
+            Area(pause, offset + DjTouchLayout.PAUSE_LEFT, DjTouchLayout.PAUSE_BOTTOM,
+                offset + DjTouchLayout.PAUSE_RIGHT, DjTouchLayout.PAUSE_TOP);
             var hit = pause.gameObject.AddComponent<Image>();
             hit.color = Color.clear;
             var control = pause.gameObject.AddComponent<Button>();

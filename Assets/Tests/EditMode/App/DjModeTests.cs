@@ -450,7 +450,7 @@ namespace OpenSekai.Tests.EditMode
         public void LayoutMapsDeckAndKeyCentersToTheSameInputLanes(int keys)
         {
             foreach (var deck in new[] { DjDeck.Left, DjDeck.Right })
-            foreach (int width in new[] { 25, 35, 45 })
+            foreach (int width in new[] { 25, 35, 45, 50 })
             {
                 var layout = new DjLayout(deck, width);
                 var map = new DjTouchLayout(keys, true, layout);
@@ -458,8 +458,8 @@ namespace OpenSekai.Tests.EditMode
                 for (int lane = 0; lane < keys; lane++)
                     Assert.That(map.Lane(new Vector2(layout.KeyLeft + layout.KeyWidth * (lane + .5f) / keys, layout.Line)), Is.EqualTo(lane));
                 Assert.That(layout.Count, Is.EqualTo(1));
-                Assert.That(layout.Lane(.01f, keys), Is.EqualTo(keys));
-                Assert.That(layout.Lane(.99f, keys), Is.EqualTo(keys));
+                Assert.That(layout.Lane(.01f, keys), Is.EqualTo(deck == DjDeck.Right ? 0 : keys));
+                Assert.That(layout.Lane(.99f, keys), Is.EqualTo(deck == DjDeck.Left ? keys - 1 : keys));
                 for (int i = 0; i < layout.Count; i++)
                     Assert.That(layout.Lane(layout.Center(i), keys), Is.EqualTo(keys));
                 for (int i = 0; i < keys; i++)
@@ -471,6 +471,40 @@ namespace OpenSekai.Tests.EditMode
                     Assert.That(layout.Radius(rect), Is.LessThan(w * layout.Width / 2));
                 }
             }
+        }
+
+        [Test]
+        public void SingleDeckSharesOnePerformerAreaAndKeepsPauseAwayFromKeys()
+        {
+            foreach (var deck in new[] { DjDeck.Left, DjDeck.Right })
+            {
+                var layout = new DjLayout(deck, 50);
+                Assert.That(layout.Track, Is.EqualTo(.5f));
+                Assert.That(layout.WingStart(true), Is.EqualTo(layout.WingStart(false)));
+                Assert.That(layout.WingStart(true) + .25f, Is.EqualTo(layout.Center(0)));
+                var map = new DjTouchLayout(4, true, layout);
+                Assert.That(map.Lane(new Vector2(.91f + layout.PauseOffset, .92f)), Is.EqualTo(-1));
+                Assert.That(map.Lane(new Vector2(layout.Left + .41f, .92f)), Is.EqualTo(3));
+            }
+            var mix = new DjLayout(DjDeck.Mix, 50);
+            Assert.That(mix.WingStart(false), Is.EqualTo(.66f));
+            Assert.That(mix.WingStart(true), Is.Zero);
+        }
+
+        [Test]
+        public void SoloPerformerFollowsMusicThroughTempoChangesPausesAndRewinds()
+        {
+            var clock = new DjSoloClock();
+            var tempo = new[] { new Sekai.Live.MusicScoreInfo(0, 0, 0, 120, 4, 1, 1),
+                new Sekai.Live.MusicScoreInfo(1, 0, 2, 60, 4, 1, 1) };
+            Assert.That(clock.ShowLeft(-1, tempo), Is.True);
+            Assert.That(clock.ShowLeft(5.99, tempo), Is.True);
+            Assert.That(clock.ShowLeft(6, tempo), Is.False);
+            Assert.That(clock.ShowLeft(6, tempo), Is.False);
+            Assert.That(clock.ShowLeft(14, tempo), Is.True);
+            Assert.That(clock.ShowLeft(1, tempo), Is.True);
+            Assert.That(clock.ShowLeft(6, tempo), Is.False);
+            Assert.That(clock.ShowLeft(4, null), Is.False);
         }
 
         [Test]
