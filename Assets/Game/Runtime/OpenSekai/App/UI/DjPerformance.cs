@@ -36,6 +36,33 @@ namespace OpenSekai.App.UI
             (end - start.time) * (start.bpm > 0 ? start.bpm : 120) / 60;
     }
 
+    // Follow the musical phrase until a scratch or key response takes the lead.
+    internal struct DjStageLight
+    {
+        private int _scratch;
+        private double _until;
+        private float _balance;
+
+        internal float Balance => _balance;
+        internal float Left => 1 - Mathf.Max(0, _balance) * .39f;
+        internal float Right => 1 + Mathf.Min(0, _balance) * .39f;
+
+        internal void Advance(double time, float delta, bool left, int direction, float keysLeft, float keysRight)
+        {
+            if (direction != 0)
+            {
+                _scratch = direction;
+                _until = time + .33;
+            }
+            bool scratching = _scratch != 0 && time < _until;
+            float activity = Mathf.Clamp01(Mathf.Max(keysLeft, keysRight) * 1.6f);
+            float target = scratching ? _scratch : Mathf.Lerp(left ? -.6f : .6f,
+                Mathf.Clamp((keysRight - keysLeft) * 1.6f, -1, 1), activity);
+            float speed = scratching ? 21 : activity > 0 ? 13 : 5;
+            _balance = Mathf.Lerp(_balance, target, 1 - Mathf.Exp(-speed * Mathf.Max(0, delta)));
+        }
+    }
+
     // Only the live music clock advances the poses. Pauses and loading never tick them.
     internal sealed class DjPerformance
     {
@@ -86,7 +113,7 @@ namespace OpenSekai.App.UI
         internal static (string Left, string Right) ScratchPair(int direction) =>
             direction < 0 ? ("Scratch_Big_L", "Scratch_Small_L") : ("Scratch_Small_R", "Scratch_Big_R");
 
-        internal void Draw(double time, DjStroke stroke, MusicScoreInfo[] tempo, bool showLeft)
+        internal void Draw(double time, DjStroke stroke, MusicScoreInfo[] tempo, bool showLeft, DjStageLight light)
         {
             float bpm = 120;
             if (tempo != null && tempo.Length > 0)
@@ -103,8 +130,8 @@ namespace OpenSekai.App.UI
                 _left.Play(pair.Left, 4);
                 _right.Play(pair.Right, 4);
             }
-            _left.Tick(delta, bpm, !_solo || showLeft);
-            _right.Tick(delta, bpm, !_solo || !showLeft);
+            _left.Tick(delta, bpm, !_solo || showLeft, _solo ? 1 : light.Left);
+            _right.Tick(delta, bpm, !_solo || !showLeft, _solo ? 1 : light.Right);
         }
     }
 
@@ -196,7 +223,7 @@ namespace OpenSekai.App.UI
             _remaining = priority == 1 ? _keyDuration : priority == 4 ? .5f : entry.AnimationEnd;
         }
 
-        internal void Tick(float seconds, float bpm, bool visible)
+        internal void Tick(float seconds, float bpm, bool visible, float brightness)
         {
             _keyDuration = KeyDuration(bpm);
             float rate = Mathf.Clamp(bpm / 60, .9f, 3.3f);
@@ -218,7 +245,7 @@ namespace OpenSekai.App.UI
             if (!visible) return;
             _state.Apply(_skeleton);
             _skeleton.UpdateWorldTransform(Spine.Physics.Update);
-            _mesh.Draw(_skeleton);
+            _mesh.Draw(_skeleton, brightness);
         }
     }
 }

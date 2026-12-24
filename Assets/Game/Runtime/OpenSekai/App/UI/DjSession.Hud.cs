@@ -63,9 +63,9 @@ namespace OpenSekai.App.UI
                     _comboTitle.fontStyle = FontStyles.Normal;
                     _comboTitle.enabled = false;
                     Gradient(_combo, new Color32(255, 169, 218, 255));
-                    _rate = Label(info, "100.00%", .432f, .459f, .568f, .503f, 14, Color.white);
-                    _fastHint = Label(info, L.Keep("FAST"), .39f, .505f, .48f, .568f, 22, new Color32(142, 154, 255, 0));
-                    _slowHint = Label(info, L.Keep("SLOW"), .52f, .505f, .61f, .568f, 22, new Color32(255, 100, 179, 0));
+                    _rate = Label(info, "100.00%", .432f, .459f, .568f, .503f, 18, Color.white);
+                    _fastHint = Label(info, L.Keep("FAST"), .39f, .505f, .48f, .568f, 27, new Color32(164, 172, 255, 0));
+                    _slowHint = Label(info, L.Keep("SLOW"), .52f, .505f, .61f, .568f, 27, new Color32(255, 139, 201, 0));
                 }
                 else
                 {

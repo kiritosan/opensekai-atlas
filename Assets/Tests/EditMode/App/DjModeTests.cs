@@ -492,6 +492,40 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void StageLightingFollowsChordsAndScratchWithAReleaseTail()
+        {
+            var light = new DjStageLight();
+            light.Advance(1, 1, true, 0, 0, 0);
+            Assert.That(light.Left, Is.GreaterThan(light.Right));
+            light.Advance(2, 1, true, 0, 1, 1);
+            Assert.That(light.Left, Is.EqualTo(light.Right).Within(.001));
+            light.Advance(3, .3f, true, 1, 1, 0);
+            Assert.That(light.Right, Is.GreaterThan(light.Left));
+            float held = light.Balance;
+            light.Advance(3, 0, false, 0, 0, 0);
+            Assert.That(light.Balance, Is.EqualTo(held));
+            light.Advance(3.2, .2f, true, 0, 1, 0);
+            Assert.That(light.Right, Is.GreaterThan(light.Left));
+            light.Advance(3.5, .3f, true, 0, 1, 0);
+            Assert.That(light.Left, Is.GreaterThan(light.Right));
+        }
+
+        [TestCase(0f)]
+        [TestCase(.503f)]
+        [TestCase(1f)]
+        public void DialProgressMarkerStaysAboveTheRecord(float progress)
+        {
+            using var mesh = new UnityEngine.UI.VertexHelper();
+            var center = new Vector2(300, 120);
+            DjBoard.DrawDial(mesh, center, 100, progress, 0);
+            var vertex = new UIVertex();
+            mesh.PopulateUIVertex(ref vertex, mesh.currentVertCount - 1);
+            var tip = (Vector2)vertex.position - center;
+            Assert.That(tip.magnitude, Is.EqualTo(102.3f).Within(.01f));
+            Assert.That(Mathf.Atan2(tip.x, tip.y) * Mathf.Rad2Deg, Is.EqualTo(progress * 120 - 60).Within(.01f));
+        }
+
+        [Test]
         public void SoloPerformerFollowsMusicThroughTempoChangesPausesAndRewinds()
         {
             var clock = new DjSoloClock();

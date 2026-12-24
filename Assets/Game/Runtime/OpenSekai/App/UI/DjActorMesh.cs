@@ -14,6 +14,7 @@ namespace OpenSekai.App.UI
         private readonly DjTheme _theme;
         private readonly bool _left;
         private readonly RectTransform _deck;
+        private readonly CanvasRenderer _console;
         private readonly List<DjActorBatch> _batches = new();
         private readonly SkeletonClipping _clip = new();
         private float[] _world = new float[4096];
@@ -22,11 +23,12 @@ namespace OpenSekai.App.UI
         {
             _parent = parent;
             _deck = deck;
+            _console = deck == null ? null : deck.GetComponent<CanvasRenderer>();
             _theme = theme;
             _left = left;
         }
 
-        internal void Draw(Skeleton skeleton)
+        internal void Draw(Skeleton skeleton, float brightness)
         {
             var rect = _parent.rect;
             float scale = Mathf.Min(rect.width / 4880, rect.height / 5690);
@@ -39,10 +41,15 @@ namespace OpenSekai.App.UI
             }
             var origin = rect.min + new Vector2(rect.width * .5f + (_left ? 320 : 60) * scale,
                 rect.height * .16f - (_left ? 3100 : 2700) * scale);
-            Draw(skeleton, origin, scale);
+            var light = new Color(brightness, brightness, Mathf.Lerp(.19f, 1, brightness), 1);
+            _console.SetColor(light);
+            Draw(skeleton, origin, scale, light);
         }
 
-        internal void Draw(Skeleton skeleton, Vector2 origin, float scale)
+        internal void Draw(Skeleton skeleton, Vector2 origin, float scale) =>
+            Draw(skeleton, origin, scale, Color.white);
+
+        private void Draw(Skeleton skeleton, Vector2 origin, float scale, Color light)
         {
             int count = 0;
             DjActorBatch batch = null;
@@ -79,7 +86,7 @@ namespace OpenSekai.App.UI
                     mesh.ComputeWorldVertices(skeleton, slot, 0, length, _world, 0, 2);
                     var triangles = mesh.Triangles;
                     var uv = seq.GetUVs(index);
-                    Color32 tint = mesh.GetColor() * pose.GetColor();
+                    Color32 tint = mesh.GetColor() * pose.GetColor() * light;
                     if (_clip.IsClipping && _clip.ClipTriangles(_world, triangles, triangles.Length, uv))
                         batch.Append(_clip.ClippedVertices.Items, _clip.ClippedVertices.Count,
                             _clip.ClippedUVs.Items, _clip.ClippedTriangles.Items, _clip.ClippedTriangles.Count, tint, origin, scale);

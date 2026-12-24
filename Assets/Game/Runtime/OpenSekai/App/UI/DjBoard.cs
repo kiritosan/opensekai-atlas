@@ -36,6 +36,9 @@ namespace OpenSekai.App.UI
         private VideoPlayer _video;
         private DjPerformance _performance;
         private DjSoloClock _soloClock;
+        private DjStageLight _light;
+        private Image[] _backlights;
+        private static readonly Color32 _violet = new(96, 70, 248, 255);
         internal Sekai.Live.MusicScoreInfo[] Tempo { get; set; }
         internal void React(DjGrade grade, int combo) => _performance?.React(grade, combo);
         private RawImage _leftWing;
@@ -100,6 +103,7 @@ namespace OpenSekai.App.UI
             }
             Picture("Stage", theme["dj.background"], 0, 1, .66f);
             RawImage leftWing = null, rightWing = null;
+            var lamps = new Image[2];
             if (theme.Left != null)
             {
                 // Recess the illuminated sleeves behind the foreground performers.
@@ -108,11 +112,12 @@ namespace OpenSekai.App.UI
                     float span = layout.WingWidth(i == 0);
                     float x = layout.WingStart(i == 0) + span * .5f;
                     float scale = span / .34f;
-                    Color32 accent = i == 0 ? new Color32(96, 70, 248, 255) : Pink;
+                    Color32 accent = i == 0 ? _violet : Pink;
                     void Panel(string name, float offset, float bottom, float width, float top, Color32 color)
                     {
                         var panel = LibraryUi.CreateImage(name, root, color);
                         panel.raycastTarget = false;
+                        if (name == "Backlight") lamps[i] = panel;
                         var rect = panel.rectTransform;
                         rect.anchorMin = new Vector2(x + offset * scale, bottom);
                         rect.anchorMax = new Vector2(x + (offset + width) * scale, top);
@@ -169,6 +174,7 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(tracks);
             var board = tracks.gameObject.AddComponent<DjBoard>();
             board.Layout = layout;
+            board._backlights = lamps;
             board._performance = actors;
             board._leftWing = leftWing;
             board._rightWing = rightWing;
@@ -245,6 +251,7 @@ namespace OpenSekai.App.UI
         {
             _labels = labels;
             _soloClock = default;
+            _light = default;
             _chart = chart;
             _run = run;
             _effects?.ResetMotion();
@@ -279,6 +286,7 @@ namespace OpenSekai.App.UI
             if (time < _time)
             {
                 _first = 0;
+                _light = default;
                 _effects?.ResetMotion();
             }
             _frameTime = now;
@@ -303,8 +311,20 @@ namespace OpenSekai.App.UI
                         (_heldKeys & (1 << i)) != 0, delta);
                 stroke = _effects.Draw(_run, now, turn);
                 _performance?.Holds(holds);
-                bool showLeft = Layout.Mix || _soloClock.ShowLeft(time, Tempo);
-                _performance?.Draw(time, stroke, Tempo, showLeft);
+                bool showLeft = _soloClock.ShowLeft(time, Tempo);
+                float left = _chart.Keys == 2 ? _press[0] : Mathf.Max(_press[0], _press[1]);
+                float right = _chart.Keys == 2 ? _press[1] : Mathf.Max(_press[2], _press[3]);
+                _light.Advance(time, delta, showLeft, stroke.Direction, left, right);
+                _performance?.Draw(time, stroke, Tempo, showLeft, _light);
+                if (_backlights != null && _backlights[0] != null)
+                {
+                    if (Layout.Mix)
+                    {
+                        _backlights[0].canvasRenderer.SetAlpha(_light.Left);
+                        _backlights[1].canvasRenderer.SetAlpha(_light.Right);
+                    }
+                    else _backlights[0].color = showLeft ? _violet : Pink;
+                }
                 if (!Layout.Mix && _leftWing != null)
                 {
                     _leftWing.enabled = showLeft;
@@ -424,7 +444,11 @@ namespace OpenSekai.App.UI
                 if (_gear == null)
                 {
                     Ring(mesh, r, center, radius, 3, new Color32(255, 208, 250, 255));
-                    if (_platter != null) continue;
+                    if (_platter != null)
+                    {
+                        DrawDial(mesh, r.min + center, radius, _progress, _light.Balance);
+                        continue;
+                    }
                 }
                 if (_gear != null) Box(mesh, r, x - 1, line + radius, 2, h - line - radius, new Color32(255, 116, 160, 55));
                 if (_motion != null && _gear != null) continue;
@@ -536,6 +560,45 @@ namespace OpenSekai.App.UI
                 var start = end - radial * 23 * fade;
                 Quad(mesh, start - tangent, end - tangent, end + tangent, start + tangent, tint);
             }
+        }
+
+        // The upper arc stays visible even when the record is mostly below the screen.
+        private static readonly Vector2[] _dial = BuildDial();
+
+        private static Vector2[] BuildDial()
+        {
+            var points = new Vector2[121];
+            for (int i = 0; i < points.Length; i++)
+            {
+                float angle = (i - 60) * Mathf.Deg2Rad;
+                points[i] = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
+            }
+            return points;
+        }
+
+        internal static void DrawDial(VertexHelper mesh, Vector2 center, float radius, float progress, float balance)
+        {
+            float pos = Mathf.Clamp01(progress) * 120;
+            var accent = Color.Lerp(new Color32(136, 176, 255, 255), new Color32(255, 129, 218, 255), (balance + 1) * .5f);
+            for (int i = 0; i <= 120; i++)
+            {
+                var axis = _dial[i];
+                var tangent = new Vector2(axis.y, -axis.x) * (radius * .0034f);
+                var start = center + axis * (radius * 1.008f);
+                var end = start + axis * (radius * (i % 10 == 0 ? .043f : .021f));
+                Quad(mesh, start - tangent, end - tangent, end + tangent, start + tangent,
+                    i <= pos ? Color.white : new Color32(188, 165, 213, 132));
+                if (i >= pos) continue;
+                var next = Vector2.Lerp(axis, _dial[i + 1], pos - i);
+                Quad(mesh, center + axis * radius, center + axis * (radius * 1.012f),
+                    center + next * (radius * 1.012f), center + next * radius, accent);
+            }
+            int index = Mathf.Min(119, (int)pos);
+            var pointer = Vector2.Lerp(_dial[index], _dial[index + 1], pos - index);
+            var tip = center + pointer * (radius * 1.023f);
+            var tail = center + pointer * (radius * 1.067f);
+            var wing = new Vector2(pointer.y, -pointer.x) * (radius * .027f);
+            Quad(mesh, tip, tail - wing, tail + wing, tip, Color.white);
         }
 
         internal static void Box(VertexHelper mesh, Rect r, float x, float y, float width, float height, Color32 tint)
