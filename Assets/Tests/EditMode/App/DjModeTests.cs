@@ -492,6 +492,29 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void SleeveRhythmFollowsTheChartAndResetsOnRetry()
+        {
+            var chart = Load("baseline_tap", 4);
+            var clock = new DjSoloClock();
+            var rhythm = new DjStageRhythm();
+            double time = chart.Notes[0].Start + .25;
+            clock.ShowLeft(time, null);
+            rhythm.Advance(chart, time, clock, -1);
+            Assert.That(rhythm.Energy, Is.GreaterThan(0));
+            Assert.That(rhythm.Scratch, Is.EqualTo(1).Within(.001));
+            var energy = rhythm.Energy;
+            rhythm.Advance(chart, time, clock, 0);
+            Assert.That(rhythm.Energy, Is.EqualTo(energy));
+            clock.ShowLeft(-1, null);
+            rhythm.Advance(chart, -1, clock, 0);
+            Assert.That(rhythm.Energy, Is.Zero);
+            Assert.That(rhythm.Scratch, Is.Zero);
+            Assert.That(rhythm.Pulse, Is.Zero);
+            Assert.That(DjActor.PoseDuration(120, 1), Is.LessThan(DjActor.PoseDuration(120, 0)));
+            Assert.That(DjActor.PoseDuration(240, 1), Is.GreaterThanOrEqualTo(.2f));
+        }
+
+        [Test]
         public void StageLightingFollowsChordsAndScratchWithAReleaseTail()
         {
             var light = new DjStageLight();

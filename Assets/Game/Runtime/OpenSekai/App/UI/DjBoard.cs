@@ -38,6 +38,8 @@ namespace OpenSekai.App.UI
         private DjSoloClock _soloClock;
         private DjStageLight _light;
         private Image[] _backlights;
+        private DjStagePanels _panels;
+        private DjStageRhythm _rhythm;
         private static readonly Color32 _violet = new(96, 70, 248, 255);
         internal Sekai.Live.MusicScoreInfo[] Tempo { get; set; }
         internal void React(DjGrade grade, int combo) => _performance?.React(grade, combo);
@@ -104,6 +106,8 @@ namespace OpenSekai.App.UI
             Picture("Stage", theme["dj.background"], 0, 1, .66f);
             RawImage leftWing = null, rightWing = null;
             var lamps = new Image[2];
+            var sleeves = new RectTransform[2];
+            DjStagePanels panels = null;
             if (theme.Left != null)
             {
                 // Recess the illuminated sleeves behind the foreground performers.
@@ -126,24 +130,24 @@ namespace OpenSekai.App.UI
                     Panel("Wall", -.17f, 0, .34f, 1, new Color32(13, 12, 16, 213));
                     Panel("Cabinet", -.134f, .06f, .268f, .993f, new Color32(3, 3, 6, 255));
                     Panel("Backlight", -.119f, .09f, .238f, .976f, accent);
-                    Panel("Glass", -.119f, .09f, .238f, .976f, new Color32(4, 4, 12, 171));
+                    Panel("Glass", -.119f, .09f, .238f, .976f, new Color32(4, 4, 12, 198));
                     if (cover != null)
                     {
-                        var poster = LibraryUi.CreateImage("Sleeve", root, new Color32(255, 255, 255, 76));
+                        var poster = LibraryUi.CreateImage("Sleeve", root, new Color32(255, 255, 255, 104));
                         poster.sprite = cover;
                         poster.preserveAspect = true;
                         poster.raycastTarget = false;
-                        var r = poster.rectTransform;
+                        var r = sleeves[i] = poster.rectTransform;
                         r.anchorMin = new Vector2(x - .119f * scale, .49f);
                         r.anchorMax = new Vector2(x + .119f * scale, .974f);
                         r.offsetMin = r.offsetMax = Vector2.zero;
                         r.localRotation = Quaternion.Euler(0, 0, i == 0 ? 7 : -7);
                     }
-                    for (int j = 0; j < 5; j++)
-                        Panel("Slat", -.119f, .15f + .07f * j, .238f, .174f + .07f * j, new Color32(8, 7, 13, 222));
-                    Panel("Rail", -.168f, 0, .003f, 1, accent);
-                    Panel("Rail", .165f, 0, .003f, 1, accent);
                 }
+                var backdrop = LibraryUi.CreateRect("StagePanels", root);
+                LibraryUi.Stretch(backdrop);
+                panels = backdrop.gameObject.AddComponent<DjStagePanels>();
+                panels.Bind(layout, sleeves);
             }
             DjPerformance actors = null;
             if (theme.Left != null && theme.Right != null)
@@ -175,6 +179,7 @@ namespace OpenSekai.App.UI
             var board = tracks.gameObject.AddComponent<DjBoard>();
             board.Layout = layout;
             board._backlights = lamps;
+            board._panels = panels;
             board._performance = actors;
             board._leftWing = leftWing;
             board._rightWing = rightWing;
@@ -251,6 +256,7 @@ namespace OpenSekai.App.UI
         {
             _labels = labels;
             _soloClock = default;
+            _rhythm = default;
             _light = default;
             _chart = chart;
             _run = run;
@@ -315,7 +321,12 @@ namespace OpenSekai.App.UI
                 float left = _chart.Keys == 2 ? _press[0] : Mathf.Max(_press[0], _press[1]);
                 float right = _chart.Keys == 2 ? _press[1] : Mathf.Max(_press[2], _press[3]);
                 _light.Advance(time, delta, showLeft, stroke.Direction, left, right);
-                _performance?.Draw(time, stroke, Tempo, showLeft, _light);
+                if (_panels != null)
+                {
+                    _rhythm.Advance(_chart, time, _soloClock, stroke.Direction);
+                    _panels.Draw(_rhythm, _light, showLeft);
+                }
+                _performance?.Draw(time, stroke, _soloClock.Bpm, showLeft, _light, _rhythm.Energy);
                 if (_backlights != null && _backlights[0] != null)
                 {
                     if (Layout.Mix)

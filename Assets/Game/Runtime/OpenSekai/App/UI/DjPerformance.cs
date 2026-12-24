@@ -11,9 +11,12 @@ namespace OpenSekai.App.UI
     {
         private int _index;
         private double _beats;
+        internal double Position { get; private set; }
+        internal float Bpm { get; private set; }
 
         internal bool ShowLeft(double time, MusicScoreInfo[] tempo)
         {
+            Bpm = 120;
             double beats = time * 2;
             if (tempo != null && tempo.Length != 0)
             {
@@ -27,9 +30,11 @@ namespace OpenSekai.App.UI
                     _beats += Beats(tempo[_index], tempo[_index + 1].time);
                     _index++;
                 }
+                if (tempo[_index].bpm > 0) Bpm = tempo[_index].bpm;
                 beats = _beats + Beats(tempo[_index], time);
             }
-            return ((int)(Math.Max(0, beats) / 8) & 1) == 0;
+            Position = Math.Max(0, beats);
+            return ((int)(Position / 8) & 1) == 0;
         }
 
         private static double Beats(MusicScoreInfo start, double end) =>
@@ -69,7 +74,6 @@ namespace OpenSekai.App.UI
         private readonly DjActor _left;
         private readonly DjActor _right;
         private double _last = double.NaN;
-        private int _tempo;
         private int _milestone;
         private readonly bool _solo;
 
@@ -113,15 +117,8 @@ namespace OpenSekai.App.UI
         internal static (string Left, string Right) ScratchPair(int direction) =>
             direction < 0 ? ("Scratch_Big_L", "Scratch_Small_L") : ("Scratch_Small_R", "Scratch_Big_R");
 
-        internal void Draw(double time, DjStroke stroke, MusicScoreInfo[] tempo, bool showLeft, DjStageLight light)
+        internal void Draw(double time, DjStroke stroke, float bpm, bool showLeft, DjStageLight light, float energy)
         {
-            float bpm = 120;
-            if (tempo != null && tempo.Length > 0)
-            {
-                while (_tempo > 0 && tempo[_tempo].time > time) _tempo--;
-                while (_tempo + 1 < tempo.Length && tempo[_tempo + 1].time <= time) _tempo++;
-                if (tempo[_tempo].bpm > 0) bpm = tempo[_tempo].bpm;
-            }
             float delta = double.IsNaN(_last) ? 0 : Mathf.Clamp((float)(time - _last), 0, .12f);
             _last = time;
             if (stroke.Pose)
@@ -130,8 +127,8 @@ namespace OpenSekai.App.UI
                 _left.Play(pair.Left, 4);
                 _right.Play(pair.Right, 4);
             }
-            _left.Tick(delta, bpm, !_solo || showLeft, _solo ? 1 : light.Left);
-            _right.Tick(delta, bpm, !_solo || !showLeft, _solo ? 1 : light.Right);
+            _left.Tick(delta, bpm, energy, !_solo || showLeft, _solo ? 1 : light.Left);
+            _right.Tick(delta, bpm, energy, !_solo || !showLeft, _solo ? 1 : light.Right);
         }
     }
 
@@ -195,6 +192,9 @@ namespace OpenSekai.App.UI
 
         internal static float KeyDuration(float bpm) => Mathf.Clamp(48f / bpm, .24f, .45f);
 
+        internal static float PoseDuration(float bpm, float energy) =>
+            Mathf.Max(.2f, KeyDuration(bpm) * (1 - .24f * Mathf.Clamp01(energy)));
+
         // Only bridge the final few frames of an action. Never replay a stale note.
         internal static bool CanQueue(int priority, float remaining) =>
             priority == 4 && remaining > 0 && remaining <= .075f;
@@ -206,7 +206,10 @@ namespace OpenSekai.App.UI
                 if (CanQueue(_priority, _remaining)) _queuedLane = lane;
                 return;
             }
-            Play(_keys[(_pose++ + lane) % _keys.Length], 1);
+            // Keep alternating lanes from repeatedly selecting the same exported pose.
+            int next = (_pose + 1 + lane) % _keys.Length;
+            _pose = next;
+            Play(_keys[next], 1);
         }
 
         internal void Play(string name, int priority)
@@ -219,13 +222,14 @@ namespace OpenSekai.App.UI
             // Each exported clip keys attachment visibility. Overlaying it on idle hides the arms.
             _idle = null;
             var entry = _state.SetAnimation(0, name, false);
+            if (priority == 1) entry.TimeScale = Mathf.Min(1.35f, .38f / _keyDuration);
             entry.MixDuration = redirect ? .042f : .065f;
             _remaining = priority == 1 ? _keyDuration : priority == 4 ? .5f : entry.AnimationEnd;
         }
 
-        internal void Tick(float seconds, float bpm, bool visible, float brightness)
+        internal void Tick(float seconds, float bpm, float energy, bool visible, float brightness)
         {
-            _keyDuration = KeyDuration(bpm);
+            _keyDuration = PoseDuration(bpm, energy);
             float rate = Mathf.Clamp(bpm / 60, .9f, 3.3f);
             _beat = Mathf.Repeat(_beat + seconds * rate, 1);
             if (_remaining > 0 && (_remaining -= seconds) <= 0)
