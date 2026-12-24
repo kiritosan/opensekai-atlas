@@ -762,7 +762,7 @@ msgstr "楽曲パックのパスにはシンボリックリンクやディレク
 msgid "通关"
 msgstr "クリア"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "完成"
 msgstr "完了"
 
@@ -1585,7 +1585,7 @@ msgstr "サーバー一覧を保存できません。アプリのストレージ
 msgid "Perfect、Great、Good、Bad 都算，段位各曲与中途退出前的击打也算；Miss 和自动演奏不计"
 msgstr "PERFECT、GREAT、GOOD、BADが対象です。段位の各曲やリタイア前のヒットも含みます。MISSとオートプレイは対象外です。"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryGroupBar.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryGroupBar.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "全部"
 msgstr "すべて"
 
@@ -2390,11 +2390,11 @@ msgstr "練習センター"
 msgid "搜索曲名或作者"
 msgstr "曲名・作者で検索"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
 msgid "上一页"
 msgstr "前へ"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
 msgid "下一页"
 msgstr "次へ"
 
@@ -4750,13 +4750,33 @@ msgstr "読込中…"
 msgid "无法读取谱面文件。"
 msgstr "譜面ファイルを読み込めません。"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已收藏"
+msgstr "保存済み"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "收藏"
+msgstr "ブックマーク"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "我的收藏"
+msgstr "お気に入り"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "最近游玩"
+msgstr "最近のプレイ"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
+msgid "暂无记录"
+msgstr "記録なし"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "开始演奏"
+msgstr "演奏開始"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "自动演奏"
 msgstr "オートプレイ"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
-msgid "开始演奏"
-msgstr "演奏開始"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "最高分"
@@ -5140,10 +5160,6 @@ msgstr "自分の譜面"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
 msgid "导入曲包 · 试听音乐 · 开始演奏"
 msgstr "パックをインポート · 試聴 · 演奏"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
-msgid "最近游玩"
-msgstr "最近のプレイ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "曲包"
@@ -5691,10 +5707,6 @@ msgstr "まず相棒のリソースパックをインストールしてくださ
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "搜索角色、服装或包名"
 msgstr "キャラ、衣装、パック名で検索"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "收藏"
-msgstr "ブックマーク"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "有语音"
@@ -6640,10 +6652,6 @@ msgstr "未プレイ"
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "待确认"
 msgstr "確認待ち"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
-msgid "我的收藏"
-msgstr "お気に入り"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "随机"
@@ -10075,10 +10083,6 @@ msgid "全连奖励 +{0}"
 msgstr "FULL COMBOボーナス +{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
-msgid "暂无记录"
-msgstr "記録なし"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "榜外"
 msgstr "圏外"
 
@@ -13107,10 +13111,6 @@ msgstr "低評価"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已点踩"
 msgstr "低評価済み"
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "已收藏"
-msgstr "保存済み"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已删除"

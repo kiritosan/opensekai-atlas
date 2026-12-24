@@ -41,17 +41,17 @@ namespace OpenSekai.App.UI
                 if (record != null) record.rectTransform.parent.localRotation = spin;
         }
 
-        private DjSongSwipe BuildRecords()
+        private DjSongSwipe BuildRecords(RectTransform parent = null)
         {
-            _recordLoad = new CancellationTokenSource();
-            var viewport = LibraryUi.CreateImage("Browse", _lobby, _ink);
+            _recordLoad ??= new CancellationTokenSource();
+            var viewport = LibraryUi.CreateImage("Browse", parent ?? _lobby, _ink);
             Area(viewport.rectTransform, .26f, .565f, .74f, .775f);
-            viewport.raycastTarget = !_settingsOpen;
+            viewport.raycastTarget = !_settingsOpen && !_listOpen;
             viewport.gameObject.AddComponent<RectMask2D>();
             var strip = LibraryUi.CreateRect("Records", viewport.transform);
             LibraryUi.Stretch(strip);
             BuildSleeve(strip, _selected, 0);
-            if (_settingsOpen) return null;
+            if (_settingsOpen || _listOpen) return null;
             if (_songs.Length > 1)
             {
                 BuildSleeve(strip, _songs[(_songIndex + _songs.Length - 1) % _songs.Length], -1);
@@ -130,7 +130,7 @@ namespace OpenSekai.App.UI
                 LibraryUi.Stretch(image.rectTransform);
                 rim.color = hub.color = thumbnail.Palette.Accent;
                 card.color = Color.Lerp(_ink, thumbnail.Palette.Glow, .34f);
-                if (current) _light = HomeTheme.Colors.WithAlpha(thumbnail.Palette.Glow, 105);
+                if (current && song == _selected) _light = HomeTheme.Colors.WithAlpha(thumbnail.Palette.Glow, 105);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             catch (Exception e) { Debug.LogWarning($"DJ jacket: {e.Message}"); }

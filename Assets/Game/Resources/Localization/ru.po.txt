@@ -768,7 +768,7 @@ msgstr "Пути пакетов не поддерживают символиче
 msgid "通关"
 msgstr "Пройдено"
 
-#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+#: Assets/Game/Runtime/OpenSekai.Game/Shared/Playback/PlayResult.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Result.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "完成"
 msgstr "Завершено"
 
@@ -1593,7 +1593,7 @@ msgstr "Не удалось сохранить список серверов. П
 msgid "Perfect、Great、Good、Bad 都算，段位各曲与中途退出前的击打也算；Miss 和自动演奏不计"
 msgstr "Учитываются PERFECT, GREAT, GOOD и BAD, включая попадания в курсах и до выхода из игры. MISS и автоигра не учитываются."
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryGroupBar.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Achievements/AchievementCopy.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryGroupBar.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopCopy.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "全部"
 msgstr "Все"
 
@@ -2466,11 +2466,11 @@ msgstr ""
 msgid "搜索曲名或作者"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
 msgid "上一页"
 msgstr ""
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/AtlasModesPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultGhostView.cs
 msgid "下一页"
 msgstr ""
 
@@ -4900,13 +4900,33 @@ msgstr ""
 msgid "无法读取谱面文件。"
 msgstr "Не удаётся прочитать файл чарта."
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "已收藏"
+msgstr "В закладках"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
+msgid "收藏"
+msgstr "В закладки"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "我的收藏"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
+msgid "最近游玩"
+msgstr "Последняя игра"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
+msgid "暂无记录"
+msgstr "Пока нет результата"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Library.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
+msgid "开始演奏"
+msgstr "Играть"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModes.cs
 msgid "自动演奏"
 msgstr "Автоигра"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryDetailPanel.cs
-msgid "开始演奏"
-msgstr "Играть"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Lobby.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "最高分"
@@ -5289,10 +5309,6 @@ msgstr "Ваши чарты"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
 msgid "导入曲包 · 试听音乐 · 开始演奏"
 msgstr "Импорт пакетов · Прослушивание · Игра"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
-msgid "最近游玩"
-msgstr "Последняя игра"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryPresenter.cs
 msgid "曲包"
@@ -5842,10 +5858,6 @@ msgstr ""
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "搜索角色、服装或包名"
 msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryCollectionPanel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "收藏"
-msgstr "В закладки"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.Gallery.cs
 msgid "有语音"
@@ -6807,10 +6819,6 @@ msgstr "Не сыграно"
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "待确认"
 msgstr "Ожидает проверки"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
-msgid "我的收藏"
-msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "随机"
@@ -10331,10 +10339,6 @@ msgid "全连奖励 +{0}"
 msgstr "Бонус FULL COMBO +{0}"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
-msgid "暂无记录"
-msgstr "Пока нет результата"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Result/ResultCopy.cs
 msgid "榜外"
 msgstr "Вне списка"
 
@@ -13384,10 +13388,6 @@ msgstr "Не нравится"
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已点踩"
 msgstr "Не понравилось"
-
-#: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
-msgid "已收藏"
-msgstr "В закладках"
 
 #: Assets/Game/Runtime/OpenSekai/Infrastructure/Sonolus/SonolusText.cs
 msgid "已删除"

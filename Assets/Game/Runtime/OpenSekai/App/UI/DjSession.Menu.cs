@@ -93,12 +93,12 @@ namespace OpenSekai.App.UI
             Area(panel.rectTransform, x, y, right, top);
         }
 
-        private void MenuButton(string name, string text, UnityAction action, float x, float y, float width,
-            bool selected = false, float height = .085f)
+        private RectTransform MenuButton(string name, string text, UnityAction action, float x, float y, float width,
+            bool selected = false, float height = .085f, RectTransform parent = null)
         {
             bool start = name is "Start" or "Resume" or "Done" or "Next" or "Library";
             var fill = start ? _rose : selected ? _violet : new Color32(36, 33, 52, 255);
-            var panel = LibraryUi.CreateImage(name, _lobby ?? _page, fill);
+            var panel = LibraryUi.CreateImage(name, parent ?? _lobby ?? _page, fill);
             panel.raycastTarget = true;
             Area(panel.rectTransform, x, y, x + width, y + height);
             var button = panel.gameObject.AddComponent<Button>();
@@ -108,7 +108,8 @@ namespace OpenSekai.App.UI
             UiSound.Bind(button, UiCue.Press);
             LibraryPressFeedback.Attach(panel.gameObject);
             Strip(panel.transform, 0, 0, 1, .055f, selected ? _rose : new Color32(105, 95, 132, 255));
-            Label(panel.transform, text, .055f, .03f, .945f, 1, start ? 30 : 24, start ? _ink : Color.white);
+            if (!string.IsNullOrEmpty(text)) Label(panel.transform, text, .055f, .03f, .945f, 1, start ? 30 : 24, start ? _ink : Color.white);
+            return panel.rectTransform;
         }
 
         private void MenuStage(bool setup = true)

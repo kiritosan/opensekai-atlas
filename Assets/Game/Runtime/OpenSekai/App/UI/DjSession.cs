@@ -320,6 +320,7 @@ namespace OpenSekai.App.UI
             _newRecord = !_auto && _run.Score > best;
             if (!_auto)
             {
+                RememberPlay(Id(Current));
                 best = Math.Max(best, _run.Score);
                 PlayerPrefs.SetInt(_bestKey, best);
                 if (_run.Count(DjGrade.Miss) == 0) PlayerPrefs.SetInt(_bestKey + ".fc", 1);

@@ -9,7 +9,7 @@ namespace OpenSekai.App.UI
 {
     internal sealed partial class DjSession
     {
-        private const int LIST_ROWS = 6;
+        private const int LIST_ROWS = 4;
         private LibraryPreview _preview;
         private RectTransform _lobby;
         private bool _settingsOpen;
@@ -73,7 +73,7 @@ namespace OpenSekai.App.UI
 
         private void OpenList()
         {
-            _listPage = Math.Max(0, _songIndex) / LIST_ROWS;
+            FilterLibrary(Shelf.All);
             _listOpen = true;
             RefreshLobby();
         }
@@ -160,24 +160,6 @@ namespace OpenSekai.App.UI
             }
             if (!_settingsOpen)
                 Label(_lobby, L.T("完成") + $"     {completed} / {_daily.Length}", .26f, .42f, .74f, .53f, 29, _rose);
-        }
-
-        private void SongList()
-        {
-            int pages = (_songs.Length + LIST_ROWS - 1) / LIST_ROWS;
-            Strip(_lobby, .25f, .05f, .75f, .887f, _ink);
-            Label(_lobby, L.T("曲库") + $"    {_listPage + 1} / {pages}", .26f, .8f, .74f, .88f, 30, _rose);
-            for (int row = 0; row < LIST_ROWS; row++)
-            {
-                int index = _listPage * LIST_ROWS + row;
-                if (index >= _songs.Length) break;
-                var song = _songs[index];
-                MenuButton("Song" + index, LibraryModel.BuildTitle(song) + $"     /     Lv. {song.Entry.Manifest.playLevel}",
-                    () => Choose(index), .26f, .693f - row * .1f, .48f, index == _songIndex);
-            }
-            if (_listPage > 0) MenuButton("PrevPage", L.T("上一页"), () => { _listPage--; RefreshLobby(); }, .26f, .067f, .15f);
-            MenuButton("Done", L.T("完成"), ReturnToLobby, .425f, .067f, .15f);
-            if (_listPage + 1 < pages) MenuButton("NextPage", L.T("下一页"), () => { _listPage++; RefreshLobby(); }, .59f, .067f, .15f);
         }
     }
 }

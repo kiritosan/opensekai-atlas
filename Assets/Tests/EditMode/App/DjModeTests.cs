@@ -865,6 +865,42 @@ namespace OpenSekai.Tests.EditMode
         }
 
         [Test]
+        public void RecentPlaysPromoteReplaysAndLimitHistory()
+        {
+            var previous = Enumerable.Range(0, 30).Select(i => i.ToString());
+            var result = DjSession.RecentPlays(previous, "5");
+            Assert.That(result, Has.Length.EqualTo(24));
+            Assert.That(result.Take(3), Is.EqualTo(new[] { "5", "0", "1" }));
+            Assert.That(result.Distinct().Count(), Is.EqualTo(result.Length));
+        }
+
+        [Test]
+        public void RecentShelfSkipsRemovedChartsAndPreservesPlayOrder()
+        {
+            var entry = SongPackageStorage.LoadEntry(Path.GetFullPath("Tools/fixtures/baseline_tap"));
+            var songs = new[] { "a", "b", "a" }.Select(id =>
+                new SongPackageItem(entry, default, true, true, true, false, default, id)).ToArray();
+            Assert.That(DjSession.RecentIndices(songs, new[] { "gone", "b", "a", "b" }),
+                Is.EqualTo(new[] { 1, 0 }));
+        }
+
+        [Test]
+        public void DifficultyCycleOrdersChartsAndExcludesDifferentArtists()
+        {
+            var songs = new[] { 14, 6, 9, 4 }.Select(level =>
+            {
+                var entry = SongPackageStorage.LoadEntry(Path.GetFullPath("Tools/fixtures/baseline_tap"));
+                entry.Manifest.playLevel = level;
+                return new SongPackageItem(entry, default, true, true, true, false, default, level.ToString());
+            }).ToArray();
+            songs[2].Entry.Manifest.composer = "Another composer";
+            songs[3].Entry.Manifest.singer = "Another singer";
+            Assert.That(DjSession.Variants(songs, 0), Is.EqualTo(new[] { 1, 0 }));
+            songs[0].Entry.Manifest.title = "";
+            Assert.That(DjSession.Variants(songs, 0), Is.EqualTo(new[] { 0 }));
+        }
+
+        [Test]
         public void LobbyRestoresOnlyExistingSongsAndRespectsLibrarySelection()
         {
             var entry = SongPackageStorage.LoadEntry(Path.GetFullPath("Tools/fixtures/baseline_tap"));
