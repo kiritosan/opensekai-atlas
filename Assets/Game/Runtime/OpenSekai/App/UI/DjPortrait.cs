@@ -47,7 +47,7 @@ namespace OpenSekai.App.UI
             }
             else
             {
-                _state.SetAnimation(0, left ? "body_Idle" : "body_Idle_A", true);
+                _idle = _state.SetAnimation(0, left ? "body_Idle" : "body_Idle_A", true);
                 _state.SetAnimation(1, left ? "eye_Idle" : "eye_Idle_A", true);
                 _state.SetAnimation(2, left ? "mouth_base_close" : "mouth_close_A", false);
             }
@@ -56,12 +56,17 @@ namespace OpenSekai.App.UI
 
             DjActorMesh Window(RectTransform rect)
             {
-                if (!_result) rect.anchorMin = new Vector2(rect.anchorMin.x, 0);
+                if (!_result)
+                {
+                    rect.anchorMin = new Vector2(rect.anchorMin.x, 0);
+                    rect.anchorMax = new Vector2(rect.anchorMax.x, 1);
+                }
                 rect.gameObject.AddComponent<RectMask2D>();
                 return new DjActorMesh(rect, theme, left, null);
             }
         }
 
+        private Spine.TrackEntry _idle;
         private float _quiet;
 
         internal void Pose(string motion)
@@ -71,13 +76,25 @@ namespace OpenSekai.App.UI
             _state.SetAnimation(0, motion, false);
             if (motion == "body_smartphone")
                 _state.AddAnimation(0, "body_smartphone_loop", false, 0);
-            _state.AddAnimation(0, _left ? "body_Idle" : "body_Idle_A", true, 0);
+            _idle = _state.AddAnimation(0, _left ? "body_Idle" : "body_Idle_A", true, 0);
         }
 
-        internal void Tick(float delta)
+        internal void Tick(float delta, double beat = double.NaN, float bpm = 0)
         {
             delta = Mathf.Min(delta, .1f);
             if (!_result && (_quiet += delta) > (_left ? 18 : 27)) Pose("body_smartphone");
+            if (!_result && _idle != null && _state.GetTrack(0) == _idle)
+            {
+                if (double.IsNaN(beat) || bpm <= 0) _idle.TimeScale = 1;
+                else
+                {
+                    // Only the body loop follows the beat. Eyes, gestures and queued poses keep authored time.
+                    float cycle = _left ? 4 : 8;
+                    double phase = beat / cycle + (_left ? 0 : .125);
+                    _idle.TimeScale = 0;
+                    _idle.TrackTime = _idle.AnimationEnd * (float)(phase - System.Math.Floor(phase));
+                }
+            }
             _skeleton.Update(delta);
             _state.Update(delta);
             _state.Apply(_skeleton);
@@ -91,6 +108,8 @@ namespace OpenSekai.App.UI
             }
             else
             {
+                // Keep the original rig fit but leave the top of the wing open for taller poses.
+                r.height *= .875f;
                 float scale = Mathf.Min(r.width / 2450, r.height / 3450);
                 _mesh.Draw(_skeleton, r.min + new Vector2(r.width * .5f + (_left ? -180 : 220) * scale,
                     r.height - 3160 * scale), scale);

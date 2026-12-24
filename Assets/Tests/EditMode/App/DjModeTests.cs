@@ -798,6 +798,35 @@ namespace OpenSekai.Tests.EditMode
             Assert.That(run.Count(DjGrade.Miss), Is.EqualTo(chart.Notes.Count));
         }
 
+        [Test]
+        public void PreviewPulseFollowsTempoChangesLeadInAndLoop()
+        {
+            var clock = new DjSoloClock();
+            var tempo = new[] { new Sekai.Live.MusicScoreInfo(0, 0, 0, 120, 4, 1, 1),
+                new Sekai.Live.MusicScoreInfo(1, 0, 2, 60, 4, 1, 1) };
+            Assert.That(DjSession.PreviewBeat(ref clock, tempo, -.25), Is.EqualTo(-.5));
+            Assert.That(DjSession.PreviewBeat(ref clock, tempo, 3), Is.EqualTo(5));
+            Assert.That(DjSession.PreviewBeat(ref clock, tempo, .5), Is.EqualTo(1));
+            Assert.That(DjSession.Pulse(-.5), Is.EqualTo(.125f));
+            Assert.That(DjSession.Pulse(1), Is.EqualTo(1));
+            Assert.That(DjSession.Pulse(double.NaN), Is.Zero);
+        }
+
+        [TestCase(1, .25f, .28f)]
+        [TestCase(2, .75f, .28f)]
+        [TestCase(4, .50f, -.15f)]
+        public void EntranceLandsOnGameplayRecord(int deck, float x, float y)
+        {
+            var layout = new DjLayout((DjDeck)deck, 50);
+            foreach (var view in new[] { new Rect(-800, -360, 1600, 720), new Rect(-640, -480, 1280, 960) })
+            {
+                Vector3 end = DjSession.Landing(layout, view);
+                Assert.That(end.x, Is.EqualTo(view.width * x).Within(.001f));
+                Assert.That(end.y, Is.EqualTo(view.height * y).Within(.001f));
+                Assert.That(end.z, Is.EqualTo(layout.Radius(view) * 1.98f).Within(.001f));
+            }
+        }
+
         [TestCase(-240, 20, true, -.24f)]
         [TestCase(1700, 20, true, 1f)]
         [TestCase(-700, 40, false, -.065f)]

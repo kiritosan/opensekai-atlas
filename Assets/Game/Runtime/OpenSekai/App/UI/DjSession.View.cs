@@ -176,9 +176,13 @@ namespace OpenSekai.App.UI
 
         private void BuildStage(Sprite cover)
         {
-            ClearPage();
-            ReleaseMenuArt();
+            if (_entrance == null)
+            {
+                ClearPage();
+                ReleaseMenuArt();
+            }
             _stage = Surface("DjLive");
+            if (_entrance != null) _stage.SetAsFirstSibling();
             _board = DjBoard.Create(_stage, _chart, _run, _theme, cover);
             var highway = (RectTransform)_board.transform.parent;
             Area(highway, 0, 0, 1, 1);

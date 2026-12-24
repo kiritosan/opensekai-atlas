@@ -109,7 +109,7 @@ namespace OpenSekai.App.UI
             }
             _phase = Phase.Loading;
             _load = new CancellationTokenSource();
-            Page(L.T("加载中"));
+            if (!PrepareEntrance()) Page(L.T("加载中"));
             _portrait?.Pose("body_kime");
             _partner?.Pose("body_kime");
             LoadSong(_load.Token).Forget();
@@ -165,7 +165,13 @@ namespace OpenSekai.App.UI
                 double first = _chart.Notes[0].Start;
                 _end = Math.Max(_source.clip.length - _offset, _chart.Notes.Max(n => n.End) + .65);
                 _feedbackUntil = double.NegativeInfinity;
-                Schedule(Math.Min(first - Math.Max(1.65, _board.Travel + .3), -_offset - .55));
+                double lead = Math.Min(first - Math.Max(1.65, _board.Travel + .3), -_offset - .55);
+                if (_entrance != null)
+                {
+                    await RevealStage(lead, token);
+                    token.ThrowIfCancellationRequested();
+                }
+                Schedule(lead);
                 if (!Application.isFocused) Pause();
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -222,9 +228,7 @@ namespace OpenSekai.App.UI
         private void Update()
         {
             if (_touchPanel != null) { TestTouchLayout(); return; }
-            if (_phase == Phase.Menu) AnimateRecords();
-            _portrait?.Tick(Time.unscaledDeltaTime);
-            _partner?.Tick(Time.unscaledDeltaTime);
+            TickLobby();
             if (_phase == Phase.Result && _next > 0 && Time.unscaledTimeAsDouble >= _next)
             {
                 AdvanceSong();
@@ -337,6 +341,8 @@ namespace OpenSekai.App.UI
 
         private void StopSong()
         {
+            CancelTempo();
+            CancelEntrance();
             _mixer?.Dispose();
             _mixer = null;
             _guides = null;

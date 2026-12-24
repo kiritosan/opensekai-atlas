@@ -25,10 +25,14 @@ namespace OpenSekai.App.UI
             _light = Color.clear;
         }
 
-        private void AnimateRecords()
+        private void AnimateRecords(float pulse)
         {
             if (_wash != null)
-                _wash.color = Color.Lerp(_wash.color, _light, 1 - Mathf.Exp(-7 * Time.unscaledDeltaTime));
+            {
+                Color light = _light.a > 0 ? _light : new Color(.45f, .26f, .94f, .17f);
+                light.a *= .78f + pulse * .62f;
+                _wash.color = Color.Lerp(_wash.color, light, 1 - Mathf.Exp(-12 * Time.unscaledDeltaTime));
+            }
             if (!_preview.IsAudible) return;
             _rotation = Mathf.Repeat(_rotation + Time.unscaledDeltaTime * 80, 360);
             var spin = Quaternion.Euler(0, 0, -_rotation);

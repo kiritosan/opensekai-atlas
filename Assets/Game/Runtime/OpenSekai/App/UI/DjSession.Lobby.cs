@@ -35,7 +35,12 @@ namespace OpenSekai.App.UI
             RefreshLobby();
         }
 
-        private void PreviewSong() => _preview.Select(_radio ? _daily[0] : _selected);
+        private void PreviewSong()
+        {
+            var item = _radio ? _daily[0] : _selected;
+            _preview.Select(item);
+            FollowTempo(item);
+        }
 
         private void SelectSong(int index)
         {
@@ -46,8 +51,7 @@ namespace OpenSekai.App.UI
         private void Choose(int index)
         {
             SelectSong(index);
-            _portrait?.Pose("body_uphand");
-            _partner?.Pose("body_happy");
+            RespondToSelection();
             PreviewSong();
             ReturnToLobby();
         }
@@ -56,8 +60,7 @@ namespace OpenSekai.App.UI
         {
             if (_radio == radio) return;
             _radio = radio;
-            _portrait?.Pose(radio ? "body_happy" : "body_uphand");
-            _partner?.Pose(radio ? "body_uphand" : "body_happy");
+            RespondToSelection();
             PreviewSong();
             RefreshLobby();
         }
