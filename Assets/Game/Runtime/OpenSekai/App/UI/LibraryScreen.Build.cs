@@ -5,6 +5,8 @@ namespace OpenSekai.App.UI
 {
     public sealed partial class LibraryScreen
     {
+        internal void OpenDj(System.Action onExit) => _view.OpenDj(onExit);
+
         private IEnumerator<object> Build(AppContext context, bool presented)
         {
             _view = new LibraryView(gameObject, presented) { BackRequested = () => BackRequested?.Invoke() };

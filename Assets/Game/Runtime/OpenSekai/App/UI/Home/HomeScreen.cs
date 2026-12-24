@@ -533,7 +533,7 @@ namespace OpenSekai.App.UI
                 {
                     if (_navigating || !_homeShown || !_view.IsPageSettled) return;
                     (_companion ??= new HomeCompanionPanel(root, _view.CompanionDock)).Open();
-                });
+                }, OpenDj);
             if (ServerChartDownloads.Current != null)
             {
                 ServerChartDownloads.Current.StatusChanged += ShowServerStatus;
@@ -654,6 +654,24 @@ namespace OpenSekai.App.UI
             return true;
         }
 
+        private bool _openingDj;
+
+        private void OpenDj()
+        {
+            if (_navigating || !_homeShown || !_view.IsPageSettled) return;
+            _openingDj = true;
+            OpenLibrary();
+        }
+
+        private void ReturnFromDj()
+        {
+            _navigating = true;
+            _library.SetPresented(false, false);
+            ShowHome();
+            _splash.Evaluate(HomeSplash.Length);
+            _view.PlayCollapse(() => _navigating = false);
+        }
+
         private void OpenLibrary() => OpenDestination(HomeDestination.Library);
 
         private void OpenDestination(HomeDestination destination)
@@ -705,7 +723,11 @@ namespace OpenSekai.App.UI
                 if (_cardCovered && ready)
                 {
                     HideHome();
-                    using (FrameSpans.Measure("present", screen.SpanName)) screen.SetPresented(true, true);
+                    // Open before presentation so the library never starts a song preview or flashes its list.
+                    bool dj = _openingDj && selected == HomeDestination.Library;
+                    _openingDj = false;
+                    if (dj) _library.OpenDj(ReturnFromDj);
+                    using (FrameSpans.Measure("present", screen.SpanName)) screen.SetPresented(true, !dj);
                     _navigating = false;
                     Action after = _afterPresent;
                     _afterPresent = null;

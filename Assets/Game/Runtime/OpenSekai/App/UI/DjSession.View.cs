@@ -73,6 +73,10 @@ namespace OpenSekai.App.UI
             if (paused)
                 Label(_page, $"SCORE   {_run.Score:N0}          COMBO   {_run.Combo}", .26f, .427f, .74f, .53f, 31, Color.white);
         }
+        internal event System.Action LibraryRequested;
+
+        private void RaiseLibraryRequested() => LibraryRequested?.Invoke();
+
         private void Menu()
         {
             StopSong();
@@ -80,7 +84,8 @@ namespace OpenSekai.App.UI
             MenuStage();
             if (_selected == null)
             {
-                Label(_page, L.T("请先在曲库中选择有音乐和谱面的歌曲。"), .1f, .4f, .9f, .6f, 32, Color.white);
+                Label(_page, L.T("请先在曲库中选择有音乐和谱面的歌曲。"), .377f, .58f, .728f, .76f, 28, Color.white);
+                MenuButton("Library", L.T("进入曲库"), RaiseLibraryRequested, .346f, .395f, .308f);
                 return;
             }
             MenuButton("Single", "SINGLE", () => { _radio = false; Menu(); }, .26f, .791f, .234f, !_radio);

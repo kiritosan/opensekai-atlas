@@ -154,12 +154,13 @@ namespace OpenSekai.App.UI
         private readonly RectTransform _recentJacketFrame;
         private readonly Image _cta;
         private readonly Image _ctaGlow;
+        private readonly CanvasGroup _djShortcut;
         private HomeLibrarySummary _summary = HomeLibrarySummary.Empty;
         private float _counted = 1f;
         private int _shownPackages = -1;
         private int _shownPlays = -1;
 
-        internal HomeLibraryCard(Transform parent, Action onClick)
+        internal HomeLibraryCard(Transform parent, Action onClick, Action openDj = null)
         {
             _frame = new HomeCardFrame(parent, "LibraryCard", HomeTheme.Layout.HERO_RADIUS, onClick, 0.985f);
             RectTransform content = _frame.Content;
@@ -246,7 +247,7 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Place(_description.rectTransform, topLeft, topLeft, new Vector2(pad, -pad - 160f),
                 new Vector2(TEXT_WIDTH - pad - 24f, 34f));
 
-            // Call to action: drawn only, the whole card takes the tap.
+            // The card opens the library. DJ has its own hit target outside the non-interactive copy.
             _ctaGlow = LibraryUi.CreateImage("CtaGlow", copyRoot, Color.clear);
             _ctaGlow.sprite = LibraryShapes.Glow();
             _ctaGlow.raycastTarget = false;
@@ -260,6 +261,23 @@ namespace OpenSekai.App.UI
             LibraryWidgets.Inset(ctaLabel.rectTransform, 44f, 0f, 72f, 0f);
             Image arrow = LibraryWidgets.Icon(_cta.transform, LibraryIcon.Forward, LibraryTheme.Colors.TextOnAccent, 28f);
             LibraryWidgets.Place(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-38f, 0f), new Vector2(28f, 28f));
+
+            if (openDj != null)
+            {
+                const float WIDTH = 164f;
+                var dj = LibraryWidgets.PillButton("HomeDJ", content, L.Keep("DJ"), () => openDj(),
+                    WIDTH, CTA_HEIGHT, DjBoard.Pink, Color.black, 32f, FontStyles.Bold, UiCue.None);
+                var rect = (RectTransform)dj.transform;
+                LibraryWidgets.Place(rect, bottomLeft, bottomLeft, new Vector2(pad + CTA_WIDTH + 18f, pad),
+                    new Vector2(WIDTH, CTA_HEIGHT));
+                _djShortcut = dj.gameObject.AddComponent<CanvasGroup>();
+                var label = dj.GetComponentInChildren<TextMeshProUGUI>().rectTransform;
+                label.anchoredPosition += new Vector2(24f, 0);
+                var disc = LibraryWidgets.Panel("Disc", rect, 21f, Color.black);
+                LibraryWidgets.Place(disc.rectTransform, bottomLeft, bottomLeft, new Vector2(26f, 19f), new Vector2(42f, 42f));
+                var hub = LibraryWidgets.Panel("Hub", disc.transform, 8f, DjBoard.Pink);
+                LibraryWidgets.Place(hub.rectTransform, bottomLeft, bottomLeft, new Vector2(13f, 13f), new Vector2(16f, 16f));
+            }
 
             // Last song played.
             float recentBottom = pad + CTA_HEIGHT + 34f;
@@ -381,6 +399,7 @@ namespace OpenSekai.App.UI
         internal void SetInnerAlpha(float copy, float art)
         {
             _copy.alpha = copy;
+            if (_djShortcut != null) _djShortcut.alpha = copy;
             _art.alpha = art;
         }
 

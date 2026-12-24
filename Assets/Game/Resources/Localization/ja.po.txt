@@ -4791,6 +4791,10 @@ msgstr "指を左右に広げてやり直してください"
 msgid "请先在曲库中选择有音乐和谱面的歌曲。"
 msgstr "ライブラリで音源と譜面が揃った曲を選んでください。"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "进入曲库"
+msgstr "ライブラリへ"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "镜像 开"
 msgstr "反転 オン"
@@ -5132,10 +5136,6 @@ msgstr "自分の譜面"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
 msgid "导入曲包 · 试听音乐 · 开始演奏"
 msgstr "パックをインポート · 試聴 · 演奏"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
-msgid "进入曲库"
-msgstr "ライブラリへ"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "最近游玩"

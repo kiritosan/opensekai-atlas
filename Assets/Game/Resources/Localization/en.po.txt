@@ -4866,6 +4866,10 @@ msgstr "Spread your fingers apart and try again."
 msgid "请先在曲库中选择有音乐和谱面的歌曲。"
 msgstr "Select a chart with audio in your library first."
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "进入曲库"
+msgstr "Open Library"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "镜像 开"
 msgstr "Mirror On"
@@ -5209,10 +5213,6 @@ msgstr "Your charts"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
 msgid "导入曲包 · 试听音乐 · 开始演奏"
 msgstr "Import packages · Preview music · Play"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
-msgid "进入曲库"
-msgstr "Open Library"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "最近游玩"

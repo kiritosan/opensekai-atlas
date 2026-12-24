@@ -129,7 +129,7 @@ namespace OpenSekai.App.UI
         private void MenuButton(string name, string text, UnityAction action, float x, float y, float width,
             bool selected = false)
         {
-            bool start = name is "Start" or "Resume" or "Done" or "Next";
+            bool start = name is "Start" or "Resume" or "Done" or "Next" or "Library";
             var fill = start ? _rose : selected ? _violet : new Color32(36, 33, 52, 255);
             var panel = LibraryUi.CreateImage(name, _page, fill);
             panel.raycastTarget = true;

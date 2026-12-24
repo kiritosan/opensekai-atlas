@@ -84,7 +84,8 @@ namespace OpenSekai.App.UI
         /// <param name="openClips">The 剪辑 card was tapped.</param>
         internal HomeView(RectTransform parent, Action openLibrary, Action openAbout, Action openSettings, Action<string> comingSoon,
             Action openServer = null, Action openPacks = null, Action openProfile = null, Action openDan = null,
-            Action openAchievements = null, Action openClips = null, Action openShop = null, Action openCompanion = null)
+            Action openAchievements = null, Action openClips = null, Action openShop = null, Action openCompanion = null,
+            Action openDj = null)
         {
             _root = LibraryUi.CreateRect("Home", parent);
             LibraryUi.Stretch(_root);
@@ -137,7 +138,7 @@ namespace OpenSekai.App.UI
                     else comingSoon?.Invoke(L.T("资源包"));
                 },
                 available: openPacks != null, status: openPacks != null ? L.T("管理资源") : null);
-            _library = new HomeLibraryCard(Slot(1, 0).Rect, openLibrary);
+            _library = new HomeLibraryCard(Slot(1, 0).Rect, openLibrary, openDj);
 
             _dan = new HomeFeatureCard(Slot(0, 2).Rect, "DanCard", L.Eyebrow("DAN", "证明你的实力"), L.T("段位"), L.T("多曲连打 · 生命延续 · 段位牌"),
                 HomeTheme.Colors.Violet, root => new HomePlateArt(root),

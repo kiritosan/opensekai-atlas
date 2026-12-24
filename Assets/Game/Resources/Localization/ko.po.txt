@@ -4791,6 +4791,10 @@ msgstr "손가락을 좌우로 벌리고 다시 시도하세요"
 msgid "请先在曲库中选择有音乐和谱面的歌曲。"
 msgstr "라이브러리에서 음원과 채보가 있는 곡을 선택하세요."
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
+msgid "进入曲库"
+msgstr "라이브러리 열기"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
 msgid "镜像 开"
 msgstr ""
@@ -5127,10 +5131,6 @@ msgstr "내 채보"
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
 msgid "导入曲包 · 试听音乐 · 开始演奏"
 msgstr "곡 패키지 가져오기 · 음악 미리 듣기 · 플레이"
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs
-msgid "进入曲库"
-msgstr "라이브러리 열기"
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCards.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryModel.cs
 msgid "最近游玩"

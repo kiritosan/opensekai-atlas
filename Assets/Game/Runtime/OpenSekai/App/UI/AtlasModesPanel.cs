@@ -76,13 +76,16 @@ namespace OpenSekai.App.UI
             else Close();
         }
 
-        internal void OpenDjFromLibrary(IReadOnlyList<SongPackageItem> items)
+        private Action _djExit;
+
+        internal void OpenDjFromLibrary(IReadOnlyList<SongPackageItem> items, Action onExit = null)
         {
             if (IsOpen) return;
             _items = items.ToArray();
             _root.gameObject.SetActive(true);
             _root.SetAsLastSibling();
             OpenDj();
+            _djExit = onExit;
             _dj.Closed += Close;
         }
 
@@ -94,6 +97,13 @@ namespace OpenSekai.App.UI
             LibraryUi.Stretch(root);
             _dj = root.gameObject.AddComponent<DjSession>();
             _dj.Open(DjSelection, _items);
+            _dj.LibraryRequested += ReturnToLibrary;
+        }
+
+        private void ReturnToLibrary()
+        {
+            _djExit = null;
+            Close();
         }
 
         internal AtlasModesPanel(Transform parent, Action<SongPackageItem, double, double> preview,
@@ -664,7 +674,9 @@ namespace OpenSekai.App.UI
             _operation?.Cancel();
             _footprints.Hide();
             _root.gameObject.SetActive(false);
-            _resumePreview?.Invoke();
+            var exit = _djExit;
+            _djExit = null;
+            (exit ?? _resumePreview)?.Invoke();
         }
 
         public void Dispose()

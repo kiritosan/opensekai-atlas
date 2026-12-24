@@ -962,7 +962,7 @@ namespace OpenSekai.App.UI
             right += importWidth + 16f;
             const float DJ_WIDTH = 76f;
             Button dj = LibraryWidgets.PillButton("LibraryDJ", bar, L.Keep("DJ"),
-                () => GetAtlasModes().OpenDjFromLibrary(_presenter.AtlasItems),
+                () => OpenDj(),
                 DJ_WIDTH, height, DjBoard.Pink, Color.black);
             LibraryWidgets.Place((RectTransform)dj.transform, new Vector2(1f, .5f), new Vector2(1f, .5f),
                 new Vector2(-right, 0f), new Vector2(DJ_WIDTH, height));
@@ -981,6 +981,8 @@ namespace OpenSekai.App.UI
             searchRect.offsetMax = new Vector2(-right, height * 0.5f);
             search.onValueChanged.AddListener(_presenter.SetSearch);
         }
+
+        internal void OpenDj(Action onExit = null) => GetAtlasModes().OpenDjFromLibrary(_presenter.AtlasItems, onExit);
 
         internal void ShowTraining(string message) => GetAtlasModes().OpenTraining(_presenter.AtlasItems, message);
 
