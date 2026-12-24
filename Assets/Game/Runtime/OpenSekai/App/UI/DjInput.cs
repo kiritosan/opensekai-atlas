@@ -12,6 +12,7 @@ namespace OpenSekai.App.UI
         {
             internal int Lane { get; set; }
             internal DjScratch Motion { get; set; }
+            internal bool Spinning { get; set; }
             internal bool Active { get; set; }
         }
 
@@ -24,6 +25,14 @@ namespace OpenSekai.App.UI
         private readonly int _keys;
         private double _lastScratch = double.NegativeInfinity;
         private float _turn;
+        private DjTouchLayout _touch;
+        internal int Pressed { get; private set; }
+        internal void Configure(DjTouchLayout touch)
+        {
+            _touch = touch;
+            ResetPointers();
+        }
+
         internal double[] Through { get; } = new double[5];
 
         internal DjInput(DjBoard board, DjRun run, int keys, DjMixer mixer)
@@ -43,6 +52,7 @@ namespace OpenSekai.App.UI
         internal float Poll(double time)
         {
             _turn = 0;
+            Pressed = 0;
             double now = Time.realtimeSinceStartupAsDouble;
             var keyboard = Keyboard.current;
             if (keyboard != null)
@@ -82,27 +92,35 @@ namespace OpenSekai.App.UI
                     || !rect.rect.Contains(local)) return;
                 p.Active = true;
                 var point = Rect.PointToNormalized(rect.rect, local);
-                if (_board.Layout.Mix && point.x >= .9f && point.x <= .97f && point.y >= .895f && point.y <= .98f)
+                p.Lane = _touch != null ? _touch.Lane(point) : _board.Lane(point.x, point.y);
+                if (p.Lane < 0)
                 {
                     p.Active = false;
                     return;
                 }
-                p.Lane = _board.Lane(point.x, point.y);
                 p.Motion = new DjScratch(position, stamp);
                 if (p.Lane != _keys) Hit(p.Lane, stamp);
             }
             if (!p.Active) return;
-            if (p.Lane != _keys) Through[p.Lane] = time;
+            if (p.Lane != _keys)
+            {
+                Through[p.Lane] = time;
+                Pressed |= 1 << p.Lane;
+            }
             if (_board.Layout.AcceptsScratch(p.Lane, _keys))
             {
                 var motion = p.Motion;
-                float spin = motion.Move(position, stamp, DjScratch.Distance(Screen.dpi, Screen.height), out bool strike);
+                float distance = DjScratch.Distance(Screen.dpi, Screen.height);
+                if (_touch != null && p.Lane != _keys && !p.Spinning && _board.Held(p.Lane)) distance *= 1.65f;
+                float spin = motion.Move(position, stamp, distance, out bool strike);
                 p.Motion = motion;
                 if (spin != 0)
                 {
                     if (strike)
                     {
-                        p.Lane = _keys;
+                        // MIX keeps the original finger-to-key binding until lift, even during a swipe.
+                        p.Spinning = true;
+                        if (_touch == null) p.Lane = _keys;
                         Scratch(stamp, spin);
                     }
                     else _turn += spin * .28f;
@@ -112,7 +130,12 @@ namespace OpenSekai.App.UI
             if (ended)
             {
                 p.Active = false;
-                if (p.Lane == _keys) _board.ReleaseDeck();
+                if (p.Spinning)
+                {
+                    for (int i = 0; i < _pointers.Length; i++)
+                        if (_pointers[i].Active && _pointers[i].Spinning) return;
+                    _board.ReleaseDeck();
+                }
             }
         }
 

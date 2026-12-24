@@ -150,6 +150,7 @@ namespace OpenSekai.App.UI
                 BuildStage(cover.Sprite);
                 _board.Tempo = data.Tempo;
                 _input = new DjInput(_board, _run, keys, _mixer);
+                if (_board.Layout.Mix) SetTouchLayout(DjTouchLayout.Load(_keys));
                 _nextAuto = 0;
                 _autoScratchEnd = double.NegativeInfinity;
                 _direction = -1;
@@ -212,6 +213,7 @@ namespace OpenSekai.App.UI
 
         private void Update()
         {
+            if (_touchPanel != null) { TestTouchLayout(); return; }
             _portrait?.Tick(Time.unscaledDeltaTime);
             _partner?.Tick(Time.unscaledDeltaTime);
             if (_phase == Phase.Result && _next > 0 && Time.unscaledTimeAsDouble >= _next)
@@ -225,6 +227,7 @@ namespace OpenSekai.App.UI
             double logic = time - _timing.LogicDelaySeconds;
             int previous = _run.Judged;
             float turn = _auto ? AutoFeedback(logic) : _input.Poll(logic);
+            if (_guides != null) DrawGuides();
             _run.Advance(logic, _input.Through, _auto);
             float progress = (float)((time + _offset) / Math.Max(.001, _end + _offset));
             _board.Draw(time + _timing.VisualLatencyMs / 1000d, turn, progress);
@@ -320,6 +323,7 @@ namespace OpenSekai.App.UI
         {
             _mixer?.Dispose();
             _mixer = null;
+            _guides = null;
             _input = null;
             _next = 0;
             _load?.Cancel();
@@ -340,7 +344,8 @@ namespace OpenSekai.App.UI
 
         internal void Back()
         {
-            if (_phase == Phase.Live) Pause();
+            if (_touchPanel != null) CloseTouchPanel();
+            else if (_phase == Phase.Live) Pause();
             else if (_phase == Phase.Menu) Close();
             else Menu();
         }

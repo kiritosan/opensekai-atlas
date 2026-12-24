@@ -145,6 +145,14 @@ python Tools/build_dj_buttons.py OneMoreMix-Live-2.4.zip OneMoreMix.zip OneMoreM
 
 MIX 分数按七位显示。FAST 和 SLOW 各自从最近一次对应判定独立计时，保持 50 帧后用 10 帧淡出，按 60 fps 换算为音乐时间。Combo 的缩放取自 BeatAnimation_PlayUI 的三个采样点。角色仅在搓碟动作最后 75 ms 暂存最近一次击键，持续长条和新动作优先。
 
+### Live 2.8 触控布局
+
+MIX 选曲页和暂停页可打开「触控布局」。四键默认 SPLIT，按屏幕宽度从左到右分布在 14%–28%、28%–42%、58%–72%、72%–86%。中间和两侧空白处可以直接搓碟。WIDE 将按键并在中间，FULL 横向等分全屏，ORIGINAL 保留原来的音轨边界和底部 20% 专用搓碟区。两键默认 ORIGINAL。所有模式仍支持全屏滑动搓碟，暂停按钮区域除外。
+
+按下时立即绑定音轨，抬手前不因横向漂移换轨。按住长条的手指首次搓碟需要更大位移，其他手指仍用常规阈值。触发搓碟不清除该手指的按键覆盖。触控配置只影响输入和提示，视觉轨道、时间窗口和计分不变。
+
+在下方同时放好手指，保持一秒完成落点校准。自定义模式按横向落点分配边界，纵向落点用于显示提示，不要求每次按到相同高度。WIDTH 为按键总宽度，GAP 为两手间的空隙，Y 为提示中心高度，ALPHA 为透明度。试按后保存，按设备类别和键数分别存入 PlayerPrefs。取消或返回不覆盖已保存设置。自动演奏隐藏提示。
+
 ## 验证
 
 运行 `pwsh -NoProfile -File Tools/run-tests-in-editor.ps1 -Filter DjModeTests`。用 `Tools/fixtures/baseline_tap` 检查自动演奏，2K 为 65 个 Perfect，4K 为 93 个 Perfect，均为 1,000,000 分。真机重点检查多指同时按键和滑盘、长条中途暂停、应用切后台、横屏安全区以及曲间切换。

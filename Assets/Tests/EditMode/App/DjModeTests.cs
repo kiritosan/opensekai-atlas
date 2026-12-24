@@ -35,6 +35,57 @@ namespace OpenSekai.Tests.EditMode
             return chart;
         }
 
+        [Test]
+        public void SplitKeysReachBottomAndReserveThumbGapAndPause()
+        {
+            var map = new DjTouchLayout(4, true);
+            Assert.That(map.Mode, Is.EqualTo(DjTouchMode.Split));
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.That(map.Zone(i).width, Is.EqualTo(.14f).Within(.001));
+                Assert.That(map.Lane(new Vector2(map.Center(i).x, .01f)), Is.EqualTo(i));
+            }
+            Assert.That(map.Lane(new Vector2(.5f, .1f)), Is.EqualTo(4));
+            Assert.That(map.Lane(new Vector2(.86f, .89f)), Is.EqualTo(-1));
+            Assert.That(map.Lane(new Vector2(.965f, .94f)), Is.EqualTo(-1));
+        }
+
+        [TestCase(2)]
+        [TestCase(4)]
+        public void TouchModesKeepAllTargetsDistinct(int keys)
+        {
+            var map = new DjTouchLayout(keys, false);
+            if (keys == 2) Assert.That(map.Mode, Is.EqualTo(DjTouchMode.Original));
+            foreach (var mode in new[] { DjTouchMode.Wide, DjTouchMode.Split, DjTouchMode.Full, DjTouchMode.Original })
+            {
+                map.Mode = mode;
+                for (int i = 0; i < keys; i++) Assert.That(map.Lane(map.Center(i)), Is.EqualTo(i));
+                if (mode == DjTouchMode.Original) Assert.That(map.Lane(new Vector2(.5f, .1f)), Is.EqualTo(keys));
+                if (mode == DjTouchMode.Full)
+                    for (int i = 0; i < 100; i++)
+                        Assert.That(map.Lane(new Vector2((i + .5f) / 100, .03f)), Is.EqualTo(i * keys / 100));
+            }
+        }
+
+        [Test]
+        public void CalibrationKeepsFingerHeightsAndRejectsOverlappingHands()
+        {
+            var map = new DjTouchLayout(4, true);
+            var points = new[] { new Vector2(.12f, .22f), new Vector2(.24f, .15f),
+                new Vector2(.69f, .13f), new Vector2(.82f, .21f) };
+            Assert.That(map.Calibrate(points));
+            Assert.That(map.Mode, Is.EqualTo(DjTouchMode.Custom));
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.That(map.Center(i), Is.EqualTo(points[i]));
+                Assert.That(map.Lane(points[i]), Is.EqualTo(i));
+            }
+            Assert.That(map.Lane(new Vector2(.48f, .12f)), Is.EqualTo(4));
+            points[1] = points[0];
+            Assert.That(!map.Calibrate(points));
+            Assert.That(map.Center(1).x, Is.EqualTo(.24f));
+        }
+
         [TestCase(0.0, DjGrade.Perfect)]
         [TestCase(0.065, DjGrade.Great)]
         [TestCase(0.105, DjGrade.Good)]

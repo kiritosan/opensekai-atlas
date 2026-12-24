@@ -4240,11 +4240,11 @@ msgstr "Vida inicial y pérdida por cada Juicio"
 msgid "初始生命值"
 msgstr "Vida inicial"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
 msgid "保存"
 msgstr "Guardar"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 msgid "取消"
 msgstr "Cancelar"
 
@@ -4825,6 +4825,43 @@ msgstr ""
 msgid "无法读取谱面文件。"
 msgstr "No se puede leer el archivo del chart."
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+msgid "触控布局"
+msgstr "Controles táctiles"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "自定义"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "仅触摸时显示"
+msgstr "Al tocar"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "常显"
+msgstr "Siempre"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "隐藏"
+msgstr "Oculto"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "落点校准"
+msgstr "Calibrar"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+#, csharp-format
+msgid "在下方同时按住 {0} 指一秒"
+msgstr "Mantén {0} dedos abajo durante 1 segundo"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "在下方试按，空白处可搓碟"
+msgstr "Prueba abajo. Desliza en los huecos para hacer scratch."
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "请将手指左右分开，再试一次"
+msgstr "Separa los dedos e inténtalo de nuevo."
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "请先在曲库中选择有音乐和谱面的歌曲。"
 msgstr "Elige una canción con audio y partitura."
@@ -5001,10 +5038,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
 msgid "时段"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "自定义"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs

@@ -135,7 +135,7 @@ namespace OpenSekai.App.UI
             Option(DjDeck.Mix, .674f, .066f);
             if (layout.Mix)
             {
-                Label(_page, L.Keep("MIX") + $"   /   {_keys}K", .54f, .202f, .74f, .287f, 24, _rose);
+                MenuButton("Touch", L.T("触控布局"), OpenTouchPanel, .54f, .202f, .2f, true);
                 return;
             }
             int width = Mathf.RoundToInt(100 * layout.Width * layout.Count);
@@ -153,7 +153,7 @@ namespace OpenSekai.App.UI
         private void SpeedControls(float x, float y)
         {
             bool menu = _phase == Phase.Menu;
-            float scale = menu ? .65f : 1;
+            float scale = menu || _board.Layout.Mix ? .65f : 1;
             Label(_page, L.T("音符流速"), x, y, x + .14f * scale, y + .085f, 24, _muted, TextAlignmentOptions.Left);
             var value = Label(_page, "", x + .205f * scale, y, x + .335f * scale, y + .085f, 30, _rose);
             int speed = DjLayout.Speed;
@@ -192,7 +192,8 @@ namespace OpenSekai.App.UI
                 Area(highway, 0, 0, 1, 1);
                 BuildHud(highway, _board.Layout);
                 var pause = LibraryUi.CreateRect("Pause", _stage);
-                Area(pause, .855f, .878f, .973f, .975f);
+                Area(pause, DjTouchLayout.PAUSE_LEFT, DjTouchLayout.PAUSE_BOTTOM,
+                    DjTouchLayout.PAUSE_RIGHT, DjTouchLayout.PAUSE_TOP);
                 var hit = pause.gameObject.AddComponent<Image>();
                 hit.color = Color.clear;
                 var control = pause.gameObject.AddComponent<Button>();
@@ -235,7 +236,12 @@ namespace OpenSekai.App.UI
 
         private void Controls(bool paused)
         {
-            if (paused) SpeedControls(.30f, .31f);
+            if (paused)
+            {
+                bool mix = _board.Layout.Mix;
+                SpeedControls(mix ? .26f : .30f, .31f);
+                if (mix) MenuButton("Touch", L.T("触控布局"), OpenTouchPanel, .54f, .31f, .2f, true);
+            }
             MenuButton("Retry", L.T("重试"), StartSong, .29f, .105f, .2f);
             if (paused) MenuButton("Resume", L.T("继续"), Resume, .51f, .105f, .2f, true);
             else if (_radio && _index + 1 < _daily.Length)

@@ -4176,11 +4176,11 @@ msgstr "初始生命值與各判定的扣減值"
 msgid "初始生命值"
 msgstr "初始生命值"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
 msgid "保存"
 msgstr "儲存"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 msgid "取消"
 msgstr "取消"
 
@@ -4750,6 +4750,43 @@ msgstr ""
 msgid "无法读取谱面文件。"
 msgstr "無法讀取譜面檔案。"
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+msgid "触控布局"
+msgstr "觸控配置"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "自定义"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "仅触摸时显示"
+msgstr "僅觸摸時顯示"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "常显"
+msgstr "常駐"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "隐藏"
+msgstr "隱藏"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "落点校准"
+msgstr "落點校正"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+#, csharp-format
+msgid "在下方同时按住 {0} 指一秒"
+msgstr "在下方用 {0} 根手指同時按住一秒"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "在下方试按，空白处可搓碟"
+msgstr "在下方試按，空白處可搓碟"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "请将手指左右分开，再试一次"
+msgstr "請將手指左右分開，再試一次"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "请先在曲库中选择有音乐和谱面的歌曲。"
 msgstr "請先在曲庫中選擇有音樂和譜面的歌曲。"
@@ -4924,10 +4961,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
 msgid "时段"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "自定义"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs

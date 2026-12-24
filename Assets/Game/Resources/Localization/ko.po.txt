@@ -4176,11 +4176,11 @@ msgstr "초기 라이프와 판정별 감소량"
 msgid "初始生命值"
 msgstr "초기 라이프"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusSearchPanel.cs
 msgid "保存"
 msgstr "저장"
 
-#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
+#: Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanEditorPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanPreparePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Dan/DanSharePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/FileTaskPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/LibraryLoadingOverlay.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackDetailPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Packs/PackPanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Profile/ProfilePanels.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/LevelLinkPastePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/ServerAddPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusHashMismatchPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Server/SonolusLevelPage.cs Assets/Game/Runtime/OpenSekai/App/UI/Shop/ShopPurchasePanel.cs Assets/Game/Runtime/OpenSekai/App/UI/TimingPreviewPanel.cs
 msgid "取消"
 msgstr "취소"
 
@@ -4750,6 +4750,43 @@ msgstr ""
 msgid "无法读取谱面文件。"
 msgstr "채보 파일을 읽을 수 없어요."
 
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
+msgid "触控布局"
+msgstr "터치 배치"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
+msgid "自定义"
+msgstr ""
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "仅触摸时显示"
+msgstr "터치 시 표시"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "常显"
+msgstr "항상 표시"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "隐藏"
+msgstr "숨기기"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "落点校准"
+msgstr "위치 보정"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+#, csharp-format
+msgid "在下方同时按住 {0} 指一秒"
+msgstr "아래에 손가락 {0}개를 1초간 올려 주세요"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "在下方试按，空白处可搓碟"
+msgstr "아래에서 눌러 보세요. 빈 곳에서도 스크래치 가능"
+
+#: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.Touch.cs
+msgid "请将手指左右分开，再试一次"
+msgstr "손가락을 좌우로 벌리고 다시 시도하세요"
+
 #: Assets/Game/Runtime/OpenSekai/App/UI/DjSession.View.cs
 msgid "请先在曲库中选择有音乐和谱面的歌曲。"
 msgstr "라이브러리에서 음원과 채보가 있는 곡을 선택하세요."
@@ -4924,10 +4961,6 @@ msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs
 msgid "时段"
-msgstr ""
-
-#: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs Assets/Game/Runtime/OpenSekai/App/UI/Home/HomeCompanionPanel.cs
-msgid "自定义"
 msgstr ""
 
 #: Assets/Game/Runtime/OpenSekai/App/UI/Home/CompanionEventPanel.cs

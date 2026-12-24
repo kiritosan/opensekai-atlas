@@ -386,6 +386,8 @@ namespace OpenSekai.App.UI
         private Color32 LaneColor(int lane) => _alternate == null ? Mint :
             lane % 2 == 0 ? new Color32(75, 194, 255, 255) : new Color32(240, 106, 255, 255);
 
+        internal bool Held(int lane) => (_heldKeys & (1 << lane)) != 0;
+
         internal int Lane(float x, float y) => Layout.Lane(x, _chart.Keys, y);
 
         protected override void OnPopulateMesh(VertexHelper mesh)
